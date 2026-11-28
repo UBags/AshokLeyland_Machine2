@@ -11,8 +11,11 @@ Region A's step 1 (CHANGES 245, optional, "MobileSAM masks first", on): every ma
 from a point every "grid px" (5) inside the region (3 masks each), from the object-aware YOLO's boxes centred in it
 (production's MobileSAMv2 detector, ModelManager; YOLO conf 0.05), or both. Each mask clipped to the region; kept with
 predicted IoU >= 0.60, stability >= 0.60, at least 12 px and at most "max share of region" (0.60; larger = the washer);
-near-duplicates (IoU > 0.7) dropped. Drawn (fill + outline, a colour each, no text), listed in the text box; not used
-by the later steps. Cached per picture and values.
+near-duplicates (IoU > 0.7) dropped. Drawn (fill + outline, a colour each, no text), listed in the text box. Cached per
+picture and values. Since CHANGES 246 (Uddi 01:11): defaults mode both, grid 2, IoU 0.05, stability 0.05, YOLO conf
+0.05, share 0.20, mask area 75 - 160 px ("min px" / "max px"); region A's bilateral filters off; and the union of the kept
+masks is ANDed into region A's mask 3 with whichever of mask 1 / mask 2 are ticked ("SAM masks in AND", on; with
+MobileSAM not loaded the AND leaves it out).
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
 and mask 3 = mask 1 AND mask 2 (both in the AND by default for B). Region A, the bridges, the join and the result as
 in Study_SplitPin_Steps_UI (blue preset: channel 2 = B + G - 2R, mask 1 out of the AND). The colour open of CHANGES
@@ -109,13 +112,18 @@ STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "ot
          "B": ("region", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243
 STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
                    otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
-                   mask3="mask 3 = mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
-                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks (look only)")
+                   mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
+                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks")
 # Region A's step 1 (CHANGES 245): every mask MobileSAM gives inside the region - from a grid of point prompts, from the
 # object-aware YOLO's boxes (production's MobileSAMv2 detector, ModelManager), or both. Drawn only; not used further.
 SAM_MODES = ("MobileSAM points", "YOLO boxes -> MobileSAM", "both")
-SAM_GRID, SAM_IOU_MIN, SAM_STAB_MIN, SAM_YOLO_CONF = 5, 0.60, 0.60, 0.05
-SAM_MIN_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 12, 0.60, 0.7, 64
+# Uddi's values of 2026-11-29 01:11 (CHANGES 246): mode both, grid 2, IoU and stability 0.05, YOLO conf 0.05, share 0.20,
+# mask area (inside the region) 75 - 160 px
+SAM_MODE_DEFAULT = "both"
+SAM_GRID, SAM_IOU_MIN, SAM_STAB_MIN, SAM_YOLO_CONF = 2, 0.05, 0.05, 0.05
+SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.20, 0.7, 64
+# region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
+A_BILATERAL = {1: False, 2: False}
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
 GAMMA_PIVOT_FACTOR = 2.0             # region B: pivot = this x the region's mean grey (CHANGES 243)
 GAMMA_BELOW, GAMMA_ABOVE = 0.5, 2.0  # darker below the pivot, brighter above it
@@ -254,11 +262,12 @@ def maskedOpen(crop, mask, k):
 _SAM_CACHE = {}
 
 
-def samMasks(crop, region, predictor, yolo, mode, grid, iouMin, stabMin, yoloConf, cacheKey=None, maxShare=SAM_MAX_SHARE):
+def samMasks(crop, region, predictor, yolo, mode, grid, iouMin, stabMin, yoloConf, cacheKey=None, maxShare=SAM_MAX_SHARE,
+             minArea=SAM_MIN_AREA, maxArea=SAM_MAX_AREA):
     """CHANGES 245. Masks MobileSAM gives inside region: prompts = a point every grid px inside the region (3 masks
     each) and / or the YOLO boxes whose centre lies in the region (1 mask each). Each mask clipped to the region; kept:
-    predicted IoU >= iouMin, stability >= stabMin, at least SAM_MIN_AREA px and at most maxShare of the region (larger =
-    the washer); a mask overlapping a better one by IoU > SAM_DUP_IOU dropped. -> (list of dict(mask, iou, stab,
+    predicted IoU >= iouMin, stability >= stabMin, minArea - maxArea px (CHANGES 246) and at most maxShare of the region
+    (larger = the washer); a mask overlapping a better one by IoU > SAM_DUP_IOU dropped. -> (list of dict(mask, iou, stab,
     source, area), info dict)."""
     if cacheKey is not None and cacheKey in _SAM_CACHE:
         return _SAM_CACHE[cacheKey]
@@ -282,8 +291,11 @@ def samMasks(crop, region, predictor, yolo, mode, grid, iouMin, stabMin, yoloCon
                 continue
             inside = m & region
             ai = int(inside.sum())
-            if ai < SAM_MIN_AREA:
+            if ai < minArea:
                 info["small"] += 1
+                continue
+            if ai > maxArea:
+                info["large"] += 1
                 continue
             if ai > maxShare * regionPx:
                 info["large"] += 1
@@ -391,9 +403,17 @@ def runRegion(crop, region, p):
         res.update({f"otsu{k}": t0, f"thr{k}": t, f"mask{k}": m, f"dark{k}": dark, f"below{k}": below, f"abs{k}": absolute})
     use1, use2 = p["and1"], p["and2"]
     m3 = (res["mask1"] if use1 else region) & (res["mask2"] if use2 else region)
-    if not use1 and not use2:
+    useSam = bool(p.get("sam") and p.get("samAnd") and res.get("samInfo"))     # CHANGES 246: the SAM masks in the AND
+    if useSam:
+        union = np.zeros_like(region)
+        for d in res.get("samMasks") or []:
+            union |= d["mask"]
+        res["samUnion"] = union
+        m3 = m3 & union
+    if not use1 and not use2 and not useSam:
         m3 = np.zeros_like(region)
     res["mask3"] = m3
+    res["samInAnd"] = useSam
     return res
 
 
@@ -574,7 +594,7 @@ def stepLines(tag, res, upto, p):
             else:
                 lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes; "
                              f"{inf['raw']} masks: {inf.get('lowScore', 0)} below IoU {p['samIou']:.2f} / stability {p['samStab']:.2f}, "
-                             f"{inf.get('small', 0)} under {SAM_MIN_AREA} px, {inf.get('large', 0)} over {p['samShare']:.2f} of the region (washer); "
+                             f"{inf.get('small', 0)} under {int(p['samMinA'])} px, {inf.get('large', 0)} over {int(p['samMaxA'])} px or {p['samShare']:.2f} of the region; "
                              f"{inf['kept']} kept"
                              + (f"; {inf['note']}" if inf["note"] else ""))
                 for i, d in enumerate(ms):
@@ -609,7 +629,7 @@ def stepLines(tag, res, upto, p):
                 lines.append(f"{head}: {res[f'otsu{k}']:.0f} x {p[f'pct{k}']:.2f} % = {res[f'thr{k}']:.1f} "
                              f"({'dark' if res[f'dark{k}'] else 'bright'} = 1) {int(res[f'mask{k}'].sum())} px")
         else:
-            used = " AND ".join(n for n, u in (("mask 1", p["and1"]), ("mask 2", p["and2"])) if u) or "nothing"
+            used = " AND ".join(n for n, u in (("SAM masks", res.get("samInAnd")), ("mask 1", p["and1"]), ("mask 2", p["and2"])) if u) or "nothing"
             lines.append(f"{tag}{i} mask 3 = {used}: {int(res['mask3'].sum())} px")
     return lines
 
@@ -819,6 +839,7 @@ def main():
                 sl.addWidget(check("sam", "MobileSAM masks first", True))
                 mode = QComboBox()
                 mode.addItems(SAM_MODES)
+                mode.setCurrentText(SAM_MODE_DEFAULT)
                 mode.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
                 w["samMode"] = mode
                 sl.addWidget(readable(mode))
@@ -826,9 +847,12 @@ def main():
                                                        ("IoU min", "samIou", 0.0, 1.0, SAM_IOU_MIN, 0.05, 2),
                                                        ("stability min", "samStab", 0.0, 1.0, SAM_STAB_MIN, 0.05, 2),
                                                        ("YOLO conf", "samConf", 0.01, 0.9, SAM_YOLO_CONF, 0.01, 2),
-                                                       ("max share of region", "samShare", 0.05, 1.0, SAM_MAX_SHARE, 0.05, 2)):
+                                                       ("max share of region", "samShare", 0.05, 1.0, SAM_MAX_SHARE, 0.05, 2),
+                                                       ("min px", "samMinA", 1, 5000, SAM_MIN_AREA, 5, 0),
+                                                       ("max px", "samMaxA", 1, 20000, SAM_MAX_AREA, 5, 0)):
                     sl.addWidget(QLabel(lab))
                     sl.addWidget(spin(key, lo, hi, val, st, dec))
+                sl.addWidget(check("samAnd", "SAM masks in AND", True))      # CHANGES 246
                 sl.addStretch(1)
                 g.addWidget(sw, row0 + 2, 0, 1, -1)     # the whole width, so no value column is widened
             if tag == "B":                      # B: outline + from px .. outline + to px; the open first (CHANGES 241)
@@ -860,7 +884,7 @@ def main():
                 w[f"src{k}"] = src
                 g.addWidget(QLabel(f"Channel {k}"), r, C)
                 g.addWidget(readable(src), r, C + 1)
-                g.addWidget(check(f"bil{k}", "Bilateral", DEFAULTS[f"bil{k}"]), r, C + 2)
+                g.addWidget(check(f"bil{k}", "Bilateral", A_BILATERAL[k] if tag == "A" else DEFAULTS[f"bil{k}"]), r, C + 2)
                 g.addWidget(QLabel("d"), r, C + 3)
                 g.addWidget(spin(f"d{k}", -1, 25, DEFAULTS[f"d{k}"]), r, C + 4)
                 g.addWidget(QLabel("sigmaColor"), r, C + 5)
@@ -947,10 +971,10 @@ def main():
                     try:
                         key = (geo["name"], pa["samMode"], pa["samGrid"], pa["samIou"], pa["samStab"], pa["samConf"],
                                pa["sector"])
-                        key = key + (pa["samShare"],)
+                        key = key + (pa["samShare"], pa["samMinA"], pa["samMaxA"])
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0], S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None,
                                                    pa["samMode"], int(pa["samGrid"]), pa["samIou"], pa["samStab"], pa["samConf"], key,
-                                                   pa["samShare"])
+                                                   pa["samShare"], int(pa["samMinA"]), int(pa["samMaxA"]))
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))

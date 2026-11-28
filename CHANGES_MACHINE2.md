@@ -6868,3 +6868,21 @@ MobileSAM alone - offer both; draw the masks in the region; optional.
   the washer surface bounded by the legs and the scallops, not the legs - the legs are 2 - 3 px wide in the 240 x 240
   crop and MobileSAM does not return them as objects; they show as the borders between patches. Window driven offscreen
   on Python 3.12 (no MobileSAM there: "not run"); steps A0, A1, A5 - A8, B0 - B8 with mask 1 unticked.
+
+## 246. Study_SplitPin_Steps_FluorescentBlue: Uddi's MobileSAM defaults; mask area 75 - 160 px; SAM masks in the AND (2026-11-29)
+
+Uddi (01:11, with a screenshot of region A): those values as defaults; masks 75 - 160 px; the masks ANDed with mask 1 /
+mask 2, whichever are ticked.
+- Defaults: MobileSAM step on, mode "both", grid 2 px, IoU min 0.05, stability min 0.05, YOLO conf 0.05, max share of the
+  region 0.20; region A's bilateral 1 and 2 off (`A_BILATERAL`; region B keeps DEFAULTS); the rest of A as before
+  (grey dark / B + G - 2R, Otsu 100 / 70 %, mask 1 out, mask 2 in).
+- New "min px" (75) and "max px" (160): a mask's area inside the region must lie between them (and within the share).
+- Region A's mask 3 = union of the kept SAM masks AND mask 1 / mask 2 (the ticked ones); "SAM masks in AND" (on) leaves
+  the SAM masks out; with MobileSAM not loaded they are left out of the AND. Text: "mask 3 = SAM masks AND mask 2: n px".
+  The step is no longer "look only".
+- Run on the 8 blue pictures (sandbox: MobileSAM on CPU, 38 - 60 s a picture with the 2 px grid; YOLO weights not here,
+  so "both" = the points): 258 - 339 points, 774 - 1,017 masks, of which 686 - 945 over 160 px or 0.20 of the region,
+  15 - 59 under 75 px; 2 - 7 kept, union 132 - 540 px. Region A mask 2 442 - 946 px -> mask 3 112 - 406 px: the
+  pieces of mask 2 along the legs kept, much of the washer surface mask 2 had taken dropped; on 16:24:04 / 16:24:20
+  (mask 2 946 / 912 px, mostly washer) mask 3 112 / 122 px. Window offscreen on Python 3.12: the new defaults shown,
+  A8 named "mask 3 = (SAM masks) AND mask 1 AND mask 2".
