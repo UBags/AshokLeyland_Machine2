@@ -6886,3 +6886,22 @@ mask 2, whichever are ticked.
   pieces of mask 2 along the legs kept, much of the washer surface mask 2 had taken dropped; on 16:24:04 / 16:24:20
   (mask 2 946 / 912 px, mostly washer) mask 3 112 / 122 px. Window offscreen on Python 3.12: the new defaults shown,
   A8 named "mask 3 = (SAM masks) AND mask 1 AND mask 2".
+
+## 247. Study_SplitPin_Steps_FluorescentBlue: region B's Otsu 1 redone once at 100 above 20 %; bug fix (the colour open) (2026-11-29)
+
+Uddi (01:29): in region B, after Otsu, if the mask is over 20 % of the region, redo it once (only once) with the fixed
+threshold 100.
+- B3: when Otsu 1's mask (with the row's %, minimum or absolute) is over "Otsu 1 over" 0.20 of the region, it is made
+  once more with the fixed threshold ("once more at" 100); that result stands whatever its size; then the open (B4).
+  Box on (region B's last row). Text: "threshold T gave n px > 0.20 of the region -> redone once at 100: m px".
+- Bug found while checking (mine, since CHANGES 243): this copy reuses the key "open" for B's Otsu 1 open, and
+  runRegion still applied CHANGES 241's colour open (5 x 5, each colour channel) whenever "open" was on - so region B's
+  picture was opened before the grey / gamma step, which erased the legs and highlights. Fixed: the colour open is not
+  applied when B's first step is the grey / gamma one. The region B results in 243 and 244 were measured with the bug;
+  the description of 243 ("the colour open of 241 is not used here") was what was meant, not what ran.
+- Run after the fix, the 8 blue pictures: in the transformed blue channel the legs past the washer are bright streaks;
+  Otsu 1 77 - 122, mask 191 - 342 px = 4 - 7 % of the region, so the 20 % redo is not triggered on any of the 8. The
+  open then decides: open 5 -> mask 1 0 - 95 px, mask 3 0 - 90 px (the streaks are about 3 px wide); open 3 -> mask 1
+  0 - 195, mask 3 0 - 155; no open -> mask 1 191 - 342, mask 3 57 - 278 px, along the legs on the 5 straight-leg pictures
+  (mask 1 also takes the seal band's bright rim, which the AND with mask 2 removes). Window offscreen: B3 / B4 lines as
+  above.

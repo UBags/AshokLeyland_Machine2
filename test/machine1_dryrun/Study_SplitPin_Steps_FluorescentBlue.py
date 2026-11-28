@@ -5,7 +5,9 @@ Study_SplitPin_Steps_FluorescentBlue - a copy of Study_SplitPin_Steps_UI for the
   B2 gamma    relative gamma round pivot = factor x the region's mean grey (factor 2.0, "Gamma pivot x mean"): below the
               pivot gamma 0.5 (darker: pivot * (v / pivot) ** (1 / 0.5)), above it gamma 2.0 (brighter: pivot *
               (v / pivot) ** 2.0), clamped to 0 .. 255 (the convention of _legs_profile.relativeGamma); no bilateral;
-  B3 Otsu 1   Otsu of the transformed region (with the row's Otsu %, minimum and absolute threshold), bright = 1;
+  B3 Otsu 1   Otsu of the transformed region (with the row's Otsu %, minimum and absolute threshold), bright = 1; since
+              CHANGES 247 a mask over 0.20 of the region is made once more, only once, with the fixed threshold 100
+              ("Otsu 1 over ... of the region -> once more at ...", on);
   B4 open     binary open of that Otsu mask (kernel 5 x 5, changeable; only the region's pixels) = mask 1.
 Region A's step 1 (CHANGES 245, optional, "MobileSAM masks first", on): every mask MobileSAM gives inside region A,
 from a point every "grid px" (5) inside the region (3 masks each), from the object-aware YOLO's boxes centred in it
@@ -127,6 +129,8 @@ A_BILATERAL = {1: False, 2: False}
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
 GAMMA_PIVOT_FACTOR = 2.0             # region B: pivot = this x the region's mean grey (CHANGES 243)
 GAMMA_BELOW, GAMMA_ABOVE = 0.5, 2.0  # darker below the pivot, brighter above it
+# Region B, Otsu 1 (CHANGES 247, Uddi 01:29): a mask over REDO_SHARE of the region -> once more with the fixed threshold
+REDO_SHARE, REDO_THRESHOLD = 0.20, 100
 OPEN_KERNEL = 5                      # px: region B's first step, a morphological open inside the mask only (CHANGES 241)
 STEP_NAMES = ("region", "channel 1", "bilateral 1", "Otsu 1 -> mask 1", "channel 2", "bilateral 2",
               "Otsu 2 -> mask 2", "mask 3 = mask 1 AND mask 2")
@@ -366,8 +370,8 @@ def runRegion(crop, region, p):
     res = dict(region=region, px=int(region.sum()))
     if p.get("samResult") is not None:                 # CHANGES 245: region A's MobileSAM masks (drawn only)
         res["samMasks"], res["samInfo"] = p["samResult"]
-    if p.get("open"):                                  # region B's first step (CHANGES 241)
-        crop = maskedOpen(crop, region, int(p.get("openK", OPEN_KERNEL)))
+    if p.get("open") and not p.get("blueB"):           # CHANGES 241's colour open; not in this copy's region B, where
+        crop = maskedOpen(crop, region, int(p.get("openK", OPEN_KERNEL)))   # "open" = the Otsu 1 open (CHANGES 247 fix)
     res["opened"] = crop
     blueB = bool(p.get("blueB"))
     if blueB:                                          # CHANGES 243: region B's first step
@@ -382,11 +386,17 @@ def runRegion(crop, region, p):
         t = float(p["abs1"]) if absolute else t0 * p["pct1"] / 100.0
         below = (not absolute) and p.get("min1", 0) > 0 and t0 < p["min1"]
         om = np.zeros_like(region) if below else region & (gam > t)
+        redone, firstPx, firstThr = False, int(om.sum()), t
+        if p.get("redo", True) and region.any() and om.sum() > float(p.get("redoShare", REDO_SHARE)) * region.sum():
+            t = float(p.get("redoThr", REDO_THRESHOLD))     # once only: the result stands whatever its size
+            om = region & (gam > t)
+            redone = True
         k = int(p.get("openK", OPEN_KERNEL))
         if p.get("open") and k >= 2 and om.any():
             m1 = cv2.morphologyEx(om.astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)).astype(bool) & region
         else:
             m1 = om
+        res.update(redone1=redone, firstPx1=firstPx, firstThr1=firstThr)
         res.update(grey=grey, gamma=gam, mean=mean, pivot=pivot, otsu1=t0, thr1=t, below1=below, abs1=absolute,
                    dark1=False, otsuMask1=om, mask1=m1, chan1=grey, filt1=gam)
     for k in ((2,) if blueB else (1, 2)):
@@ -616,6 +626,10 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: " + (f"d {p['d' + k]}, sigmaColor {p['sc' + k]}, sigmaSpace {p['ss' + k]}" if p["bil" + k] else "bypassed"))
         elif key in ("otsu1", "otsu2"):
             k = int(key[-1])
+            if k == 1 and "otsuMask1" in res and res.get("redone1"):
+                lines.append(f"{head}: threshold {res['firstThr1']:.1f} gave {res['firstPx1']} px > {p.get('redoShare', REDO_SHARE):.2f} of "
+                             f"the region -> redone once at {res['thr1']:.0f}: {int(res['otsuMask1'].sum())} px (before the open)")
+                continue
             if k == 1 and "otsuMask1" in res and not res.get("abs1") and not res.get("below1"):
                 lines.append(f"{head}: {res['otsu1']:.0f} x {p['pct1']:.2f} % = {res['thr1']:.1f} (bright = 1) "
                              f"{int(res['otsuMask1'].sum())} px (before the open)")
@@ -863,6 +877,10 @@ def main():
                 ol.addWidget(spin("openK", 1, 25, OPEN_KERNEL))
                 ol.addWidget(QLabel("Gamma pivot x mean"))
                 ol.addWidget(spin("pivotF", 0.1, 5.0, GAMMA_PIVOT_FACTOR, 0.1, 2))
+                ol.addWidget(check("redo", "Otsu 1 over", True))         # CHANGES 247
+                ol.addWidget(spin("redoShare", 0.01, 1.0, REDO_SHARE, 0.05, 2))
+                ol.addWidget(QLabel("of the region -> once more at"))
+                ol.addWidget(spin("redoThr", 0, 255, REDO_THRESHOLD))
                 ol.addStretch(1)
                 g.addWidget(op, row0 + 2, 0, 1, -1)    # CHANGES 243: own row, so the value columns keep their width
                 ft = QWidget()
