@@ -6972,3 +6972,12 @@ is max px = 160: none of the 1,016 masks left is 160 px or smaller (IoU and stab
 - Run, points, grid 4: 16:14:24 (region 1,253 px) min 78, p10 235, p25 778, p50 1,253 (= the region: the washer mask
   clipped to it), max 1,253; 16:24:04 (region 1,290 px) min 76, p10 983, p25 1,241, p50 1,290. At least half of
   MobileSAM's masks are the whole washer; the pieces are the few at the low end.
+
+## 253. Steps windows: sources B (dark = 1) and R - B (dark = 1) (2026-11-29)
+
+Uddi (11:24; max px 320 found a mask on his picture - 252's diagnosis confirmed): add B (dark = 1) and R - B (dark =
+1) to the drop-downs.
+- Both `Study_SplitPin_Steps_UI.py` and `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): the two
+  sources added; `channel()` returns dark = 1 for any source named "(dark = 1)", so the mask is the pixels at or below
+  the threshold. Checked on a pixel B 100, G 90, R 140: B (dark = 1) 100 / dark, R - B (dark = 1) 40 / dark; the bright
+  versions and grey unchanged. Window offscreen: the drop-down lists all 17 sources.

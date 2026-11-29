@@ -82,7 +82,8 @@ except Exception:                                   # the same steps, if the pro
 SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "max(R - B, 0) (bright = 1)",
            "R (bright = 1)", "R - G (bright = 1)", "2B - G - R (bright = 1)",
            "B + G - 2R (bright = 1)", "B - R (bright = 1)", "2B - 2R (bright = 1)", "2B + G - 3R (bright = 1)",
-           "B + 2G - 3R (bright = 1)", "B (bright = 1)", "R - B (bright = 1)")
+           "B + 2G - 3R (bright = 1)", "B (bright = 1)", "R - B (bright = 1)",
+           "B (dark = 1)", "R - B (dark = 1)")
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
 STEPS = {"A": ("region", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3"),
@@ -153,7 +154,7 @@ def channel(crop: np.ndarray, source: str):
         v = B
     else:
         v = R
-    return np.clip(v, 0, 255).astype(np.uint8), False
+    return np.clip(v, 0, 255).astype(np.uint8), "(dark = 1)" in source     # CHANGES 253: B / R - B also with dark = 1
 
 
 def otsu(vals) -> float:
