@@ -6936,3 +6936,19 @@ Uddi (10:33): every drop-down to offer B alone and R - B; remove the imgsz optio
   uses its own size (as before CHANGES 248). The other YOLO settings (conf, iou, max_det, retina_masks) stay.
   Not checked with the object-aware weights (not in the sandbox): Uddi saw the 0 boxes on the laptop.
 - Window offscreen on Python 3.12: the drop-down lists the two new sources in full; the YOLO row without imgsz.
+
+## 250. Study_SplitPin_Steps_FluorescentBlue: the MobileSAM masks counted step by step; box NMS can be switched off (2026-11-29)
+
+Uddi (10:44): only 1 YOLO box; MobileSAM gives ~1,200 masks but the box NMS seems to cut them all; remove it if it
+should go.
+- Finding: a box NMS cannot leave 0 when it gets anything (it keeps the best mask of each overlapping group); a step
+  with 0 kept lost its masks before it. The A1 text line counted IoU and stability together, and max px with the share,
+  so it could not show which filter took them. Now A1 writes the funnel: "masks N -> IoU >= a n1 -> stability >= b n2 ->
+  >= min px n3 -> <= max px n4 -> <= share n5 -> box NMS t n6; kept n6".
+- Measured (points, grid 2, defaults): 16:14:24 948 -> 923 -> 687 -> 668 -> 59 (<= 160 px) -> 59 -> 8 (box NMS 0.9);
+  16:24:04 978 -> 966 -> 907 -> 892 -> 6 (<= 160 px) -> 6 -> 1. The max px (160) takes ~90 % of what is left; the box
+  NMS removes copies - a 2 px grid puts many points on one patch, and their masks have almost the same box. 16:14:24 with
+  NMS 8 masks / union 356 px, without 59 masks / union 359 px (3 px apart): the AND is the same either way.
+- Kept the box NMS, with a "box NMS" check box (on) beside box_nms_thresh in the YOLO / MobileSAM row.
+- YOLO: one box on Uddi's laptop. The object-aware YOLO proposes whole objects; on the 240 x 240 crop round the washer
+  that is the washer / nut; the 2 - 3 px legs are not objects to it. Not run here (weights not in the sandbox).

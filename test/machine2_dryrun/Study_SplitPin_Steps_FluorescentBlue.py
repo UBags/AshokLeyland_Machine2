@@ -129,7 +129,7 @@ SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.2
 SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
 SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
                yoloRetina=True, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=0, minArea=SAM_MIN_AREA,
-               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9)
+               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
 A_BILATERAL = {1: False, 2: False}
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
@@ -295,7 +295,8 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
     from mobile_sam.utils.amg import calculate_stability_score, remove_small_regions
     c = dict(SAM_CFG); c.update(cfg or {})
     rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-    info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowScore=0, small=0, large=0, nms=0)
+    info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowIou=0, lowStab=0, small=0, overArea=0, overShare=0, nms=0,
+                lowScore=0, large=0)
     regionPx = max(int(region.sum()), 1)
     cands = []
     predictor.set_image(rgb)
@@ -306,8 +307,11 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
         masks = (logits > thr).cpu().numpy()
         for m, q, st in zip(masks, iou.cpu().numpy(), stab.cpu().numpy()):
             info["raw"] += 1
-            if q < c["iouMin"] or st < c["stabMin"]:
-                info["lowScore"] += 1
+            if q < c["iouMin"]:
+                info["lowIou"] += 1
+                continue
+            if st < c["stabMin"]:
+                info["lowStab"] += 1
                 continue
             if c["minRegion"] > 0:                     # as SamAutomaticMaskGenerator's postprocess_small_regions
                 m, _ = remove_small_regions(m, c["minRegion"], mode="holes")
@@ -317,8 +321,11 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
             if ai < c["minArea"]:
                 info["small"] += 1
                 continue
-            if ai > c["maxArea"] or ai > c["maxShare"] * regionPx:
-                info["large"] += 1
+            if ai > c["maxArea"]:
+                info["overArea"] += 1
+                continue
+            if ai > c["maxShare"] * regionPx:
+                info["overShare"] += 1
                 continue
             cands.append(dict(mask=inside, iou=float(q), stab=float(st), source=source, area=ai))
 
@@ -359,7 +366,7 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
                                                              multimask_output=False, return_logits=True)
                     collect(logits[:, 0], iou[:, 0], "YOLO")
         kept = cands
-        if len(cands) > 1:                             # box NMS of the masks, as SamAutomaticMaskGenerator
+        if len(cands) > 1 and c.get("useNms", True):   # box NMS of the masks, as SamAutomaticMaskGenerator
             bx = []
             for d in cands:
                 ys, xs = np.nonzero(d["mask"])
@@ -627,14 +634,18 @@ def stepLines(tag, res, upto, p):
             if not inf:
                 lines.append(f"{head}: not run (MobileSAM not loaded)")
             else:
+                n = inf["raw"]                          # CHANGES 250: the masks step by step
+                after = []
+                for lab, k in ((f"IoU >= {p['samIou']:.2f}", "lowIou"), (f"stability >= {p['samStab']:.2f}", "lowStab"),
+                               (f">= {int(p['samMinA'])} px", "small"), (f"<= {int(p['samMaxA'])} px", "overArea"),
+                               (f"<= {p['samShare']:.2f} of the region", "overShare"),
+                               (f"box NMS {p['samBoxNms']:.2f}" if p.get("samUseNms", True) else "box NMS off", "nms")):
+                    n -= inf.get(k, 0)
+                    after.append(f"{lab} {n}")
                 lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes in the region"
-                             + (f" (of {inf['yoloAll']}; max_det {int(p['yoloMaxDet'])}, conf {p['samConf']:.2f}, "
-                                f"iou {p['yoloIou']:.2f}, retina_masks {p['yoloRetina']})" if "yoloAll" in inf else "") + "; "
-                             f"{inf['raw']} masks: {inf.get('lowScore', 0)} below IoU {p['samIou']:.2f} / stability {p['samStab']:.2f}, "
-                             f"{inf.get('small', 0)} under {int(p['samMinA'])} px, {inf.get('large', 0)} over {int(p['samMaxA'])} px or {p['samShare']:.2f} of the region, "
-                             f"{inf.get('nms', 0)} by box NMS {p['samBoxNms']:.2f}; "
-                             f"{inf['kept']} kept"
+                             + (f" (of {inf['yoloAll']} found)" if "yoloAll" in inf else "")
                              + (f"; {inf['note']}" if inf["note"] else ""))
+                lines.append(f"   masks {inf['raw']} -> " + " -> ".join(after) + f"; kept {inf['kept']}")
                 for i, d in enumerate(ms):
                     lines.append(f"   mask {i + 1}: {d['source']}, {d['area']} px, IoU {d['iou']:.2f}, stability {d['stab']:.2f}")
         elif key == "grey":
@@ -907,6 +918,7 @@ def main():
                     s2.addWidget(spin(key, lo, hi, val, st, dec))
                 s2.addWidget(check("yoloRetina", "retina_masks", SAM_CFG["yoloRetina"]))
                 s2.addWidget(QLabel("   MobileSAM:"))
+                s2.addWidget(check("samUseNms", "box NMS", True))         # CHANGES 250
                 for lab, key, lo, hi, val, st, dec in (("box_nms_thresh", "samBoxNms", 0.05, 1.0, SAM_CFG["boxNms"], 0.05, 2),
                                                        ("min_mask_region_area", "samMinRegion", 0, 5000, SAM_CFG["minRegion"], 5, 0)):
                     s2.addWidget(QLabel(lab))
@@ -1036,7 +1048,7 @@ def main():
                                    yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
-                                   boxNms=pa["samBoxNms"])
+                                   boxNms=pa["samBoxNms"], useNms=pa["samUseNms"])
                         key = (geo["name"], pa["sector"]) + tuple(sorted(cfg.items()))
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
                                                    S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key)
