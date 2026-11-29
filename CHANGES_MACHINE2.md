@@ -6925,3 +6925,14 @@ stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0.
   189 - 258 masks, 10 - 70 below IoU / stability 0.5, 2 - 16 under 75 px, 127 - 225 over 430 px or 0.20 of the region,
   0 - 12 removed by box NMS; 1 - 6 kept (82 - 467 px). The 0.20 share (about 200 - 270 px) is the tighter of the two
   upper limits, so max px 430 does not come into play. Window offscreen: rows and values as set.
+
+## 249. Steps windows: sources B and R - B; YOLO imgsz removed (2026-11-29)
+
+Uddi (10:33): every drop-down to offer B alone and R - B; remove the imgsz option - with it YOLO returned no boxes.
+- `Study_SplitPin_Steps_UI.py` and `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): new sources
+  `B (bright = 1)` (the blue channel) and `R - B (bright = 1)` (clamped 0 .. 255, so the same values as the existing
+  `max(R - B, 0)`). Checked on a pixel B 100, G 90, R 140: B 100, R - B 40.
+- FluorescentBlue: the imgsz box and `SAM_CFG["yoloImgsz"]` removed; `yolo.predict` no longer gets imgsz, so the model
+  uses its own size (as before CHANGES 248). The other YOLO settings (conf, iou, max_det, retina_masks) stay.
+  Not checked with the object-aware weights (not in the sandbox): Uddi saw the 0 boxes on the laptop.
+- Window offscreen on Python 3.12: the drop-down lists the two new sources in full; the YOLO row without imgsz.

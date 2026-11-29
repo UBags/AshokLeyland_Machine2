@@ -107,7 +107,7 @@ except Exception:                                   # the same steps, if the pro
 SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "max(R - B, 0) (bright = 1)",
            "R (bright = 1)", "R - G (bright = 1)", "2B - G - R (bright = 1)",
            "B + G - 2R (bright = 1)", "B - R (bright = 1)", "2B - 2R (bright = 1)", "2B + G - 3R (bright = 1)",
-           "B + 2G - 3R (bright = 1)")
+           "B + 2G - 3R (bright = 1)", "B (bright = 1)", "R - B (bright = 1)")
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
 STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3"),
@@ -127,7 +127,7 @@ SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.2
 # Uddi 09:47 (CHANGES 248): YOLO imgsz 1280, retina_masks True, max_det 1000, conf 0.05, iou 0.9; MobileSAM
 # pred_iou_thresh 0.5, stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0
 SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
-SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloImgsz=1280, yoloMaxDet=1000,
+SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
                yoloRetina=True, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=0, minArea=SAM_MIN_AREA,
                maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
@@ -194,6 +194,10 @@ def channel(crop: np.ndarray, source: str):
         v = R - B
     elif source.startswith("R - G"):
         v = R - G
+    elif source.startswith("R - B"):                 # CHANGES 249 (clamped: the same values as max(R - B, 0))
+        v = R - B
+    elif source.startswith("B ("):                   # CHANGES 249: the blue channel alone
+        v = B
     else:
         v = R
     return np.clip(v, 0, 255).astype(np.uint8), False
@@ -276,7 +280,8 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
     """CHANGES 245, 246, 248. Masks MobileSAM gives inside region. cfg (window values; defaults SAM_CFG):
       mode            "MobileSAM points" / "YOLO boxes -> MobileSAM" / "both"
       grid            a positive point every grid px inside the region (3 masks each)
-      yoloConf, yoloIou, yoloImgsz, yoloMaxDet, yoloRetina   yolo.predict(conf, iou, imgsz, max_det, retina_masks); the
+      yoloConf, yoloIou, yoloMaxDet, yoloRetina   yolo.predict(conf, iou, max_det, retina_masks; imgsz not passed since
+                      CHANGES 249 - the model's own size); the
                       boxes whose centre lies in the region, 1 mask each
       iouMin, stabMin MobileSAM's pred_iou_thresh / stability_score_thresh
       minRegion       min_mask_region_area: holes and islands smaller than this removed from each mask (0 = off)
@@ -336,7 +341,8 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
             if yolo is None:
                 info["note"] = "YOLO weights not available here: no boxes"
             else:
-                res = yolo.predict(rgb, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]), imgsz=int(c["yoloImgsz"]),
+                # CHANGES 249: imgsz not passed (1280 gave no boxes on the laptop); the model's own size is used
+                res = yolo.predict(rgb, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
                                    max_det=int(c["yoloMaxDet"]), retina_masks=bool(c["yoloRetina"]), verbose=False)
                 boxes = res[0].boxes.xyxy.cpu().numpy() if len(res) and res[0].boxes is not None else np.zeros((0, 4))
                 info["yoloAll"] = len(boxes)
@@ -622,7 +628,7 @@ def stepLines(tag, res, upto, p):
                 lines.append(f"{head}: not run (MobileSAM not loaded)")
             else:
                 lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes in the region"
-                             + (f" (of {inf['yoloAll']}; imgsz {int(p['yoloImgsz'])}, max_det {int(p['yoloMaxDet'])}, conf {p['samConf']:.2f}, "
+                             + (f" (of {inf['yoloAll']}; max_det {int(p['yoloMaxDet'])}, conf {p['samConf']:.2f}, "
                                 f"iou {p['yoloIou']:.2f}, retina_masks {p['yoloRetina']})" if "yoloAll" in inf else "") + "; "
                              f"{inf['raw']} masks: {inf.get('lowScore', 0)} below IoU {p['samIou']:.2f} / stability {p['samStab']:.2f}, "
                              f"{inf.get('small', 0)} under {int(p['samMinA'])} px, {inf.get('large', 0)} over {int(p['samMaxA'])} px or {p['samShare']:.2f} of the region, "
@@ -895,8 +901,7 @@ def main():
                 s2 = QHBoxLayout(sw2)
                 s2.setContentsMargins(0, 0, 0, 0)
                 s2.addWidget(QLabel("YOLO:"))
-                for lab, key, lo, hi, val, st, dec in (("imgsz", "yoloImgsz", 320, 2560, SAM_CFG["yoloImgsz"], 32, 0),
-                                                       ("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
+                for lab, key, lo, hi, val, st, dec in (("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
                                                        ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2)):
                     s2.addWidget(QLabel(lab))
                     s2.addWidget(spin(key, lo, hi, val, st, dec))
@@ -1028,7 +1033,7 @@ def main():
                 else:
                     try:
                         cfg = dict(mode=pa["samMode"], grid=int(pa["samGrid"]), yoloConf=pa["samConf"], yoloIou=pa["yoloIou"],
-                                   yoloImgsz=int(pa["yoloImgsz"]), yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
+                                   yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
                                    boxNms=pa["samBoxNms"])
