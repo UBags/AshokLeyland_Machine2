@@ -7037,3 +7037,24 @@ with the processing-time caption; the pictures have no size hint (QSizePolicy.Ig
 grid gave all its height to row 1 and row 0 (Original, region A) got none - only region B and the result showed. Fixed:
 the result box Ignored like the pictures, both rows and columns stretch 1. Window offscreen at 1600 x 1000: Original,
 region A, region B and the result (with its caption) in a 2 x 2 grid of equal panels.
+
+## 257. Split pin blue study: two steps after the result - bright masks opened, connected components (2026-11-29)
+
+Uddi (13:06): after the result, (a) a dark (0) copy of the zoomed image, (b) the red masks on it as bright spots, (c) a
+morphological open with kernel 3, (d) connected components, removing those far from the largest blobs or under 20 % of
+their area. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+
+- `postProcess(red, k, largeShare, minShare, farPx)`; the step list gets `P1 bright masks, opened` (a - c) and `P2 connected
+  components` (d) after `result` while "After the result" is ticked (default on).
+- "The largest blobs" (plural) read as every blob of at least 0.50 x the largest's area. A blob is removed when its area is
+  < 0.20 x the largest, or its nearest pixel is > 15 px (distance transform) from the largest blobs. All four values (open
+  3, 0.50, 0.20, 15) are spin boxes on their own row.
+- Shown black and white in the result panel (P2: kept white, removed dark grey; no text on the picture); the text box lists
+  every blob with its area, distance and reason. Unticking the box while P1 / P2 is shown goes back to the result.
+
+Run (offscreen window, Python 3.12, `--holes morphology`, the 14 cached pictures; region A without MobileSAM there):
+Next / Back pass through result -> P1 -> P2 and back. 24 Nov pictures (6): red 246 - 1225 px -> opened 104 - 1146 px, 6
+blobs removed in 3 pictures (4 small, 1 far... counts per picture in the run: 0 / 2 / 3 / 1 / 0 / 0). 28 Nov pictures (8):
+red 94 - 180 px -> opened 0 - 35 px; 4 of the 8 go to 0 px: the open 3 x 3 removes their masks, which are 1 - 2 px wide
+lines. Not run: with MobileSAM in region A (the sandbox's 3.12 has no torch).
+

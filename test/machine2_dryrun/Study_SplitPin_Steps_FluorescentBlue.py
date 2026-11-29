@@ -28,6 +28,10 @@ round the scallop outline's centroid at the outermost scallop radius minus d px,
 run of consecutive bright points as a share of the circle; inward, the largest drop between neighbouring circles (at
 least "min drop" 0.10) - the circle just outside it is the edge (inside, bright and dark alternate). "bright share" =
 CHANGES 254's method; "ring's edge" = _legs_length.ring's circle.
+Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", on): P1 - a black copy of the zoomed
+washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
+the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
+black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
 and mask 3 = mask 1 AND mask 2 (both in the AND by default for B). Region A, the bridges, the join and the result as
 in Study_SplitPin_Steps_UI (blue preset: channel 2 = B + G - 2R, mask 1 out of the AND). The colour open of CHANGES
@@ -172,6 +176,44 @@ INNER_BRIGHT_SHARE, INNER_SEARCH_PX, INNER_STEP = 0.80, 20.0, 0.5
 # the castle nut's notches). The profile is kept for d 0 .. INNER_RUN_MAX_D so the range can be changed live.
 INNER_METHODS = ("longest bright run", "bright share", "ring's edge")
 INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 10, 16, 0.10, 30
+
+
+# Two steps after the result (CHANGES 257, Uddi 13:06): P1 = a black copy of the zoomed washer area, the red masks
+# white, a morphological open (POST_OPEN); P2 = connected components: the largest blobs = those of at least
+# POST_LARGE_SHARE x the largest's area; a blob smaller than POST_MIN_SHARE x the largest, or farther than POST_FAR_PX
+# from the nearest largest blob, is removed.
+POST_OPEN, POST_LARGE_SHARE, POST_MIN_SHARE, POST_FAR_PX = 3, 0.50, 0.20, 15
+
+
+def postProcess(red: np.ndarray, k: int, largeShare: float, minShare: float, farPx: float) -> dict:
+    """P1 and P2 on the final red mask. -> dict(opened, kept, removed, comps: list of (label, area, distance, reason))."""
+    b = red.astype(np.uint8)
+    opened = cv2.morphologyEx(b, cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) if k >= 2 else b.copy()
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(opened, connectivity=8)
+    comps, kept = [], np.zeros(red.shape, bool)
+    if n <= 1:
+        return dict(opened=opened.astype(bool), kept=kept, removed=np.zeros_like(kept), comps=comps, amax=0)
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    amax = int(areas.max())
+    large = [i + 1 for i, a in enumerate(areas) if a >= largeShare * amax]
+    largeMask = np.isin(lab, large)
+    dist = cv2.distanceTransform((~largeMask).astype(np.uint8), cv2.DIST_L2, 5)     # px from the nearest largest blob
+    for i in range(1, n):
+        m = lab == i
+        a = int(stats[i, cv2.CC_STAT_AREA])
+        dmin = float(dist[m].min())
+        if i in large:
+            reason = "largest blob"
+        elif a < minShare * amax:
+            reason = f"removed: {a} px < {minShare:.2f} x {amax}"
+        elif dmin > farPx:
+            reason = f"removed: {dmin:.1f} px from the largest blobs > {farPx:.0f}"
+        else:
+            reason = "kept"
+        if not reason.startswith("removed"):
+            kept |= m
+        comps.append((i, a, dmin, reason))
+    return dict(opened=opened.astype(bool), kept=kept, removed=opened.astype(bool) & ~kept, comps=comps, amax=amax)
 
 
 def longestRun(b: np.ndarray) -> int:
@@ -971,11 +1013,31 @@ def main():
             self.innerShare.valueChanged.connect(lambda _: self.redraw(recompute=True))
             self.innerBox.setToolTip("The first circle round the washer's centre, from ring's inner edge outward (up to 20 px), "
                                      "with at least this share of its points bright")
+            self.postBox = QCheckBox("After the result: open")                    # CHANGES 257
+            self.postBox.setChecked(True)
+            self.postBox.stateChanged.connect(self._postToggled)
+            self.postOpen, self.postLarge, self.postMin, self.postFar = QSpinBox(), QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
+            for sp, lo, hi, val, step in ((self.postOpen, 1, 15, POST_OPEN, 1), (self.postLarge, 0.05, 1.0, POST_LARGE_SHARE, 0.05),
+                                          (self.postMin, 0.0, 1.0, POST_MIN_SHARE, 0.05), (self.postFar, 0.0, 200.0, POST_FAR_PX, 1.0)):
+                if isinstance(sp, QDoubleSpinBox):
+                    sp.setDecimals(2)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(val)
+                sp.valueChanged.connect(lambda _: self.redraw())
+                readable(sp)
             for wdg in (QLabel("Inner edge"), readable(self.innerMethod), QLabel("d from"), self.innerRun["from"], QLabel("to"),
                         self.innerRun["to"], QLabel("px, min drop"), self.innerRun["drop"], self.innerBox, readable(self.innerShare)):
                 row3.addWidget(wdg)
             row3.addStretch(1)
             tl.addLayout(row3)
+            rowP = QHBoxLayout()                    # CHANGES 257: the two steps after the result
+            for wdg in (self.postBox, self.postOpen, QLabel("then connected components: the largest blobs >="), self.postLarge,
+                        QLabel("x the largest; removed if <"), self.postMin, QLabel("x the largest or >"), self.postFar,
+                        QLabel("px from the largest blobs")):
+                rowP.addWidget(wdg)
+            rowP.addStretch(1)
+            tl.addLayout(rowP)
             tl.addLayout(boxes)
 
             # ---- four pictures
@@ -1262,9 +1324,17 @@ def main():
             self.res = dict(A=runRegion(geo["crop"], regA, pa), B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
 
+        def _postToggled(self, _=None):
+            """CHANGES 257: unticked while P1 / P2 is shown -> back to the result step."""
+            self.step = min(self.step, len(self.sequence()) - 1)
+            self.redraw(recompute=True)
+
         def sequence(self):
             """[(region, step key)] for A, then B, then ("R", "result") - CHANGES 241."""
-            return [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")]
+            seq = [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")]
+            if self.postBox.isChecked():                # CHANGES 257: the two steps after the result
+                seq += [("P", "binary"), ("P", "components")]
+            return seq
 
         def goto(self, step, direction=0):
             """Go to step; Next (+1) / Back (-1) pass over the steps of a mask out of the AND and the open when off."""
@@ -1274,7 +1344,7 @@ def main():
             step = int(np.clip(step, 0, len(seq) - 1))
             if direction:
                 p = {"A": self.params("A"), "B": self.params("B")}
-                while 0 <= step < len(seq) and seq[step][0] != "R" and stepSkipped(seq[step][0], seq[step][1], p[seq[step][0]]):
+                while 0 <= step < len(seq) and seq[step][0] in ("A", "B") and stepSkipped(seq[step][0], seq[step][1], p[seq[step][0]]):
                     step += direction
                 step = int(np.clip(step, 0, len(seq) - 1))
             self.step = step
@@ -1302,8 +1372,8 @@ def main():
             tagNow, keyNow = seq[self.step]
             nA, nB = len(STEPS["A"]), len(STEPS["B"])
             sA = self.step if tagNow == "A" else nA - 1          # index in STEPS["A"] shown / reached
-            sB = self.step - nA if tagNow == "B" else (nB - 1 if tagNow == "R" else -1)
-            atResult = tagNow == "R"
+            sB = self.step - nA if tagNow == "B" else (nB - 1 if tagNow in ("R", "P") else -1)
+            atResult = tagNow in ("R", "P")
             self.pics[1].show_(view(stepPicture(crop, self.res["A"], STEPS["A"][sA], self.res["pa"]), geo))
             self.pics[2].show_(view(stepPicture(crop, self.res["B"], STEPS["B"][sB], self.res["pb"]) if sB >= 0 else crop, geo))
             tRes0 = time.perf_counter()
@@ -1337,6 +1407,17 @@ def main():
                     full = np.zeros(geo["im"].shape[:2], bool)
                     full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = red
                     final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
+                self.post = None
+                if tagNow == "P":                       # CHANGES 257: P1 / P2 on the zoomed area, black and white
+                    self.post = postProcess(red, int(self.postOpen.value()), self.postLarge.value(), self.postMin.value(),
+                                            self.postFar.value())
+                    blackW = np.zeros(crop.shape, np.uint8)
+                    if keyNow == "binary":
+                        blackW[self.post["opened"]] = 255
+                    else:
+                        blackW[self.post["removed"]] = 70           # removed blobs dark grey, kept white
+                        blackW[self.post["kept"]] = 255
+                    final = view(blackW, geo)
                 self.pics[3].show_(final)
                 tRes = time.perf_counter() - tRes0      # CHANGES 254: the processing time, above the result picture
                 tl, ts = geo.get("tLoad", 0.0), getattr(self, "tSteps", 0.0)
@@ -1346,7 +1427,8 @@ def main():
             else:
                 self.pics[3].show_(geo["im"])
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
-            name = "result" if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}"
+            name = ("result" if tagNow == "R" else ("P1 bright masks, opened" if keyNow == "binary" else "P2 connected components")
+                    if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
             self.stepLabel.setText(f"Step: {name}")
             lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
@@ -1370,6 +1452,15 @@ def main():
                             for ex, ey, ang, n in inf:
                                 lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
                 lines.append(self.timeLine)
+                if tagNow == "P" and self.post is not None:       # CHANGES 257
+                    po = self.post
+                    lines.append(f"P1 black copy, the red masks white, open {int(self.postOpen.value())} x {int(self.postOpen.value())}: "
+                                 f"{int(po['opened'].sum())} px")
+                    if keyNow == "components":
+                        lines.append(f"P2 connected components: {len(po['comps'])}, largest {po['amax']} px; largest blobs >= "
+                                     f"{self.postLarge.value():.2f} x it; kept {int(po['kept'].sum())} px")
+                        for i, a, dmin, reason in sorted(po["comps"], key=lambda c: -c[1]):
+                            lines.append(f"   blob {i}: {a} px, {dmin:.1f} px from the largest blobs - {reason}")
                 lines.append(f"result: A | B {self.redBefore} px; " + (f"joined (white copy, masks black, open {self.joinKernel.value()} x "
                              f"{self.joinKernel.value()}): {self.redAfter} px red" if self.joinBox.isChecked() else "not joined"))
             self.text.setPlainText("\n".join(lines))
