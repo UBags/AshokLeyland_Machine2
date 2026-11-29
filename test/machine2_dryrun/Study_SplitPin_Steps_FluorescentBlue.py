@@ -32,6 +32,9 @@ Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", 
 washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
 the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
 black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
+Since CHANGES 261 the MobileSAM / YOLO defaults: YOLO conf 0.05, retina_masks False; MobileSAM IoU min 0.45, stability
+min 0.25, min_mask_region_area 75; and "Allow changing defaults" (first row, off): while off no value or choice box can
+be changed (picture, model, steps, outlines and zoom still work).
 Since CHANGES 260 region B's outer edge = the inner edge's circle + 25 px north, 28 east / west, 31 south (blended by
 cos^2 / sin^2), not 29 px past the scallop outline ("px past outline" kept as the other choice).
 Since CHANGES 259 P1 adds a close 5 x 5 after the open, and the inner edge's circles are d 12 - 16 px (were 10 - 16).
@@ -148,8 +151,12 @@ SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.2
 # Uddi 09:47 (CHANGES 248): YOLO imgsz 1280, retina_masks True, max_det 1000, conf 0.05, iou 0.9; MobileSAM
 # pred_iou_thresh 0.5, stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0
 SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
+# Uddi 15:53 (CHANGES 261): YOLO conf 0.05, retina_masks False (box prompts: multimask_output False, as before);
+# MobileSAM mode both, grid 2 (3 masks per point), pred_iou_thresh 0.45, stability_score_thresh 0.25,
+# min_mask_region_area 75
+SAM_IOU_MIN, SAM_STAB_MIN, SAM_MIN_REGION = 0.45, 0.25, 75
 SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
-               yoloRetina=True, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=0, minArea=SAM_MIN_AREA,
+               yoloRetina=False, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=SAM_MIN_REGION, minArea=SAM_MIN_AREA,
                maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
 A_BILATERAL = {1: False, 2: False}
@@ -158,9 +165,9 @@ A_BILATERAL = {1: False, 2: False}
 UD = {
     "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0, and1=False,
               src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
-              sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.35, samConf=0.10, samShare=0.50, samMinA=100,
-              samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=True, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=45),
+              sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
+              samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
+              samMinRegion=75),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
               frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
@@ -885,6 +892,21 @@ def main():
                                    QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
                                    QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QAbstractSpinBox)
 
+    class Lock(QObject):
+        """CHANGES 261: while on, no click, key or wheel reaches the value and choice boxes it watches (spin boxes are
+        also read-only). Their own enabled / disabled state (greyed-out boxes) is left alone."""
+        BLOCKED = None
+
+        def __init__(self):
+            super().__init__()
+            self.on = True
+            from PySide6.QtCore import QEvent
+            Lock.BLOCKED = {QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick, QEvent.Wheel,
+                            QEvent.KeyPress, QEvent.KeyRelease}
+
+        def eventFilter(self, obj, ev):
+            return self.on and ev.type() in Lock.BLOCKED
+
     def readable(wdg):
         """CHANGES 239: never squeezed below the width that shows its whole value (spin box) or its longest item
         (combo box, also in the open list)."""
@@ -970,8 +992,13 @@ def main():
             for wdg in (self.outlinesBox, self.finalZoom):
                 wdg.stateChanged.connect(lambda _: self.redraw())
             self.stepLabel = QLabel("")
+            self.allowChange = QCheckBox("Allow changing defaults")        # CHANGES 261: off = the values locked
+            self.allowChange.setChecked(False)
+            self.allowChange.stateChanged.connect(lambda _: self.applyLock())
+            self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.nextButton, back, runAll, reset,
+                             self.outlinesBox, self.finalZoom, self.allowChange}
             for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, self.nextButton, back, runAll, reset,
-                        self.outlinesBox, self.finalZoom, self.stepLabel):
+                        self.outlinesBox, self.finalZoom, self.allowChange, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
             tl.addLayout(row)
@@ -1110,6 +1137,14 @@ def main():
             lay.addWidget(topScroll, 30)          # CHANGES 245: 30 / 70 (the MobileSAM row)
             lay.addWidget(lower, 70)
             self.setCentralWidget(central)
+            self.lock = Lock()                  # CHANGES 261
+            self.locked = [wdg for cls in (QAbstractSpinBox, QComboBox, QCheckBox) for wdg in top.findChildren(cls)
+                           if wdg not in self.unlocked]
+            for wdg in self.locked:
+                wdg.installEventFilter(self.lock)
+                if isinstance(wdg, QAbstractSpinBox):
+                    wdg.lineEdit().installEventFilter(self.lock)
+            self.applyLock()
             if folder:
                 self.setFolder(pathlib.Path(folder))
 
@@ -1362,6 +1397,16 @@ def main():
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
             self.res = dict(A=runRegion(geo["crop"], regA, pa), B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
+
+        def applyLock(self):
+            """CHANGES 261: "Allow changing defaults" unticked -> the value and choice boxes cannot be changed."""
+            on = not self.allowChange.isChecked()
+            self.lock.on = on
+            for wdg in self.locked:
+                if isinstance(wdg, QAbstractSpinBox):
+                    wdg.setReadOnly(on)
+                    wdg.setButtonSymbols(QAbstractSpinBox.NoButtons if on else QAbstractSpinBox.UpDownArrows)
+                wdg.setFocusPolicy(Qt.NoFocus if on else Qt.StrongFocus)
 
         def _postToggled(self, _=None):
             """CHANGES 257: unticked while P1 / P2 is shown -> back to the result step."""

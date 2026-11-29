@@ -7104,3 +7104,20 @@ round the inner edge's centre, about 10 - 15 px beyond the scallops' tips, where
 Note: the profile follows the inner edge, so where the inner edge is found (r 36 - 37) it lies about 5 px further out than
 where it falls back (r 31 - 32). Window offscreen: the row shown, Next / Back and the result unchanged in function.
 
+## 261. Split pin blue study: MobileSAM / YOLO defaults; "Allow changing defaults" (2026-11-29)
+
+Uddi (15:53). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+
+- Defaults (window `UD["A"]` and code `SAM_CFG`): YOLO conf 0.05 (window was 0.10), retina_masks False (was True), box
+  prompts `multimask_output=False` (already so); MobileSAM mode both, point grid 2 px with 3 masks per point (unchanged),
+  pred_iou_thresh 0.45, stability_score_thresh 0.25 (was 0.35), min_mask_region_area 75 (was 45). Unchanged: YOLO iou
+  0.90, max_det 1000; min px 100, max px 700, max share 0.50, box NMS on at 0.90, SAM masks in the AND.
+- First row: "Allow changing defaults", unticked by default. While unticked an event filter (`Lock`) stops every click, key
+  and wheel on the 87 value and choice boxes (spin boxes also read-only without arrows, no focus); the picture box,
+  picture buttons, Model, Next Step / Back / Run all / Reset, "Outlines on original" and "Final zoomed" still work. The
+  boxes' own enabled / greyed state is left as it was.
+
+Run (offscreen window, Python 3.12, QTest): defaults read back as above; locked - a mouse click on "Join the masks", typing
+0.6 and Up in "stability min", Up on the mode combo change nothing; ticked - the same give True, 0.65 and "YOLO boxes ->
+MobileSAM"; Run all reaches P3. MobileSAM itself not run (no torch on the window's Python here).
+
