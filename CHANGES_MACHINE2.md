@@ -6961,3 +6961,14 @@ not step A1; A1 reported only in the window's text box. Now `samMasks` also prin
 cached): "A1 MOBILESAM <mode>: n points every g px, b YOLO boxes in region A (of all); masks N -> IoU ... -> stability
 ... -> >= min px ... -> <= max px ... -> <= share ... -> box NMS ...; kept k: <area> px (<source>), ...".
 Run: 16:14:24, points, grid 4: 249 -> 241 -> 179 -> 175 -> 15 -> 15 -> 5; kept 87, 78, 91, 132, 158 px.
+
+## 252. Study_SplitPin_Steps_FluorescentBlue: sizes of the MobileSAM masks reaching the max px filter (2026-11-29)
+
+Uddi (11:21) sent A1's console line: "both: 417 points every 2 px, 1 YOLO boxes in region A (of 25); masks 1252 -> IoU
+>= 0.50 1243 -> stability >= 0.50 1024 -> >= 75 px 1016 -> <= 160 px 0 -> ... kept 0". The filter that takes everything
+is max px = 160: none of the 1,016 masks left is 160 px or smaller (IoU and stability together drop 228, min px 8).
+- A1's console line and text box now give the sizes (inside the region) of the masks that reach the max px filter:
+  min, p10, p25, p50, p75, p90, max, and the region's size - to set max px / share from.
+- Run, points, grid 4: 16:14:24 (region 1,253 px) min 78, p10 235, p25 778, p50 1,253 (= the region: the washer mask
+  clipped to it), max 1,253; 16:24:04 (region 1,290 px) min 76, p10 983, p25 1,241, p50 1,290. At least half of
+  MobileSAM's masks are the whole washer; the pieces are the few at the low end.

@@ -321,6 +321,7 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
             if ai < c["minArea"]:
                 info["small"] += 1
                 continue
+            info.setdefault("areas", []).append(ai)    # CHANGES 252: sizes reaching the max px filter
             if ai > c["maxArea"]:
                 info["overArea"] += 1
                 continue
@@ -387,6 +388,9 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
     print(f"   A1 MOBILESAM {c['mode']}: {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes in region A"
           + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
           + f"; kept {len(kept)}: " + ", ".join(f"{d['area']} px ({d['source']})" for d in kept)
+          + (("; areas reaching max px (region %d px): min %d, p10 %d, p25 %d, p50 %d, p75 %d, p90 %d, max %d"
+              % ((regionPx,) + tuple(int(v) for v in np.percentile(info["areas"], [0, 10, 25, 50, 75, 90, 100]))))
+             if info.get("areas") else "")
           + (f"; {info['note']}" if info["note"] else ""), flush=True)
     out = (kept, info)
     if cacheKey is not None:
@@ -658,6 +662,10 @@ def stepLines(tag, res, upto, p):
                              + (f" (of {inf['yoloAll']} found)" if "yoloAll" in inf else "")
                              + (f"; {inf['note']}" if inf["note"] else ""))
                 lines.append(f"   masks {inf['raw']} -> " + " -> ".join(after) + f"; kept {inf['kept']}")
+                if inf.get("areas"):                    # CHANGES 252
+                    q = np.percentile(inf["areas"], [0, 10, 25, 50, 75, 90, 100]).astype(int)
+                    lines.append(f"   sizes reaching max px (region {res['px']} px): min {q[0]}, p10 {q[1]}, p25 {q[2]}, p50 {q[3]}, "
+                                 f"p75 {q[4]}, p90 {q[5]}, max {q[6]}")
                 for i, d in enumerate(ms):
                     lines.append(f"   mask {i + 1}: {d['source']}, {d['area']} px, IoU {d['iou']:.2f}, stability {d['stab']:.2f}")
         elif key == "grey":
