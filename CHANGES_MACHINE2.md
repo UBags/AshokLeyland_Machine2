@@ -7080,8 +7080,27 @@ Run (offscreen window, Python 3.12, the 14 cached pictures, region A without Mob
 - Inner edge with d 12 - 16: 5 of the 6 red-marker pictures (24 Nov) still find a drop (edge d 12 - 14, r 30.6 - 36.4);
   **none of the 8 blue pictures (28 Nov) does** (largest drop 0.02 - 0.08 < 0.10), nor 1 red picture (0.10 just under):
   they fall back to the ring's edge, r 31.2 - 32.0. With d 10 - 16 the drop was found between d 10 / 11 and 12, so the
-  drop on the blue pictures lies outside the new range; region B now reaches about 5 px further in, and the blue
+  drop on the blue pictures lies outside the new range; region A (the split pin washer; corrected in 260: not B) now
+  reaches about 5 px further in, and the blue
   pictures' red masks grew from 94 - 180 px to 218 - 336 px.
 - After open 3 + close 5: red pictures 116 - 1208 px, blue 0 - 62 px (2 of 8 still 0 px: the open removes their thin
   lines before the close can join them); P2 removed 5 blobs in 3 pictures.
+
+## 260. Split pin blue study: region B's outer edge an elliptical profile round the inner edge (2026-11-29)
+
+Uddi (15:23): region B (plate washer / seal) was every pixel 0 - 29 px outside the scallop outline (CHANGES 241). Now its
+outer edge is the inner edge's circle (`innerCentre`, `rInnerUsed`, CHANGES 255) plus 25 px to the north, 28 to the east
+and west, 31 to the south - a slightly elliptical profile; region B = between the scallop outline and that profile, then
+the sector as before. `outerProfileRadius` (between compass points the extra blended by cos^2 / sin^2 of the angle, so
+exactly 25 / 28 / 28 / 31 at N / E / W / S); `regions(..., outer=(n, e, w, s))`. Window: a row of its own under region B
+("from px past outline", "out to" inner edge + N / E / W / S or px past outline (the old rule, kept), N / E / W / S spin
+boxes, the old "to" value).
+
+Also corrects CHANGES 259: the inner-edge change moved region A's inner boundary, not region B.
+
+Run (Python 3.12, cached pictures): region B on ...162521215 (red marker) 5264 -> 2312 px, on ...161445903 (blue) 4866 ->
+2589 px, both with the inner edge at the ring's edge (r 31.5, CHANGES 259's fallback): the profile is then r 56.5 - 62.5
+round the inner edge's centre, about 10 - 15 px beyond the scallops' tips, where the 0 - 29 px band reached about 29 px.
+Note: the profile follows the inner edge, so where the inner edge is found (r 36 - 37) it lies about 5 px further out than
+where it falls back (r 31 - 32). Window offscreen: the row shown, Next / Back and the result unchanged in function.
 

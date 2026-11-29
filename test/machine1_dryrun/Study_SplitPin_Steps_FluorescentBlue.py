@@ -32,6 +32,8 @@ Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", 
 washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
 the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
 black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
+Since CHANGES 260 region B's outer edge = the inner edge's circle + 25 px north, 28 east / west, 31 south (blended by
+cos^2 / sin^2), not 29 px past the scallop outline ("px past outline" kept as the other choice).
 Since CHANGES 259 P1 adds a close 5 x 5 after the open, and the inner edge's circles are d 12 - 16 px (were 10 - 16).
 Since CHANGES 258 the last step, P3: the kept masks on the original picture, red fill and red outline as the result
 step (zoomed or the full picture by "Final zoomed").
@@ -369,9 +371,23 @@ def geometry(path, label, model, models):
     return out
 
 
-def regions(geo, sector, fromPx, toPx):
+# Region B's outer edge (CHANGES 260, Uddi 15:23): the inner edge's circle (innerCentre, rInnerUsed) plus 25 px to the
+# north, 28 east and west, 31 south - a slightly elliptical profile; between two compass points the extra is blended by
+# cos^2 / sin^2 of the angle. Region B = between the scallop outline and this profile, then the sector.
+OUTER_METHODS = ("inner edge + N / E / W / S", "px past outline")
+OUTER_N, OUTER_E, OUTER_W, OUTER_S = 25, 28, 28, 31
+
+
+def outerProfileRadius(angle: np.ndarray, rInner: float, n: float, e: float, w: float, so: float) -> np.ndarray:
+    """Radius of region B's outer profile at image angle(s) in radians (0 = east, +pi/2 = south: image y points down)."""
+    c, s = np.cos(angle), np.sin(angle)
+    return rInner + c * c * np.where(c >= 0, e, w) + s * s * np.where(s >= 0, so, n)
+
+
+def regions(geo, sector, fromPx, toPx, outer=None):
     """(region A, region B). Since CHANGES 241 both follow the drawn scallop outline itself (the polygon of
-    outline["pts"]): A = inside it, B = outside it, from fromPx to toPx px from it (fromPx 0 = on the outline)."""
+    outline["pts"]): A = inside it, B = outside it, from fromPx to toPx px from it (fromPx 0 = on the outline).
+    outer = (n, e, w, s) (CHANGES 260): B's outer edge = the inner edge's circle + those px instead of toPx."""
     crop, cc = geo["crop"], geo["cc"]
     h, w = crop.shape[:2]
     yy, xx = np.mgrid[:h, :w]
@@ -384,7 +400,12 @@ def regions(geo, sector, fromPx, toPx):
     ic = geo.get("innerCentre", geo["centroid"])           # CHANGES 255: the inner edge's own centre
     din = np.hypot(xx - ic[0], yy - ic[1])
     out = inside == 0
-    return sec & (din >= geo.get("rInnerUsed", geo["rInner"])) & (inside == 1), sec & out & (dist > fromPx - 0.5) & (dist <= toPx)
+    rIn = geo.get("rInnerUsed", geo["rInner"])
+    if outer is not None:                                   # CHANGES 260: the elliptical profile round the inner edge
+        far = din <= outerProfileRadius(np.arctan2(yy - ic[1], xx - ic[0]), rIn, *outer)
+    else:
+        far = dist <= toPx
+    return sec & (din >= rIn) & (inside == 1), sec & out & (dist > fromPx - 0.5) & far
 
 
 def maskedOpen(crop, mask, k):
@@ -1181,12 +1202,22 @@ def main():
                 ft = QWidget()
                 fl = QHBoxLayout(ft)
                 fl.setContentsMargins(0, 0, 0, 0)
-                fl.addWidget(QLabel("px past outline"))
+                fl.addWidget(QLabel("Region B: from px past outline"))
                 fl.addWidget(spin("from", 0, 20, dv("frm", 0)))        # 0 = on the scallop outline (CHANGES 241; was 1)
-                fl.addWidget(QLabel("to"))
+                om = QComboBox()                                        # CHANGES 260: the outer edge
+                om.addItems(OUTER_METHODS)
+                om.setCurrentText(dv("outerMethod", OUTER_METHODS[0]))
+                om.currentTextChanged.connect(lambda _: self.redraw(recompute=True))
+                w["outerMethod"] = om
+                fl.addWidget(QLabel("out to"))
+                fl.addWidget(readable(om))
+                for key, lab, val in (("outN", "N", OUTER_N), ("outE", "E", OUTER_E), ("outW", "W", OUTER_W), ("outS", "S", OUTER_S)):
+                    fl.addWidget(QLabel(lab))
+                    fl.addWidget(spin(key, 0, 80, dv(key, val)))
+                fl.addWidget(QLabel("| or past outline"))
                 fl.addWidget(spin("to", 5, 80, dv("to", 30)))
                 fl.addStretch(1)
-                g.addWidget(ft, row0 + 1, 1, 1, 2)
+                g.addWidget(ft, row0 + 3, 0, 1, -1)     # CHANGES 260: own row (rows 4 - 7 for B)
             C = 3                               # first column of the channel values
             for k in (1, 2):
                 r = row0 + k - 1
@@ -1308,7 +1339,8 @@ def main():
                     geo["innerNote"] = (f"no circle within {INNER_SEARCH_PX:.0f} px reaches {self.innerShare.value():.2f} bright "
                                         f"(best {shares.max():.2f}); ring's edge r {geo['rInner']:.1f} kept")
             regA, _ = regions(geo, pa["sector"], 0, 0)
-            _, regB = regions(geo, pb["sector"], pb["from"], pb["to"])
+            outer = ((pb["outN"], pb["outE"], pb["outW"], pb["outS"]) if pb["outerMethod"] == OUTER_METHODS[0] else None)
+            _, regB = regions(geo, pb["sector"], pb["from"], pb["to"], outer)       # CHANGES 260
             self._t0steps = t0
             pb["blueB"] = True                          # CHANGES 243: B's first step = grey, relative gamma, Otsu, open
             pa["samResult"] = None
