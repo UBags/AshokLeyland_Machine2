@@ -6952,3 +6952,12 @@ should go.
 - Kept the box NMS, with a "box NMS" check box (on) beside box_nms_thresh in the YOLO / MobileSAM row.
 - YOLO: one box on Uddi's laptop. The object-aware YOLO proposes whole objects; on the 240 x 240 crop round the washer
   that is the washer / nut; the 2 - 3 px legs are not objects to it. Not run here (weights not in the sandbox).
+
+## 251. Study_SplitPin_Steps_FluorescentBlue: region A's MobileSAM step on the console too (2026-11-29)
+
+Uddi (11:15) sent the console of a load (HOLES, SAMW W1 - W5, RESULT) as "only finding the large masks". Those lines are
+Study_Washer_SAM's washer-outline search at load (five prompt sets for the whole washer, 5,200 - 7,200 px by design),
+not step A1; A1 reported only in the window's text box. Now `samMasks` also prints one line when it runs (not when
+cached): "A1 MOBILESAM <mode>: n points every g px, b YOLO boxes in region A (of all); masks N -> IoU ... -> stability
+... -> >= min px ... -> <= max px ... -> <= share ... -> box NMS ...; kept k: <area> px (<source>), ...".
+Run: 16:14:24, points, grid 4: 249 -> 241 -> 179 -> 175 -> 15 -> 15 -> 5; kept 87, 78, 91, 132, 158 px.

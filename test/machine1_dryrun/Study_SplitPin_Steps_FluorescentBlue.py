@@ -376,6 +376,18 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
             info["nms"] = len(cands) - len(keep)
             kept = [cands[k] for k in keep]
     info["kept"] = len(kept)
+    # CHANGES 251: the same counts on the console (the SAMW lines printed at load are the washer outline, not this step)
+    n, steps = info["raw"], []
+    for lab, k in ((f"IoU >= {c['iouMin']:.2f}", "lowIou"), (f"stability >= {c['stabMin']:.2f}", "lowStab"),
+                   (f">= {int(c['minArea'])} px", "small"), (f"<= {int(c['maxArea'])} px", "overArea"),
+                   (f"<= {c['maxShare']:.2f} of the region", "overShare"),
+                   (f"box NMS {c['boxNms']:.2f}" if c.get("useNms", True) else "box NMS off", "nms")):
+        n -= info.get(k, 0)
+        steps.append(f"{lab} {n}")
+    print(f"   A1 MOBILESAM {c['mode']}: {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes in region A"
+          + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
+          + f"; kept {len(kept)}: " + ", ".join(f"{d['area']} px ({d['source']})" for d in kept)
+          + (f"; {info['note']}" if info["note"] else ""), flush=True)
     out = (kept, info)
     if cacheKey is not None:
         _SAM_CACHE[cacheKey] = out
