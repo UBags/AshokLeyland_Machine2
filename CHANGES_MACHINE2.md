@@ -6905,3 +6905,23 @@ threshold 100.
   0 - 195, mask 3 0 - 155; no open -> mask 1 191 - 342, mask 3 57 - 278 px, along the legs on the 5 straight-leg pictures
   (mask 1 also takes the seal band's bright rim, which the AND with mask 2 removes). Window offscreen: B3 / B4 lines as
   above.
+
+## 248. Study_SplitPin_Steps_FluorescentBlue: YOLO and MobileSAM settings for region A's MobileSAM step (2026-11-29)
+
+Uddi (09:47): YOLO imgsz 1280, retina_masks True, max_det 1000, conf 0.05, iou 0.9; MobileSAM pred_iou_thresh 0.5,
+stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0.
+- `samMasks(crop, region, predictor, yolo, cfg, cacheKey)`: the settings in one dict (`SAM_CFG` = the defaults above).
+  YOLO: `yolo.predict(conf, iou, imgsz, max_det, retina_masks)` (retina_masks has no effect on a detection model's
+  boxes - the object-aware YOLO gives boxes only; passed as asked). MobileSAM: IoU min / stability min 0.5 (were 0.05);
+  min_mask_region_area > 0 removes holes and islands smaller than it from each mask (MobileSAM's own
+  `remove_small_regions`, as its automatic mask generator); duplicates now by box NMS of the masks (torchvision
+  `batched_nms`, score = predicted IoU, box_nms_thresh) as the automatic generator does - was a mask-IoU rule at 0.7.
+  The area limits (min / max px, share of the region) unchanged.
+- Window: a second row under region A's MobileSAM row - YOLO imgsz, max_det, iou (NMS), retina_masks; MobileSAM
+  box_nms_thresh, min_mask_region_area (pred_iou_thresh / stability_score_thresh = the IoU min / stability min boxes).
+  Region B's rows moved down by one. The cache key holds every setting.
+- Checked: ultralytics accepts the predict arguments (stock yolov8n, 240 x 240 picture; the object-aware weights are not
+  in the sandbox). Points mode on the 8 blue pictures with grid 4 and max px 430 (Uddi's screenshot): 63 - 86 points,
+  189 - 258 masks, 10 - 70 below IoU / stability 0.5, 2 - 16 under 75 px, 127 - 225 over 430 px or 0.20 of the region,
+  0 - 12 removed by box NMS; 1 - 6 kept (82 - 467 px). The 0.20 share (about 200 - 270 px) is the tighter of the two
+  upper limits, so max px 430 does not come into play. Window offscreen: rows and values as set.

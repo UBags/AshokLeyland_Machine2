@@ -13,7 +13,7 @@ Region A's step 1 (CHANGES 245, optional, "MobileSAM masks first", on): every ma
 from a point every "grid px" (5) inside the region (3 masks each), from the object-aware YOLO's boxes centred in it
 (production's MobileSAMv2 detector, ModelManager; YOLO conf 0.05), or both. Each mask clipped to the region; kept with
 predicted IoU >= 0.60, stability >= 0.60, at least 12 px and at most "max share of region" (0.60; larger = the washer);
-near-duplicates (IoU > 0.7) dropped. Drawn (fill + outline, a colour each, no text), listed in the text box. Cached per
+near-duplicates (IoU > 0.7) dropped (since CHANGES 248: box NMS, box_nms_thresh). Drawn (fill + outline, a colour each, no text), listed in the text box. Cached per
 picture and values. Since CHANGES 246 (Uddi 01:11): defaults mode both, grid 2, IoU 0.05, stability 0.05, YOLO conf
 0.05, share 0.20, mask area 75 - 160 px ("min px" / "max px"); region A's bilateral filters off; and the union of the kept
 masks is ANDed into region A's mask 3 with whichever of mask 1 / mask 2 are ticked ("SAM masks in AND", on; with
@@ -124,6 +124,12 @@ SAM_MODES = ("MobileSAM points", "YOLO boxes -> MobileSAM", "both")
 SAM_MODE_DEFAULT = "both"
 SAM_GRID, SAM_IOU_MIN, SAM_STAB_MIN, SAM_YOLO_CONF = 2, 0.05, 0.05, 0.05
 SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.20, 0.7, 64
+# Uddi 09:47 (CHANGES 248): YOLO imgsz 1280, retina_masks True, max_det 1000, conf 0.05, iou 0.9; MobileSAM
+# pred_iou_thresh 0.5, stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0
+SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
+SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloImgsz=1280, yoloMaxDet=1000,
+               yoloRetina=True, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=0, minArea=SAM_MIN_AREA,
+               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
 A_BILATERAL = {1: False, 2: False}
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
@@ -266,66 +272,74 @@ def maskedOpen(crop, mask, k):
 _SAM_CACHE = {}
 
 
-def samMasks(crop, region, predictor, yolo, mode, grid, iouMin, stabMin, yoloConf, cacheKey=None, maxShare=SAM_MAX_SHARE,
-             minArea=SAM_MIN_AREA, maxArea=SAM_MAX_AREA):
-    """CHANGES 245. Masks MobileSAM gives inside region: prompts = a point every grid px inside the region (3 masks
-    each) and / or the YOLO boxes whose centre lies in the region (1 mask each). Each mask clipped to the region; kept:
-    predicted IoU >= iouMin, stability >= stabMin, minArea - maxArea px (CHANGES 246) and at most maxShare of the region
-    (larger = the washer); a mask overlapping a better one by IoU > SAM_DUP_IOU dropped. -> (list of dict(mask, iou, stab,
-    source, area), info dict)."""
+def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
+    """CHANGES 245, 246, 248. Masks MobileSAM gives inside region. cfg (window values; defaults SAM_CFG):
+      mode            "MobileSAM points" / "YOLO boxes -> MobileSAM" / "both"
+      grid            a positive point every grid px inside the region (3 masks each)
+      yoloConf, yoloIou, yoloImgsz, yoloMaxDet, yoloRetina   yolo.predict(conf, iou, imgsz, max_det, retina_masks); the
+                      boxes whose centre lies in the region, 1 mask each
+      iouMin, stabMin MobileSAM's pred_iou_thresh / stability_score_thresh
+      minRegion       min_mask_region_area: holes and islands smaller than this removed from each mask (0 = off)
+      minArea, maxArea, maxShare   the mask, clipped to the region: area limits and largest share of the region
+      boxNms          box_nms_thresh: NMS of the masks' boxes (score = predicted IoU)
+    -> (list of dict(mask, iou, stab, source, area), info dict)."""
     if cacheKey is not None and cacheKey in _SAM_CACHE:
         return _SAM_CACHE[cacheKey]
     import torch
-    from mobile_sam.utils.amg import calculate_stability_score
+    from torchvision.ops import batched_nms
+    from mobile_sam.utils.amg import calculate_stability_score, remove_small_regions
+    c = dict(SAM_CFG); c.update(cfg or {})
     rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
-    info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowScore=0, small=0, large=0)
+    info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowScore=0, small=0, large=0, nms=0)
     regionPx = max(int(region.sum()), 1)
     cands = []
     predictor.set_image(rgb)
-    model = predictor.model
-    thr = model.mask_threshold
+    thr = predictor.model.mask_threshold
 
     def collect(logits, iou, source):
         stab = calculate_stability_score(logits, thr, 1.0)
         masks = (logits > thr).cpu().numpy()
         for m, q, st in zip(masks, iou.cpu().numpy(), stab.cpu().numpy()):
             info["raw"] += 1
-            if q < iouMin or st < stabMin:
+            if q < c["iouMin"] or st < c["stabMin"]:
                 info["lowScore"] += 1
                 continue
+            if c["minRegion"] > 0:                     # as SamAutomaticMaskGenerator's postprocess_small_regions
+                m, _ = remove_small_regions(m, c["minRegion"], mode="holes")
+                m, _ = remove_small_regions(m, c["minRegion"], mode="islands")
             inside = m & region
             ai = int(inside.sum())
-            if ai < minArea:
+            if ai < c["minArea"]:
                 info["small"] += 1
                 continue
-            if ai > maxArea:
-                info["large"] += 1
-                continue
-            if ai > maxShare * regionPx:
+            if ai > c["maxArea"] or ai > c["maxShare"] * regionPx:
                 info["large"] += 1
                 continue
             cands.append(dict(mask=inside, iou=float(q), stab=float(st), source=source, area=ai))
 
     with torch.inference_mode():
-        if mode in ("MobileSAM points", "both"):
+        if c["mode"] in ("MobileSAM points", "both"):
             ys, xs = np.nonzero(region)
-            pts = np.array([(x, y) for y in range(ys.min() if len(ys) else 0, (ys.max() + 1) if len(ys) else 0, grid)
-                            for x in range(xs.min() if len(xs) else 0, (xs.max() + 1) if len(xs) else 0, grid)
+            g = int(c["grid"])
+            pts = np.array([(x, y) for y in range(ys.min() if len(ys) else 0, (ys.max() + 1) if len(ys) else 0, g)
+                            for x in range(xs.min() if len(xs) else 0, (xs.max() + 1) if len(xs) else 0, g)
                             if region[y, x]], float)
             info["points"] = len(pts)
             for i in range(0, len(pts), SAM_BATCH):
-                c = torch.as_tensor(pts[i:i + SAM_BATCH], dtype=torch.float, device=predictor.device)[:, None, :]
-                c = predictor.transform.apply_coords_torch(c, rgb.shape[:2])
-                lab = torch.ones(c.shape[:2], dtype=torch.int, device=predictor.device)
-                logits, iou, _ = predictor.predict_torch(point_coords=c, point_labels=lab, boxes=None,
+                cc = torch.as_tensor(pts[i:i + SAM_BATCH], dtype=torch.float, device=predictor.device)[:, None, :]
+                cc = predictor.transform.apply_coords_torch(cc, rgb.shape[:2])
+                lab = torch.ones(cc.shape[:2], dtype=torch.int, device=predictor.device)
+                logits, iou, _ = predictor.predict_torch(point_coords=cc, point_labels=lab, boxes=None,
                                                          multimask_output=True, return_logits=True)
                 collect(logits.flatten(0, 1), iou.flatten(0, 1), "points")
-        if mode in ("YOLO boxes -> MobileSAM", "both"):
+        if c["mode"] in ("YOLO boxes -> MobileSAM", "both"):
             if yolo is None:
                 info["note"] = "YOLO weights not available here: no boxes"
             else:
-                res = yolo.predict(rgb, conf=float(yoloConf), iou=0.7, verbose=False)
+                res = yolo.predict(rgb, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]), imgsz=int(c["yoloImgsz"]),
+                                   max_det=int(c["yoloMaxDet"]), retina_masks=bool(c["yoloRetina"]), verbose=False)
                 boxes = res[0].boxes.xyxy.cpu().numpy() if len(res) and res[0].boxes is not None else np.zeros((0, 4))
+                info["yoloAll"] = len(boxes)
                 h, w = region.shape
                 if len(boxes):
                     cx = np.clip(((boxes[:, 0] + boxes[:, 2]) / 2).astype(int), 0, w - 1)
@@ -338,11 +352,16 @@ def samMasks(crop, region, predictor, yolo, mode, grid, iouMin, stabMin, yoloCon
                     logits, iou, _ = predictor.predict_torch(point_coords=None, point_labels=None, boxes=b,
                                                              multimask_output=False, return_logits=True)
                     collect(logits[:, 0], iou[:, 0], "YOLO")
-    cands.sort(key=lambda d: -(d["iou"] + d["stab"]))
-    kept = []
-    for c in cands:
-        if all((c["mask"] & k["mask"]).sum() / max((c["mask"] | k["mask"]).sum(), 1) <= SAM_DUP_IOU for k in kept):
-            kept.append(c)
+        kept = cands
+        if len(cands) > 1:                             # box NMS of the masks, as SamAutomaticMaskGenerator
+            bx = []
+            for d in cands:
+                ys, xs = np.nonzero(d["mask"])
+                bx.append((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+            keep = batched_nms(torch.as_tensor(bx, dtype=torch.float), torch.as_tensor([d["iou"] for d in cands]),
+                               torch.zeros(len(cands)), float(c["boxNms"])).tolist()
+            info["nms"] = len(cands) - len(keep)
+            kept = [cands[k] for k in keep]
     info["kept"] = len(kept)
     out = (kept, info)
     if cacheKey is not None:
@@ -602,9 +621,12 @@ def stepLines(tag, res, upto, p):
             if not inf:
                 lines.append(f"{head}: not run (MobileSAM not loaded)")
             else:
-                lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes; "
+                lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes in the region"
+                             + (f" (of {inf['yoloAll']}; imgsz {int(p['yoloImgsz'])}, max_det {int(p['yoloMaxDet'])}, conf {p['samConf']:.2f}, "
+                                f"iou {p['yoloIou']:.2f}, retina_masks {p['yoloRetina']})" if "yoloAll" in inf else "") + "; "
                              f"{inf['raw']} masks: {inf.get('lowScore', 0)} below IoU {p['samIou']:.2f} / stability {p['samStab']:.2f}, "
-                             f"{inf.get('small', 0)} under {int(p['samMinA'])} px, {inf.get('large', 0)} over {int(p['samMaxA'])} px or {p['samShare']:.2f} of the region; "
+                             f"{inf.get('small', 0)} under {int(p['samMinA'])} px, {inf.get('large', 0)} over {int(p['samMaxA'])} px or {p['samShare']:.2f} of the region, "
+                             f"{inf.get('nms', 0)} by box NMS {p['samBoxNms']:.2f}; "
                              f"{inf['kept']} kept"
                              + (f"; {inf['note']}" if inf["note"] else ""))
                 for i, d in enumerate(ms):
@@ -755,7 +777,7 @@ def main():
             marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
             preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
             self.regionBox(rg, 0, "A", "A  split pin washer", preset["A"], preset["and1"])
-            self.regionBox(rg, 3, "B", "B  plate washer / seal", preset["B"], preset["and1"])     # rows 3 - 5 (A: 0 - 2)
+            self.regionBox(rg, 4, "B", "B  plate washer / seal", preset["B"], preset["and1"])     # rows 4 - 6 (A: 0 - 3)
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
@@ -869,6 +891,24 @@ def main():
                 sl.addWidget(check("samAnd", "SAM masks in AND", True))      # CHANGES 246
                 sl.addStretch(1)
                 g.addWidget(sw, row0 + 2, 0, 1, -1)     # the whole width, so no value column is widened
+                sw2 = QWidget()                         # CHANGES 248: YOLO and MobileSAM settings
+                s2 = QHBoxLayout(sw2)
+                s2.setContentsMargins(0, 0, 0, 0)
+                s2.addWidget(QLabel("YOLO:"))
+                for lab, key, lo, hi, val, st, dec in (("imgsz", "yoloImgsz", 320, 2560, SAM_CFG["yoloImgsz"], 32, 0),
+                                                       ("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
+                                                       ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, val, st, dec))
+                s2.addWidget(check("yoloRetina", "retina_masks", SAM_CFG["yoloRetina"]))
+                s2.addWidget(QLabel("   MobileSAM:"))
+                for lab, key, lo, hi, val, st, dec in (("box_nms_thresh", "samBoxNms", 0.05, 1.0, SAM_CFG["boxNms"], 0.05, 2),
+                                                       ("min_mask_region_area", "samMinRegion", 0, 5000, SAM_CFG["minRegion"], 5, 0)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, val, st, dec))
+                s2.addWidget(QLabel("(pred_iou_thresh = IoU min, stability_score_thresh = stability min)"))
+                s2.addStretch(1)
+                g.addWidget(sw2, row0 + 3, 0, 1, -1)
             if tag == "B":                      # B: outline + from px .. outline + to px; the open first (CHANGES 241)
                 op = QWidget()
                 ol = QHBoxLayout(op)
@@ -987,12 +1027,14 @@ def main():
                     pa["samResult"] = ([], {})
                 else:
                     try:
-                        key = (geo["name"], pa["samMode"], pa["samGrid"], pa["samIou"], pa["samStab"], pa["samConf"],
-                               pa["sector"])
-                        key = key + (pa["samShare"], pa["samMinA"], pa["samMaxA"])
-                        pa["samResult"] = samMasks(geo["crop"], regA, self.models[0], S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None,
-                                                   pa["samMode"], int(pa["samGrid"]), pa["samIou"], pa["samStab"], pa["samConf"], key,
-                                                   pa["samShare"], int(pa["samMinA"]), int(pa["samMaxA"]))
+                        cfg = dict(mode=pa["samMode"], grid=int(pa["samGrid"]), yoloConf=pa["samConf"], yoloIou=pa["yoloIou"],
+                                   yoloImgsz=int(pa["yoloImgsz"]), yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
+                                   iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
+                                   minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
+                                   boxNms=pa["samBoxNms"])
+                        key = (geo["name"], pa["sector"]) + tuple(sorted(cfg.items()))
+                        pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
+                                                   S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key)
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
