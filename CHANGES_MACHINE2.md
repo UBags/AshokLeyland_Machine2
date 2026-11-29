@@ -7141,3 +7141,10 @@ turn, 0.5 s apart, summary printed, caption as above - so those times are not re
 CPU, `--holes morphology`, no YOLO): the red-marker pictures 1.46 - 1.61 s (first 4.72 s, warm-up); the 8 blue pictures
 stop at "holes not found" with the morphology finder here. Real times need the laptop (GPU, YOLO, MobileSAM step A1).
 
+## 263. Split pin study windows: source "R (dark = 1)" (2026-11-29)
+
+Uddi (22:26): R (dark = 1) in the source lists. Added to `SOURCES` of `Study_SplitPin_Steps_UI.py` and
+`Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders); `channel()` needed no change (the red channel, dark = 1
+from the name, as CHANGES 253's B / R - B dark). Run: `channel(crop, "R (dark = 1)")` = the red channel with dark = True in
+both files.
+

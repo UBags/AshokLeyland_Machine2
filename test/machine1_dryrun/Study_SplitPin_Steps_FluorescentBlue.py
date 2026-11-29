@@ -134,7 +134,7 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
            "R (bright = 1)", "R - G (bright = 1)", "2B - G - R (bright = 1)",
            "B + G - 2R (bright = 1)", "B - R (bright = 1)", "2B - 2R (bright = 1)", "2B + G - 3R (bright = 1)",
            "B + 2G - 3R (bright = 1)", "B (bright = 1)", "R - B (bright = 1)",
-           "B (dark = 1)", "R - B (dark = 1)")
+           "B (dark = 1)", "R - B (dark = 1)", "R (dark = 1)")      # R (dark = 1): CHANGES 263
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
 STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3"),
