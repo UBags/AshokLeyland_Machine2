@@ -160,7 +160,9 @@ SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
 SAM_IOU_MIN, SAM_STAB_MIN, SAM_MIN_REGION = 0.45, 0.25, 75
 SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
                yoloRetina=False, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=SAM_MIN_REGION, minArea=SAM_MIN_AREA,
-               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True)
+               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True, yoloOverlap=1)
+# CHANGES 264: a YOLO box is used when it covers at least yoloOverlap px of region A (was: its centre inside region A,
+# which a box round the washer / nut - centred on the hub, inside the region's inner edge - never is)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
 A_BILATERAL = {1: False, 2: False}
 # Uddi's screenshots of 2026-11-29 12:21 (CHANGES 254): every value of both regions; where the two screenshots differ,
@@ -170,7 +172,7 @@ UD = {
               src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=75),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
+              samMinRegion=75, yoloOverlap=1),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
               frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
@@ -440,13 +442,15 @@ def maskedOpen(crop, mask, k):
 _SAM_CACHE = {}
 
 
-def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
+def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
     """CHANGES 245, 246, 248. Masks MobileSAM gives inside region. cfg (window values; defaults SAM_CFG):
       mode            "MobileSAM points" / "YOLO boxes -> MobileSAM" / "both"
       grid            a positive point every grid px inside the region (3 masks each)
       yoloConf, yoloIou, yoloMaxDet, yoloRetina   yolo.predict(conf, iou, max_det, retina_masks; imgsz not passed since
                       CHANGES 249 - the model's own size); the
-                      boxes whose centre lies in the region, 1 mask each
+                      boxes covering at least yoloOverlap px of the region, 1 mask each (CHANGES 264; YOLO gets
+                      the BGR crop, as ultralytics expects of a numpy picture; MobileSAM the RGB one)
+      centre          the washer centre in the crop (only for the per-box console lines: r of each box centre)
       iouMin, stabMin MobileSAM's pred_iou_thresh / stability_score_thresh
       minRegion       min_mask_region_area: holes and islands smaller than this removed from each mask (0 = off)
       minArea, maxArea, maxShare   the mask, clipped to the region: area limits and largest share of the region
@@ -513,16 +517,31 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
             if yolo is None:
                 info["note"] = "YOLO weights not available here: no boxes"
             else:
-                # CHANGES 249: imgsz not passed (1280 gave no boxes on the laptop); the model's own size is used
-                res = yolo.predict(rgb, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
+                # CHANGES 249: imgsz not passed (1280 gave no boxes on the laptop); the model's own size is used.
+                # CHANGES 264: the BGR crop - ultralytics takes a numpy picture as BGR (cv2.imread order) and turns it
+                # to RGB itself; given rgb it saw red and blue swapped (Study_Washer_SAM and the cap check pass BGR)
+                res = yolo.predict(crop, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
                                    max_det=int(c["yoloMaxDet"]), retina_masks=bool(c["yoloRetina"]), verbose=False)
-                boxes = res[0].boxes.xyxy.cpu().numpy() if len(res) and res[0].boxes is not None else np.zeros((0, 4))
+                ok = len(res) and res[0].boxes is not None
+                boxes = res[0].boxes.xyxy.cpu().numpy() if ok else np.zeros((0, 4))
+                confs = res[0].boxes.conf.cpu().numpy() if ok else np.zeros(0)
                 info["yoloAll"] = len(boxes)
+                # CHANGES 264: a box is used when it covers at least yoloOverlap px of the region (was: its centre in
+                # the region - a thin arc of ~2 % of the crop, which the boxes round whole objects never centre on)
                 h, w = region.shape
-                if len(boxes):
-                    cx = np.clip(((boxes[:, 0] + boxes[:, 2]) / 2).astype(int), 0, w - 1)
-                    cy = np.clip(((boxes[:, 1] + boxes[:, 3]) / 2).astype(int), 0, h - 1)
-                    boxes = boxes[region[cy, cx]]
+                integ = cv2.integral(region.astype(np.uint8))
+                keepB, info["yoloBoxes"] = [], []
+                for bi, (bx, bc) in enumerate(zip(boxes, confs)):
+                    x0, y0 = int(np.clip(np.floor(bx[0]), 0, w)), int(np.clip(np.floor(bx[1]), 0, h))
+                    x1, y1 = int(np.clip(np.ceil(bx[2]), 0, w)), int(np.clip(np.ceil(bx[3]), 0, h))
+                    ov = int(integ[y1, x1] - integ[y0, x1] - integ[y1, x0] + integ[y0, x0]) if x1 > x0 and y1 > y0 else 0
+                    bcx, bcy = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2
+                    r = float(np.hypot(bcx - centre[0], bcy - centre[1])) if centre is not None else float("nan")
+                    used = ov >= int(c["yoloOverlap"])
+                    info["yoloBoxes"].append(dict(conf=float(bc), box=tuple(float(v) for v in bx), r=r, overlap=ov, used=used))
+                    if used:
+                        keepB.append(bi)
+                boxes = boxes[keepB] if len(boxes) else boxes
                 info["boxes"] = len(boxes)
                 for i in range(0, len(boxes), SAM_BATCH):
                     b = torch.as_tensor(boxes[i:i + SAM_BATCH], dtype=torch.float, device=predictor.device)
@@ -549,7 +568,12 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None):
                    (f"box NMS {c['boxNms']:.2f}" if c.get("useNms", True) else "box NMS off", "nms")):
         n -= info.get(k, 0)
         steps.append(f"{lab} {n}")
-    print(f"   A1 MOBILESAM {c['mode']}: {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes in region A"
+    for bi, b in enumerate(info.get("yoloBoxes", [])):        # CHANGES 264: every box YOLO gave
+        x0, y0, x1, y1 = b["box"]
+        print(f"   A1 YOLOBOX {bi:2d} conf {b['conf']:.3f} box ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) {x1 - x0:.0f} x {y1 - y0:.0f}"
+              f" centre r {b['r']:.0f}, overlap with region A {b['overlap']} px -> {'used' if b['used'] else 'not used'}", flush=True)
+    print(f"   A1 MOBILESAM {c['mode']}: {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes on region A"
+          + f" (overlap >= {int(c['yoloOverlap'])} px)"
           + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
           + f"; kept {len(kept)}: " + ", ".join(f"{d['area']} px ({d['source']})" for d in kept)
           + (("; areas reaching max px (region %d px): min %d, p10 %d, p25 %d, p50 %d, p75 %d, p90 %d, max %d"
@@ -839,9 +863,15 @@ def stepLines(tag, res, upto, p):
                                (f"box NMS {p['samBoxNms']:.2f}" if p.get("samUseNms", True) else "box NMS off", "nms")):
                     n -= inf.get(k, 0)
                     after.append(f"{lab} {n}")
-                lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes in the region"
+                lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes on the region"
+                             + f" (overlap >= {int(p.get('yoloOverlap', 1))} px)"
                              + (f" (of {inf['yoloAll']} found)" if "yoloAll" in inf else "")
                              + (f"; {inf['note']}" if inf["note"] else ""))
+                for bi, b in enumerate(inf.get("yoloBoxes", [])):    # CHANGES 264
+                    x0, y0, x1, y1 = b["box"]
+                    lines.append(f"   YOLO box {bi + 1}: conf {b['conf']:.3f}, ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}), "
+                                 f"{x1 - x0:.0f} x {y1 - y0:.0f}, centre r {b['r']:.0f}, overlap {b['overlap']} px - "
+                                 + ("used" if b["used"] else "not used"))
                 lines.append(f"   masks {inf['raw']} -> " + " -> ".join(after) + f"; kept {inf['kept']}")
                 if inf.get("areas"):                    # CHANGES 252
                     q = np.percentile(inf["areas"], [0, 10, 25, 50, 75, 90, 100]).astype(int)
@@ -1219,7 +1249,8 @@ def main():
                 s2.setContentsMargins(0, 0, 0, 0)
                 s2.addWidget(QLabel("YOLO:"))
                 for lab, key, lo, hi, val, st, dec in (("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
-                                                       ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2)):
+                                                       ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2),
+                                                       ("min overlap px", "yoloOverlap", 1, 20000, SAM_CFG["yoloOverlap"], 10, 0)):
                     s2.addWidget(QLabel(lab))
                     s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
                 s2.addWidget(check("yoloRetina", "retina_masks", dv("yoloRetina", SAM_CFG["yoloRetina"])))
@@ -1453,10 +1484,11 @@ def main():
                                    yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
-                                   boxNms=pa["samBoxNms"], useNms=pa["samUseNms"])
+                                   boxNms=pa["samBoxNms"], useNms=pa["samUseNms"], yoloOverlap=int(pa["yoloOverlap"]))
                         key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(cfg.items()))
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
-                                                   S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key)
+                                                   S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key,
+                                                   centre=geo["cc"])
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))

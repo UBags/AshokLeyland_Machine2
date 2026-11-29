@@ -7148,3 +7148,27 @@ Uddi (22:26): R (dark = 1) in the source lists. Added to `SOURCES` of `Study_Spl
 from the name, as CHANGES 253's B / R - B dark). Run: `channel(crop, "R (dark = 1)")` = the red channel with dark = True in
 both files.
 
+
+## 264. Split pin blue study: YOLO boxes by overlap with region A; YOLO given the BGR crop (2026-11-30)
+
+Uddi (01:19): YOLO gives no boxes at all in step A1. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
+
+- Found: `samMasks` kept a YOLO box only when its centre pixel lay in region A. Region A is a thin arc (+-75 deg,
+  between the inner edge and the scallop outline; ~1,250 - 1,290 px = ~2 % of the 240 x 240 crop, CHANGES 252). The
+  object-aware YOLO boxes whole objects (washer, nut, hub), centred on the hub - inside the arc's inner edge - so they
+  were always dropped; a box survived only if it happened to centre on the arc ("1 of 25" earlier, 0 now).
+- Found: YOLO was given the RGB crop. Ultralytics takes a numpy picture as BGR (cv2.imread order) and turns it to RGB
+  itself, so it saw red and blue swapped (the fluorescent blue marker as red). `Study_Washer_SAM` passes BGR.
+- Now: YOLO gets the BGR crop (MobileSAM keeps the RGB one); a box is used when it covers at least `yoloOverlap` px of
+  region A (box rectangle ∩ region, by an integral image), window "min overlap px" in the YOLO row (default 1; locked
+  with the other values). Every box YOLO returns is printed (`A1 YOLOBOX i conf .. box (x0,y0)-(x1,y1) w x h centre r ..,
+  overlap with region A n px -> used / not used`, r from the washer centre `geo["cc"]`) and listed in the text box.
+  The A1 line reads "n YOLO boxes on region A (overlap >= k px) (of N)".
+- Expected on the laptop: the washer / nut boxes now reach MobileSAM, but their masks clipped to region A are about the
+  whole region and fall to max px (700) / max share (0.50); the 2 - 3 px legs are not objects to this YOLO, so the
+  points mode stays the source of leg-sized masks. The per-box lines show what YOLO proposes.
+- Run (sandbox, Python 3.13 + torch 2.11 CPU; samMasks taken from the file with MobileSAM and YOLO stood in - no YOLO
+  weights here, no MobileSAM / PySide6 on this machine): arc region 1,451 px, three boxes - round the washer (centre r 0,
+  overlap 1,451 px), a small one on the arc (183 px), a corner one (0 px): used / used / not used (the old centre rule:
+  not / used / not); the washer box's mask dropped at max px 700, the small one kept (183 px); YOLO received the blue
+  channel first (BGR). Window not driven (no PySide6 here).
