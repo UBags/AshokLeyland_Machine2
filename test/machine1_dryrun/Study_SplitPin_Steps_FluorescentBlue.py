@@ -32,6 +32,7 @@ Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", 
 washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
 the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
 black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
+Since CHANGES 259 P1 adds a close 5 x 5 after the open, and the inner edge's circles are d 12 - 16 px (were 10 - 16).
 Since CHANGES 258 the last step, P3: the kept masks on the original picture, red fill and red outline as the result
 step (zoomed or the full picture by "Final zoomed").
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
@@ -177,7 +178,7 @@ INNER_BRIGHT_SHARE, INNER_SEARCH_PX, INNER_STEP = 0.80, 20.0, 0.5
 # at least INNER_RUN_MIN_DROP - and the circle just outside it is the inner edge (inside it bright and dark alternate:
 # the castle nut's notches). The profile is kept for d 0 .. INNER_RUN_MAX_D so the range can be changed live.
 INNER_METHODS = ("longest bright run", "bright share", "ring's edge")
-INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 10, 16, 0.10, 30
+INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 12, 16, 0.10, 30
 
 
 # Two steps after the result (CHANGES 257, Uddi 13:06): P1 = a black copy of the zoomed washer area, the red masks
@@ -185,12 +186,15 @@ INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 10, 16, 0.10
 # POST_LARGE_SHARE x the largest's area; a blob smaller than POST_MIN_SHARE x the largest, or farther than POST_FAR_PX
 # from the nearest largest blob, is removed.
 POST_OPEN, POST_LARGE_SHARE, POST_MIN_SHARE, POST_FAR_PX = 3, 0.50, 0.20, 15
+POST_CLOSE = 5        # CHANGES 259: a close after the open
 
 
-def postProcess(red: np.ndarray, k: int, largeShare: float, minShare: float, farPx: float) -> dict:
+def postProcess(red: np.ndarray, k: int, largeShare: float, minShare: float, farPx: float, kClose: int = POST_CLOSE) -> dict:
     """P1 and P2 on the final red mask. -> dict(opened, kept, removed, comps: list of (label, area, distance, reason))."""
     b = red.astype(np.uint8)
     opened = cv2.morphologyEx(b, cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) if k >= 2 else b.copy()
+    if kClose >= 2:                                          # CHANGES 259: then a close
+        opened = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, np.ones((kClose, kClose), np.uint8))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(opened, connectivity=8)
     comps, kept = [], np.zeros(red.shape, bool)
     if n <= 1:
@@ -1019,7 +1023,8 @@ def main():
             self.postBox.setChecked(True)
             self.postBox.stateChanged.connect(self._postToggled)
             self.postOpen, self.postLarge, self.postMin, self.postFar = QSpinBox(), QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
-            for sp, lo, hi, val, step in ((self.postOpen, 1, 15, POST_OPEN, 1), (self.postLarge, 0.05, 1.0, POST_LARGE_SHARE, 0.05),
+            self.postClose = QSpinBox()
+            for sp, lo, hi, val, step in ((self.postOpen, 1, 15, POST_OPEN, 1), (self.postClose, 1, 15, POST_CLOSE, 1), (self.postLarge, 0.05, 1.0, POST_LARGE_SHARE, 0.05),
                                           (self.postMin, 0.0, 1.0, POST_MIN_SHARE, 0.05), (self.postFar, 0.0, 200.0, POST_FAR_PX, 1.0)):
                 if isinstance(sp, QDoubleSpinBox):
                     sp.setDecimals(2)
@@ -1034,7 +1039,7 @@ def main():
             row3.addStretch(1)
             tl.addLayout(row3)
             rowP = QHBoxLayout()                    # CHANGES 257: the two steps after the result
-            for wdg in (self.postBox, self.postOpen, QLabel("then connected components: the largest blobs >="), self.postLarge,
+            for wdg in (self.postBox, self.postOpen, QLabel("then close"), self.postClose, QLabel("then connected components: the largest blobs >="), self.postLarge,
                         QLabel("x the largest; removed if <"), self.postMin, QLabel("x the largest or >"), self.postFar,
                         QLabel("px from the largest blobs")):
                 rowP.addWidget(wdg)
@@ -1412,7 +1417,7 @@ def main():
                 self.post = None
                 if tagNow == "P":                       # CHANGES 257: P1 / P2 on the zoomed area, black and white
                     self.post = postProcess(red, int(self.postOpen.value()), self.postLarge.value(), self.postMin.value(),
-                                            self.postFar.value())
+                                            self.postFar.value(), int(self.postClose.value()))
                     kept = self.post["kept"]
                     if keyNow == "overlay":                 # CHANGES 258: P3 = the kept masks on the original, as the result
                         if self.finalZoom.isChecked():
@@ -1438,7 +1443,7 @@ def main():
             else:
                 self.pics[3].show_(geo["im"])
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
-            name = ("result" if tagNow == "R" else {"binary": "P1 bright masks, opened", "components": "P2 connected components",
+            name = ("result" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
                                                      "overlay": "P3 kept masks on the original"}[keyNow]
                     if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
             self.stepLabel.setText(f"Step: {name}")
@@ -1466,7 +1471,8 @@ def main():
                 lines.append(self.timeLine)
                 if tagNow == "P" and self.post is not None:       # CHANGES 257
                     po = self.post
-                    lines.append(f"P1 black copy, the red masks white, open {int(self.postOpen.value())} x {int(self.postOpen.value())}: "
+                    lines.append(f"P1 black copy, the red masks white, open {int(self.postOpen.value())} x {int(self.postOpen.value())}, "
+                                 f"close {int(self.postClose.value())} x {int(self.postClose.value())}: "
                                  f"{int(po['opened'].sum())} px")
                     if keyNow == "overlay":
                         lines.append(f"P3 kept masks on the original: {int(po['kept'].sum())} px")

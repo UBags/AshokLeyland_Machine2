@@ -7069,3 +7069,19 @@ Run (offscreen window, Python 3.12, 14 cached pictures): Next / Back pass result
 picture ...162521215 shows the two kept blobs (204 px), the removed 9 px blob gone; unticking "After the result" on P3
 goes back to the result, no error.
 
+## 259. Split pin blue study: close 5 x 5 after P1's open; inner edge circles d 12 - 16 (2026-11-29)
+
+Uddi (13:35): after the open 3 x 3, a morphological close with kernel 5; the inner edge's circles at 12 - 16 px from the
+outermost scallop (were 10 - 16, CHANGES 255). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+`postProcess(..., kClose=POST_CLOSE)`, `POST_CLOSE = 5`, spin box "then close" beside the open (1 = none); P1 is now
+"bright masks, opened, closed"; `INNER_RUN_FROM = 12`.
+
+Run (offscreen window, Python 3.12, the 14 cached pictures, region A without MobileSAM):
+- Inner edge with d 12 - 16: 5 of the 6 red-marker pictures (24 Nov) still find a drop (edge d 12 - 14, r 30.6 - 36.4);
+  **none of the 8 blue pictures (28 Nov) does** (largest drop 0.02 - 0.08 < 0.10), nor 1 red picture (0.10 just under):
+  they fall back to the ring's edge, r 31.2 - 32.0. With d 10 - 16 the drop was found between d 10 / 11 and 12, so the
+  drop on the blue pictures lies outside the new range; region B now reaches about 5 px further in, and the blue
+  pictures' red masks grew from 94 - 180 px to 218 - 336 px.
+- After open 3 + close 5: red pictures 116 - 1208 px, blue 0 - 62 px (2 of 8 still 0 px: the open removes their thin
+  lines before the close can join them); P2 removed 5 blobs in 3 pictures.
+
