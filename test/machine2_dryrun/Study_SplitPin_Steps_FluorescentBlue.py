@@ -32,6 +32,8 @@ Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", 
 washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
 the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
 black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
+Since CHANGES 258 the last step, P3: the kept masks on the original picture, red fill and red outline as the result
+step (zoomed or the full picture by "Final zoomed").
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
 and mask 3 = mask 1 AND mask 2 (both in the AND by default for B). Region A, the bridges, the join and the result as
 in Study_SplitPin_Steps_UI (blue preset: channel 2 = B + G - 2R, mask 1 out of the AND). The colour open of CHANGES
@@ -1333,7 +1335,7 @@ def main():
             """[(region, step key)] for A, then B, then ("R", "result") - CHANGES 241."""
             seq = [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")]
             if self.postBox.isChecked():                # CHANGES 257: the two steps after the result
-                seq += [("P", "binary"), ("P", "components")]
+                seq += [("P", "binary"), ("P", "components"), ("P", "overlay")]
             return seq
 
         def goto(self, step, direction=0):
@@ -1411,13 +1413,22 @@ def main():
                 if tagNow == "P":                       # CHANGES 257: P1 / P2 on the zoomed area, black and white
                     self.post = postProcess(red, int(self.postOpen.value()), self.postLarge.value(), self.postMin.value(),
                                             self.postFar.value())
-                    blackW = np.zeros(crop.shape, np.uint8)
-                    if keyNow == "binary":
-                        blackW[self.post["opened"]] = 255
+                    kept = self.post["kept"]
+                    if keyNow == "overlay":                 # CHANGES 258: P3 = the kept masks on the original, as the result
+                        if self.finalZoom.isChecked():
+                            final = view(fill(crop, kept, MASK3_COLOUR, 0.55), geo)
+                        else:
+                            full = np.zeros(geo["im"].shape[:2], bool)
+                            full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = kept
+                            final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
                     else:
-                        blackW[self.post["removed"]] = 70           # removed blobs dark grey, kept white
-                        blackW[self.post["kept"]] = 255
-                    final = view(blackW, geo)
+                        blackW = np.zeros(crop.shape, np.uint8)
+                        if keyNow == "binary":
+                            blackW[self.post["opened"]] = 255
+                        else:
+                            blackW[self.post["removed"]] = 70           # removed blobs dark grey, kept white
+                            blackW[kept] = 255
+                        final = view(blackW, geo)
                 self.pics[3].show_(final)
                 tRes = time.perf_counter() - tRes0      # CHANGES 254: the processing time, above the result picture
                 tl, ts = geo.get("tLoad", 0.0), getattr(self, "tSteps", 0.0)
@@ -1427,7 +1438,8 @@ def main():
             else:
                 self.pics[3].show_(geo["im"])
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
-            name = ("result" if tagNow == "R" else ("P1 bright masks, opened" if keyNow == "binary" else "P2 connected components")
+            name = ("result" if tagNow == "R" else {"binary": "P1 bright masks, opened", "components": "P2 connected components",
+                                                     "overlay": "P3 kept masks on the original"}[keyNow]
                     if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
             self.stepLabel.setText(f"Step: {name}")
             lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
@@ -1456,7 +1468,9 @@ def main():
                     po = self.post
                     lines.append(f"P1 black copy, the red masks white, open {int(self.postOpen.value())} x {int(self.postOpen.value())}: "
                                  f"{int(po['opened'].sum())} px")
-                    if keyNow == "components":
+                    if keyNow == "overlay":
+                        lines.append(f"P3 kept masks on the original: {int(po['kept'].sum())} px")
+                    if keyNow in ("components", "overlay"):
                         lines.append(f"P2 connected components: {len(po['comps'])}, largest {po['amax']} px; largest blobs >= "
                                      f"{self.postLarge.value():.2f} x it; kept {int(po['kept'].sum())} px")
                         for i, a, dmin, reason in sorted(po["comps"], key=lambda c: -c[1]):

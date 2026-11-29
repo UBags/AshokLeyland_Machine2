@@ -7058,3 +7058,14 @@ blobs removed in 3 pictures (5 too small, 1 too far; per picture 0 / 2 / 3 / 1 /
 red 94 - 180 px -> opened 0 - 35 px; 4 of the 8 go to 0 px: the open 3 x 3 removes their masks, which are 1 - 2 px wide
 lines. Not run: with MobileSAM in region A (the sandbox's 3.12 has no torch).
 
+## 258. Split pin blue study: P3 - the kept masks on the original (2026-11-29)
+
+Uddi (13:24): as the last step, the remaining masks on the original picture with red outline and fill, as the result step.
+`Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): step `P3 kept masks on the original` after P2 - P2's
+kept masks drawn with `fill(..., MASK3_COLOUR, 0.55)` (red fill and red 1 px outline, no text), zoomed or on the full
+picture by "Final zoomed", like the result step; the text box adds the kept area to P2's blob list.
+
+Run (offscreen window, Python 3.12, 14 cached pictures): Next / Back pass result -> P1 -> P2 -> P3 and back; P3 on
+picture ...162521215 shows the two kept blobs (204 px), the removed 9 px blob gone; unticking "After the result" on P3
+goes back to the result, no error.
+
