@@ -23,6 +23,11 @@ Since CHANGES 254 (Uddi 12:21): defaults as in his screenshots (UD, UI_DEFAULTS)
 washer = the first circle round the centroid, from ring's edge outward up to 20 px, with at least 0.80 of its points
 bright (grey above ring's threshold; "Inner edge" box and share) - ring's edge was a little towards the centre; the
 processing time (load + steps + result) in the caption above the result picture and in the text box (not drawn on it).
+Since CHANGES 255 (Uddi 12:57) the inner edge's method is a choice ("Inner edge", default "longest bright run"): circles
+round the scallop outline's centroid at the outermost scallop radius minus d px, d from 10 to 16; on each the longest
+run of consecutive bright points as a share of the circle; inward, the largest drop between neighbouring circles (at
+least "min drop" 0.10) - the circle just outside it is the edge (inside, bright and dark alternate). "bright share" =
+CHANGES 254's method; "ring's edge" = _legs_length.ring's circle.
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
 and mask 3 = mask 1 AND mask 2 (both in the AND by default for B). Region A, the bridges, the join and the result as
 in Study_SplitPin_Steps_UI (blue preset: channel 2 = B + G - 2R, mask 1 out of the AND). The colour open of CHANGES
@@ -160,6 +165,28 @@ RGB_GAMMA = 2.0
 # Inner edge of the split pin washer (CHANGES 254): from _legs_length.ring's circle outward, the first radius whose
 # circle round the centroid is bright (grey above the ring's threshold) on at least INNER_BRIGHT_SHARE of its points
 INNER_BRIGHT_SHARE, INNER_SEARCH_PX, INNER_STEP = 0.80, 20.0, 0.5
+# Inner edge by the longest bright run (CHANGES 255, Uddi 12:57): circles round the scallop polygon's centroid at the
+# outermost scallop radius minus d px, d = INNER_RUN_FROM .. INNER_RUN_TO; on each, the longest run of consecutive bright
+# points (round the circle) as a share of its points; going inward, the largest drop between neighbouring circles - if
+# at least INNER_RUN_MIN_DROP - and the circle just outside it is the inner edge (inside it bright and dark alternate:
+# the castle nut's notches). The profile is kept for d 0 .. INNER_RUN_MAX_D so the range can be changed live.
+INNER_METHODS = ("longest bright run", "bright share", "ring's edge")
+INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 10, 16, 0.10, 30
+
+
+def longestRun(b: np.ndarray) -> int:
+    """The longest run of True in a circular boolean array."""
+    if b.all():
+        return len(b)
+    if not b.any():
+        return 0
+    k = int(np.argmin(b))                              # start the scan at a False: no run is cut by the wrap
+    r = np.roll(b, -k)
+    best = cur = 0
+    for v in r:
+        cur = cur + 1 if v else 0
+        best = max(best, cur)
+    return best
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
 GAMMA_PIVOT_FACTOR = 2.0             # region B: pivot = this x the region's mean grey (CHANGES 243)
 GAMMA_BELOW, GAMMA_ABOVE = 0.5, 2.0  # darker below the pivot, brighter above it
@@ -268,8 +295,25 @@ def geometry(path, label, model, models):
     head0 = LP.findHead(crop, cc, g["fo"])
     rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
+    # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
+    runProfile = None
+    try:
+        pts0 = np.asarray(outline["pts"], float)          # the scallop outline drawn (dark blue)
+        mo = cv2.moments(pts0.astype(np.float32))
+        mcx, mcy = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
+        rMax = float(np.hypot(pts0[:, 0] - mcx, pts0[:, 1] - mcy).max())
+        ds = np.arange(0, INNER_RUN_MAX_D + 1)
+        runs = []
+        for d in ds:
+            rr = rMax - d
+            xs = np.clip(np.round(mcx + rr * np.cos(ang)).astype(int), 0, crop.shape[1] - 1)
+            ys = np.clip(np.round(mcy + rr * np.sin(ang)).astype(int), 0, crop.shape[0] - 1)
+            runs.append(longestRun(greyC[ys, xs] > R["threshold"]) / len(ang))
+        runProfile = dict(cx=mcx, cy=mcy, rMax=rMax, d=ds, runs=np.array(runs))
+    except Exception as e:
+        runProfile = dict(error=str(e))
     head = LP.findHead(crop, cc, outline["fr"])
-    out.update(innerProfile=innerProfile)
+    out.update(innerProfile=innerProfile, runProfile=runProfile)
     out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
                axis=(head["end"] + 180) % 360)
     if not head["found"]:
@@ -289,7 +333,8 @@ def regions(geo, sector, fromPx, toPx):
     inside = np.zeros((h, w), np.uint8)
     cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
     dist = cv2.distanceTransform((1 - inside).astype(np.uint8), cv2.DIST_L2, 5)     # px from the outline, outside it
-    din = np.hypot(xx - geo["centroid"][0], yy - geo["centroid"][1])
+    ic = geo.get("innerCentre", geo["centroid"])           # CHANGES 255: the inner edge's own centre
+    din = np.hypot(xx - ic[0], yy - ic[1])
     out = inside == 0
     return sec & (din >= geo.get("rInnerUsed", geo["rInner"])) & (inside == 1), sec & out & (dist > fromPx - 0.5) & (dist <= toPx)
 
@@ -636,7 +681,7 @@ def greyInRegion(crop, grey, region):
 def outlines(img, geo):
     o = geo["outline"]
     cv2.polylines(img, [np.round(o["pts"]).astype(np.int32)], True, SCALLOP_COLOUR, 1, cv2.LINE_AA)
-    cx, cy = geo["centroid"]
+    cx, cy = geo.get("innerCentre", geo["centroid"])
     cv2.circle(img, (int(round(cx)), int(round(cy))), int(round(geo.get("rInnerUsed", geo["rInner"]))), INNER_COLOUR, 1, cv2.LINE_AA)
     if geo["head"]["found"]:
         for c in cv2.findContours(geo["head"]["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
@@ -900,9 +945,24 @@ def main():
                 row3.addWidget(wdg)
             for wdg in (self.joinBox, QLabel("kernel px"), self.joinKernel):
                 row3.addWidget(wdg)
-            self.innerBox = QCheckBox("Inner edge where bright >=")            # CHANGES 254
+            self.innerBox = QCheckBox("share >=")            # CHANGES 254 (used by "bright share")
             self.innerBox.setChecked(True)
             self.innerBox.stateChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerMethod = QComboBox()                   # CHANGES 255
+            self.innerMethod.addItems(INNER_METHODS)
+            self.innerMethod.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerRun = {}
+            for key, lo, hi, val, step, dec in (("from", 0, INNER_RUN_MAX_D, INNER_RUN_FROM, 1, 0),
+                                                ("to", 0, INNER_RUN_MAX_D, INNER_RUN_TO, 1, 0),
+                                                ("drop", 0.0, 1.0, INNER_RUN_MIN_DROP, 0.01, 2)):
+                sp = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    sp.setDecimals(dec)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(val)
+                sp.valueChanged.connect(lambda _: self.redraw(recompute=True))
+                self.innerRun[key] = readable(sp)
             self.innerShare = QDoubleSpinBox()
             self.innerShare.setDecimals(2)
             self.innerShare.setRange(0.05, 1.0)
@@ -911,7 +971,8 @@ def main():
             self.innerShare.valueChanged.connect(lambda _: self.redraw(recompute=True))
             self.innerBox.setToolTip("The first circle round the washer's centre, from ring's inner edge outward (up to 20 px), "
                                      "with at least this share of its points bright")
-            for wdg in (self.innerBox, readable(self.innerShare)):
+            for wdg in (QLabel("Inner edge"), readable(self.innerMethod), QLabel("d from"), self.innerRun["from"], QLabel("to"),
+                        self.innerRun["to"], QLabel("px, min drop"), self.innerRun["drop"], self.innerBox, readable(self.innerShare)):
                 row3.addWidget(wdg)
             row3.addStretch(1)
             tl.addLayout(row3)
@@ -1144,8 +1205,26 @@ def main():
             t0 = time.perf_counter()
             pa, pb = self.params("A"), self.params("B")
             geo["rInnerUsed"], geo["innerNote"] = geo["rInner"], "ring's inner edge"     # CHANGES 254
+            geo["innerCentre"] = geo["centroid"]
             prof = geo.get("innerProfile")
-            if self.innerBox.isChecked() and prof is not None:
+            method = self.innerMethod.currentText()
+            rp = geo.get("runProfile") or {}
+            if method == "longest bright run" and "runs" in rp:          # CHANGES 255
+                d0, d1 = int(self.innerRun["from"].value()), int(self.innerRun["to"].value())
+                d0, d1 = min(d0, d1), max(d0, d1)
+                ds, runs = rp["d"][d0:d1 + 1], rp["runs"][d0:d1 + 1]
+                drops = runs[:-1] - runs[1:]                    # from each perimeter to the next one inward
+                prof_txt = ", ".join(f"d {d} r {rp['rMax'] - d:.1f}: {v:.2f}" for d, v in zip(ds, runs))
+                if len(drops) and drops.max() >= self.innerRun["drop"].value():
+                    k = int(np.argmax(drops))
+                    geo["rInnerUsed"] = float(rp["rMax"] - ds[k])
+                    geo["innerCentre"] = (rp["cx"], rp["cy"])
+                    geo["innerNote"] = (f"longest bright run: drop {drops[k]:.2f} from d {ds[k]} to d {ds[k + 1]} -> edge d {ds[k]} = "
+                                        f"r {geo['rInnerUsed']:.1f} round the scallops' centroid (outermost r {rp['rMax']:.1f}); {prof_txt}")
+                else:
+                    geo["innerNote"] = (f"longest bright run: no drop of {self.innerRun['drop'].value():.2f} between d {d0} and {d1} "
+                                        f"(largest {drops.max() if len(drops) else 0:.2f}); ring's edge r {geo['rInner']:.1f} kept; {prof_txt}")
+            elif method == "bright share" and self.innerBox.isChecked() and prof is not None:
                 radii, shares, thr = prof
                 ok = np.flatnonzero(shares >= self.innerShare.value())
                 if len(ok):
@@ -1170,7 +1249,7 @@ def main():
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
                                    boxNms=pa["samBoxNms"], useNms=pa["samUseNms"])
-                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2)) + tuple(sorted(cfg.items()))
+                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(cfg.items()))
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
                                                    S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key)
                     except Exception as e:

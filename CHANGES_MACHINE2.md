@@ -7011,3 +7011,21 @@ spurious masks.
   blue marker). 6 red-marker pictures of 24 Nov as DOST (3 NOT OK, 3 OK): inner edge r 31.6 - 38.4; region A mask 3
   0 - 154 px; region B Otsu 8 - 20 on 4 pictures, mask 3 274 - 1,068 px along / round the legs past the washer; empty on
   2 OK pictures (Otsu 1 - 3). 31 - 47 s a picture on CPU (MobileSAM grid 2).
+
+## 255. Study_SplitPin_Steps_FluorescentBlue: inner edge from the longest bright run (2026-11-29)
+
+Uddi (12:57): from the scallop profile's centre and its outermost point, perimeters 10, 11 ... 16 px inside it; on each
+the largest number of consecutive bright points as a percentage; going inward, where the percentage drops appreciably,
+the perimeter above it is the inner edge (inside it bright and dark patches alternate).
+- At load (`geometry`): centroid of the scallop outline drawn (`outline["pts"]`), its outermost radius rMax; circles of
+  radius rMax - d, d = 0 .. 30, 720 points each; bright = grey above _legs_length.ring's threshold; `longestRun` = the
+  longest circular run of bright points / 720. In `compute`, method "longest bright run" (new default): d from 10 to 16
+  ("d from / to"), drops = share(d) - share(d + 1), the largest; if >= "min drop" 0.10, edge = rMax - d at that d, round
+  that centroid (`geo["innerCentre"]`, used by the regions and the yellow circle); else ring's edge, said in the text.
+  "bright share" = 254's method, "ring's edge" = ring's circle. Text line: the drop, the edge and every perimeter's share.
+  10 to 16 inclusive is 7 perimeters (Uddi wrote 6).
+- Run (sandbox, 8 blue pictures as DOSTPLUS, 6 red-marker pictures of 24 Nov as DOST): rMax 47.3 - 48.4 (16:13:30
+  44.6); the longest runs on the washer only 0.28 - 0.47 of a circle (legs and pin head break the bright ring), inside
+  the edge 0.02 - 0.12; largest drop in d 10 - 16 0.12 - 0.27, at d 10 -> 11 (6 pictures), 11 -> 12 (4), 12 -> 13 (3),
+  14 -> 15 (16:13:30) -> edge r 36.0 - 38.2 (16:13:30 30.6); ring's edge r 29.9 - 32.0; 254's 80 % method r 37.0 - 37.7
+  on the blue set. Window offscreen: the inner edge controls in row 2, the text line as above.
