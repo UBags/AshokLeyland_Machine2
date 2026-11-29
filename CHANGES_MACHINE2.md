@@ -7054,7 +7054,7 @@ their area. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
 
 Run (offscreen window, Python 3.12, `--holes morphology`, the 14 cached pictures; region A without MobileSAM there):
 Next / Back pass through result -> P1 -> P2 and back. 24 Nov pictures (6): red 246 - 1225 px -> opened 104 - 1146 px, 6
-blobs removed in 3 pictures (4 small, 1 far... counts per picture in the run: 0 / 2 / 3 / 1 / 0 / 0). 28 Nov pictures (8):
+blobs removed in 3 pictures (5 too small, 1 too far; per picture 0 / 2 / 3 / 1 / 0 / 0). 28 Nov pictures (8):
 red 94 - 180 px -> opened 0 - 35 px; 4 of the 8 go to 0 px: the open 3 x 3 removes their masks, which are 1 - 2 px wide
 lines. Not run: with MobileSAM in region A (the sandbox's 3.12 has no torch).
 
