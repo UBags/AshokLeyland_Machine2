@@ -7167,7 +7167,7 @@ Uddi (01:19): YOLO gives no boxes at all in step A1. `Study_SplitPin_Steps_Fluor
 - Expected on the laptop: the washer / nut boxes now reach MobileSAM, but their masks clipped to region A are about the
   whole region and fall to max px (700) / max share (0.50); the 2 - 3 px legs are not objects to this YOLO, so the
   points mode stays the source of leg-sized masks. The per-box lines show what YOLO proposes.
-- Run (sandbox, Python 3.13 + torch 2.11 CPU; samMasks taken from the file with MobileSAM and YOLO stood in - no YOLO
+- Run (sandbox, Python 3.13 + torch 2.15 CPU; samMasks taken from the file with MobileSAM and YOLO stood in - no YOLO
   weights here, no MobileSAM / PySide6 on this machine): arc region 1,451 px, three boxes - round the washer (centre r 0,
   overlap 1,451 px), a small one on the arc (183 px), a corner one (0 px): used / used / not used (the old centre rule:
   not / used / not); the washer box's mask dropped at max px 700, the small one kept (183 px); YOLO received the blue
