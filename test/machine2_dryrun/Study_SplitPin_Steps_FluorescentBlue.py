@@ -160,7 +160,10 @@ SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
 SAM_IOU_MIN, SAM_STAB_MIN, SAM_MIN_REGION = 0.45, 0.25, 75
 SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
                yoloRetina=False, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=SAM_MIN_REGION, minArea=SAM_MIN_AREA,
-               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True, yoloOverlap=1)
+               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True, yoloOverlap=1,
+               rGrey=True, preD=5, preSc=50.0, preSs=25.0)
+# CHANGES 265 (Uddi 02:12): before A1's YOLO / MobileSAM, the crop made a 3-channel grey from its R channel, then a
+# bilateral filter (d 5, sigmaColor 50, sigmaSpace 25) on that 3-channel picture
 # CHANGES 264: a YOLO box is used when it covers at least yoloOverlap px of region A (was: its centre inside region A,
 # which a box round the washer / nut - centred on the hub, inside the region's inner edge - never is)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
@@ -172,7 +175,7 @@ UD = {
               src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=75, yoloOverlap=1),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
+              samMinRegion=75, yoloOverlap=1, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
               frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
@@ -450,6 +453,9 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
                       CHANGES 249 - the model's own size); the
                       boxes covering at least yoloOverlap px of the region, 1 mask each (CHANGES 264; YOLO gets
                       the BGR crop, as ultralytics expects of a numpy picture; MobileSAM the RGB one)
+      rGrey, preD, preSc, preSs   CHANGES 265: the crop first made a 3-channel grey from its R channel (R in all three
+                      channels), then cv2.bilateralFilter(d, sigmaColor, sigmaSpace) on it; YOLO and MobileSAM both get
+                      that picture
       centre          the washer centre in the crop (only for the per-box console lines: r of each box centre)
       iouMin, stabMin MobileSAM's pred_iou_thresh / stability_score_thresh
       minRegion       min_mask_region_area: holes and islands smaller than this removed from each mask (0 = off)
@@ -462,6 +468,9 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
     from torchvision.ops import batched_nms
     from mobile_sam.utils.amg import calculate_stability_score, remove_small_regions
     c = dict(SAM_CFG); c.update(cfg or {})
+    if c.get("rGrey"):                                  # CHANGES 265: R as a 3-channel grey, then the bilateral
+        crop = np.ascontiguousarray(np.repeat(crop[..., 2:3], 3, axis=2))
+        crop = cv2.bilateralFilter(crop, int(c["preD"]), float(c["preSc"]), float(c["preSs"]))
     rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
     info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowIou=0, lowStab=0, small=0, overArea=0, overShare=0, nms=0,
                 lowScore=0, large=0)
@@ -572,7 +581,9 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
         x0, y0, x1, y1 = b["box"]
         print(f"   A1 YOLOBOX {bi:2d} conf {b['conf']:.3f} box ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) {x1 - x0:.0f} x {y1 - y0:.0f}"
               f" centre r {b['r']:.0f}, overlap with region A {b['overlap']} px -> {'used' if b['used'] else 'not used'}", flush=True)
-    print(f"   A1 MOBILESAM {c['mode']}: {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes on region A"
+    print(f"   A1 MOBILESAM {c['mode']}"
+          + (f" on R grey + bilateral {int(c['preD'])}, {c['preSc']:g}, {c['preSs']:g}" if c.get("rGrey") else " on the colour crop")
+          + f": {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes on region A"
           + f" (overlap >= {int(c['yoloOverlap'])} px)"
           + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
           + f"; kept {len(kept)}: " + ", ".join(f"{d['area']} px ({d['source']})" for d in kept)
@@ -863,7 +874,10 @@ def stepLines(tag, res, upto, p):
                                (f"box NMS {p['samBoxNms']:.2f}" if p.get("samUseNms", True) else "box NMS off", "nms")):
                     n -= inf.get(k, 0)
                     after.append(f"{lab} {n}")
-                lines.append(f"{head}: {p['samMode']}; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes on the region"
+                lines.append(f"{head}: {p['samMode']}"
+                             + (f" on R grey + bilateral {int(p['samPreD'])}, {p['samPreSc']:g}, {p['samPreSs']:g}"
+                                if p.get("samRGrey") else " on the colour crop")
+                             + f"; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes on the region"
                              + f" (overlap >= {int(p.get('yoloOverlap', 1))} px)"
                              + (f" (of {inf['yoloAll']} found)" if "yoloAll" in inf else "")
                              + (f"; {inf['note']}" if inf["note"] else ""))
@@ -1247,7 +1261,13 @@ def main():
                 sw2 = QWidget()                         # CHANGES 248: YOLO and MobileSAM settings
                 s2 = QHBoxLayout(sw2)
                 s2.setContentsMargins(0, 0, 0, 0)
-                s2.addWidget(QLabel("YOLO:"))
+                s2.addWidget(check("samRGrey", "R grey + bilateral first", dv("samRGrey", True)))   # CHANGES 265
+                for lab, key, lo, hi, val, st, dec in (("d", "samPreD", 1, 31, SAM_CFG["preD"], 2, 0),
+                                                       ("sigmaColor", "samPreSc", 1.0, 300.0, SAM_CFG["preSc"], 5.0, 1),
+                                                       ("sigmaSpace", "samPreSs", 1.0, 300.0, SAM_CFG["preSs"], 5.0, 1)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                s2.addWidget(QLabel("   YOLO:"))
                 for lab, key, lo, hi, val, st, dec in (("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
                                                        ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2),
                                                        ("min overlap px", "yoloOverlap", 1, 20000, SAM_CFG["yoloOverlap"], 10, 0)):
@@ -1484,7 +1504,8 @@ def main():
                                    yoloMaxDet=int(pa["yoloMaxDet"]), yoloRetina=pa["yoloRetina"],
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
-                                   boxNms=pa["samBoxNms"], useNms=pa["samUseNms"], yoloOverlap=int(pa["yoloOverlap"]))
+                                   boxNms=pa["samBoxNms"], useNms=pa["samUseNms"], yoloOverlap=int(pa["yoloOverlap"]),
+                                   rGrey=pa["samRGrey"], preD=int(pa["samPreD"]), preSc=pa["samPreSc"], preSs=pa["samPreSs"])
                         key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(cfg.items()))
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
                                                    S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key,

@@ -7172,3 +7172,21 @@ Uddi (01:19): YOLO gives no boxes at all in step A1. `Study_SplitPin_Steps_Fluor
   overlap 1,451 px), a small one on the arc (183 px), a corner one (0 px): used / used / not used (the old centre rule:
   not / used / not); the washer box's mask dropped at max px 700, the small one kept (183 px); YOLO received the blue
   channel first (BGR). Window not driven (no PySide6 here).
+
+## 265. Split pin blue study: region A's MobileSAM step on R as a 3-channel grey, bilateral 5 / 50 / 25 (2026-11-30)
+
+Uddi (02:12): before SAM in A1, convert to a 3-channel grey from the R channel, then a bilateral with 5, 50, 25, then SAM.
+`Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
+
+- `samMasks`: when `rGrey` (default on) the crop becomes R in all three channels, then `cv2.bilateralFilter(d 5,
+  sigmaColor 50, sigmaSpace 25)` on that 3-channel picture (OpenCV's colour bilateral sums the three equal channel
+  differences, so this is not the same as the bilateral of the single R channel at sigmaColor 50 - done as asked: grey
+  first, then the bilateral). That picture is what both YOLO (BGR order, CHANGES 264) and MobileSAM (RGB) get. The
+  region masks and later steps are unchanged (they work on the original crop).
+- Window, YOLO / MobileSAM row: "R grey + bilateral first" (on), d (5), sigmaColor (50), sigmaSpace (25), locked with
+  the other values; in the cache key. Console and text box: "A1 MOBILESAM <mode> on R grey + bilateral 5, 50, 25: ..."
+  (or "on the colour crop" when off).
+- Run (sandbox, Python 3.13 + torch CPU, samMasks from the file with YOLO and MobileSAM stood in; no weights, MobileSAM
+  or PySide6 here): random 240 x 240 crop - the picture YOLO got equals bilateralFilter(R x 3, 5, 50, 25), its three
+  channels equal, MobileSAM got the same in RGB order, and it differs from plain R (the filter applied); box off - YOLO
+  got the colour crop unchanged. Window not driven.
