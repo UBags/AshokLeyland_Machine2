@@ -578,9 +578,10 @@ def setUp():
     return pred, FindHubHoles, SP, method, src
 
 
-def processPicture(path, label, model, pred, FindHubHoles, SP):
-    """One picture: holes, then analyse(); (row, geometry or None, the picture as checked or None). Logs everything."""
-    im = cv2.imread(str(path))
+def processPicture(path, label, model, pred, FindHubHoles, SP, im=None):
+    """One picture: holes, then analyse(); (row, geometry or None, the picture as checked or None). Logs everything.
+    im = the picture already read from path (CHANGES 262: the steps window times the processing after the read)."""
+    im = cv2.imread(str(path)) if im is None else im
     if im is None:
         log(f"PICTURE {pathlib.Path(path).name} unreadable")
         return dict(model=model, label=label, name=pathlib.Path(path).name, fail="unreadable"), None, None

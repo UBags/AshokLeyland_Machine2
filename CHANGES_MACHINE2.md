@@ -7121,3 +7121,23 @@ Run (offscreen window, Python 3.12, QTest): defaults read back as above; locked 
 0.6 and Up in "stability min", Up on the mode combo change nothing; ticked - the same give True, 0.65 and "YOLO boxes ->
 MobileSAM"; Run all reaches P3. MobileSAM itself not run (no torch on the window's Python here).
 
+## 262. Split pin blue study: Process folder; processing time from the picture read to the full mask shown (2026-11-29)
+
+Uddi (16:28): a button "Process folder" with a gap between pictures, processing the pictures one after the other; the
+processing time = from the picture being loaded until the full mask is shown.
+
+- `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): first row "Process folder" + "gap s" (default 1.0,
+  0 - 60; both usable while the values are locked). Each picture of the list from the first is loaded and taken straight
+  to the last step (P3, or the result when "After the result" is off), shown for the gap, then the next; clicked again
+  (it reads "Stop") = stop. At the end each picture's time and mean / median / min / max with the counts over 1.5 s and
+  2 s (the targets of CLAUDE.md §5) go to the text box and the console.
+- The time: the file read (`cv2.imread`) is now done in the window's loader and passed on, so it is not counted
+  (`Study_Washer_SAM.processPicture(..., im=None)`, both folders; the other callers unchanged); counted = holes, washer,
+  edges + the steps (MobileSAM included) + the result / P steps and their painting (`repaint()` before the clock stops).
+  The caption gives the parts and the read time left out.
+
+Run: window offscreen (Python 3.12) with the load stood in by the cached geometries (0.2 s each): the 14 pictures in
+turn, 0.5 s apart, summary printed, caption as above - so those times are not real. Load step on Python 3.13 (sandbox
+CPU, `--holes morphology`, no YOLO): the red-marker pictures 1.46 - 1.61 s (first 4.72 s, warm-up); the 8 blue pictures
+stop at "holes not found" with the morphology finder here. Real times need the laptop (GPU, YOLO, MobileSAM step A1).
+

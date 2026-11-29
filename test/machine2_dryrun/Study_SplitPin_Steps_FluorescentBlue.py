@@ -32,6 +32,9 @@ Since CHANGES 257 (Uddi 13:06), two steps after the result ("After the result", 
 washer area, the red masks white, open 3 x 3; P2 - connected components: the largest blobs = those of at least 0.50 x
 the largest's area; a blob under 0.20 x the largest, or more than 15 px from the nearest largest blob, removed. Shown
 black and white in the result panel (P2: kept white, removed dark grey); each blob listed in the text box.
+Since CHANGES 262 "Process folder" (gap s, default 1.0) runs every picture of the list to its last step one after the
+other and prints each time and a summary (text box and console); the processing time = from the picture read to the
+full mask shown (holes, washer, edges + the steps + the result / P steps and their painting; the file read not counted).
 Since CHANGES 261 the MobileSAM / YOLO defaults: YOLO conf 0.05, retina_masks False; MobileSAM IoU min 0.45, stability
 min 0.25, min_mask_region_area 75; and "Allow changing defaults" (first row, off): while off no value or choice box can
 be changed (picture, model, steps, outlines and zoom still work).
@@ -196,6 +199,7 @@ INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 12, 16, 0.10
 # from the nearest largest blob, is removed.
 POST_OPEN, POST_LARGE_SHARE, POST_MIN_SHARE, POST_FAR_PX = 3, 0.50, 0.20, 15
 POST_CLOSE = 5        # CHANGES 259: a close after the open
+FOLDER_GAP_SEC = 1.0  # CHANGES 262: Process folder - seconds between two pictures
 
 
 def postProcess(red: np.ndarray, k: int, largeShare: float, minShare: float, farPx: float, kClose: int = POST_CLOSE) -> dict:
@@ -323,10 +327,10 @@ def otsu(vals) -> float:
     return float(t)
 
 
-def geometry(path, label, model, models):
-    """Everything up to the two regions' axis: dict, or dict(note=...) when a step fails."""
+def geometry(path, label, model, models, im=None):
+    """Everything up to the two regions' axis: dict, or dict(note=...) when a step fails. im = the picture already read."""
     pred, FindHubHoles, SP = models
-    r, g, im = S.processPicture(path, label, model, pred, FindHubHoles, SP)
+    r, g, im = S.processPicture(path, label, model, pred, FindHubHoles, SP, im=im)
     out = dict(name=pathlib.Path(path).name, label=label, im=im, note="")
     if g is None or g.get("fo") is None:
         out["note"] = r.get("fail") or "no washer outline"
@@ -886,7 +890,7 @@ def stepLines(tag, res, upto, p):
 
 # ---------------------------------------------------------------------------------------------------- window
 def main():
-    from PySide6.QtCore import Qt, QObject, Signal
+    from PySide6.QtCore import Qt, QObject, QTimer, Signal
     from PySide6.QtGui import QImage, QPixmap
     from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
                                    QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
@@ -992,12 +996,22 @@ def main():
             for wdg in (self.outlinesBox, self.finalZoom):
                 wdg.stateChanged.connect(lambda _: self.redraw())
             self.stepLabel = QLabel("")
+            self.folderButton = QPushButton("Process folder")             # CHANGES 262
+            self.folderButton.clicked.connect(self.processFolder)
+            self.folderGap = QDoubleSpinBox()
+            self.folderGap.setRange(0.0, 60.0)
+            self.folderGap.setSingleStep(0.5)
+            self.folderGap.setDecimals(1)
+            self.folderGap.setValue(FOLDER_GAP_SEC)
+            readable(self.folderGap)
+            self.folderRun, self.folderTimes, self.procTime = False, [], None
             self.allowChange = QCheckBox("Allow changing defaults")        # CHANGES 261: off = the values locked
             self.allowChange.setChecked(False)
             self.allowChange.stateChanged.connect(lambda _: self.applyLock())
             self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.nextButton, back, runAll, reset,
-                             self.outlinesBox, self.finalZoom, self.allowChange}
+                             self.outlinesBox, self.finalZoom, self.allowChange, self.folderButton, self.folderGap}
             for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, self.nextButton, back, runAll, reset,
+                        self.folderButton, QLabel("gap s"), self.folderGap,
                         self.outlinesBox, self.finalZoom, self.allowChange, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
@@ -1323,9 +1337,12 @@ def main():
                 if self.models is None:
                     self.bridge.status.emit("Loading the hole finder and MobileSAM ...")
                     self.models = S.setUp()[:3]
+                tr = time.perf_counter()
+                im = cv2.imread(str(p))                     # CHANGES 262: the read is not processing time
                 t0 = time.perf_counter()
-                geo = geometry(p, lab, model, self.models)
+                geo = geometry(p, lab, model, self.models, im=im)
                 geo["tLoad"] = time.perf_counter() - t0     # CHANGES 254: holes, washer outline, inner edge, scallops, head
+                geo["tRead"] = t0 - tr
                 self.bridge.loaded.emit(geo)
             except Exception as e:
                 traceback.print_exc()
@@ -1336,8 +1353,56 @@ def main():
             self.nextButton.setEnabled(True)
             self.geo = geo
             self.res = None
+            self.procTime = None
             self.status.setText(f"{geo['name']} ({geo['label'] or '-'}) {geo['note']}")
-            self.goto(0)
+            if not self.folderRun:
+                self.goto(0)
+                return
+            self.goto(len(self.sequence()) - 1)         # CHANGES 262: Process folder - straight to the full mask
+            self.folderTimes.append((geo["name"], self.procTime, geo.get("note", "")))
+            self.status.setText(f"Process folder: {len(self.folderTimes)} of {self.pictureBox.count()} - {geo['name']}"
+                                + (f" {self.procTime:.2f} s" if self.procTime is not None else f" {geo.get('note', '')}"))
+            QTimer.singleShot(int(self.folderGap.value() * 1000), self.folderNext)
+
+        def processFolder(self):
+            """CHANGES 262: the pictures of the list one after the other, each to its last step, folderGap s apart;
+            clicked again = stop after the picture in hand."""
+            if self.folderRun:
+                self.folderRun = False
+                self.folderButton.setText("Process folder")
+                self.folderSummary(stopped=True)
+                return
+            if self.busy or not self.items:
+                return
+            self.folderRun, self.folderTimes = True, []
+            self.folderButton.setText("Stop")
+            if self.pictureBox.currentIndex() == 0:
+                self.load()
+            else:
+                self.pictureBox.setCurrentIndex(0)              # its signal loads the picture
+
+        def folderNext(self):
+            if not self.folderRun:
+                return
+            i = self.pictureBox.currentIndex() + 1
+            if i < self.pictureBox.count():
+                self.pictureBox.setCurrentIndex(i)
+                return
+            self.folderRun = False
+            self.folderButton.setText("Process folder")
+            self.folderSummary()
+
+        def folderSummary(self, stopped=False):
+            ts = [t for _, t, _ in self.folderTimes if t is not None]
+            lines = [f"PROCESS FOLDER{' (stopped)' if stopped else ''}: {len(self.folderTimes)} pictures, {len(ts)} processed "
+                     "(time from the picture read to the full mask shown)"]
+            lines += [f"   {n}: " + (f"{t:.2f} s" if t is not None else f"not processed - {note}") for n, t, note in self.folderTimes]
+            if ts:
+                lines.append(f"   mean {np.mean(ts):.2f} s, median {np.median(ts):.2f} s, min {min(ts):.2f} s, max {max(ts):.2f} s; "
+                             f"over 1.5 s: {sum(t > 1.5 for t in ts)}, over 2 s: {sum(t > 2.0 for t in ts)}")
+            print("\n".join(lines), flush=True)
+            self.text.appendPlainText("\n" + "\n".join(lines))
+            self.status.setText(lines[0] + (f"; mean {np.mean(ts):.2f} s, max {max(ts):.2f} s" if ts else ""))
 
         def compute(self):
             geo = self.geo
@@ -1512,10 +1577,16 @@ def main():
                             blackW[kept] = 255
                         final = view(blackW, geo)
                 self.pics[3].show_(final)
+                self.pics[3].repaint()                  # CHANGES 262: painted now, so the time runs to the mask shown
                 tRes = time.perf_counter() - tRes0      # CHANGES 254: the processing time, above the result picture
                 tl, ts = geo.get("tLoad", 0.0), getattr(self, "tSteps", 0.0)
-                self.timeLine = (f"processing {tl + ts + tRes:.2f} s (load: holes, washer, edges {tl:.2f} s + steps {ts:.2f} s "
-                                 f"+ result {tRes:.2f} s)")
+                # CHANGES 262: from the picture read to the full mask shown = holes, washer, edges + the steps + the result /
+                # P steps and their display (the file read itself, tRead, left out)
+                if self.step == len(seq) - 1:
+                    self.procTime = tl + ts + tRes
+                self.timeLine = (f"processing {tl + ts + tRes:.2f} s from the picture read to this mask shown (holes, washer, "
+                                 f"edges {tl:.2f} s + steps {ts:.2f} s + result and display {tRes:.2f} s; read "
+                                 f"{geo.get('tRead', 0.0):.2f} s not counted)")
                 self.resultCaption.setText("Result - " + self.timeLine)
             else:
                 self.pics[3].show_(geo["im"])
