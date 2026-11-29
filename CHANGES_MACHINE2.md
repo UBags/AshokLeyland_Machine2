@@ -7029,3 +7029,11 @@ the perimeter above it is the inner edge (inside it bright and dark patches alte
   the edge 0.02 - 0.12; largest drop in d 10 - 16 0.12 - 0.27, at d 10 -> 11 (6 pictures), 11 -> 12 (4), 12 -> 13 (3),
   14 -> 15 (16:13:30) -> edge r 36.0 - 38.2 (16:13:30 30.6); ring's edge r 29.9 - 32.0; 254's 80 % method r 37.0 - 37.7
   on the blue set. Window offscreen: the inner edge controls in row 2, the text line as above.
+
+## 256. Study_SplitPin_Steps_FluorescentBlue: the four picture panels back (2026-11-29)
+
+Uddi (13:00): the 4 boxes showing the steps had gone. Cause (mine, CHANGES 254): the result picture was put in a box
+with the processing-time caption; the pictures have no size hint (QSizePolicy.Ignored), the caption has one, so the
+grid gave all its height to row 1 and row 0 (Original, region A) got none - only region B and the result showed. Fixed:
+the result box Ignored like the pictures, both rows and columns stretch 1. Window offscreen at 1600 x 1000: Original,
+region A, region B and the result (with its caption) in a 2 x 2 grid of equal panels.

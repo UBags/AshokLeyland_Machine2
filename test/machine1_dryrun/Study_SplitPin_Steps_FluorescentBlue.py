@@ -994,6 +994,10 @@ def main():
             rbl.addWidget(self.resultCaption)
             rbl.addWidget(self.pics[3], 1)
             grid.addWidget(resultBox, 1, 1)
+            resultBox.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)   # CHANGES 256: the 4 panels share the space
+            for k in (0, 1):                    # equally again (the caption's height had taken row 0's space)
+                grid.setRowStretch(k, 1)
+                grid.setColumnStretch(k, 1)
 
             # ---- the text (left of the pictures since CHANGES 230)
             self.text = QPlainTextEdit()
