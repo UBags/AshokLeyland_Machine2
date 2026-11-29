@@ -6981,3 +6981,33 @@ Uddi (11:24; max px 320 found a mask on his picture - 252's diagnosis confirmed)
   sources added; `channel()` returns dark = 1 for any source named "(dark = 1)", so the mask is the pixels at or below
   the threshold. Checked on a pixel B 100, G 90, R 140: B (dark = 1) 100 / dark, R - B (dark = 1) 40 / dark; the bright
   versions and grey unchanged. Window offscreen: the drop-down lists all 17 sources.
+
+## 254. Study_SplitPin_Steps_FluorescentBlue: Uddi's defaults; colour gamma first in region B; processing time; inner edge by bright share (2026-11-29)
+
+Uddi (12:21, two screenshots): (a) those values as defaults; (b) region B's first step: all 3 channels of the region's
+pixels through gamma 2.0, the other steps after it; (c) the processing time on the final picture; (d) the inner edge of
+the split pin washer where more than 80 % of the boundary is bright - it was a little towards the centre, giving
+spurious masks.
+- (a) `UD` (per region) and `UI_DEFAULTS`: A - sector 75; channel 1 grey (dark), bilateral off, 75 / 50, 100 %, mask 1
+  out; channel 2 B (dark = 1), bilateral on, d 9, 25 / 25, 70 %, min 0, mask 2 in; MobileSAM on, both, grid 2, IoU 0.45,
+  stability 0.35 (the later screenshot; the first had 0.50), YOLO conf 0.10, share 0.50, 100 - 700 px, in the AND;
+  YOLO max_det 1000, iou 0.90, retina_masks; box NMS on 0.90; min_mask_region_area 45. B - sector 82, 0 - 29 px past the
+  outline; mask 1 out; channel 2 R - B (bright = 1), bilateral on, d 9, 25 / 25, 90 %, Otsu min 5, mask 2 in; Open Otsu 1
+  off; Otsu 1 redo off. Window: bridges off, join off, final zoomed on. Checked by reading every widget after start.
+- (b) Step B1 "colour gamma (all 3 channels)" ("Colour gamma first", 2.00): B, G and R of the region's pixels through
+  255 x (v / 255) ** (1 / gamma) (brighter; the project's convention); B's later steps (grey / gamma / Otsu 1 / open,
+  channel 2) on that picture. Skipped by Next / Back when off. B's steps are now B0 - B9.
+- (c) The time is written in a caption above the result picture, not drawn on it (CLAUDE.md: no text or values on
+  vision pictures; test windows show the time): "Result - processing T s (load: holes, washer, edges L s + steps S s +
+  result R s)"; also in the text box. Load = geometry (holes, washer outline, inner edge, scallops, head); steps = both
+  regions' steps (MobileSAM included unless its result is cached for the same picture and values).
+- (d) At load the share of bright points (grey above _legs_length.ring's threshold) on circles round the centroid, from
+  ring's inner edge outward to +20 px every 0.5 px; the regions use the first radius with at least "Inner edge where
+  bright >=" 0.80 (box on); none -> ring's edge, said in the text. Text: "inner edge: 0.82 of the circle bright (grey >
+  113) at r 37.5 (ring's edge r 32.0, 0.36 bright)". The SAM cache key holds the radius.
+- Run (sandbox, MobileSAM points on CPU; YOLO weights not here): 8 blue pictures of 28 Nov - ring's edge r 31.0 - 32.0
+  with only 0.28 - 0.36 of its circle bright; the new edge r 37.0 - 37.7 (0.80 - 0.85). Region A: SAM kept 1 - 12,
+  mask 3 24 - 92 px. Region B empty on all 8 (R - B bright: Otsu 0 - 3, below the minimum 5 - nothing reddish on the
+  blue marker). 6 red-marker pictures of 24 Nov as DOST (3 NOT OK, 3 OK): inner edge r 31.6 - 38.4; region A mask 3
+  0 - 154 px; region B Otsu 8 - 20 on 4 pictures, mask 3 274 - 1,068 px along / round the legs past the washer; empty on
+  2 OK pictures (Otsu 1 - 3). 31 - 47 s a picture on CPU (MobileSAM grid 2).

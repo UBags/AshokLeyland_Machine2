@@ -18,6 +18,11 @@ picture and values. Since CHANGES 246 (Uddi 01:11): defaults mode both, grid 2, 
 0.05, share 0.20, mask area 75 - 160 px ("min px" / "max px"); region A's bilateral filters off; and the union of the kept
 masks is ANDed into region A's mask 3 with whichever of mask 1 / mask 2 are ticked ("SAM masks in AND", on; with
 MobileSAM not loaded the AND leaves it out).
+Since CHANGES 254 (Uddi 12:21): defaults as in his screenshots (UD, UI_DEFAULTS); region B starts with a colour gamma
+(B, G and R of the region's pixels through gamma 2.0, brighter; "Colour gamma first"); the inner edge of the split pin
+washer = the first circle round the centroid, from ring's edge outward up to 20 px, with at least 0.80 of its points
+bright (grey above ring's threshold; "Inner edge" box and share) - ring's edge was a little towards the centre; the
+processing time (load + steps + result) in the caption above the result picture and in the text box (not drawn on it).
 Then B's second step as before (a channel of the drop-down, bilateral, Otsu with % / minimum / absolute) = mask 2,
 and mask 3 = mask 1 AND mask 2 (both in the AND by default for B). Region A, the bridges, the join and the result as
 in Study_SplitPin_Steps_UI (blue preset: channel 2 = B + G - 2R, mask 1 out of the AND). The colour open of CHANGES
@@ -80,6 +85,7 @@ Run from the project root (laptop: GPU and the YOLO weights):
 import pathlib
 import sys
 import threading
+import time
 import traceback
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -112,11 +118,11 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
 STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3"),
-         "B": ("region", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243
+         "B": ("region", "rgbgamma", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243, 254
 STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
                    otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
                    mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
-                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks")
+                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)")
 # Region A's step 1 (CHANGES 245): every mask MobileSAM gives inside the region - from a grid of point prompts, from the
 # object-aware YOLO's boxes (production's MobileSAMv2 detector, ModelManager), or both. Drawn only; not used further.
 SAM_MODES = ("MobileSAM points", "YOLO boxes -> MobileSAM", "both")
@@ -133,6 +139,27 @@ SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9,
                maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True)
 # region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
 A_BILATERAL = {1: False, 2: False}
+# Uddi's screenshots of 2026-11-29 12:21 (CHANGES 254): every value of both regions; where the two screenshots differ,
+# the later one (stability min 0.35)
+UD = {
+    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0, and1=False,
+              src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
+              sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.35, samConf=0.10, samShare=0.50, samMinA=100,
+              samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=True, samUseNms=True, samBoxNms=0.90,
+              samMinRegion=45),
+    "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
+              and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
+              frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
+              rgbGamma=True, rgbGammaV=2.0),
+}
+UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
+                   outlines=True, finalZoom=True)
+# Region B's first step (CHANGES 254): every colour channel of the region's pixels through gamma 2.0 (brighter:
+# 255 * (v / 255) ** (1 / gamma), the project's convention); all of B's other steps on that picture
+RGB_GAMMA = 2.0
+# Inner edge of the split pin washer (CHANGES 254): from _legs_length.ring's circle outward, the first radius whose
+# circle round the centroid is bright (grey above the ring's threshold) on at least INNER_BRIGHT_SHARE of its points
+INNER_BRIGHT_SHARE, INNER_SEARCH_PX, INNER_STEP = 0.80, 20.0, 0.5
 # SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
 GAMMA_PIVOT_FACTOR = 2.0             # region B: pivot = this x the region's mean grey (CHANGES 243)
 GAMMA_BELOW, GAMMA_ABOVE = 0.5, 2.0  # darker below the pivot, brighter above it
@@ -228,10 +255,21 @@ def geometry(path, label, model, models):
         out["note"] = f"inner edge not found ({R.get('reason')})"
         return out
     cc = tuple(g["cc"])
+    # CHANGES 254: the share of bright points on circles round the centroid, from ring's inner edge outward
+    greyC = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    ang = np.deg2rad(np.arange(0, 360, 0.5))
+    radii = np.arange(R["rInner"], R["rInner"] + INNER_SEARCH_PX + 1e-6, INNER_STEP)
+    shares = []
+    for rr in radii:
+        xs = np.clip(np.round(R["centroid"][0] + rr * np.cos(ang)).astype(int), 0, crop.shape[1] - 1)
+        ys = np.clip(np.round(R["centroid"][1] + rr * np.sin(ang)).astype(int), 0, crop.shape[0] - 1)
+        shares.append(float((greyC[ys, xs] > R["threshold"]).mean()))
+    innerProfile = (radii, np.array(shares), float(R["threshold"]))
     head0 = LP.findHead(crop, cc, g["fo"])
     rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
     head = LP.findHead(crop, cc, outline["fr"])
+    out.update(innerProfile=innerProfile)
     out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
                axis=(head["end"] + 180) % 360)
     if not head["found"]:
@@ -253,7 +291,7 @@ def regions(geo, sector, fromPx, toPx):
     dist = cv2.distanceTransform((1 - inside).astype(np.uint8), cv2.DIST_L2, 5)     # px from the outline, outside it
     din = np.hypot(xx - geo["centroid"][0], yy - geo["centroid"][1])
     out = inside == 0
-    return sec & (din >= geo["rInner"]) & (inside == 1), sec & out & (dist > fromPx - 0.5) & (dist <= toPx)
+    return sec & (din >= geo.get("rInnerUsed", geo["rInner"])) & (inside == 1), sec & out & (dist > fromPx - 0.5) & (dist <= toPx)
 
 
 def maskedOpen(crop, mask, k):
@@ -417,6 +455,13 @@ def drawSamMasks(crop, region, masks):
 def runRegion(crop, region, p):
     """Steps 1 - 7 on one region with the values p; every intermediate picture and value."""
     res = dict(region=region, px=int(region.sum()))
+    if p.get("rgbGamma") and region.any():             # CHANGES 254: region B's first step, all 3 channels brighter
+        gv = max(float(p.get("rgbGammaV", RGB_GAMMA)), 0.01)
+        lut = np.clip(255.0 * (np.arange(256) / 255.0) ** (1.0 / gv), 0, 255).astype(np.uint8)
+        c2 = crop.copy()
+        c2[region] = lut[crop[region]]
+        crop = c2
+        res["rgbGammaPic"] = crop
     if p.get("samResult") is not None:                 # CHANGES 245: region A's MobileSAM masks (drawn only)
         res["samMasks"], res["samInfo"] = p["samResult"]
     if p.get("open") and not p.get("blueB"):           # CHANGES 241's colour open; not in this copy's region B, where
@@ -592,7 +637,7 @@ def outlines(img, geo):
     o = geo["outline"]
     cv2.polylines(img, [np.round(o["pts"]).astype(np.int32)], True, SCALLOP_COLOUR, 1, cv2.LINE_AA)
     cx, cy = geo["centroid"]
-    cv2.circle(img, (int(round(cx)), int(round(cy))), int(round(geo["rInner"])), INNER_COLOUR, 1, cv2.LINE_AA)
+    cv2.circle(img, (int(round(cx)), int(round(cy))), int(round(geo.get("rInnerUsed", geo["rInner"]))), INNER_COLOUR, 1, cv2.LINE_AA)
     if geo["head"]["found"]:
         for c in cv2.findContours(geo["head"]["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
             cv2.polylines(img, [c], True, (255, 255, 255), 1)
@@ -611,6 +656,8 @@ def stepSkipped(tag, key, p):
         return not p.get("open")
     if key == "sam":
         return not p.get("sam")
+    if key == "rgbgamma":
+        return not p.get("rgbGamma")
     return False
 
 
@@ -619,6 +666,11 @@ def stepPicture(crop, res, key, p):
         return fill(crop, res["region"], REGION_COLOUR, 0.25)
     if key == "sam":
         return drawSamMasks(crop, res["region"], res.get("samMasks") or [])
+    if key == "rgbgamma":
+        out = crop.copy()
+        if "rgbGammaPic" in res:
+            out[res["region"]] = res["rgbGammaPic"][res["region"]]
+        return out
     if key == "open":
         out = crop.copy()
         out[res["region"]] = res["opened"][res["region"]]
@@ -646,6 +698,9 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: skipped" + (" (mask %s not in the AND)" % key[-1] if key != "open" else " (open off)"))
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
+        elif key == "rgbgamma":
+            lines.append(f"{head}: gamma {p.get('rgbGammaV', RGB_GAMMA):.2f} on B, G and R of the region's pixels "
+                         f"(255 x (v / 255) ** (1 / gamma)); the later steps on this picture")
         elif key == "sam":
             inf, ms = res.get("samInfo") or {}, res.get("samMasks") or []
             if not inf:
@@ -797,6 +852,7 @@ def main():
             self.outlinesBox = QCheckBox("Outlines on original")
             self.outlinesBox.setChecked(True)
             self.finalZoom = QCheckBox("Final zoomed")
+            self.finalZoom.setChecked(UI_DEFAULTS["finalZoom"])     # CHANGES 254
             for wdg in (self.outlinesBox, self.finalZoom):
                 wdg.stateChanged.connect(lambda _: self.redraw())
             self.stepLabel = QLabel("")
@@ -820,15 +876,15 @@ def main():
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
             row3 = QHBoxLayout()
-            self.joinBox = QCheckBox("Join the masks before the result (white copy, masks black, open)")
-            self.joinBox.setChecked(True)
+            self.joinBox = QCheckBox("Join the masks (white copy, masks black, open)")
+            self.joinBox.setChecked(UI_DEFAULTS["join"])
             self.joinBox.stateChanged.connect(lambda _: self.redraw())
             self.joinKernel = QSpinBox()
             self.joinKernel.setRange(1, 15)
             self.joinKernel.setValue(JOIN_KERNEL)
             self.joinKernel.valueChanged.connect(lambda _: self.redraw())
-            self.bridgeBox = QCheckBox("Bridge leg ends (directed rectangle, only up to the other region's mask)")
-            self.bridgeBox.setChecked(True)
+            self.bridgeBox = QCheckBox("Bridge leg ends")
+            self.bridgeBox.setChecked(UI_DEFAULTS["bridge"])
             self.bridgeBox.stateChanged.connect(lambda _: self.redraw())
             self.bridgeLength, self.bridgeWidth = QSpinBox(), QSpinBox()
             for s, v in ((self.bridgeLength, BRIDGE_LENGTH), (self.bridgeWidth, BRIDGE_WIDTH)):
@@ -844,6 +900,19 @@ def main():
                 row3.addWidget(wdg)
             for wdg in (self.joinBox, QLabel("kernel px"), self.joinKernel):
                 row3.addWidget(wdg)
+            self.innerBox = QCheckBox("Inner edge where bright >=")            # CHANGES 254
+            self.innerBox.setChecked(True)
+            self.innerBox.stateChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerShare = QDoubleSpinBox()
+            self.innerShare.setDecimals(2)
+            self.innerShare.setRange(0.05, 1.0)
+            self.innerShare.setSingleStep(0.05)
+            self.innerShare.setValue(INNER_BRIGHT_SHARE)
+            self.innerShare.valueChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerBox.setToolTip("The first circle round the washer's centre, from ring's inner edge outward (up to 20 px), "
+                                     "with at least this share of its points bright")
+            for wdg in (self.innerBox, readable(self.innerShare)):
+                row3.addWidget(wdg)
             row3.addStretch(1)
             tl.addLayout(row3)
             tl.addLayout(boxes)
@@ -853,8 +922,17 @@ def main():
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
             self.pics = [Picture(t) for t in ("Original", "Split pin washer (A)", "Plate washer / seal (B)", "Result")]
-            for i, pic in enumerate(self.pics):
+            for i, pic in enumerate(self.pics[:3]):
                 grid.addWidget(pic, i // 2, i % 2)
+            resultBox = QWidget()                   # CHANGES 254: the processing time above the result (not drawn on it)
+            rbl = QVBoxLayout(resultBox)
+            rbl.setContentsMargins(0, 0, 0, 0)
+            rbl.setSpacing(2)
+            self.resultCaption = QLabel("Result")
+            self.resultCaption.setStyleSheet("QLabel { font-weight: bold; }")
+            rbl.addWidget(self.resultCaption)
+            rbl.addWidget(self.pics[3], 1)
+            grid.addWidget(resultBox, 1, 1)
 
             # ---- the text (left of the pictures since CHANGES 230)
             self.text = QPlainTextEdit()
@@ -884,6 +962,9 @@ def main():
             """The region's two rows in the shared grid g from row row0 (CHANGES 239)."""
             w = self.widgets[tag]
 
+            def dv(key, default):               # CHANGES 254: Uddi's defaults per region
+                return UD[tag].get(key, default)
+
             def spin(key, low, high, value, step=1.0, dec=0):
                 s = QDoubleSpinBox() if dec else QSpinBox()
                 if dec:
@@ -905,15 +986,15 @@ def main():
             head = QLabel(f"<b>{title}</b>")
             g.addWidget(head, row0, 0)
             g.addWidget(QLabel("Sector +- deg"), row0, 1)
-            g.addWidget(spin("sector", 10, 120, SECTOR), row0, 2)
+            g.addWidget(spin("sector", 10, 120, dv("sector", SECTOR)), row0, 2)
             if tag == "A":                      # CHANGES 245: the MobileSAM step, its own row
                 sw = QWidget()
                 sl = QHBoxLayout(sw)
                 sl.setContentsMargins(0, 0, 0, 0)
-                sl.addWidget(check("sam", "MobileSAM masks first", True))
+                sl.addWidget(check("sam", "MobileSAM masks first", dv("sam", True)))
                 mode = QComboBox()
                 mode.addItems(SAM_MODES)
-                mode.setCurrentText(SAM_MODE_DEFAULT)
+                mode.setCurrentText(dv("samMode", SAM_MODE_DEFAULT))
                 mode.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
                 w["samMode"] = mode
                 sl.addWidget(readable(mode))
@@ -925,8 +1006,8 @@ def main():
                                                        ("min px", "samMinA", 1, 5000, SAM_MIN_AREA, 5, 0),
                                                        ("max px", "samMaxA", 1, 20000, SAM_MAX_AREA, 5, 0)):
                     sl.addWidget(QLabel(lab))
-                    sl.addWidget(spin(key, lo, hi, val, st, dec))
-                sl.addWidget(check("samAnd", "SAM masks in AND", True))      # CHANGES 246
+                    sl.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                sl.addWidget(check("samAnd", "SAM masks in AND", dv("samAnd", True)))      # CHANGES 246
                 sl.addStretch(1)
                 g.addWidget(sw, row0 + 2, 0, 1, -1)     # the whole width, so no value column is widened
                 sw2 = QWidget()                         # CHANGES 248: YOLO and MobileSAM settings
@@ -936,14 +1017,14 @@ def main():
                 for lab, key, lo, hi, val, st, dec in (("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
                                                        ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2)):
                     s2.addWidget(QLabel(lab))
-                    s2.addWidget(spin(key, lo, hi, val, st, dec))
-                s2.addWidget(check("yoloRetina", "retina_masks", SAM_CFG["yoloRetina"]))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                s2.addWidget(check("yoloRetina", "retina_masks", dv("yoloRetina", SAM_CFG["yoloRetina"])))
                 s2.addWidget(QLabel("   MobileSAM:"))
-                s2.addWidget(check("samUseNms", "box NMS", True))         # CHANGES 250
+                s2.addWidget(check("samUseNms", "box NMS", dv("samUseNms", True)))         # CHANGES 250
                 for lab, key, lo, hi, val, st, dec in (("box_nms_thresh", "samBoxNms", 0.05, 1.0, SAM_CFG["boxNms"], 0.05, 2),
                                                        ("min_mask_region_area", "samMinRegion", 0, 5000, SAM_CFG["minRegion"], 5, 0)):
                     s2.addWidget(QLabel(lab))
-                    s2.addWidget(spin(key, lo, hi, val, st, dec))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
                 s2.addWidget(QLabel("(pred_iou_thresh = IoU min, stability_score_thresh = stability min)"))
                 s2.addStretch(1)
                 g.addWidget(sw2, row0 + 3, 0, 1, -1)
@@ -951,23 +1032,25 @@ def main():
                 op = QWidget()
                 ol = QHBoxLayout(op)
                 ol.setContentsMargins(0, 0, 0, 0)
-                ol.addWidget(check("open", "Open Otsu 1, kernel", True))
-                ol.addWidget(spin("openK", 1, 25, OPEN_KERNEL))
+                ol.addWidget(check("rgbGamma", "Colour gamma first", dv("rgbGamma", True)))     # CHANGES 254
+                ol.addWidget(spin("rgbGammaV", 0.1, 5.0, dv("rgbGammaV", RGB_GAMMA), 0.1, 2))
+                ol.addWidget(check("open", "Open Otsu 1, kernel", dv("open", True)))
+                ol.addWidget(spin("openK", 1, 25, dv("openK", OPEN_KERNEL)))
                 ol.addWidget(QLabel("Gamma pivot x mean"))
-                ol.addWidget(spin("pivotF", 0.1, 5.0, GAMMA_PIVOT_FACTOR, 0.1, 2))
-                ol.addWidget(check("redo", "Otsu 1 over", True))         # CHANGES 247
-                ol.addWidget(spin("redoShare", 0.01, 1.0, REDO_SHARE, 0.05, 2))
+                ol.addWidget(spin("pivotF", 0.1, 5.0, dv("pivotF", GAMMA_PIVOT_FACTOR), 0.1, 2))
+                ol.addWidget(check("redo", "Otsu 1 over", dv("redo", True)))         # CHANGES 247
+                ol.addWidget(spin("redoShare", 0.01, 1.0, dv("redoShare", REDO_SHARE), 0.05, 2))
                 ol.addWidget(QLabel("of the region -> once more at"))
-                ol.addWidget(spin("redoThr", 0, 255, REDO_THRESHOLD))
+                ol.addWidget(spin("redoThr", 0, 255, dv("redoThr", REDO_THRESHOLD)))
                 ol.addStretch(1)
                 g.addWidget(op, row0 + 2, 0, 1, -1)    # CHANGES 243: own row, so the value columns keep their width
                 ft = QWidget()
                 fl = QHBoxLayout(ft)
                 fl.setContentsMargins(0, 0, 0, 0)
                 fl.addWidget(QLabel("px past outline"))
-                fl.addWidget(spin("from", 0, 20, 0))        # 0 = on the scallop outline (CHANGES 241; was 1)
+                fl.addWidget(spin("from", 0, 20, dv("frm", 0)))        # 0 = on the scallop outline (CHANGES 241; was 1)
                 fl.addWidget(QLabel("to"))
-                fl.addWidget(spin("to", 5, 80, 30))
+                fl.addWidget(spin("to", 5, 80, dv("to", 30)))
                 fl.addStretch(1)
                 g.addWidget(ft, row0 + 1, 1, 1, 2)
             C = 3                               # first column of the channel values
@@ -975,25 +1058,25 @@ def main():
                 r = row0 + k - 1
                 src = QComboBox()
                 src.addItems(SOURCES)
-                src.setCurrentText(sources[k - 1])
+                src.setCurrentText(dv(f"src{k}", sources[k - 1]))
                 src.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
                 w[f"src{k}"] = src
                 g.addWidget(QLabel(f"Channel {k}"), r, C)
                 g.addWidget(readable(src), r, C + 1)
-                g.addWidget(check(f"bil{k}", "Bilateral", A_BILATERAL[k] if tag == "A" else DEFAULTS[f"bil{k}"]), r, C + 2)
+                g.addWidget(check(f"bil{k}", "Bilateral", dv(f"bil{k}", A_BILATERAL[k] if tag == "A" else DEFAULTS[f"bil{k}"])), r, C + 2)
                 g.addWidget(QLabel("d"), r, C + 3)
-                g.addWidget(spin(f"d{k}", -1, 25, DEFAULTS[f"d{k}"]), r, C + 4)
+                g.addWidget(spin(f"d{k}", -1, 25, dv(f"d{k}", DEFAULTS[f"d{k}"])), r, C + 4)
                 g.addWidget(QLabel("sigmaColor"), r, C + 5)
-                g.addWidget(spin(f"sc{k}", 1, 300, DEFAULTS[f"sc{k}"], 5, 1), r, C + 6)
+                g.addWidget(spin(f"sc{k}", 1, 300, dv(f"sc{k}", DEFAULTS[f"sc{k}"]), 5, 1), r, C + 6)
                 g.addWidget(QLabel("sigmaSpace"), r, C + 7)
-                g.addWidget(spin(f"ss{k}", 1, 300, DEFAULTS[f"ss{k}"], 5, 1), r, C + 8)
+                g.addWidget(spin(f"ss{k}", 1, 300, dv(f"ss{k}", DEFAULTS[f"ss{k}"]), 5, 1), r, C + 8)
                 g.addWidget(QLabel("Otsu %"), r, C + 9)
-                g.addWidget(spin(f"pct{k}", 50, 300, DEFAULTS[f"pct{k}"], 0.05, 2), r, C + 10)
+                g.addWidget(spin(f"pct{k}", 50, 300, dv(f"pct{k}", DEFAULTS[f"pct{k}"]), 0.05, 2), r, C + 10)
                 g.addWidget(QLabel("Otsu min"), r, C + 11)
-                g.addWidget(spin(f"min{k}", 0, 255, OTSU_MIN[tag][k - 1]), r, C + 12)
+                g.addWidget(spin(f"min{k}", 0, 255, dv(f"min{k}", OTSU_MIN[tag][k - 1])), r, C + 12)
                 g.addWidget(QLabel("Absolute"), r, C + 13)        # CHANGES 242: > 0 = this threshold, Otsu / % / min not used
-                g.addWidget(spin(f"abs{k}", 0, 255, 0), r, C + 14)
-                g.addWidget(check(f"and{k}", f"Mask {k} in AND", (True if tag == "B" else and1) if k == 1 else True), r, C + 15)
+                g.addWidget(spin(f"abs{k}", 0, 255, dv(f"abs{k}", 0)), r, C + 14)
+                g.addWidget(check(f"and{k}", f"Mask {k} in AND", dv(f"and{k}", (True if tag == "B" else and1) if k == 1 else True)), r, C + 15)
                 if tag == "B" and k == 1:               # CHANGES 243: B's step 1 is grey -> gamma -> Otsu -> open
                     for key in ("src1", "bil1", "d1", "sc1", "ss1"):
                         w[key].setEnabled(False)
@@ -1040,7 +1123,10 @@ def main():
                 if self.models is None:
                     self.bridge.status.emit("Loading the hole finder and MobileSAM ...")
                     self.models = S.setUp()[:3]
-                self.bridge.loaded.emit(geometry(p, lab, model, self.models))
+                t0 = time.perf_counter()
+                geo = geometry(p, lab, model, self.models)
+                geo["tLoad"] = time.perf_counter() - t0     # CHANGES 254: holes, washer outline, inner edge, scallops, head
+                self.bridge.loaded.emit(geo)
             except Exception as e:
                 traceback.print_exc()
                 self.bridge.loaded.emit(dict(name=p.name, label=lab, im=None, note=f"exception: {e}"))
@@ -1055,9 +1141,23 @@ def main():
 
         def compute(self):
             geo = self.geo
+            t0 = time.perf_counter()
             pa, pb = self.params("A"), self.params("B")
+            geo["rInnerUsed"], geo["innerNote"] = geo["rInner"], "ring's inner edge"     # CHANGES 254
+            prof = geo.get("innerProfile")
+            if self.innerBox.isChecked() and prof is not None:
+                radii, shares, thr = prof
+                ok = np.flatnonzero(shares >= self.innerShare.value())
+                if len(ok):
+                    geo["rInnerUsed"] = float(radii[ok[0]])
+                    geo["innerNote"] = (f"{shares[ok[0]]:.2f} of the circle bright (grey > {thr:.0f}) at r {radii[ok[0]]:.1f} "
+                                        f"(ring's edge r {geo['rInner']:.1f}, {shares[0]:.2f} bright)")
+                else:
+                    geo["innerNote"] = (f"no circle within {INNER_SEARCH_PX:.0f} px reaches {self.innerShare.value():.2f} bright "
+                                        f"(best {shares.max():.2f}); ring's edge r {geo['rInner']:.1f} kept")
             regA, _ = regions(geo, pa["sector"], 0, 0)
             _, regB = regions(geo, pb["sector"], pb["from"], pb["to"])
+            self._t0steps = t0
             pb["blueB"] = True                          # CHANGES 243: B's first step = grey, relative gamma, Otsu, open
             pa["samResult"] = None
             if pa.get("sam"):                           # CHANGES 245: region A's MobileSAM masks
@@ -1070,13 +1170,14 @@ def main():
                                    iouMin=pa["samIou"], stabMin=pa["samStab"], minRegion=int(pa["samMinRegion"]),
                                    minArea=int(pa["samMinA"]), maxArea=int(pa["samMaxA"]), maxShare=pa["samShare"],
                                    boxNms=pa["samBoxNms"], useNms=pa["samUseNms"])
-                        key = (geo["name"], pa["sector"]) + tuple(sorted(cfg.items()))
+                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2)) + tuple(sorted(cfg.items()))
                         pa["samResult"] = samMasks(geo["crop"], regA, self.models[0],
                                                    S.yoloModel() if pa["samMode"] != SAM_MODES[0] else None, cfg, key)
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
             self.res = dict(A=runRegion(geo["crop"], regA, pa), B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
+            self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
 
         def sequence(self):
             """[(region, step key)] for A, then B, then ("R", "result") - CHANGES 241."""
@@ -1122,6 +1223,7 @@ def main():
             atResult = tagNow == "R"
             self.pics[1].show_(view(stepPicture(crop, self.res["A"], STEPS["A"][sA], self.res["pa"]), geo))
             self.pics[2].show_(view(stepPicture(crop, self.res["B"], STEPS["B"][sB], self.res["pb"]) if sB >= 0 else crop, geo))
+            tRes0 = time.perf_counter()
             if atResult:
                 mA, mB = self.res["A"]["mask3"], self.res["B"]["mask3"]
                 red = mA | mB
@@ -1153,13 +1255,20 @@ def main():
                     full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = red
                     final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
                 self.pics[3].show_(final)
+                tRes = time.perf_counter() - tRes0      # CHANGES 254: the processing time, above the result picture
+                tl, ts = geo.get("tLoad", 0.0), getattr(self, "tSteps", 0.0)
+                self.timeLine = (f"processing {tl + ts + tRes:.2f} s (load: holes, washer, edges {tl:.2f} s + steps {ts:.2f} s "
+                                 f"+ result {tRes:.2f} s)")
+                self.resultCaption.setText("Result - " + self.timeLine)
             else:
                 self.pics[3].show_(geo["im"])
+                self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
             name = "result" if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}"
             self.stepLabel.setText(f"Step: {name}")
             lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
-                     f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}"]
+                     f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
+                     f"inner edge: {geo.get('innerNote', '-')}"]
             lines += stepLines("A", self.res["A"], sA, self.res["pa"])
             lines += stepLines("B", self.res["B"], sB, self.res["pb"])
             if atResult:
@@ -1177,6 +1286,7 @@ def main():
                         for tag, inf in (("A->B", iAB), ("B->A", iBA)):
                             for ex, ey, ang, n in inf:
                                 lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
+                lines.append(self.timeLine)
                 lines.append(f"result: A | B {self.redBefore} px; " + (f"joined (white copy, masks black, open {self.joinKernel.value()} x "
                              f"{self.joinKernel.value()}): {self.redAfter} px red" if self.joinBox.isChecked() else "not joined"))
             self.text.setPlainText("\n".join(lines))
