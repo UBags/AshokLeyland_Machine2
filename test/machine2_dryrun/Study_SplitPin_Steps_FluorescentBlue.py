@@ -335,13 +335,25 @@ def otsu(vals) -> float:
 def geometry(path, label, model, models, im=None):
     """Everything up to the two regions' axis: dict, or dict(note=...) when a step fails. im = the picture already read."""
     pred, FindHubHoles, SP = models
-    r, g, im = S.processPicture(path, label, model, pred, FindHubHoles, SP, im=im)
+    # CHANGES 266: the original picture (as read, at 1280 x 720), kept apart and read-only: every panel and every step
+    # but A1's YOLO / MobileSAM works on it, and any code writing into it raises at once (the place it happens)
+    if im is None:
+        im = cv2.imread(str(path))
+    orig = None if im is None else cv2.resize(im, (1280, 720))
+    r, g, im = S.processPicture(path, label, model, pred, FindHubHoles, SP, im=None if im is None else im.copy())
+    if orig is not None:
+        if im is not None and not np.array_equal(im, orig):
+            print(f"   WARNING {pathlib.Path(path).name}: the hole finder / washer step changed its copy of the picture "
+                  f"({int((im != orig).any(axis=2).sum())} px) - the original is used", flush=True)
+        im = orig
+        im.flags.writeable = False
     out = dict(name=pathlib.Path(path).name, label=label, im=im, note="")
     if g is None or g.get("fo") is None:
         out["note"] = r.get("fail") or "no washer outline"
         return out
     x0, y0 = g["x0"], g["y0"]
     crop = im[y0:y0 + 2 * S.CROP_HALF, x0:x0 + 2 * S.CROP_HALF].copy()
+    crop.flags.writeable = False                        # CHANGES 266: the original crop, read-only
     g["crop"] = crop
     R = LL.ring(g, None)
     if not R.get("found"):
@@ -468,6 +480,7 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
     from torchvision.ops import batched_nms
     from mobile_sam.utils.amg import calculate_stability_score, remove_small_regions
     c = dict(SAM_CFG); c.update(cfg or {})
+    crop = np.array(crop, copy=True)                    # CHANGES 266: A1's own copy; the original crop is not touched
     if c.get("rGrey"):                                  # CHANGES 265: R as a 3-channel grey, then the bilateral
         crop = np.ascontiguousarray(np.repeat(crop[..., 2:3], 3, axis=2))
         crop = cv2.bilateralFilter(crop, int(c["preD"]), float(c["preSc"]), float(c["preSs"]))
@@ -529,7 +542,7 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
                 # CHANGES 249: imgsz not passed (1280 gave no boxes on the laptop); the model's own size is used.
                 # CHANGES 264: the BGR crop - ultralytics takes a numpy picture as BGR (cv2.imread order) and turns it
                 # to RGB itself; given rgb it saw red and blue swapped (Study_Washer_SAM and the cap check pass BGR)
-                res = yolo.predict(crop, conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
+                res = yolo.predict(crop.copy(), conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
                                    max_det=int(c["yoloMaxDet"]), retina_masks=bool(c["yoloRetina"]), verbose=False)
                 ok = len(res) and res[0].boxes is not None
                 boxes = res[0].boxes.xyxy.cpu().numpy() if ok else np.zeros((0, 4))
@@ -777,7 +790,7 @@ def joinMasks(mask: np.ndarray, k: int) -> np.ndarray:
 
 def fill(img, mask, colour, alpha=0.45):
     if mask is None or not mask.any():
-        return img
+        return img.copy()                               # CHANGES 266: always a new picture (callers draw on it)
     over = img.copy()
     over[mask] = colour
     out = cv2.addWeighted(over, alpha, img, 1 - alpha, 0)

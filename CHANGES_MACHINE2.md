@@ -7190,3 +7190,26 @@ Uddi (02:12): before SAM in A1, convert to a 3-channel grey from the R channel, 
   or PySide6 here): random 240 x 240 crop - the picture YOLO got equals bilateralFilter(R x 3, 5, 50, 25), its three
   channels equal, MobileSAM got the same in RGB order, and it differs from plain R (the filter applied); box off - YOLO
   got the colour crop unchanged. Window not driven.
+
+## 266. Split pin blue study: the original picture kept apart and read-only; A1 on its own copies (2026-11-30)
+
+Uddi (02:26): in the panels blue shows as red; find and fix it; the original picture to be used for processing
+everywhere except (if needed) YOLO + MobileSAM. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
+
+- Looked for the swap and did not find it in the code: the picture is read with cv2.imread (BGR), the crop is cut from
+  it, every step and panel picture is built in BGR, and the panel converts BGR -> RGB once for its QImage (RGB888).
+  Since CHANGES 265 A1's YOLO / MobileSAM picture (R grey + bilateral) is a new array; ultralytics 8.4 does not write
+  into its input (checked). Run of the current code (sandbox, real MobileSAM on CPU, `--holes morphology`, stock
+  untrained yolov8n standing in for the object-aware YOLO) on the blue-marked picture 20261119112228657: the original
+  panel 7,135 strongly blue px, 0 strongly red; the crop equal to the picture as read. Not run here: the SAM + YOLO hole
+  finder (no YOLO weights) and the window itself (no PySide6).
+- Made sure instead, so that a swap or any write cannot reach the panels or the steps, and is caught where it happens:
+  `geometry()` resizes the picture as read to 1280 x 720 and keeps it apart; `processPicture` (hole finder, washer
+  step) gets a copy, and when its copy comes back changed a `WARNING <file>: the hole finder / washer step changed its
+  copy of the picture (n px) - the original is used` line is printed; the original (`geo["im"]`) and its crop
+  (`geo["crop"]`) are read-only - any code writing into them raises at that line. `samMasks` (A1) works on its own copy
+  (R grey + bilateral when on) and YOLO gets a further copy. `fill()` always returns a new picture (it returned the
+  input itself when the mask was empty, and callers draw on what it returns).
+- Run (same set-up): geometry, A1 (points + stand-in YOLO, grid 6), regions A and B, the 19 step pictures of both
+  regions, the original with outlines and the result built with the read-only original - no write attempted; the crop
+  still equal to the picture as read; no WARNING (the morphology hole finder does not change the picture).
