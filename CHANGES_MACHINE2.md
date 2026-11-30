@@ -7213,3 +7213,16 @@ everywhere except (if needed) YOLO + MobileSAM. `Study_SplitPin_Steps_Fluorescen
 - Run (same set-up): geometry, A1 (points + stand-in YOLO, grid 6), regions A and B, the 19 step pictures of both
   regions, the original with outlines and the result built with the read-only original - no write attempted; the crop
   still equal to the picture as read; no WARNING (the morphology hole finder does not change the picture).
+
+## 267. Split pin blue study: region A - MobileSAM / YOLO off by default; mask 3's small blobs removed (2026-11-30)
+
+Uddi (10:02): in the first phase (region A), SAM + YOLO optional, default off; after the masks are found, remove the
+masks smaller than 25 % of the largest. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
+
+- "MobileSAM masks first" now unticked by default (A1 skipped; tick it for YOLO + MobileSAM as before).
+- New last step of region A, A9 "mask 3 blobs under share x the largest removed": mask 3's 8-connected blobs smaller
+  than `smallShare` (0.25) x the largest blob are dropped; box "drop small blobs of mask 3, under" (on) and the share
+  (0.25) at the start of region A's MobileSAM row. The result uses the filtered mask 3. Picture: kept red, removed grey.
+  Text: "n blobs, largest L px; under 0.25 x L = T px: k removed; before -> after px". Region B unchanged.
+- Run: synthetic blobs 400 / 120 / 100 / 99 px -> the 99 px blob removed (limit 100); blue picture 20261119112228657
+  with the defaults: 17 blobs, largest 130 px, 15 removed, 207 -> 163 px. Window not driven.

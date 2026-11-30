@@ -137,12 +137,16 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
            "B (dark = 1)", "R - B (dark = 1)", "R (dark = 1)")      # R (dark = 1): CHANGES 263
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
-STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3"),
+STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small"),   # small: 267
          "B": ("region", "rgbgamma", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243, 254
 STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
                    otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
                    mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
-                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)")
+                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)",
+                   small="mask 3 blobs under share x the largest removed")
+# CHANGES 267 (Uddi 10:02): region A - YOLO + MobileSAM off by default; after mask 3, its blobs (8-connected) smaller than
+# SMALL_SHARE x the largest blob removed (box "drop small blobs", on)
+SMALL_SHARE = 0.25
 # Region A's step 1 (CHANGES 245): every mask MobileSAM gives inside the region - from a grid of point prompts, from the
 # object-aware YOLO's boxes (production's MobileSAMv2 detector, ModelManager), or both. Drawn only; not used further.
 SAM_MODES = ("MobileSAM points", "YOLO boxes -> MobileSAM", "both")
@@ -173,9 +177,9 @@ A_BILATERAL = {1: False, 2: False}
 UD = {
     "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0, and1=False,
               src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
-              sam=True, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
+              sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=75, yoloOverlap=1, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
+              samMinRegion=75, yoloOverlap=1, dropSmall=True, smallShare=SMALL_SHARE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
               frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
@@ -691,6 +695,18 @@ def runRegion(crop, region, p):
         m3 = np.zeros_like(region)
     res["mask3"] = m3
     res["samInAnd"] = useSam
+    res["mask3Raw"] = m3
+    if p.get("dropSmall"):                              # CHANGES 267: blobs under smallShare x the largest removed
+        share = float(p.get("smallShare", SMALL_SHARE))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m3.astype(np.uint8), connectivity=8)
+        areas = st[1:, cv2.CC_STAT_AREA] if n > 1 else np.zeros(0, int)
+        largest = int(areas.max()) if len(areas) else 0
+        keep = np.flatnonzero(areas >= share * largest) + 1 if len(areas) else np.zeros(0, int)
+        kept = np.isin(lab, keep) & m3
+        res["mask3"] = kept
+        res["small"] = dict(blobs=len(areas), largest=largest, share=share, limit=share * largest,
+                            removed=int(len(areas) - len(keep)), before=int(m3.sum()), after=int(kept.sum()),
+                            removedMask=m3 & ~kept)
     return res
 
 
@@ -829,6 +845,8 @@ def stepSkipped(tag, key, p):
         return not p.get("open")
     if key == "sam":
         return not p.get("sam")
+    if key == "small":
+        return not p.get("dropSmall")
     if key == "rgbgamma":
         return not p.get("rgbGamma")
     return False
@@ -857,7 +875,10 @@ def stepPicture(crop, res, key, p):
     if key == "otsu2":
         base = fill(crop, res["mask1"], MASK1_COLOUR, 0.35) if p["and1"] else crop
         return fill(base, res["mask2"], MASK2_COLOUR, 0.35)
-    return fill(crop, res["mask3"], MASK3_COLOUR, 0.55)
+    if key == "small":                                  # CHANGES 267: kept red, removed blobs grey
+        return fill(fill(crop, res["small"]["removedMask"] if "small" in res else None, (170, 170, 170), 0.55),
+                    res["mask3"], MASK3_COLOUR, 0.55)
+    return fill(crop, res.get("mask3Raw", res["mask3"]), MASK3_COLOUR, 0.55)
 
 
 def stepLines(tag, res, upto, p):
@@ -939,9 +960,14 @@ def stepLines(tag, res, upto, p):
             else:
                 lines.append(f"{head}: {res[f'otsu{k}']:.0f} x {p[f'pct{k}']:.2f} % = {res[f'thr{k}']:.1f} "
                              f"({'dark' if res[f'dark{k}'] else 'bright'} = 1) {int(res[f'mask{k}'].sum())} px")
+        elif key == "small":                            # CHANGES 267
+            sm = res.get("small")
+            if sm:
+                lines.append(f"{head}: {sm['blobs']} blobs, largest {sm['largest']} px; under {sm['share']:.2f} x {sm['largest']}"
+                             f" = {sm['limit']:.0f} px: {sm['removed']} removed; {sm['before']} -> {sm['after']} px")
         else:
             used = " AND ".join(n for n, u in (("SAM masks", res.get("samInAnd")), ("mask 1", p["and1"]), ("mask 2", p["and2"])) if u) or "nothing"
-            lines.append(f"{tag}{i} mask 3 = {used}: {int(res['mask3'].sum())} px")
+            lines.append(f"{tag}{i} mask 3 = {used}: {int(res.get('mask3Raw', res['mask3']).sum())} px")
     return lines
 
 
@@ -1252,7 +1278,10 @@ def main():
                 sw = QWidget()
                 sl = QHBoxLayout(sw)
                 sl.setContentsMargins(0, 0, 0, 0)
-                sl.addWidget(check("sam", "MobileSAM masks first", dv("sam", True)))
+                sl.addWidget(check("dropSmall", "drop small blobs of mask 3, under", dv("dropSmall", True)))   # CHANGES 267
+                sl.addWidget(spin("smallShare", 0.0, 1.0, dv("smallShare", SMALL_SHARE), 0.05, 2))
+                sl.addWidget(QLabel("x the largest   "))
+                sl.addWidget(check("sam", "MobileSAM masks first", dv("sam", False)))       # CHANGES 267: off
                 mode = QComboBox()
                 mode.addItems(SAM_MODES)
                 mode.setCurrentText(dv("samMode", SAM_MODE_DEFAULT))
