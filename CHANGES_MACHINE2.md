@@ -7249,3 +7249,9 @@ Uddi (10:44). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
 - Checked on synthetic masks only (as asked, no long runs): a leg across the ring kept; 3 px bands on the inner and on
   the outer edge removed by A12 (after the depth fix: the outline's distance now 0 on its own pixels, as the inner
   edge's); a 1 px speck removed by the open. Window not driven.
+
+## 269. Split pin blue study: A13 drawn as red masks on the original (2026-11-30)
+
+Uddi (10:55): phase 1's final picture as red masks on the picture. `Study_SplitPin_Steps_FluorescentBlue.py` (both
+dry-run folders): step A13 (dilate -> region A's mask) now shows the mask red (fill + outline, as the result) on the
+original crop instead of white on black; A10 - A12 stay black / white.

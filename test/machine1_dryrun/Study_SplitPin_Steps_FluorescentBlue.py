@@ -994,6 +994,8 @@ def stepPicture(crop, res, key, p):
     if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268: black copy of the sector, white masks
         q = res.get("p1") or {}
         m = q.get({"p1open": "open", "p1small": "small", "p1edge": "edge", "p1dilate": "dilate"}[key])
+        if key == "p1dilate":                           # CHANGES 269: region A's final mask, red on the original
+            return fill(crop, m, MASK3_COLOUR, 0.55)
         bw = np.zeros(crop.shape, np.uint8)
         if m is not None:
             if key == "p1small":
