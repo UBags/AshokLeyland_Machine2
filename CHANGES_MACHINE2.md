@@ -7255,3 +7255,16 @@ Uddi (10:44). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
 Uddi (10:55): phase 1's final picture as red masks on the picture. `Study_SplitPin_Steps_FluorescentBlue.py` (both
 dry-run folders): step A13 (dilate -> region A's mask) now shows the mask red (fill + outline, as the result) on the
 original crop instead of white on black; A10 - A12 stay black / white.
+
+## 270. Split pin blue study: region A - bilaterals 3 / 75 / 75; channel 1 from a 5 x 5 open in the sector; edge-skirt step commented out (2026-11-30)
+
+Uddi (11:15). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders), region A (phase 1):
+
+- Bilateral 1 and 2 defaults d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25). On / off unchanged
+  (bilateral 1 off, bilateral 2 on).
+- Channel 1 / mask 1: channel 1 is taken from the crop after a 5 x 5 morphological open that uses only the pixels of
+  the 150 deg region (`maskedOpen`, each colour channel; outside the region the picture is unchanged). Box "Channel 1:
+  open in the sector" (on) and the kernel (5) at the start of region A's last row; the A2 text says so.
+- CHANGES 268's (d) - blobs only skirting the inner / outer edge removed - commented out: the code in `phase1Post`, the
+  step in `STEPS["A"]` and its two widgets. Region A's steps are now A0 - A12 (A10 open, A11 small blobs, A12 dilate).
+- Compiled only (as asked: no runs).

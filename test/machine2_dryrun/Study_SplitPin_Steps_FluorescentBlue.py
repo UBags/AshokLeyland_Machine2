@@ -138,7 +138,9 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
 STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small",   # small: 267
-               "p1open", "p1small", "p1edge", "p1dilate"),                                    # CHANGES 268
+               "p1open", "p1small",
+               # "p1edge",           # CHANGES 270 (Uddi 11:15): the edge-skirt step commented out
+               "p1dilate"),                                                                    # CHANGES 268
          "B": ("region", "rgbgamma", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243, 254
 STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
                    otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
@@ -188,8 +190,11 @@ A_BILATERAL = {1: False, 2: False}
 # Uddi's screenshots of 2026-11-29 12:21 (CHANGES 254): every value of both regions; where the two screenshots differ,
 # the later one (stability min 0.35)
 UD = {
-    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0, and1=False,
-              src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
+    # CHANGES 270: region A's two bilaterals d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25);
+    # channel 1 from the crop opened 5 x 5 with only the region's pixels (chan1Open, chan1OpenK)
+    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=False,
+              chan1Open=True, chan1OpenK=5,
+              src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
               samMinRegion=75, yoloOverlap=1, dropSmall=True, smallShare=SMALL_SHARE,
@@ -425,21 +430,24 @@ def phase1Post(resA, geo, p):
         m = m & ~removedSmall
     out.update(small=m.copy(), removedSmall=removedSmall, blobs=len(areas), largest=largest, share=share,
                nSmall=int(len(np.flatnonzero(areas < share * largest))) if p.get("p1Small", True) else 0)
+    # CHANGES 270 (Uddi 11:15): (d) commented out - blobs only skirting the inner / outer edge are no longer removed
+    # depth = float(p.get("p1Depth", P1_DEPTH))
+    # removedEdge, edgeList = np.zeros_like(m), []
+    # if p.get("p1Edge", True) and m.any():              # (d) blobs that only skirt the inner or the outer edge
+    #     dIn, dOut = edgeDepths(geo)
+    #     n2, lab2, st2, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    #     for j in range(1, n2):
+    #         b = lab2 == j
+    #         di, do = dIn[b], dOut[b]
+    #         onIn, onOut = float(di.min()) <= 1.5, float(do.min()) <= 1.5
+    #         reachIn, reachOut = float(di.max()), float(do.max())
+    #         skirt = (onIn and reachIn < depth) or (onOut and reachOut < depth)
+    #         edgeList.append((int(st2[j, cv2.CC_STAT_AREA]), onIn, reachIn, onOut, reachOut, skirt))
+    #         if skirt:
+    #             removedEdge |= b
+    #     m = m & ~removedEdge
     depth = float(p.get("p1Depth", P1_DEPTH))
     removedEdge, edgeList = np.zeros_like(m), []
-    if p.get("p1Edge", True) and m.any():              # (d) blobs that only skirt the inner or the outer edge
-        dIn, dOut = edgeDepths(geo)
-        n2, lab2, st2, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
-        for j in range(1, n2):
-            b = lab2 == j
-            di, do = dIn[b], dOut[b]
-            onIn, onOut = float(di.min()) <= 1.5, float(do.min()) <= 1.5
-            reachIn, reachOut = float(di.max()), float(do.max())
-            skirt = (onIn and reachIn < depth) or (onOut and reachOut < depth)
-            edgeList.append((int(st2[j, cv2.CC_STAT_AREA]), onIn, reachIn, onOut, reachOut, skirt))
-            if skirt:
-                removedEdge |= b
-        m = m & ~removedEdge
     out.update(edge=m.copy(), removedEdge=removedEdge, edgeList=edgeList, depth=depth)
     kd = int(p.get("p1DilateK", P1_DILATE))
     if p.get("p1Dilate", True) and kd >= 2:            # (e) dilate
@@ -784,7 +792,11 @@ def runRegion(crop, region, p):
         res.update(grey=grey, gamma=gam, mean=mean, pivot=pivot, otsu1=t0, thr1=t, below1=below, abs1=absolute,
                    dark1=False, otsuMask1=om, mask1=m1, chan1=grey, filt1=gam)
     for k in ((2,) if blueB else (1, 2)):
-        g, dark = channel(crop, p[f"src{k}"])
+        src = crop
+        if k == 1 and p.get("chan1Open") and region.any():     # CHANGES 270: open k x k, only the region's pixels
+            src = maskedOpen(crop, region, int(p.get("chan1OpenK", 5)))
+            res["chan1Opened"] = src
+        g, dark = channel(src, p[f"src{k}"])
         res[f"chan{k}"] = g
         if p[f"bil{k}"] and region.any():
             g = bilateral_filter_masked(g, region, int(p[f"d{k}"]), float(p[f"sc{k}"]), float(p[f"ss{k}"]))
@@ -1067,7 +1079,9 @@ def stepLines(tag, res, upto, p):
         elif key == "open":
             lines.append(f"{head}: {int(p.get('openK', OPEN_KERNEL))} x {int(p.get('openK', OPEN_KERNEL))}, only the region's pixels")
         elif key in ("chan1", "chan2"):
-            lines.append(f"{head}: {p['src' + key[-1]]}")
+            lines.append(f"{head}: {p['src' + key[-1]]}"
+                         + (f" of the crop opened {int(p.get('chan1OpenK', 5))} x {int(p.get('chan1OpenK', 5))} "
+                            f"(only the region's pixels)" if key == "chan1" and "chan1Opened" in res else ""))
         elif key in ("filt1", "filt2"):
             k = key[-1]
             lines.append(f"{head}: " + (f"d {p['d' + k]}, sigmaColor {p['sc' + k]}, sigmaSpace {p['ss' + k]}" if p["bil" + k] else "bypassed"))
@@ -1479,15 +1493,18 @@ def main():
                 sw3 = QWidget()                         # CHANGES 268: A10 - A13 after the finalised mask
                 s3 = QHBoxLayout(sw3)
                 s3.setContentsMargins(0, 0, 0, 0)
-                s3.addWidget(QLabel("After A9:"))
+                s3.addWidget(check("chan1Open", "Channel 1: open in the sector", dv("chan1Open", True)))   # CHANGES 270
+                s3.addWidget(spin("chan1OpenK", 1, 15, dv("chan1OpenK", 5), 1, 0))
+                s3.addWidget(QLabel("   After A9:"))
                 s3.addWidget(check("p1Open", "open", dv("p1Open", True)))
                 s3.addWidget(spin("p1OpenK", 1, 15, dv("p1OpenK", P1_OPEN), 1, 0))
                 s3.addWidget(check("p1Small", "   drop blobs under", dv("p1Small", True)))
                 s3.addWidget(spin("p1Share", 0.0, 1.0, dv("p1Share", P1_SHARE), 0.05, 2))
                 s3.addWidget(QLabel("x the largest"))
-                s3.addWidget(check("p1Edge", "   drop edge skirts, depth <", dv("p1Edge", True)))
-                s3.addWidget(spin("p1Depth", 1, 30, dv("p1Depth", P1_DEPTH), 1, 0))
-                s3.addWidget(QLabel("px"))
+                # CHANGES 270: the edge-skirt step commented out
+                # s3.addWidget(check("p1Edge", "   drop edge skirts, depth <", dv("p1Edge", True)))
+                # s3.addWidget(spin("p1Depth", 1, 30, dv("p1Depth", P1_DEPTH), 1, 0))
+                # s3.addWidget(QLabel("px"))
                 s3.addWidget(check("p1Dilate", "   dilate", dv("p1Dilate", True)))
                 s3.addWidget(spin("p1DilateK", 1, 15, dv("p1DilateK", P1_DILATE), 1, 0))
                 s3.addStretch(1)
