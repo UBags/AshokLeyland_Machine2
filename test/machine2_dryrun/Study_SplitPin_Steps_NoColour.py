@@ -143,6 +143,7 @@ STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", unwrap="unwrap
                    otsu="Otsu, dark = 1", mask="mask")
 STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu"}      # region A's steps shown on the strip
 STRIP_SCALE = 3                                                     # the strip shown at 3 x
+ODD_SIZES = tuple(range(1, 32, 2))                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0),
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
                 d=3, sc=50.0, ss=25.0, pct=100.0)}
@@ -1586,7 +1587,7 @@ def stepLinesBlue(tag, res, upto, p):
 def main():
     from PySide6.QtCore import Qt, QObject, QTimer, Signal
     from PySide6.QtGui import QImage, QPixmap
-    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
+    from PySide6.QtWidgets import (QFrame, QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
                                    QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
                                    QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QAbstractSpinBox)
 
@@ -1625,9 +1626,13 @@ def main():
             super().__init__()
             self.setAlignment(Qt.AlignCenter)
             self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-            self.setStyleSheet("QLabel { background: black; }")   # the label only: its tooltip keeps its own colours (CHANGES 232)
+            self.setBorder(None)
             self.setToolTip(title)
             self.bgr = None
+
+        def setBorder(self, colour):
+            """CHANGES 285: a coloured border round the picture (None = none)."""
+            self.setStyleSheet("QLabel { background: black; %s }" % (f"border: 4px solid {colour};" if colour else ""))   # the label only: its tooltip keeps its own colours (CHANGES 232)
 
         def show_(self, bgr):
             self.bgr = bgr
@@ -1815,7 +1820,9 @@ def main():
             tl.addLayout(boxes)
 
             # ---- four pictures
-            mid = QWidget()
+            mid = QFrame()                          # CHANGES 285: the four pictures' holding panel (its border = washer found)
+            mid.setObjectName("panels")
+            self.panels = mid
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
             self.pics = [Picture(t) for t in ("Original", "Split pin washer (A)", "Plate washer / seal (B)", "Result")]
@@ -2064,11 +2071,17 @@ def main():
             rl.addWidget(QLabel(f"<b>{title}</b>"))
             rl.addWidget(QLabel("Sector +- deg"))
             rl.addWidget(spin("sector", 10, 120, d["sector"]))
-            if tag == "A":
+            if tag == "A":                      # CHANGES 285: the kernels over the washer from drop-downs of odd sizes
                 for lab, key, val in (("   close: length", "closeL", d["closeL"]), ("height", "closeH", d["closeH"]),
                                       ("   open: length", "openL", d["openL"]), ("height", "openH", d["openH"])):
                     rl.addWidget(QLabel(lab))
-                    rl.addWidget(spin(key, 1, 31, val))
+                    cb = QComboBox()
+                    cb.addItems([str(k) for k in ODD_SIZES])
+                    cb.setCurrentText(str(val))
+                    cb.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                    w[key] = cb
+                    self.unlocked.add(cb)           # always changeable, so a kernel can be changed and re-run
+                    rl.addWidget(readable(cb))
             else:
                 rl.addWidget(QLabel("   from px past outline"))
                 rl.addWidget(spin("from", 0, 20, d["frm"]))
@@ -2299,10 +2312,21 @@ def main():
             self.step = step
             self.redraw(recompute=True)
 
+        def setBorders(self, geo):
+            """CHANGES 285: (a) the holding panel red when no washer was found (the picture stopped before the washer's
+            outline and regions: holes / washer outline / scallop pattern / inner edge not found), else green; (b) the
+            2nd, 3rd and 4th pictures red when a split pin head was found, else green (no washer = no head search = green)."""
+            washer = geo is not None and geo.get("crop") is not None
+            head = washer and bool((geo.get("head") or {}).get("found"))
+            self.panels.setStyleSheet("QFrame#panels { border: 4px solid %s; }" % ("green" if washer else "red"))
+            for pic in self.pics[1:]:
+                pic.setBorder("red" if head else "green")
+
         def redraw(self, recompute=False):
             geo = self.geo
             if geo is None:
                 return
+            self.setBorders(geo)                        # CHANGES 285
             if geo.get("crop") is None:
                 for pic in self.pics:
                     pic.show_(None)

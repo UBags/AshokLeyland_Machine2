@@ -7486,3 +7486,19 @@ before; then region A unwrapped and closed / opened / bilateral-filtered with on
   strip failed this at the region's edge; fixed to nearest). Window built offscreen (PySide6, Python 3.13): defaults read
   back as above, MobileSAM + YOLO and "After the result" off, steps A0 - A7, B0 - B2, result. A whole picture through the
   window not run here.
+
+## 285. Study_SplitPin_Steps_NoColour: washer / head borders; odd-size kernel drop-downs (2026-12-01)
+
+Uddi (01:24). `Study_SplitPin_Steps_NoColour.py` (both dry-run folders); the algorithm of CHANGES 284 unchanged
+(region A dark = 1, region B bright = 1, result A OR B):
+
+- (a) The four pictures' holding panel (`QFrame#panels`) has a 4 px border: red when no washer was found - the picture
+  stopped before the washer's regions (holes, washer outline, scallop pattern or inner edge not found) - else green.
+- (b) Pictures 2, 3 and 4 have a 4 px border: red when a split pin head was found (`geo["head"]["found"]`), else green;
+  with no washer the head is not searched, so green. Set at every redraw (`setBorders`); `Picture.setBorder`.
+- (c) Region A's close and open kernels (length and height) are drop-downs of the odd sizes 1 - 31 (defaults 7 x 3 and
+  5 x 5); a change re-runs the steps. They stay changeable while "Allow changing defaults" is unticked.
+- (d) The buttons as before: Folder..., < Picture / Picture >, Next Step, Back, Run all, Reset, Process folder (+ gap).
+- Checked (sandbox, as asked no picture results): compiles; window built offscreen - region A's values read back (close
+  7 x 3, open 5 x 5 as text from the drop-downs), choices 1 - 31 odd, the four drop-downs not locked; borders for no crop
+  -> panel red / pictures green, crop + head -> panel green / pictures red, crop + no head -> all green; the 8 buttons.
