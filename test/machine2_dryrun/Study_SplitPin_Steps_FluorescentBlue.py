@@ -445,6 +445,9 @@ OUTLINE_GROW, OUTLINE_ROUNDS = 1.0, 3
 # repeated identically every 30 deg); fitted by robust least squares (degrees far off the curve lose their weight, so a
 # bulge does not pull it).
 OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+# CHANGES 279: the split pin washer has 12 scallops; the final curve's 12th-harmonic amplitude (about 1.4 px on a washer,
+# 19 Nov 112449877; 0.34 px when the outline found was a plain circle) below this = no washer with its scallop pattern
+WASHER_SCALLOP_MIN = 0.7
 
 
 def fitOutline(outline, cc) -> tuple:
@@ -706,6 +709,14 @@ def geometry(path, label, model, models, im=None):
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
     outline, outlineCheck = checkOutline(outline, cc)     # CHANGES 271: badly defined stretches fitted from the rest
     outline, outlineFit = fitOutline(outline, cc)         # CHANGES 277: last step - the fitted curve is the outline
+    # CHANGES 279: no split pin washer with its 12 scallops -> said so, the picture not processed further
+    sc = outlineFit.get("scallop")
+    if sc is None or sc < WASHER_SCALLOP_MIN:
+        out["note"] = ("no split pin washer with its scallop pattern found: " +
+                       (f"scallop amplitude of the outline {sc:.2f} px < {WASHER_SCALLOP_MIN:.2f} (a washer gives about 1.4)"
+                        if sc is not None else outlineFit.get("note", "outline fit failed")))
+        out["outlineFit"] = outlineFit
+        return out
     # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
     runProfile = None
     try:
@@ -1138,6 +1149,11 @@ def joinMasks(mask: np.ndarray, k: int) -> np.ndarray:
     return opened == 0
 
 
+def mask1Colour(p):
+    """CHANGES 279: mask 1 red in region A (the 150 deg sector on the split pin washer), blue in region B."""
+    return MASK1_COLOUR if p.get("blueB") else MASK3_COLOUR
+
+
 def fill(img, mask, colour, alpha=0.45):
     if mask is None or not mask.any():
         return img.copy()                               # CHANGES 266: always a new picture (callers draw on it)
@@ -1205,11 +1221,11 @@ def stepPicture(crop, res, key, p):
     if key in ("chan1", "filt1", "chan2", "filt2", "grey", "gamma"):
         return greyInRegion(crop, res[key], res["region"])
     if key == "otsu1":
-        return fill(crop, res.get("otsuMask1", res["mask1"]), MASK1_COLOUR)
+        return fill(crop, res.get("otsuMask1", res["mask1"]), mask1Colour(p))
     if key == "open1":
-        return fill(crop, res["mask1"], MASK1_COLOUR)
+        return fill(crop, res["mask1"], mask1Colour(p))
     if key == "otsu2":
-        base = fill(crop, res["mask1"], MASK1_COLOUR, 0.35) if p["and1"] else crop
+        base = fill(crop, res["mask1"], mask1Colour(p), 0.35) if p["and1"] else crop
         return fill(base, res["mask2"], MASK2_COLOUR, 0.35)
     if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268: black copy of the sector, white masks
         q = res.get("p1") or {}

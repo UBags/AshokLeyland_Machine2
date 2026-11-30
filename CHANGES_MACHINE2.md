@@ -7370,3 +7370,16 @@ the head / legs finder needs rework. `Study_SplitPin_Steps_FluorescentBlue.py` (
 - Run (centre and washer radius set by hand, 44 / 47 px; no geometry run): the 3 RH pictures - head 244 / 244 / 64 as
   in the pictures, reach 30 - 35 px for the legs vs 12 - 17 px for the head; 19 Nov 112449877 / 112455488 with LH -
   head 297 (blue marker 212 / 203 px vs 15), as before.
+
+## 279. Split pin blue study: "no split pin washer with its scallop pattern" reported; region A's mask 1 red (2026-11-30)
+
+Uddi (20:31). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+
+- After the final outline fit (CHANGES 277): when its scallop amplitude (12th harmonic) is below `WASHER_SCALLOP_MIN`
+  0.7 px - a washer gives about 1.4 px (19 Nov 112449877), an outline that is a plain circle 0.34 px - the picture's
+  note reads "no split pin washer with its scallop pattern found: scallop amplitude of the outline x px < 0.70 (a washer
+  gives about 1.4)" and the picture is not processed further (like the other geometry failures: the picture and the
+  note shown). Only two outlines behind the 0.7; to be confirmed on the laptop pictures (washer / hex nut / no washer).
+- Mask 1 in region A (the 150 deg sector on the split pin washer) drawn red (Otsu 1, its open, and under mask 2); region
+  B keeps blue.
+- Compiled only.
