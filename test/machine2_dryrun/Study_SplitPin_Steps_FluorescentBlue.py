@@ -159,6 +159,7 @@ P1_OPEN, P1_SHARE, P1_DEPTH, P1_DILATE = 3, 0.25, 3, 3
 # HEAD_BLUE_RATIO x the other's, the legs are there and the head at the other end; otherwise the head as before (the
 # larger bright, unsaturated blob past the outline, _legs_profile.findHead).
 HEAD_BLUE_MIN, HEAD_BLUE_TOL, HEAD_BLUE_BAND, HEAD_BLUE_PX, HEAD_BLUE_RATIO = 25, 25, (-25, 30), 30, 2.0
+HEAD_BLUE_S_MIN = 80        # CHANGES 278
 # CHANGES 267 (Uddi 10:02): region A - YOLO + MobileSAM off by default; after mask 3, its blobs (8-connected) smaller than
 # SMALL_SHARE x the largest blob removed (box "drop small blobs", on)
 SMALL_SHARE = 0.25
@@ -356,43 +357,70 @@ def otsu(vals) -> float:
     return float(t)
 
 
-def findHeadBlue(crop, cc, fr) -> dict:
-    """CHANGES 268 (a): the pin head's end on the fixed axis, from the blue marker on the legs where it decides, else
-    _legs_profile.findHead. dict as findHead (found, end, area, mask) + how (text) + blue / heads per end."""
+# CHANGES 278 (Uddi 20:21): the spindle's hole - and so the split pin - lies on a different axis on the two hubs: LH
+# 116.7 / 296.7 deg (image angles, y down; _legs_profile.HEAD_AXIS, measured on the 19 Nov pictures), RH 64.5 / 244.5
+# deg (read off Uddi's three RH pictures of 30 Nov: 64 - 67 deg). The side is chosen (window "Side", --side LH|RH;
+# production can take it from the part); the head may be at either end of that axis (the 30 Nov RH pictures have both).
+# Trying both axes on every picture was tried and dropped: the legs are bent up to ~50 deg off the axis, so splayed blue
+# legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
+# taken for paint at the other end.
+PIN_AXES = {"LH": 116.7, "RH": 64.5}
+PIN_SIDE = {"side": "LH"}                 # set from --side / the window's Side box
+# Head or legs when the blue marker does not decide: the legs reach farther past the washer outline than the head's loop
+# (30 Nov RH: legs ~26 - 33 px past, the loop ~6 - 11 px). Reach = the farthest bright, unsaturated pixel within
+# +- HEAD_TOL deg of the end, up to HEAD_REACH_MAX px past the outline; decisive when the two reaches differ by
+# HEAD_REACH_DIFF px or more; otherwise the larger bright blob is the head (as before).
+HEAD_REACH_MAX, HEAD_REACH_DIFF, HEAD_REACH_START = 50, 6, 4
+
+
+def findHeadBlue(crop, cc, fr, side=None) -> dict:
+    """CHANGES 268 (a), 278: the head's end on the side's axis. Blue marker decides when one end has >= HEAD_BLUE_PX and
+    >= HEAD_BLUE_RATIO x the other's (legs there); else the end whose bright pin reaches farther past the outline is the
+    legs' end; else the larger bright blob past the outline is the head. dict(found, end, area, mask, side, how, perEnd)."""
     import _legs_profile as LP
-    base = LP.findHead(crop, cc, fr)
+    side = side or PIN_SIDE["side"]
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
     bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
     _, _, d, a = LP._polar(crop.shape, cc)
     FR = fr[np.clip(a.astype(int), 0, LP.NB - 1)]
     rg = bl[..., 2] - bl[..., 1]
-    cand = ((d >= FR + LP.HEAD_BAND[0]) & (d <= FR + LP.HEAD_BAND[1]) & (hsv[..., 2] >= LP.HEAD_V_MIN)
-            & (hsv[..., 1] <= LP.HEAD_S_MAX) & (rg < LP.RG_PAINT))
-    blue = (bl[..., 0] - np.maximum(bl[..., 1], bl[..., 2])) >= HEAD_BLUE_MIN
+    metal = (hsv[..., 2] >= LP.HEAD_V_MIN) & (hsv[..., 1] <= LP.HEAD_S_MAX) & (rg < LP.RG_PAINT)
+    cand = (d >= FR + LP.HEAD_BAND[0]) & (d <= FR + LP.HEAD_BAND[1]) & metal
+    # the marker also saturated (S >= HEAD_BLUE_S_MIN): the washer / seal of the 30 Nov pictures (no marker) have a blue
+    # cast, B - max(G, R) 25 - 30 at S 33 - 53, which the B - max rule alone took for paint
+    hsvB = cv2.cvtColor(cv2.GaussianBlur(crop, (5, 5), 0), cv2.COLOR_BGR2HSV)
+    blue = ((bl[..., 0] - np.maximum(bl[..., 1], bl[..., 2])) >= HEAD_BLUE_MIN) & (hsvB[..., 1] >= HEAD_BLUE_S_MIN)
     band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
-    ends = (LP.HEAD_AXIS % 360, (LP.HEAD_AXIS + 180) % 360)
+    past = d - FR
+    ax = PIN_AXES.get(side, PIN_AXES["LH"])
+    e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
     info = {}
-    for e in ends:
-        n, lab, st, _ = cv2.connectedComponentsWithStats((cand & (LP._rel(a, e) <= LP.HEAD_TOL)).astype(np.uint8), 8)
+    for e in (e0, e1):
+        sec = LP._rel(a, e) <= LP.HEAD_TOL
+        n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
         k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
+        # reach: only bright pieces that start at the outline (touch it within HEAD_REACH_START px) - not the hub's bright
+        # rings farther out
+        nR, labR, _, _ = cv2.connectedComponentsWithStats((metal & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
+        touch = np.unique(labR[(labR > 0) & (past <= HEAD_REACH_START)])
+        reachPx = np.isin(labR, touch) & (past >= 0)
         info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
-                       head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None)
-    e0, e1 = ends
-    b0, b1 = info[e0]["blue"], info[e1]["blue"]
-    out = dict(base)
-    out["perEnd"] = {e: dict(blue=v["blue"], head=v["head"]) for e, v in info.items()}
-    hi, lo = (e0, e1) if b0 >= b1 else (e1, e0)
-    if info[hi]["blue"] >= HEAD_BLUE_PX and info[hi]["blue"] >= HEAD_BLUE_RATIO * max(info[lo]["blue"], 1):
-        headEnd = lo                                    # the legs (blue) at hi, the head opposite
-        out.update(end=headEnd, area=info[headEnd]["head"], mask=info[headEnd]["mask"],
-                   found=True,                         # the end is decided by the legs' marker
-                   how=f"blue marker: {info[hi]['blue']} px at {hi:.0f} deg vs {info[lo]['blue']} at {lo:.0f} -> legs at "
-                       f"{hi:.0f}, head at {headEnd:.0f} (bright blob there {info[headEnd]['head']} px)")
-        if headEnd != base["end"]:
-            out["how"] += f"; the bright-blob rule alone gave the head at {base['end']:.0f} ({base['area']} px)"
+                       head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
+                       reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
+    out = dict(side=side, perEnd={e: dict(blue=v["blue"], head=v["head"], reach=v["reach"]) for e, v in info.items()})
+    per = ", ".join(f"{e:.0f}: blue {v['blue']}, reach {v['reach']:.0f} px, bright {v['head']}" for e, v in info.items())
+    hiB, loB = (e0, e1) if info[e0]["blue"] >= info[e1]["blue"] else (e1, e0)
+    hiR, loR = (e0, e1) if info[e0]["reach"] >= info[e1]["reach"] else (e1, e0)
+    if info[hiB]["blue"] >= HEAD_BLUE_PX and info[hiB]["blue"] >= HEAD_BLUE_RATIO * max(info[loB]["blue"], 1):
+        head, rule = loB, "blue marker on the legs"
+    elif info[hiR]["reach"] - info[loR]["reach"] >= HEAD_REACH_DIFF:
+        head, rule = loR, "the legs reach farther past the outline"
     else:
-        out["how"] = (f"bright blob: {info[e0]['head']} px at {e0:.0f} deg, {info[e1]['head']} at {e1:.0f} -> head at "
-                      f"{base['end']:.0f} (blue {b0} / {b1} px: not decisive)")
+        head, rule = (e0 if info[e0]["head"] >= info[e1]["head"] else e1), "the larger bright blob"
+    legs = e1 if head == e0 else e0
+    out.update(end=head, area=info[head]["head"], mask=info[head]["mask"],
+               found=rule != "the larger bright blob" or info[head]["head"] >= LP.HEAD_AREA_MIN,
+               how=f"{side} axis ({e0:.0f} / {e1:.0f} deg), {rule}: head at {head:.0f}, legs at {legs:.0f} ({per})")
     return out
 
 
@@ -1412,6 +1440,11 @@ def main():
             self.model.addItems(["DOST", "DOSTPLUS"])
             self.model.setCurrentText(S.arg("--model", "DOST").upper())
             self.model.currentIndexChanged.connect(lambda i: self.load())
+            self.side = QComboBox()                                     # CHANGES 278: the hub's side (pin axis)
+            self.side.addItems(list(PIN_AXES))
+            self.side.setCurrentText(S.arg("--side", "LH").upper())
+            PIN_SIDE["side"] = self.side.currentText()
+            self.side.currentIndexChanged.connect(lambda i: (PIN_SIDE.update(side=self.side.currentText()), self.load()))
             self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")
             self.nextButton.clicked.connect(lambda: self.goto(self.step + 1, +1))
             back.clicked.connect(lambda: self.goto(self.step - 1, -1))
@@ -1438,9 +1471,9 @@ def main():
             self.allowChange = QCheckBox("Allow changing defaults")        # CHANGES 261: off = the values locked
             self.allowChange.setChecked(False)
             self.allowChange.stateChanged.connect(lambda _: self.applyLock())
-            self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.nextButton, back, runAll, reset,
+            self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.side, self.nextButton, back, runAll, reset,
                              self.outlinesBox, self.finalZoom, self.polarBox, self.allowChange, self.folderButton, self.folderGap}
-            for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, self.nextButton, back, runAll, reset,
+            for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, QLabel("Side"), self.side, self.nextButton, back, runAll, reset,
                         self.folderButton, QLabel("gap s"), self.folderGap,
                         self.outlinesBox, self.finalZoom, self.polarBox, self.allowChange, self.stepLabel):
                 row.addWidget(wdg)
@@ -1479,7 +1512,7 @@ def main():
             self.bridgeMode = QComboBox()
             self.bridgeMode.addItems(["closest points", "leg direction"])
             self.bridgeMode.currentIndexChanged.connect(lambda _: self.redraw())
-            for wdg in (self.joinKernel, self.bridgeLength, self.bridgeWidth, self.bridgeMode, self.model):
+            for wdg in (self.joinKernel, self.bridgeLength, self.bridgeWidth, self.bridgeMode, self.model, self.side):
                 readable(wdg)
             for wdg in (self.bridgeBox, self.bridgeMode, QLabel("length px"), self.bridgeLength, QLabel("width px"), self.bridgeWidth):
                 row3.addWidget(wdg)

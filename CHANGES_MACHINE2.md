@@ -7349,3 +7349,24 @@ there (sinusoidal), wrap it back and use / draw that as the final shape. `Study_
   check line) - scallop amplitude 1.37 px, outline vs curve rms 0.30 px, the final outline on the scallops. With the
   centre nudged +0,-5 the outline drawn before is nearly a circle (scallop amplitude 0.34 px): the fit reproduces it
   (rms 0.37 px) - a curve fitted to the outline cannot restore scallops the outline does not have.
+
+## 278. Split pin blue study: pin axis per hub side (LH / RH); head vs legs by marker, then reach (2026-11-30)
+
+Uddi (20:21, three RH pictures of 30 Nov): the RH hubs have the spindle's hole - and so the pin - at a different angle;
+the head / legs finder needs rework. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders), `findHeadBlue`:
+
+- Axis per side: LH 116.7 / 296.7 deg (as before, `_legs_profile.HEAD_AXIS`), RH 64.5 / 244.5 deg (read off the three
+  RH pictures: 64 - 67 deg). "Side" box (LH / RH) beside Model, `--side`, default LH; changing it reloads the picture.
+  In production the side can come from the part. The head may be at either end (the RH pictures have both).
+- Head vs legs on that axis: (1) blue marker - one end >= 30 px and >= 2 x the other (blue now also needs S >= 80:
+  the washer / seal of the RH pictures have a blue cast, B - max(G, R) 25 - 30 at S 33 - 53, which counted as paint);
+  (2) else the legs' end = the end whose bright pin reaches farther past the outline (>= 6 px more; only bright pieces
+  that start at the outline, so the hub's bright rings farther out do not count); (3) else the larger bright blob is
+  the head (the old rule). The text line names the side, the rule used and each end's blue / reach / bright.
+- Tried and dropped: both axes on every picture - the bent legs spread up to ~50 deg, so an LH pin's blue legs also
+  fill the RH axis's end (19 Nov 112449877: 321 px at 64 deg vs 212 at 117) and the RH pictures' seal cast was taken
+  for paint at the LH end; the old bright-blob rule picked the legs on 2 of the 3 RH pictures (unpainted legs are
+  bright too).
+- Run (centre and washer radius set by hand, 44 / 47 px; no geometry run): the 3 RH pictures - head 244 / 244 / 64 as
+  in the pictures, reach 30 - 35 px for the legs vs 12 - 17 px for the head; 19 Nov 112449877 / 112455488 with LH -
+  head 297 (blue marker 212 / 203 px vs 15), as before.
