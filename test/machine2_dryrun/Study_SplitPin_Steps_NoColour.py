@@ -2315,12 +2315,13 @@ def main():
         def setBorders(self, geo):
             """CHANGES 285: (a) the holding panel red when no washer was found (the picture stopped before the washer's
             outline and regions: holes / washer outline / scallop pattern / inner edge not found), else green; (b) the
-            2nd, 3rd and 4th pictures red when a split pin head was found, else green (no washer = no head search = green)."""
+            2nd, 3rd and 4th pictures green when a split pin head was found, else red (CHANGES 286; no washer = no head
+            search = red)."""
             washer = geo is not None and geo.get("crop") is not None
             head = washer and bool((geo.get("head") or {}).get("found"))
             self.panels.setStyleSheet("QFrame#panels { border: 4px solid %s; }" % ("green" if washer else "red"))
             for pic in self.pics[1:]:
-                pic.setBorder("red" if head else "green")
+                pic.setBorder("green" if head else "red")      # CHANGES 286: head found = green
 
         def redraw(self, recompute=False):
             geo = self.geo

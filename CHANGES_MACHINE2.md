@@ -7502,3 +7502,8 @@ Uddi (01:24). `Study_SplitPin_Steps_NoColour.py` (both dry-run folders); the alg
 - Checked (sandbox, as asked no picture results): compiles; window built offscreen - region A's values read back (close
   7 x 3, open 5 x 5 as text from the drop-downs), choices 1 - 31 odd, the four drop-downs not locked; borders for no crop
   -> panel red / pictures green, crop + head -> panel green / pictures red, crop + no head -> all green; the 8 buttons.
+
+## 286. Study_SplitPin_Steps_NoColour: pictures 2 - 4 green when the pin head is found (2026-12-01)
+
+Uddi (01:39): CHANGES 285 (b) was the wrong way round - a found split pin head gives pictures 2, 3 and 4 a green border,
+no head a red one (also when there is no washer: no head search). `setBorders`, both dry-run folders. Compiled only.
