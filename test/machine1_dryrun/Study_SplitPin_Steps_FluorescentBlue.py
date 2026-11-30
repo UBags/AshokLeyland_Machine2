@@ -193,7 +193,7 @@ UD = {
     # CHANGES 270: region A's two bilaterals d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25);
     # channel 1 from the crop opened 5 x 5 with only the region's pixels (chan1Open, chan1OpenK)
     "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=False,
-              chan1Open=True, chan1OpenK=5,
+              chan1Open=True, chan1OpenK=3,                 # CHANGES 273: 3 x 3 (was 5)
               src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
@@ -874,7 +874,7 @@ def runRegion(crop, region, p):
     for k in ((2,) if blueB else (1, 2)):
         src = crop
         if k == 1 and p.get("chan1Open") and region.any():     # CHANGES 270: open k x k, only the region's pixels
-            src = maskedOpen(crop, region, int(p.get("chan1OpenK", 5)))
+            src = maskedOpen(crop, region, int(p.get("chan1OpenK", 3)))
             res["chan1Opened"] = src
         g, dark = channel(src, p[f"src{k}"])
         res[f"chan{k}"] = g
@@ -1574,7 +1574,7 @@ def main():
                 s3 = QHBoxLayout(sw3)
                 s3.setContentsMargins(0, 0, 0, 0)
                 s3.addWidget(check("chan1Open", "Channel 1: open in the sector", dv("chan1Open", True)))   # CHANGES 270
-                s3.addWidget(spin("chan1OpenK", 1, 15, dv("chan1OpenK", 5), 1, 0))
+                s3.addWidget(spin("chan1OpenK", 1, 15, dv("chan1OpenK", 3), 1, 0))
                 s3.addWidget(QLabel("   After A9:"))
                 s3.addWidget(check("p1Open", "open", dv("p1Open", True)))
                 s3.addWidget(spin("p1OpenK", 1, 15, dv("p1OpenK", P1_OPEN), 1, 0))

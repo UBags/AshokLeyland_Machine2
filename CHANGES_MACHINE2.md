@@ -7291,3 +7291,9 @@ Uddi (11:29, screenshot: the outline dragged out along the blue legs at the uppe
 Uddi (11:57): CHANGES 268's (e) "dilate with kernel 3" becomes "open with kernel 3". `Study_SplitPin_Steps_FluorescentBlue.py`
 (both dry-run folders): A12 now `cv2.morphologyEx(MORPH_OPEN, 3 x 3)` on the mask after A11; title "open -> region A's
 mask", box "last open" (on, kernel 3). Internal keys (`p1Dilate`, `p1DilateK`, `p1dilate`) kept. Compiled only.
+
+## 273. Split pin blue study: region A channel 1's open in the sector 3 x 3 (was 5 x 5) (2026-11-30)
+
+Uddi (12:29). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): the default kernel of CHANGES 270's
+open of the colour crop (only the sector's pixels) before channel 1 is 3 (`chan1OpenK`; the code fallbacks too).
+Compiled only.
