@@ -198,7 +198,7 @@ UD = {
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
               samMinRegion=75, yoloOverlap=1, dropSmall=False, smallShare=SMALL_SHARE,   # dropSmall off: CHANGES 274
-              p1Open=True, p1OpenK=P1_OPEN, p1Small=True, p1Share=P1_SHARE, p1Edge=True, p1Depth=P1_DEPTH,
+              p1Open=True, p1OpenK=P1_OPEN, p1Small=False, p1Share=P1_SHARE, p1Edge=True, p1Depth=P1_DEPTH,
               p1Dilate=True, p1DilateK=P1_DILATE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
@@ -503,12 +503,12 @@ def phase1Post(resA, geo, p):
     largest = int(areas.max()) if len(areas) else 0
     share = float(p.get("p1Share", P1_SHARE))
     removedSmall = np.zeros_like(m)
-    if p.get("p1Small", True) and len(areas):          # (c) blobs under share x the largest
+    if p.get("p1Small", False) and len(areas):          # (c) blobs under share x the largest
         small = np.flatnonzero(areas < share * largest) + 1
         removedSmall = np.isin(lab, small)
         m = m & ~removedSmall
     out.update(small=m.copy(), removedSmall=removedSmall, blobs=len(areas), largest=largest, share=share,
-               nSmall=int(len(np.flatnonzero(areas < share * largest))) if p.get("p1Small", True) else 0)
+               nSmall=int(len(np.flatnonzero(areas < share * largest))) if p.get("p1Small", False) else 0)
     # CHANGES 270 (Uddi 11:15): (d) commented out - blobs only skirting the inner / outer edge are no longer removed
     # depth = float(p.get("p1Depth", P1_DEPTH))
     # removedEdge, edgeList = np.zeros_like(m), []
@@ -1578,7 +1578,7 @@ def main():
                 s3.addWidget(QLabel("   After A9:"))
                 s3.addWidget(check("p1Open", "open", dv("p1Open", True)))
                 s3.addWidget(spin("p1OpenK", 1, 15, dv("p1OpenK", P1_OPEN), 1, 0))
-                s3.addWidget(check("p1Small", "   drop blobs under", dv("p1Small", True)))
+                s3.addWidget(check("p1Small", "   drop blobs under", dv("p1Small", False)))   # CHANGES 275: off
                 s3.addWidget(spin("p1Share", 0.0, 1.0, dv("p1Share", P1_SHARE), 0.05, 2))
                 s3.addWidget(QLabel("x the largest"))
                 # CHANGES 270: the edge-skirt step commented out

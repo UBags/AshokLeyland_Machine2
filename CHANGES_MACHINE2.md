@@ -7305,3 +7305,10 @@ Uddi (12:43 / 12:45): a leg still disappeared on 20261119113252611 - A9 removed 
 leg with the dark band beside it was one 370 px blob). "drop small blobs of mask 3" now unticked by default
 (`Study_SplitPin_Steps_FluorescentBlue.py`, both dry-run folders); A9 is skipped unless ticked. A11 (the same 0.25 rule
 after A10's open) unchanged. Compiled only.
+
+## 275. Split pin blue study: A11 (blobs under 0.25 x the largest after the open) off by default (2026-11-30)
+
+Uddi (12:51 / 12:54): on 20261119112455488 A11 removed two pieces of a leg ("4 blobs, largest 250 px; under 0.25 x 250 =
+62 px: 2 removed; 382 -> 318 px") - A10's open had split the leg into pieces under 62 px. "drop blobs under" in the
+"After A9" row now unticked by default (`Study_SplitPin_Steps_FluorescentBlue.py`, both dry-run folders; the code's
+fallbacks too); A11 is skipped unless ticked. Compiled only.
