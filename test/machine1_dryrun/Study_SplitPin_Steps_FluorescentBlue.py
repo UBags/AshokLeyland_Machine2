@@ -148,7 +148,7 @@ STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", 
                    open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)",
                    small="mask 3 blobs under share x the largest removed",
                    p1open="black sector, white masks, open", p1small="blobs under share x the largest removed",
-                   p1edge="blobs only skirting the inner / outer edge removed", p1dilate="dilate -> region A's mask")
+                   p1edge="blobs only skirting the inner / outer edge removed", p1dilate="open -> region A's mask")   # CHANGES 272: was dilate
 # CHANGES 268 (Uddi 10:44): region A after A9 - the masks white on a black copy of the sector, open k x k (3); blobs
 # under share (0.25) x the largest removed; blobs that only skirt the inner or the outer edge (touch it and reach less
 # than depth px (3) from it) removed; dilate k x k (3). The result = this mask.
@@ -529,8 +529,8 @@ def phase1Post(resA, geo, p):
     removedEdge, edgeList = np.zeros_like(m), []
     out.update(edge=m.copy(), removedEdge=removedEdge, edgeList=edgeList, depth=depth)
     kd = int(p.get("p1DilateK", P1_DILATE))
-    if p.get("p1Dilate", True) and kd >= 2:            # (e) dilate
-        m = cv2.dilate(m.astype(np.uint8), np.ones((kd, kd), np.uint8)) > 0
+    if p.get("p1Dilate", True) and kd >= 2:            # (e) CHANGES 272 (Uddi 11:57): an open k x k (was a dilate)
+        m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((kd, kd), np.uint8)) > 0
     out["dilate"] = m.copy()
     resA["mask3"] = m
     return resA
@@ -1585,7 +1585,7 @@ def main():
                 # s3.addWidget(check("p1Edge", "   drop edge skirts, depth <", dv("p1Edge", True)))
                 # s3.addWidget(spin("p1Depth", 1, 30, dv("p1Depth", P1_DEPTH), 1, 0))
                 # s3.addWidget(QLabel("px"))
-                s3.addWidget(check("p1Dilate", "   dilate", dv("p1Dilate", True)))
+                s3.addWidget(check("p1Dilate", "   last open", dv("p1Dilate", True)))     # CHANGES 272: was dilate
                 s3.addWidget(spin("p1DilateK", 1, 15, dv("p1DilateK", P1_DILATE), 1, 0))
                 s3.addStretch(1)
                 g.addWidget(sw3, row0 + 4, 0, 1, -1)

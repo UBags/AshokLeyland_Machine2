@@ -7285,3 +7285,9 @@ Uddi (11:29, screenshot: the outline dragged out along the blue legs at the uppe
 - Checked on a synthetic scalloped outline only: clean -> nothing changed (max 1.3 px off); with a 9 px bulge over
   300 - 339 deg -> windows 300 / 330 flagged, 305 - 334 deg replaced, within 0.9 px of the true outline there, the rest
   untouched. Not run on the screenshot's picture (on the laptop).
+
+## 272. Split pin blue study: region A's last step an open 3 x 3 (was a dilate) (2026-11-30)
+
+Uddi (11:57): CHANGES 268's (e) "dilate with kernel 3" becomes "open with kernel 3". `Study_SplitPin_Steps_FluorescentBlue.py`
+(both dry-run folders): A12 now `cv2.morphologyEx(MORPH_OPEN, 3 x 3)` on the mask after A11; title "open -> region A's
+mask", box "last open" (on, kernel 3). Internal keys (`p1Dilate`, `p1DilateK`, `p1dilate`) kept. Compiled only.
