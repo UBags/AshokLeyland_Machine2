@@ -7312,3 +7312,21 @@ Uddi (12:51 / 12:54): on 20261119112455488 A11 removed two pieces of a leg ("4 b
 62 px: 2 removed; 382 -> 318 px") - A10's open had split the leg into pieces under 62 px. "drop blobs under" in the
 "After A9" row now unticked by default (`Study_SplitPin_Steps_FluorescentBlue.py`, both dry-run folders; the code's
 fallbacks too); A11 is skipped unless ticked. Compiled only.
+
+## 276. Split pin blue study: scallop outline fix - shoulders grown, repeated rounds, windows every 15 deg (2026-11-30)
+
+Uddi (13:00, screenshot of 20261119112449877: outline still imperfect after CHANGES 271's fix; asked whether a second
+round, or 90 deg windows every 15 deg, would fix what is left). `Study_SplitPin_Steps_FluorescentBlue.py` (both folders).
+
+- Measured (sandbox outlines; the hole finder here is the morphology one, so the washer centre and the drawn outline
+  differ from the laptop's): 20261119112455488 - round 1 replaced 54 - 84 deg (up to 6.0 px off); a second round found
+  nothing (max 2.6 px), and 15 deg steps flagged nothing more. What was left were shoulders: the drawn outline 1.9 px
+  (51 deg) and 1.6 px (87 deg) off the fit just outside the replaced stretch - only degrees over 3 px (+ 3 deg) had been
+  replaced, so a 2 px step stayed at each end. On 20261119112449877 the sandbox outline is within 0.9 px of the fit
+  (not the laptop's outline - its imperfection could not be reproduced here).
+- Now: each stretch over 3 px is grown on both sides while the drawn outline is more than 1.0 px off the fit made
+  without it (refitted until it stops growing), then 1 deg more; the check is repeated on the fixed outline until a
+  round replaces nothing (at most 3); windows every 15 deg. Text: windows, stretches with their round, rounds, and the
+  largest residual afterwards.
+- Run on the two sandbox outlines: 455488 -> 48 - 89 deg replaced, 2 rounds, afterwards max 1.1 px off, no steps at the
+  ends; 449877 -> unchanged (well defined, max 0.9 px).

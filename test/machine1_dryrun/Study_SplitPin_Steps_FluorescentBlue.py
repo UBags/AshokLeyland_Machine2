@@ -403,10 +403,34 @@ def findHeadBlue(crop, cc, fr) -> dict:
 # |residual| exceeds OUTLINE_MEAN. Only in such windows the degrees more than OUTLINE_RES px off (widened by
 # OUTLINE_PAD deg each side) are replaced by the fit made without them; the rest of the outline is left as drawn.
 OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
-OUTLINE_WIN, OUTLINE_STEP, OUTLINE_RES, OUTLINE_SHARE, OUTLINE_MEAN, OUTLINE_PAD = 90, 30, 3.0, 0.20, 2.0, 3
+OUTLINE_WIN, OUTLINE_STEP, OUTLINE_RES, OUTLINE_SHARE, OUTLINE_MEAN, OUTLINE_PAD = 90, 15, 3.0, 0.20, 2.0, 1
+# CHANGES 276 (Uddi 13:00): windows every 15 deg (was 30); each replaced stretch grown on both sides while the drawn
+# outline is more than OUTLINE_GROW px off the fit made without the stretch (the shoulders a 3 px cut left, e.g. 1.9 /
+# 1.6 px steps at the ends), then OUTLINE_PAD deg more (was 3); the whole check repeated (up to OUTLINE_ROUNDS) on the
+# fixed outline until a round replaces nothing.
+OUTLINE_GROW, OUTLINE_ROUNDS = 1.0, 3
 
 
 def checkOutline(outline, cc) -> tuple:
+    """CHANGES 271, 276: up to OUTLINE_ROUNDS rounds of checkOutlineOnce. -> (outline, info of all rounds)."""
+    info = dict(windows=[], fixed=[], maxRes=None, rounds=0)
+    for _ in range(OUTLINE_ROUNDS):
+        outline, one = checkOutlineOnce(outline, cc)
+        info["rounds"] += 1
+        if info["maxRes"] is None:
+            info["maxRes"] = one["maxRes"]
+        info["lastMaxRes"] = one["maxRes"]
+        if one.get("note"):
+            info["note"] = one["note"]
+            break
+        if not one["fixed"]:
+            break
+        info["windows"] += one["windows"]
+        info["fixed"] += [(a, b, m, info["rounds"]) for a, b, m in one["fixed"]]
+    return outline, info
+
+
+def checkOutlineOnce(outline, cc) -> tuple:
     """CHANGES 271: (outline with the badly defined stretches replaced by the 360 deg fit, info dict)."""
     fr = np.asarray(outline["fr"], float)
     nb = len(fr)
@@ -427,7 +451,25 @@ def checkOutline(outline, cc) -> tuple:
             bad[idx[off[idx]]] = True
     if not bad.any():
         return outline, info
-    pad = np.zeros(nb, bool)                            # widened by OUTLINE_PAD deg each side
+    fit2 = None
+    for _ in range(4):                                  # CHANGES 276: grow over the shoulders, refit, until stable
+        r = fr.copy()
+        r[bad] = np.nan
+        fit2, _, _ = S.robustFit(r, OUTLINE_HARMONICS)
+        if fit2 is None:
+            info["note"] = "fit without the bad degrees failed - outline left as drawn"
+            return outline, info
+        off2 = np.abs(fr - fit2) > OUTLINE_GROW
+        grown = bad.copy()
+        while True:
+            nxt = grown | ((np.roll(grown, 1) | np.roll(grown, -1)) & off2)
+            if nxt.sum() == grown.sum():
+                break
+            grown = nxt
+        if grown.sum() == bad.sum():
+            break
+        bad = grown
+    pad = np.zeros(nb, bool)                            # then OUTLINE_PAD deg each side
     for k in range(-OUTLINE_PAD, OUTLINE_PAD + 1):
         pad |= np.roll(bad, k)
     bad = pad
@@ -458,7 +500,8 @@ def checkOutline(outline, cc) -> tuple:
         runs = [(runs[-1][0], runs[0][1], max(runs[0][2], runs[-1][2]))] + runs[1:-1]
     info["fixed"] = runs
     out = dict(outline)
-    out.update(pts=pts, fr=frNew, frDrawn=fr, fixedDeg=bad)
+    out.update(pts=pts, fr=frNew, frDrawn=outline.get("frDrawn", fr),
+               fixedDeg=bad | np.asarray(outline.get("fixedDeg", np.zeros(nb, bool))))
     return out, info
 
 
@@ -470,9 +513,10 @@ def outlineLine(info) -> str:
         return f"scallop outline: {info['note']}"
     if not info["fixed"]:
         return f"scallop outline: well defined in every {OUTLINE_WIN} deg window (max {info['maxRes']:.1f} px off the 360 deg fit)"
-    return ("scallop outline: badly defined in the windows centred " + ", ".join(f"{c} deg ({sh:.2f} off, mean {m:.1f} px)"
-            for c, sh, m in info["windows"]) + "; replaced by the fit: " + ", ".join(
-            f"{a % 360} - {b % 360} deg (up to {mx:.1f} px off)" for a, b, mx in info["fixed"]))
+    return ("scallop outline: badly defined in the windows centred " + ", ".join(sorted({f"{c}" for c, _, _ in info["windows"]}, key=int))
+            + " deg; replaced by the fit: " + ", ".join(f"{a % 360} - {b % 360} deg (up to {mx:.1f} px off, round {k})"
+                                                       for a, b, mx, k in info["fixed"])
+            + f"; {info['rounds']} round(s), afterwards max {info.get('lastMaxRes', 0):.1f} px off")
 
 
 def edgeDepths(geo):
