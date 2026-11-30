@@ -332,6 +332,36 @@ SIDE_TOL, SIDE_BAND, SIDE_MIN, SIDE_RATIO = 12, (3, 20), 10, 2.0
 HEAD_REACH_MAX, HEAD_REACH_DIFF, HEAD_REACH_START = 50, 6, 4
 
 
+# CHANGES 288 (Uddi 03:12): the head's rounded loop at each end of the side's axis (+- LOOP_TOL deg), in a band from
+# LOOP_IN px inside the washer outline to LOOP_OUT px past it; "metal" = V >= LOOP_V_MIN and S <= LOOP_S_MAX.
+#   eye  dark pixels of the band closed round by metal (not reaching the band's edge through dark pixels), 4 - 150 px
+#        each, summed: the loop's eye where the loop lies on the dark seal
+#   out  metal past the outline (2 .. LOOP_OUT px): what of the pin projects beyond the washer
+# Head: the end with an eye >= LOOP_EYE_MIN px when the other has < LOOP_EYE_OTHER; else the only end projecting (out >=
+# LOOP_OUT_MIN, the other <= LOOP_OUT_NONE: bent legs lie on the washer, the loop always shows past it); else, both
+# projecting, the end with the smaller projection (the legs are longer than the loop); else the larger bright blob.
+# Set on 28 of Uddi's unpainted RH pictures of 30 Nov, read by eye: 27 right with the side given (the old rules 23).
+LOOP_TOL, LOOP_IN, LOOP_OUT, LOOP_V_MIN, LOOP_S_MAX = 20, 8, 25, 110, 110
+LOOP_EYE_MIN, LOOP_EYE_OTHER, LOOP_OUT_MIN, LOOP_OUT_NONE = 25, 10, 15, 5
+
+
+def loopFeatures(crop, cc, fr, e) -> dict:
+    """CHANGES 288: dict(eye, out) at the axis end e (deg)."""
+    import _legs_profile as LP
+    hsv = cv2.cvtColor(cv2.GaussianBlur(crop, (3, 3), 0), cv2.COLOR_BGR2HSV).astype(int)
+    metal = (hsv[..., 2] >= LOOP_V_MIN) & (hsv[..., 1] <= LOOP_S_MAX)
+    _, _, d, a = LP._polar(crop.shape, cc)
+    past = d - np.asarray(fr)[np.clip(a.astype(int), 0, LP.NB - 1)]
+    sec = LP._rel(a, e) <= LOOP_TOL
+    band = (past >= -LOOP_IN) & (past <= LOOP_OUT) & sec
+    dark = (band & ~metal).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(dark, connectivity=4)
+    edge = band & ~(cv2.erode(band.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    touching = set(np.unique(lab[edge & (dark > 0)]).tolist())
+    eye = sum(int(st[k, cv2.CC_STAT_AREA]) for k in range(1, n) if k not in touching and 4 <= st[k, cv2.CC_STAT_AREA] <= 150)
+    return dict(eye=eye, out=int((metal & sec & (past >= 2) & (past <= LOOP_OUT)).sum()))
+
+
 def findHeadBlue(crop, cc, fr, side=None) -> dict:
     """CHANGES 268 (a), 278: the head's end on the side's axis. Blue marker decides when one end has >= HEAD_BLUE_PX and
     >= HEAD_BLUE_RATIO x the other's (legs there); else the end whose bright pin reaches farther past the outline is the
@@ -382,14 +412,20 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
         info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
                        head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
                        reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
-    out = dict(side=side, perEnd={e: dict(blue=v["blue"], head=v["head"], reach=v["reach"]) for e, v in info.items()})
-    per = ", ".join(f"{e:.0f}: paint {v['blue']}, reach {v['reach']:.0f} px, bright {v['head']}" for e, v in info.items())
-    hiB, loB = (e0, e1) if info[e0]["blue"] >= info[e1]["blue"] else (e1, e0)
-    hiR, loR = (e0, e1) if info[e0]["reach"] >= info[e1]["reach"] else (e1, e0)
-    if info[hiB]["blue"] >= HEAD_BLUE_PX and info[hiB]["blue"] >= HEAD_BLUE_RATIO * max(info[loB]["blue"], 1):
-        head, rule = loB, "marker paint on the legs"
-    elif info[hiR]["reach"] - info[loR]["reach"] >= HEAD_REACH_DIFF:
-        head, rule = loR, "the legs reach farther past the outline"
+    # CHANGES 288 (Uddi 03:12): no marker in this window, so no paint rule (it fired on reflections: 15 of 28 unpainted
+    # pictures). The head's rounded loop is looked for at both ends of the side's axis.
+    for e in (e0, e1):
+        info[e].update(loopFeatures(crop, cc, fr, e))
+    out = dict(side=side, perEnd={e: dict(eye=v["eye"], out=v["out"], reach=v["reach"], head=v["head"]) for e, v in info.items()})
+    per = ", ".join(f"{e:.0f}: eye {v['eye']} px, pin past the outline {v['out']} px" for e, v in info.items())
+    eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
+    outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
+    if info[eyeHi]["eye"] >= LOOP_EYE_MIN and info[eyeLo]["eye"] < LOOP_EYE_OTHER:
+        head, rule = eyeHi, "the loop's eye (dark, closed round by the wire)"
+    elif info[outHi]["out"] >= LOOP_OUT_MIN and info[outLo]["out"] <= LOOP_OUT_NONE:
+        head, rule = outHi, "only this end projects past the outline (the legs lie on the washer)"
+    elif info[outLo]["out"] >= LOOP_OUT_MIN:
+        head, rule = outLo, "the smaller projection past the outline (the legs are longer than the loop)"
     else:
         head, rule = (e0 if info[e0]["head"] >= info[e1]["head"] else e1), "the larger bright blob"
     legs = e1 if head == e0 else e0

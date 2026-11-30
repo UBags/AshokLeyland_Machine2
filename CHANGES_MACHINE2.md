@@ -7525,3 +7525,24 @@ then a close. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders), region 
   the washer come out red on all 6 with each edge type; "Sobel magnitude" and Canny also mark arcs along the washer's
   inner / outer edges and scallops, "Sobel along the angle" the fewest - hence its default. Before (intensity, dark = 1)
   the mask lay on the washer's dark edges and shadows, not on the legs (reported after CHANGES 284).
+
+## 288. Study_SplitPin_Steps_NoColour: the pin head found by its loop (2026-12-01)
+
+Uddi (03:12, with 20261130164924860 and two Feb pictures): the head detection fails on some pictures; once the side
+(LH / RH) is known, look at the two ends of its axis for the head's rounded loop - it projects past the washer over the
+grey seal, sometimes only a little. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders), `findHeadBlue`:
+
+- Measured first: 29 of the 125 unpainted 30 Nov pictures (every 3rd processed one + 20261130164924860), head end read
+  by eye (1 has no pin). The old rules were wrong on 5 of 28: the side on 2 ("not clear -> LH", legs bent onto the
+  washer), the end on 3; the paint rule fired on 15 of these unpainted pictures (reflections), deciding 2 of the 3
+  wrong ends.
+- Now (`loopFeatures`, +- 20 deg round each end, from 8 px inside the outline to 25 px past it; metal = V >= 110 and
+  S <= 110): eye = dark pixels closed round by metal (not reaching the band's edge through dark), 4 - 150 px each,
+  summed; out = metal 2 - 25 px past the outline. Head = the end with eye >= 25 px when the other has < 10; else the
+  only end projecting (out >= 15 vs <= 5: bent legs lie on the washer, the loop shows past it); else, both projecting,
+  the smaller projection (the legs are longer than the loop); else the larger bright blob. No paint rule in this window.
+  Text: the rule used, eye and projection per end.
+- On the 27 with a pin: Side RH given - 26 right (wrong: 20261130163948840, legs mostly on the washer and shorter past it
+  than the loop); Side auto - 24 right (also the 2 side errors, unchanged). The thresholds were set on these same
+  pictures, so they are not an independent test. The Feb pictures (another camera set-up) not run: this window's crop and
+  washer positions do not fit them.
