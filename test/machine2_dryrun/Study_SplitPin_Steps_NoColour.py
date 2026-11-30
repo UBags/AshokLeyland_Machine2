@@ -1,0 +1,2456 @@
+"""
+Study_SplitPin_Steps_NoColour - a copy of Study_SplitPin_Steps_FluorescentBlue for unpainted split pin legs (shiny metal
+legs on the shiny washer; Uddi, 2026-12-01 00:40; CHANGES 284).
+
+The first steps are those of the FluorescentBlue window, unchanged in every detail: the hub's holes, the washer, its
+outer (scallop) outline with the window check and the final polar fit, the inner edge, the pin head and the hub side,
+the legs' axis, and the two 150 deg regions - A over the split pin washer, B over the grey plate washer / seal.
+
+Region A (the split pin washer), no other technique applied:
+  A0  region A
+  A1  MobileSAM + YOLO (optional, top row, unticked by default; the FluorescentBlue window's defaults); when on, the
+      union of its kept masks is ANDed into region A's mask at A7, as in that window
+  A2  region A unwrapped onto a horizontal strip - x = the angle round the washer centre (legs' axis +- the sector, one
+      column per px of arc at the region's mid radius), y = the radius (inner edge at the top, outer at the bottom) -
+      and turned grey
+  A3  close, kernel 7 long (along x) x 3 high (along y), using only the strip pixels inside region A
+  A4  open, kernel 5 x 5, using only the strip pixels inside region A
+  A5  bilateral d 3, sigmaColor 25, sigmaSpace 25, every neighbour taken from inside region A only
+  A6  Otsu over region A's strip pixels, threshold 100 % of Otsu; dark = 1
+  A7  wrapped back onto the picture: region A's mask (red)
+Region B (the plate washer / seal):
+  B0  region B
+  B1  grey, bilateral d 3, sigmaColor 50, sigmaSpace 25, every neighbour taken from inside region B only
+  B2  Otsu over region B, 100 %; bright = 1: region B's mask (red)
+Result: region A's mask OR region B's mask (red). The bridges, join and the P steps after the result are left in the
+window, unticked.
+
+Run from the project root (laptop: GPU and the YOLO weights):
+    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour.py [<folder>] [--model DOST] [--side auto|LH|RH] [--holes morphology]
+"""
+import pathlib
+import sys
+import threading
+import time
+import traceback
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import Study_Washer_SAM as S          # sets the paths, the vendor and cv2 / numpy                    # noqa: E402
+S.STEPS["nut"] = S.STEPS["legs_study"] = False
+import cv2                                                                                     # noqa: E402
+import numpy as np                                                                             # noqa: E402
+import _legs_length as LL                                                                      # noqa: E402
+import _legs_profile as LP                                                                     # noqa: E402
+from Study_Legs_Profile_UI import picturesIn                                                   # noqa: E402
+
+try:
+    from utils.ImageNormalisationWithMask import bilateral_filter_masked
+except Exception:                                   # the same steps, if the project module cannot be imported
+    def bilateral_filter_masked(image, mask, d=9, sigmaColor=75.0, sigmaSpace=75.0):
+        g = image.copy()
+        if mask.sum() > 0:
+            g[~mask] = int(np.mean(image[mask]))
+        f = cv2.bilateralFilter(g, d, sigmaColor, sigmaSpace)
+        out = image.copy()
+        out[mask] = f[mask]
+        return out
+
+SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "max(R - B, 0) (bright = 1)",
+           "R (bright = 1)", "R - G (bright = 1)", "2B - G - R (bright = 1)",
+           "B + G - 2R (bright = 1)", "B - R (bright = 1)", "2B - 2R (bright = 1)", "2B + G - 3R (bright = 1)",
+           "B + 2G - 3R (bright = 1)", "B (bright = 1)", "R - B (bright = 1)",
+           "B (dark = 1)", "R - B (dark = 1)", "R (dark = 1)")      # R (dark = 1): CHANGES 263
+# Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
+# off, is skipped by Next Step / Back)
+STEPS = {"A": ("region", "sam", "chan1", "filt1", "polar1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small",   # small: 267
+               "p1open", "p1small",
+               # "p1edge",           # CHANGES 270 (Uddi 11:15): the edge-skirt step commented out
+               "p1dilate"),                                                                    # CHANGES 268
+         "B": ("region", "rgbgamma", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243, 254
+STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
+                   otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
+                   mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
+                   open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)",
+                   small="mask 3 blobs under share x the largest removed",
+                   polar1="polar black-hat / top-hat (legs bright)",
+                   p1open="black sector, white masks, open", p1small="blobs under share x the largest removed",
+                   p1edge="blobs only skirting the inner / outer edge removed", p1dilate="open -> region A's mask")   # CHANGES 272: was dilate
+# CHANGES 268 (Uddi 10:44): region A after A9 - the masks white on a black copy of the sector, open k x k (3); blobs
+# under share (0.25) x the largest removed; blobs that only skirt the inner or the outer edge (touch it and reach less
+# than depth px (3) from it) removed; dilate k x k (3). The result = this mask.
+P1_OPEN, P1_SHARE, P1_DEPTH, P1_DILATE = 3, 0.25, 3, 3
+# CHANGES 268 (Uddi 10:44, (a)): the pin head's end. The fixed axis has two ends; the legs end carries the blue marker.
+# Blue paint (blurred B - max(G, R) >= HEAD_BLUE_MIN) is counted at each end (+- HEAD_BLUE_TOL deg, from
+# HEAD_BLUE_BAND[0] inside to HEAD_BLUE_BAND[1] px past the washer outline): when one end has at least HEAD_BLUE_PX and
+# HEAD_BLUE_RATIO x the other's, the legs are there and the head at the other end; otherwise the head as before (the
+# larger bright, unsaturated blob past the outline, _legs_profile.findHead).
+HEAD_BLUE_MIN, HEAD_BLUE_TOL, HEAD_BLUE_BAND, HEAD_BLUE_PX, HEAD_BLUE_RATIO = 25, 25, (-25, 30), 60, 2.0   # PX 60 (was 30): CHANGES 280
+HEAD_BLUE_S_MIN = 80        # CHANGES 278; since 280 the saturation of any marker colour
+PAINT_V_MIN = 50            # CHANGES 280
+# CHANGES 267 (Uddi 10:02): region A - YOLO + MobileSAM off by default; after mask 3, its blobs (8-connected) smaller than
+# SMALL_SHARE x the largest blob removed (box "drop small blobs", on)
+SMALL_SHARE = 0.25
+# Region A's step 1 (CHANGES 245): every mask MobileSAM gives inside the region - from a grid of point prompts, from the
+# object-aware YOLO's boxes (production's MobileSAMv2 detector, ModelManager), or both. Drawn only; not used further.
+SAM_MODES = ("MobileSAM points", "YOLO boxes -> MobileSAM", "both")
+# Uddi's values of 2026-11-29 01:11 (CHANGES 246): mode both, grid 2, IoU and stability 0.05, YOLO conf 0.05, share 0.20,
+# mask area (inside the region) 75 - 160 px
+SAM_MODE_DEFAULT = "both"
+SAM_GRID, SAM_IOU_MIN, SAM_STAB_MIN, SAM_YOLO_CONF = 2, 0.05, 0.05, 0.05
+SAM_MIN_AREA, SAM_MAX_AREA, SAM_MAX_SHARE, SAM_DUP_IOU, SAM_BATCH = 75, 160, 0.20, 0.7, 64
+# Uddi 09:47 (CHANGES 248): YOLO imgsz 1280, retina_masks True, max_det 1000, conf 0.05, iou 0.9; MobileSAM
+# pred_iou_thresh 0.5, stability_score_thresh 0.5, box_nms_thresh 0.9, min_mask_region_area 0
+SAM_IOU_MIN, SAM_STAB_MIN = 0.5, 0.5
+# Uddi 15:53 (CHANGES 261): YOLO conf 0.05, retina_masks False (box prompts: multimask_output False, as before);
+# MobileSAM mode both, grid 2 (3 masks per point), pred_iou_thresh 0.45, stability_score_thresh 0.25,
+# min_mask_region_area 75
+SAM_IOU_MIN, SAM_STAB_MIN, SAM_MIN_REGION = 0.45, 0.25, 75
+SAM_CFG = dict(mode=SAM_MODE_DEFAULT, grid=SAM_GRID, yoloConf=0.05, yoloIou=0.9, yoloMaxDet=1000,
+               yoloRetina=False, iouMin=SAM_IOU_MIN, stabMin=SAM_STAB_MIN, minRegion=SAM_MIN_REGION, minArea=SAM_MIN_AREA,
+               maxArea=SAM_MAX_AREA, maxShare=SAM_MAX_SHARE, boxNms=0.9, useNms=True, yoloOverlap=1,
+               rGrey=True, preD=5, preSc=50.0, preSs=25.0)
+# CHANGES 265 (Uddi 02:12): before A1's YOLO / MobileSAM, the crop made a 3-channel grey from its R channel, then a
+# bilateral filter (d 5, sigmaColor 50, sigmaSpace 25) on that 3-channel picture
+# CHANGES 264: a YOLO box is used when it covers at least yoloOverlap px of region A (was: its centre inside region A,
+# which a box round the washer / nut - centred on the hub, inside the region's inner edge - never is)
+# region A's bilateral filters start off (CHANGES 246; region B keeps DEFAULTS)
+A_BILATERAL = {1: False, 2: False}
+# Uddi's screenshots of 2026-11-29 12:21 (CHANGES 254): every value of both regions; where the two screenshots differ,
+# the later one (stability min 0.35)
+UD = {
+    # CHANGES 270: region A's two bilaterals d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25);
+    # channel 1 from the crop opened 3 x 3 (CHANGES 273; was 5 x 5) with only the region's pixels (chan1Open, chan1OpenK)
+    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=True,    # CHANGES 283: mask 1 (the polar top-hat legs) in the AND
+              chan1Open=True, chan1OpenK=3,                 # CHANGES 273: 3 x 3 (was 5)
+              src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=False,   # CHANGES 283: mask 2 (dark B, a blue marker) out
+              sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
+              samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
+              samMinRegion=75, yoloOverlap=1, dropSmall=False, smallShare=SMALL_SHARE,   # dropSmall off: CHANGES 274
+              p1Open=True, p1OpenK=P1_OPEN, p1Small=False, p1Share=P1_SHARE, p1Edge=True, p1Depth=P1_DEPTH,
+              p1Dilate=True, p1DilateK=P1_DILATE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
+    "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
+              and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
+              frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
+              rgbGamma=True, rgbGammaV=2.0),
+}
+# ---- CHANGES 284: this window's steps and defaults (the FluorescentBlue ones above stay defined, unused here)
+STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
+STEPS = {"A": ("region", "sam", "unwrap", "close", "open", "bilateral", "otsu", "mask"),
+         "B": ("region", "bilateral", "mask")}
+STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", unwrap="unwrapped onto a horizontal strip, grey",
+                   close="close in the mask", open="open in the mask", bilateral="bilateral in the mask",
+                   otsu="Otsu, dark = 1", mask="mask")
+STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu"}      # region A's steps shown on the strip
+STRIP_SCALE = 3                                                     # the strip shown at 3 x
+NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0),
+      "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
+                d=3, sc=50.0, ss=25.0, pct=100.0)}
+UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
+                   outlines=True, finalZoom=True)
+# Region B's first step (CHANGES 254): every colour channel of the region's pixels through gamma 2.0 (brighter:
+# 255 * (v / 255) ** (1 / gamma), the project's convention); all of B's other steps on that picture
+RGB_GAMMA = 2.0
+# Inner edge of the split pin washer (CHANGES 254): from _legs_length.ring's circle outward, the first radius whose
+# circle round the centroid is bright (grey above the ring's threshold) on at least INNER_BRIGHT_SHARE of its points
+INNER_BRIGHT_SHARE, INNER_SEARCH_PX, INNER_STEP = 0.80, 20.0, 0.5
+# Inner edge by the longest bright run (CHANGES 255, Uddi 12:57): circles round the scallop polygon's centroid at the
+# outermost scallop radius minus d px, d = INNER_RUN_FROM .. INNER_RUN_TO; on each, the longest run of consecutive bright
+# points (round the circle) as a share of its points; going inward, the largest drop between neighbouring circles - if
+# at least INNER_RUN_MIN_DROP - and the circle just outside it is the inner edge (inside it bright and dark alternate:
+# the castle nut's notches). The profile is kept for d 0 .. INNER_RUN_MAX_D so the range can be changed live.
+INNER_METHODS = ("longest bright run", "bright share", "ring's edge")
+INNER_RUN_FROM, INNER_RUN_TO, INNER_RUN_MIN_DROP, INNER_RUN_MAX_D = 12, 16, 0.10, 30
+
+
+# Two steps after the result (CHANGES 257, Uddi 13:06): P1 = a black copy of the zoomed washer area, the red masks
+# white, a morphological open (POST_OPEN); P2 = connected components: the largest blobs = those of at least
+# POST_LARGE_SHARE x the largest's area; a blob smaller than POST_MIN_SHARE x the largest, or farther than POST_FAR_PX
+# from the nearest largest blob, is removed.
+POST_OPEN, POST_LARGE_SHARE, POST_MIN_SHARE, POST_FAR_PX = 3, 0.50, 0.20, 15
+POST_CLOSE = 5        # CHANGES 259: a close after the open
+FOLDER_GAP_SEC = 1.0  # CHANGES 262: Process folder - seconds between two pictures
+
+
+def postProcess(red: np.ndarray, k: int, largeShare: float, minShare: float, farPx: float, kClose: int = POST_CLOSE) -> dict:
+    """P1 and P2 on the final red mask. -> dict(opened, kept, removed, comps: list of (label, area, distance, reason))."""
+    b = red.astype(np.uint8)
+    opened = cv2.morphologyEx(b, cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) if k >= 2 else b.copy()
+    if kClose >= 2:                                          # CHANGES 259: then a close
+        opened = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, np.ones((kClose, kClose), np.uint8))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(opened, connectivity=8)
+    comps, kept = [], np.zeros(red.shape, bool)
+    if n <= 1:
+        return dict(opened=opened.astype(bool), kept=kept, removed=np.zeros_like(kept), comps=comps, amax=0)
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    amax = int(areas.max())
+    large = [i + 1 for i, a in enumerate(areas) if a >= largeShare * amax]
+    largeMask = np.isin(lab, large)
+    dist = cv2.distanceTransform((~largeMask).astype(np.uint8), cv2.DIST_L2, 5)     # px from the nearest largest blob
+    for i in range(1, n):
+        m = lab == i
+        a = int(stats[i, cv2.CC_STAT_AREA])
+        dmin = float(dist[m].min())
+        if i in large:
+            reason = "largest blob"
+        elif a < minShare * amax:
+            reason = f"removed: {a} px < {minShare:.2f} x {amax}"
+        elif dmin > farPx:
+            reason = f"removed: {dmin:.1f} px from the largest blobs > {farPx:.0f}"
+        else:
+            reason = "kept"
+        if not reason.startswith("removed"):
+            kept |= m
+        comps.append((i, a, dmin, reason))
+    return dict(opened=opened.astype(bool), kept=kept, removed=opened.astype(bool) & ~kept, comps=comps, amax=amax)
+
+
+def longestRun(b: np.ndarray) -> int:
+    """The longest run of True in a circular boolean array."""
+    if b.all():
+        return len(b)
+    if not b.any():
+        return 0
+    k = int(np.argmin(b))                              # start the scan at a False: no run is cut by the wrap
+    r = np.roll(b, -k)
+    best = cur = 0
+    for v in r:
+        cur = cur + 1 if v else 0
+        best = max(best, cur)
+    return best
+# SAM_MAX_SHARE: a mask covering more of the region than this (after clipping to it) is the washer, not a leg - dropped
+GAMMA_PIVOT_FACTOR = 2.0             # region B: pivot = this x the region's mean grey (CHANGES 243)
+GAMMA_BELOW, GAMMA_ABOVE = 0.5, 2.0  # darker below the pivot, brighter above it
+# Region B, Otsu 1 (CHANGES 247, Uddi 01:29): a mask over REDO_SHARE of the region -> once more with the fixed threshold
+REDO_SHARE, REDO_THRESHOLD = 0.20, 100
+OPEN_KERNEL = 5                      # px: region B's first step, a morphological open inside the mask only (CHANGES 241)
+STEP_NAMES = ("region", "channel 1", "bilateral 1", "Otsu 1 -> mask 1", "channel 2", "bilateral 2",
+              "Otsu 2 -> mask 2", "mask 3 = mask 1 AND mask 2")
+MASK1_COLOUR, MASK2_COLOUR, MASK3_COLOUR = (255, 90, 0), (0, 220, 0), (0, 0, 255)
+REGION_COLOUR = (255, 255, 0)
+SCALLOP_COLOUR, INNER_COLOUR = (139, 0, 0), (0, 255, 255)
+# Uddi's values of 2026-11-28 12:56 (CHANGES 231), the same for regions A and B
+DEFAULTS = dict(bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, bil2=True, d2=9, sc2=75.0, ss2=75.0, pct2=70.0)
+# Otsu minimum (Uddi 16:27, CHANGES 233): a raw Otsu value below it -> the mask is empty (0 = off). Defaults from the
+# 24 Nov pictures: only region B's channel 2 (2R - G - B) separates - OK 1 - 24 (median 4), NOT OK 4 - 50 (median 21)
+OTSU_MIN = {"A": (0, 0), "B": (0, 14)}
+# Marker colour (CHANGES 236, Uddi 19:02): red = the steps above; blue (fluorescent blue marker) = Otsu 1 left out of
+# the AND (mask 3 = mask 2) and channel 2 = clamped B + G - 2R in both regions (CHANGES 237; 2B - G - R in 236). --marker blue|red, and the Marker box.
+MARKER_PRESETS = {
+    "red": dict(A=("grey (dark = 1)", "2R - G - B (bright = 1)"), B=("max(R - B, 0) (bright = 1)", "2R - G - B (bright = 1)"),
+                and1=False),      # CHANGES 240: mask 1 out of the AND by default (was True)
+    "blue": dict(A=("grey (dark = 1)", "B + G - 2R (bright = 1)"), B=("max(R - B, 0) (bright = 1)", "B + G - 2R (bright = 1)"),
+                 and1=False),
+}
+BRIDGE_LENGTH, BRIDGE_WIDTH = 19, 5   # px: the directed bridge at a leg's end (CHANGES 232)
+BRIDGE_END_PX = 12                    # px: the last part of a leg whose main axis gives the bridge's direction
+BRIDGE_MIN_AREA = 10                  # px: smaller pieces get no bridge
+SECTOR = 75                          # deg either side of the legs axis: 150 deg (Uddi 20:31, CHANGES 238; was 60 = 120 deg)
+JOIN_KERNEL = 5                      # px: the open on the white copy with the masks black (CHANGES 231)
+VIEW_HALF = 85                       # px round the washer centre in the three washer panels (head and straight legs in view)
+
+
+def view(img, geo):
+    cx, cy = (int(round(v)) for v in geo["cc"])
+    h, w = img.shape[:2]
+    x0, y0 = max(0, min(w - 2 * VIEW_HALF, cx - VIEW_HALF)), max(0, min(h - 2 * VIEW_HALF, cy - VIEW_HALF))
+    return cv2.resize(img[y0:y0 + 2 * VIEW_HALF, x0:x0 + 2 * VIEW_HALF], None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+
+
+def channel(crop: np.ndarray, source: str):
+    """(uint8 grey picture, dark = 1?) for a source of SOURCES."""
+    B, G, R = (crop[..., k].astype(float) for k in range(3))
+    if source.startswith("grey"):
+        return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), "dark" in source
+    if source.startswith("2R"):
+        v = 2 * R - G - B
+    elif source.startswith("2B - G - R"):            # CHANGES 236 (kept; not the preset since CHANGES 237)
+        v = 2 * B - G - R
+    elif source.startswith("B + G"):                 # fluorescent blue marker, seen cyan (CHANGES 237)
+        v = B + G - 2 * R
+    elif source.startswith("B - R"):                 # CHANGES 238: candidates compared with B + G - 2R
+        v = B - R
+    elif source.startswith("2B - 2R"):
+        v = 2 * B - 2 * R
+    elif source.startswith("2B + G"):
+        v = 2 * B + G - 3 * R
+    elif source.startswith("B + 2G"):                # CHANGES 240
+        v = B + 2 * G - 3 * R
+    elif source.startswith("max(R - B"):
+        v = R - B
+    elif source.startswith("R - G"):
+        v = R - G
+    elif source.startswith("R - B"):                 # CHANGES 249 (clamped: the same values as max(R - B, 0))
+        v = R - B
+    elif source.startswith("B ("):                   # CHANGES 249: the blue channel alone
+        v = B
+    else:
+        v = R
+    return np.clip(v, 0, 255).astype(np.uint8), "(dark = 1)" in source     # CHANGES 253: B / R - B also with dark = 1
+
+
+def otsu(vals) -> float:
+    v = np.asarray(vals, np.uint8).reshape(-1, 1)
+    if v.size == 0:
+        return 0.0
+    t, _ = cv2.threshold(v, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return float(t)
+
+
+# CHANGES 278 (Uddi 20:21): the spindle's hole - and so the split pin - lies on a different axis on the two hubs: LH
+# 116.7 / 296.7 deg (image angles, y down; _legs_profile.HEAD_AXIS, measured on the 19 Nov pictures), RH 64.5 / 244.5
+# deg (read off Uddi's three RH pictures of 30 Nov: 64 - 67 deg). The side is chosen (window "Side", --side LH|RH;
+# production can take it from the part); the head may be at either end of that axis (the 30 Nov RH pictures have both).
+# Trying both axes on every picture was tried and dropped: the legs are bent up to ~50 deg off the axis, so splayed blue
+# legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
+# taken for paint at the other end.
+PIN_AXES = {"LH": 116.7, "RH": 64.5}
+PIN_SIDE = {"side": "auto"}               # set from --side / the window's Side box (CHANGES 281: auto by default)
+# CHANGES 281 (Uddi 20:47: an RH picture run as LH put region A on the wrong side): side "auto" - the pin is the axis
+# with pin (bright metal or paint) past the washer outline at BOTH its ends (the head at one, the legs at the other):
+# per axis the smaller of its two ends' counts (+- SIDE_TOL deg, SIDE_BAND px past the outline); the larger wins when it
+# is >= SIDE_MIN px and >= SIDE_RATIO x the other axis's; else LH and the text says the side was not clear. Bent legs can
+# lie along the other axis (19 Nov LH: 241 - 293 px at 64 deg) but not at both its ends.
+SIDE_TOL, SIDE_BAND, SIDE_MIN, SIDE_RATIO = 12, (3, 20), 10, 2.0
+# Head or legs when the blue marker does not decide: the legs reach farther past the washer outline than the head's loop
+# (30 Nov RH: legs ~26 - 33 px past, the loop ~6 - 11 px). Reach = the farthest bright, unsaturated pixel within
+# +- HEAD_TOL deg of the end, up to HEAD_REACH_MAX px past the outline; decisive when the two reaches differ by
+# HEAD_REACH_DIFF px or more; otherwise the larger bright blob is the head (as before).
+HEAD_REACH_MAX, HEAD_REACH_DIFF, HEAD_REACH_START = 50, 6, 4
+
+
+def findHeadBlue(crop, cc, fr, side=None) -> dict:
+    """CHANGES 268 (a), 278: the head's end on the side's axis. Blue marker decides when one end has >= HEAD_BLUE_PX and
+    >= HEAD_BLUE_RATIO x the other's (legs there); else the end whose bright pin reaches farther past the outline is the
+    legs' end; else the larger bright blob past the outline is the head. dict(found, end, area, mask, side, how, perEnd)."""
+    import _legs_profile as LP
+    side = side or PIN_SIDE["side"]
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
+    sideNote = ""
+    bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
+    _, _, d, a = LP._polar(crop.shape, cc)
+    FR = fr[np.clip(a.astype(int), 0, LP.NB - 1)]
+    rg = bl[..., 2] - bl[..., 1]
+    metal = (hsv[..., 2] >= LP.HEAD_V_MIN) & (hsv[..., 1] <= LP.HEAD_S_MAX) & (rg < LP.RG_PAINT)
+    cand = (d >= FR + LP.HEAD_BAND[0]) & (d <= FR + LP.HEAD_BAND[1]) & metal
+    # CHANGES 280: any marker colour (blue, red, highlighter yellow / pink / green): paint = a saturated pixel (S >=
+    # HEAD_BLUE_S_MIN, V >= PAINT_V_MIN) of any hue - the washer, the head and unpainted legs are unsaturated metal; the
+    # washer / seal's blue cast of the 30 Nov pictures stays below (S 33 - 53). The legs' end = the end with clearly more
+    # paint; a pin with no marker has none at either end and the reach rule decides.
+    hsvB = cv2.cvtColor(cv2.GaussianBlur(crop, (5, 5), 0), cv2.COLOR_BGR2HSV)
+    blue = (hsvB[..., 1] >= HEAD_BLUE_S_MIN) & (hsvB[..., 2] >= PAINT_V_MIN)
+    pin = metal | blue                                  # CHANGES 280: painted legs count for the reach too
+    band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
+    past = d - FR
+    if side not in PIN_AXES:                            # CHANGES 281: auto
+        bandS = (past >= SIDE_BAND[0]) & (past <= SIDE_BAND[1]) & pin
+        ev = {sd: min(int((bandS & (LP._rel(a, e) <= SIDE_TOL)).sum()) for e in (x % 360, (x + 180) % 360))
+              for sd, x in PIN_AXES.items()}
+        best = max(ev, key=ev.get)
+        other = max(v for sd, v in ev.items() if sd != best)
+        if ev[best] >= SIDE_MIN and ev[best] >= SIDE_RATIO * max(other, 1):
+            side = best
+            sideNote = f"side {best} found (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + "); "
+        else:
+            side = "LH"
+            sideNote = f"side not clear (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + ") - LH taken; "
+    ax = PIN_AXES.get(side, PIN_AXES["LH"])
+    e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
+    info = {}
+    for e in (e0, e1):
+        sec = LP._rel(a, e) <= LP.HEAD_TOL
+        n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
+        k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
+        # reach: only bright pieces that start at the outline (touch it within HEAD_REACH_START px) - not the hub's bright
+        # rings farther out
+        nR, labR, _, _ = cv2.connectedComponentsWithStats((pin & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
+        touch = np.unique(labR[(labR > 0) & (past <= HEAD_REACH_START)])
+        reachPx = np.isin(labR, touch) & (past >= 0)
+        info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
+                       head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
+                       reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
+    out = dict(side=side, perEnd={e: dict(blue=v["blue"], head=v["head"], reach=v["reach"]) for e, v in info.items()})
+    per = ", ".join(f"{e:.0f}: paint {v['blue']}, reach {v['reach']:.0f} px, bright {v['head']}" for e, v in info.items())
+    hiB, loB = (e0, e1) if info[e0]["blue"] >= info[e1]["blue"] else (e1, e0)
+    hiR, loR = (e0, e1) if info[e0]["reach"] >= info[e1]["reach"] else (e1, e0)
+    if info[hiB]["blue"] >= HEAD_BLUE_PX and info[hiB]["blue"] >= HEAD_BLUE_RATIO * max(info[loB]["blue"], 1):
+        head, rule = loB, "marker paint on the legs"
+    elif info[hiR]["reach"] - info[loR]["reach"] >= HEAD_REACH_DIFF:
+        head, rule = loR, "the legs reach farther past the outline"
+    else:
+        head, rule = (e0 if info[e0]["head"] >= info[e1]["head"] else e1), "the larger bright blob"
+    legs = e1 if head == e0 else e0
+    out.update(end=head, area=info[head]["head"], mask=info[head]["mask"],
+               found=rule != "the larger bright blob" or info[head]["head"] >= LP.HEAD_AREA_MIN,
+               how=f"{sideNote}{side} axis ({e0:.0f} / {e1:.0f} deg), {rule}: head at {head:.0f}, legs at {legs:.0f} ({per})")
+    return out
+
+
+# CHANGES 271 (Uddi 11:29): the scallop outline checked after it is drawn. Its radii round the washer centre (one per
+# degree) are fitted over the whole 360 deg (robust least squares, harmonics OUTLINE_HARMONICS: offset, ellipse, the
+# 12 scallops and their sharper corners). In windows of OUTLINE_WIN deg (+- 45) every OUTLINE_STEP deg (30) the outline
+# is badly defined when the share of its degrees more than OUTLINE_RES px off the fit exceeds OUTLINE_SHARE, or their mean
+# |residual| exceeds OUTLINE_MEAN. Only in such windows the degrees more than OUTLINE_RES px off (widened by
+# OUTLINE_PAD deg each side) are replaced by the fit made without them; the rest of the outline is left as drawn.
+OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
+OUTLINE_WIN, OUTLINE_STEP, OUTLINE_RES, OUTLINE_SHARE, OUTLINE_MEAN, OUTLINE_PAD = 90, 15, 3.0, 0.20, 2.0, 1
+# CHANGES 276 (Uddi 13:00): windows every 15 deg (was 30); each replaced stretch grown on both sides while the drawn
+# outline is more than OUTLINE_GROW px off the fit made without the stretch (the shoulders a 3 px cut left, e.g. 1.9 /
+# 1.6 px steps at the ends), then OUTLINE_PAD deg more (was 3); the whole check repeated (up to OUTLINE_ROUNDS) on the
+# fixed outline until a round replaces nothing.
+OUTLINE_GROW, OUTLINE_ROUNDS = 1.0, 3
+
+
+# CHANGES 277 (Uddi 13:57): the last step of the outline - the radii unwrapped onto the (angle, radius) plane, a curve
+# fitted to them there, and that curve, wrapped back round the centre, is the final outline. The curve: a constant, the
+# 1st and 2nd harmonics (the centre's offset, a slight oval) and the 12th, 24th, 36th and 48th (one scallop shape,
+# repeated identically every 30 deg); fitted by robust least squares (degrees far off the curve lose their weight, so a
+# bulge does not pull it).
+OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+# CHANGES 279: the split pin washer has 12 scallops; the final curve's 12th-harmonic amplitude (about 1.4 px on a washer,
+# 19 Nov 112449877; 0.34 px when the outline found was a plain circle) below this = no washer with its scallop pattern
+WASHER_SCALLOP_MIN = 0.7
+
+
+def fitOutline(outline, cc) -> tuple:
+    """CHANGES 277: (outline = the fitted curve all round, info)."""
+    fr = np.asarray(outline["fr"], float)
+    fit, w, coef = S.robustFit(fr.copy(), OUTLINE_FINAL_HARMONICS)
+    if fit is None:
+        return outline, dict(note="fit failed - outline left as it was")
+    t = np.deg2rad(np.arange(len(fr)) + 0.5)
+    pts = np.column_stack([cc[0] + fit * np.cos(t), cc[1] + fit * np.sin(t)])
+    res = fr - fit
+    out = dict(outline)
+    out.update(pts=pts, fr=fit, frChecked=fr, frDrawn=outline.get("frDrawn", fr))
+    info = dict(r0=float(coef["c"]), offset=float(np.hypot(coef["a1"], coef["b1"])),
+                scallop=float(np.hypot(coef["a12"], coef["b12"])), rms=float(np.sqrt(np.mean(res[w] ** 2))) if w.any() else 0.0,
+                maxRes=float(np.abs(res).max()), outliers=int((~w).sum()))
+    return out, info
+
+
+def outlinePlot(geo, width=720, height=300):
+    """CHANGES 277: the outline unwrapped onto the (angle, radius) plane, no text: as first drawn (blue), after the window
+    check (yellow), the final fitted curve (green); a grey line every 30 deg."""
+    o = geo["outline"]
+    curves = [(o.get("frDrawn"), (255, 120, 0)), (o.get("frChecked"), (0, 220, 255)), (o.get("fr"), (0, 220, 0))]
+    curves = [(np.asarray(r, float), c) for r, c in curves if r is not None]
+    img = np.zeros((height, width, 3), np.uint8)
+    lo = min(float(r.min()) for r, _ in curves) - 1
+    hi = max(float(r.max()) for r, _ in curves) + 1
+    for a in range(0, 361, 30):
+        x = int(round(a / 360 * (width - 1)))
+        cv2.line(img, (x, 0), (x, height - 1), (60, 60, 60), 1)
+    for r, col in curves:
+        xs = (np.arange(len(r)) + 0.5) / 360 * (width - 1)
+        ys = (height - 1) - (r - lo) / max(hi - lo, 1e-6) * (height - 1)
+        cv2.polylines(img, [np.round(np.column_stack([xs, ys])).astype(np.int32)], False, col, 1, cv2.LINE_AA)
+    return img
+
+
+def checkOutline(outline, cc) -> tuple:
+    """CHANGES 271, 276: up to OUTLINE_ROUNDS rounds of checkOutlineOnce. -> (outline, info of all rounds)."""
+    info = dict(windows=[], fixed=[], maxRes=None, rounds=0)
+    for _ in range(OUTLINE_ROUNDS):
+        outline, one = checkOutlineOnce(outline, cc)
+        info["rounds"] += 1
+        if info["maxRes"] is None:
+            info["maxRes"] = one["maxRes"]
+        info["lastMaxRes"] = one["maxRes"]
+        if one.get("note"):
+            info["note"] = one["note"]
+            break
+        if not one["fixed"]:
+            break
+        info["windows"] += one["windows"]
+        info["fixed"] += [(a, b, m, info["rounds"]) for a, b, m in one["fixed"]]
+    return outline, info
+
+
+def checkOutlineOnce(outline, cc) -> tuple:
+    """CHANGES 271: (outline with the badly defined stretches replaced by the 360 deg fit, info dict)."""
+    fr = np.asarray(outline["fr"], float)
+    nb = len(fr)
+    fit, _, _ = S.robustFit(fr.copy(), OUTLINE_HARMONICS)
+    info = dict(windows=[], fixed=[], maxRes=0.0)
+    if fit is None:
+        info["note"] = "fit failed - outline left as drawn"
+        return outline, info
+    res = fr - fit
+    info["maxRes"] = float(np.abs(res).max())
+    off = np.abs(res) > OUTLINE_RES
+    bad = np.zeros(nb, bool)
+    for c0 in range(0, 360, OUTLINE_STEP):
+        idx = np.arange(c0 - OUTLINE_WIN // 2, c0 + OUTLINE_WIN // 2) % nb
+        share, mean = float(off[idx].mean()), float(np.abs(res[idx]).mean())
+        if share > OUTLINE_SHARE or mean > OUTLINE_MEAN:
+            info["windows"].append((c0, share, mean))
+            bad[idx[off[idx]]] = True
+    if not bad.any():
+        return outline, info
+    fit2 = None
+    for _ in range(4):                                  # CHANGES 276: grow over the shoulders, refit, until stable
+        r = fr.copy()
+        r[bad] = np.nan
+        fit2, _, _ = S.robustFit(r, OUTLINE_HARMONICS)
+        if fit2 is None:
+            info["note"] = "fit without the bad degrees failed - outline left as drawn"
+            return outline, info
+        off2 = np.abs(fr - fit2) > OUTLINE_GROW
+        grown = bad.copy()
+        while True:
+            nxt = grown | ((np.roll(grown, 1) | np.roll(grown, -1)) & off2)
+            if nxt.sum() == grown.sum():
+                break
+            grown = nxt
+        if grown.sum() == bad.sum():
+            break
+        bad = grown
+    pad = np.zeros(nb, bool)                            # then OUTLINE_PAD deg each side
+    for k in range(-OUTLINE_PAD, OUTLINE_PAD + 1):
+        pad |= np.roll(bad, k)
+    bad = pad
+    r = fr.copy()
+    r[bad] = np.nan
+    fit2, _, _ = S.robustFit(r, OUTLINE_HARMONICS)
+    if fit2 is None:
+        info["note"] = "fit without the bad degrees failed - outline left as drawn"
+        return outline, info
+    frNew = fr.copy()
+    frNew[bad] = fit2[bad]
+    pts = np.array(outline["pts"], float, copy=True)
+    ang = np.degrees(np.arctan2(pts[:, 1] - cc[1], pts[:, 0] - cc[0])) % 360
+    deg = np.clip(ang.astype(int), 0, nb - 1)
+    sel = bad[deg]
+    rr = np.interp(ang[sel], np.arange(nb) + 0.5, frNew, period=360)
+    pts[sel, 0] = cc[0] + rr * np.cos(np.deg2rad(ang[sel]))
+    pts[sel, 1] = cc[1] + rr * np.sin(np.deg2rad(ang[sel]))
+    runs, start = [], None                              # the replaced stretches, for the text
+    for i in range(nb + 1):
+        b = bad[i % nb] if i < nb else False
+        if b and start is None:
+            start = i
+        if not b and start is not None:
+            runs.append((start, i - 1, float(np.abs(res[start:i]).max())))
+            start = None
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][1] == nb - 1:     # a stretch across 0 deg
+        runs = [(runs[-1][0], runs[0][1], max(runs[0][2], runs[-1][2]))] + runs[1:-1]
+    info["fixed"] = runs
+    out = dict(outline)
+    out.update(pts=pts, fr=frNew, frDrawn=outline.get("frDrawn", fr),
+               fixedDeg=bad | np.asarray(outline.get("fixedDeg", np.zeros(nb, bool))))
+    return out, info
+
+
+def fitLine(info) -> str:
+    """CHANGES 277: the final fitted outline in one line of the text box."""
+    if not info:
+        return "final outline: not fitted"
+    if info.get("note"):
+        return f"final outline: {info['note']}"
+    return (f"final outline = curve fitted on the (angle, radius) plane: r {info['r0']:.1f} px, centre offset {info['offset']:.1f} px, "
+            f"scallop amplitude {info['scallop']:.2f} px; outline vs curve rms {info['rms']:.2f} px, max {info['maxRes']:.1f} px, "
+            f"{info['outliers']} deg given no weight")
+
+
+def outlineLine(info) -> str:
+    """CHANGES 271: the outline check in one line of the text box."""
+    if not info:
+        return "scallop outline: not checked"
+    if info.get("note"):
+        return f"scallop outline: {info['note']}"
+    if not info["fixed"]:
+        return f"scallop outline: well defined in every {OUTLINE_WIN} deg window (max {info['maxRes']:.1f} px off the 360 deg fit)"
+    return ("scallop outline: badly defined in the windows centred " + ", ".join(sorted({f"{c}" for c, _, _ in info["windows"]}, key=int))
+            + " deg; replaced by the fit: " + ", ".join(f"{a % 360} - {b % 360} deg (up to {mx:.1f} px off, round {k})"
+                                                       for a, b, mx, k in info["fixed"])
+            + f"; {info['rounds']} round(s), afterwards max {info.get('lastMaxRes', 0):.1f} px off")
+
+
+def edgeDepths(geo):
+    """CHANGES 268: per pixel of the crop, px inside region A from its inner edge (the inner circle) and from its outer
+    edge (the scallop outline)."""
+    crop = geo["crop"]
+    h, w = crop.shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    ic = geo.get("innerCentre", geo["centroid"])
+    dIn = np.hypot(xx - ic[0], yy - ic[1]) - geo.get("rInnerUsed", geo["rInner"])
+    inside = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+    dOut = np.maximum(cv2.distanceTransform(inside, cv2.DIST_L2, 5) - 1.0, 0.0)   # 0 on the outline's own pixels, as dIn
+    return dIn, dOut
+
+
+def phase1Post(resA, geo, p):
+    """CHANGES 268: region A after A9 (the finalised mask 3). Each step on / off; the result = the last mask."""
+    m = resA["mask3"].copy()
+    out = resA.setdefault("p1", {})
+    out["in"] = m.copy()
+    k = int(p.get("p1OpenK", P1_OPEN))
+    if p.get("p1Open", True) and k >= 2:               # (b) black copy of the sector, the masks white, open
+        m = cv2.morphologyEx(m.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) > 0
+    out["open"] = m.copy()
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    areas = st[1:, cv2.CC_STAT_AREA] if n > 1 else np.zeros(0, int)
+    largest = int(areas.max()) if len(areas) else 0
+    share = float(p.get("p1Share", P1_SHARE))
+    removedSmall = np.zeros_like(m)
+    if p.get("p1Small", False) and len(areas):          # (c) blobs under share x the largest
+        small = np.flatnonzero(areas < share * largest) + 1
+        removedSmall = np.isin(lab, small)
+        m = m & ~removedSmall
+    out.update(small=m.copy(), removedSmall=removedSmall, blobs=len(areas), largest=largest, share=share,
+               nSmall=int(len(np.flatnonzero(areas < share * largest))) if p.get("p1Small", False) else 0)
+    # CHANGES 270 (Uddi 11:15): (d) commented out - blobs only skirting the inner / outer edge are no longer removed
+    # depth = float(p.get("p1Depth", P1_DEPTH))
+    # removedEdge, edgeList = np.zeros_like(m), []
+    # if p.get("p1Edge", True) and m.any():              # (d) blobs that only skirt the inner or the outer edge
+    #     dIn, dOut = edgeDepths(geo)
+    #     n2, lab2, st2, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    #     for j in range(1, n2):
+    #         b = lab2 == j
+    #         di, do = dIn[b], dOut[b]
+    #         onIn, onOut = float(di.min()) <= 1.5, float(do.min()) <= 1.5
+    #         reachIn, reachOut = float(di.max()), float(do.max())
+    #         skirt = (onIn and reachIn < depth) or (onOut and reachOut < depth)
+    #         edgeList.append((int(st2[j, cv2.CC_STAT_AREA]), onIn, reachIn, onOut, reachOut, skirt))
+    #         if skirt:
+    #             removedEdge |= b
+    #     m = m & ~removedEdge
+    depth = float(p.get("p1Depth", P1_DEPTH))
+    removedEdge, edgeList = np.zeros_like(m), []
+    out.update(edge=m.copy(), removedEdge=removedEdge, edgeList=edgeList, depth=depth)
+    kd = int(p.get("p1DilateK", P1_DILATE))
+    if p.get("p1Dilate", True) and kd >= 2:            # (e) CHANGES 272 (Uddi 11:57): an open k x k (was a dilate)
+        m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((kd, kd), np.uint8)) > 0
+    out["dilate"] = m.copy()
+    resA["mask3"] = m
+    return resA
+
+
+def geometry(path, label, model, models, im=None):
+    """Everything up to the two regions' axis: dict, or dict(note=...) when a step fails. im = the picture already read."""
+    pred, FindHubHoles, SP = models
+    # CHANGES 266: the original picture (as read, at 1280 x 720), kept apart and read-only: every panel and every step
+    # but A1's YOLO / MobileSAM works on it, and any code writing into it raises at once (the place it happens)
+    if im is None:
+        im = cv2.imread(str(path))
+    orig = None if im is None else cv2.resize(im, (1280, 720))
+    r, g, im = S.processPicture(path, label, model, pred, FindHubHoles, SP, im=None if im is None else im.copy())
+    if orig is not None:
+        if im is not None and not np.array_equal(im, orig):
+            print(f"   WARNING {pathlib.Path(path).name}: the hole finder / washer step changed its copy of the picture "
+                  f"({int((im != orig).any(axis=2).sum())} px) - the original is used", flush=True)
+        im = orig
+        im.flags.writeable = False
+    out = dict(name=pathlib.Path(path).name, label=label, im=im, note="")
+    if g is None or g.get("fo") is None:
+        out["note"] = r.get("fail") or "no washer outline"
+        return out
+    x0, y0 = g["x0"], g["y0"]
+    crop = im[y0:y0 + 2 * S.CROP_HALF, x0:x0 + 2 * S.CROP_HALF].copy()
+    crop.flags.writeable = False                        # CHANGES 266: the original crop, read-only
+    g["crop"] = crop
+    R = LL.ring(g, None)
+    if not R.get("found"):
+        out["note"] = f"inner edge not found ({R.get('reason')})"
+        return out
+    cc = tuple(g["cc"])
+    # CHANGES 254: the share of bright points on circles round the centroid, from ring's inner edge outward
+    greyC = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    ang = np.deg2rad(np.arange(0, 360, 0.5))
+    radii = np.arange(R["rInner"], R["rInner"] + INNER_SEARCH_PX + 1e-6, INNER_STEP)
+    shares = []
+    for rr in radii:
+        xs = np.clip(np.round(R["centroid"][0] + rr * np.cos(ang)).astype(int), 0, crop.shape[1] - 1)
+        ys = np.clip(np.round(R["centroid"][1] + rr * np.sin(ang)).astype(int), 0, crop.shape[0] - 1)
+        shares.append(float((greyC[ys, xs] > R["threshold"]).mean()))
+    innerProfile = (radii, np.array(shares), float(R["threshold"]))
+    head0 = findHeadBlue(crop, cc, g["fo"])               # CHANGES 268 (a)
+    rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
+    outline = LP.refineOutline(crop, cc, g["fo"], rough)
+    outline, outlineCheck = checkOutline(outline, cc)     # CHANGES 271: badly defined stretches fitted from the rest
+    outline, outlineFit = fitOutline(outline, cc)         # CHANGES 277: last step - the fitted curve is the outline
+    # CHANGES 279: no split pin washer with its 12 scallops -> said so, the picture not processed further
+    sc = outlineFit.get("scallop")
+    if sc is None or sc < WASHER_SCALLOP_MIN:
+        out["note"] = ("no split pin washer with its scallop pattern found: " +
+                       (f"scallop amplitude of the outline {sc:.2f} px < {WASHER_SCALLOP_MIN:.2f} (a washer gives about 1.4)"
+                        if sc is not None else outlineFit.get("note", "outline fit failed")))
+        out["outlineFit"] = outlineFit
+        return out
+    # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
+    runProfile = None
+    try:
+        pts0 = np.asarray(outline["pts"], float)          # the scallop outline drawn (dark blue)
+        mo = cv2.moments(pts0.astype(np.float32))
+        mcx, mcy = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
+        rMax = float(np.hypot(pts0[:, 0] - mcx, pts0[:, 1] - mcy).max())
+        ds = np.arange(0, INNER_RUN_MAX_D + 1)
+        runs = []
+        for d in ds:
+            rr = rMax - d
+            xs = np.clip(np.round(mcx + rr * np.cos(ang)).astype(int), 0, crop.shape[1] - 1)
+            ys = np.clip(np.round(mcy + rr * np.sin(ang)).astype(int), 0, crop.shape[0] - 1)
+            runs.append(longestRun(greyC[ys, xs] > R["threshold"]) / len(ang))
+        runProfile = dict(cx=mcx, cy=mcy, rMax=rMax, d=ds, runs=np.array(runs))
+    except Exception as e:
+        runProfile = dict(error=str(e))
+    head = findHeadBlue(crop, cc, outline["fr"])          # CHANGES 268 (a)
+    out.update(innerProfile=innerProfile, runProfile=runProfile, outlineCheck=outlineCheck, outlineFit=outlineFit)
+    out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
+               axis=(head["end"] + 180) % 360)
+    if not head["found"]:
+        out["note"] = "no pin head (no split pin?) - the legs axis is taken opposite the end tried first"
+    return out
+
+
+# Region B's outer edge (CHANGES 260, Uddi 15:23): the inner edge's circle (innerCentre, rInnerUsed) plus 25 px to the
+# north, 28 east and west, 31 south - a slightly elliptical profile; between two compass points the extra is blended by
+# cos^2 / sin^2 of the angle. Region B = between the scallop outline and this profile, then the sector.
+OUTER_METHODS = ("inner edge + N / E / W / S", "px past outline")
+OUTER_N, OUTER_E, OUTER_W, OUTER_S = 25, 28, 28, 31
+
+
+def outerProfileRadius(angle: np.ndarray, rInner: float, n: float, e: float, w: float, so: float) -> np.ndarray:
+    """Radius of region B's outer profile at image angle(s) in radians (0 = east, +pi/2 = south: image y points down)."""
+    c, s = np.cos(angle), np.sin(angle)
+    return rInner + c * c * np.where(c >= 0, e, w) + s * s * np.where(s >= 0, so, n)
+
+
+def regions(geo, sector, fromPx, toPx, outer=None):
+    """(region A, region B). Since CHANGES 241 both follow the drawn scallop outline itself (the polygon of
+    outline["pts"]): A = inside it, B = outside it, from fromPx to toPx px from it (fromPx 0 = on the outline).
+    outer = (n, e, w, s) (CHANGES 260): B's outer edge = the inner edge's circle + those px instead of toPx."""
+    crop, cc = geo["crop"], geo["cc"]
+    h, w = crop.shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    a = np.degrees(np.arctan2(yy - cc[1], xx - cc[0])) % 360
+    rel = np.abs(((a - geo["axis"]) + 180) % 360 - 180)
+    sec = rel <= sector
+    inside = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+    dist = cv2.distanceTransform((1 - inside).astype(np.uint8), cv2.DIST_L2, 5)     # px from the outline, outside it
+    ic = geo.get("innerCentre", geo["centroid"])           # CHANGES 255: the inner edge's own centre
+    din = np.hypot(xx - ic[0], yy - ic[1])
+    out = inside == 0
+    rIn = geo.get("rInnerUsed", geo["rInner"])
+    if outer is not None:                                   # CHANGES 260: the elliptical profile round the inner edge
+        far = din <= outerProfileRadius(np.arctan2(yy - ic[1], xx - ic[0]), rIn, *outer)
+    else:
+        far = dist <= toPx
+    return sec & (din >= rIn) & (inside == 1), sec & out & (dist > fromPx - 0.5) & far
+
+
+# CHANGES 282 (Uddi 00:03): channel 1 unwrapped onto the (angle, radius) plane round the washer centre (POLAR_ROWS_PER_DEG
+# rows a degree, 1 px a column), closed there with a POLAR_DEG deg x POLAR_PX px rectangle - an annulus sector along the
+# ring at every point - and wrapped back; legs = closed - channel 1 (black-hat: the dark legs across the bright washer,
+# narrower along the ring than the kernel, come out bright). Otsu 1 then takes the bright part (mask 1 = the legs).
+POLAR_ROWS_PER_DEG, POLAR_DEG, POLAR_PX, POLAR_RMAX = 2, 10, 3, 120   # 10 deg: 5 deg is barely wider than a leg (~4 deg at r 40)
+# What the step keeps: dark legs (black-hat: close - picture; a dark marker across the bright washer), bright legs
+# (top-hat: picture - open; unpainted silver legs on the washer, as on the 30 Nov RH pictures), or both (the larger)
+POLAR_OPS = ("top-hat (bright legs)", "black-hat (dark legs)", "both")   # CHANGES 283: top-hat first = the default
+
+
+def polarBlackHat(grey, centre, deg=POLAR_DEG, px=POLAR_PX, op=POLAR_OPS[0]):
+    """CHANGES 282: (legs picture, closed picture) in the crop's coordinates; op one of POLAR_OPS."""
+    h, w = grey.shape[:2]
+    rows = 360 * POLAR_ROWS_PER_DEG
+    flags = cv2.WARP_POLAR_LINEAR | cv2.INTER_LINEAR | cv2.WARP_FILL_OUTLIERS
+    P = cv2.warpPolar(grey, (POLAR_RMAX, rows), tuple(float(v) for v in centre), POLAR_RMAX, flags)
+    kr = max(int(round(deg * POLAR_ROWS_PER_DEG)), 1)
+    kernel = np.ones((kr, max(int(px), 1)), np.uint8)     # rows = angle (along the ring), columns = radius
+    # the angle wraps: pad by the kernel's height top and bottom so 0 / 360 deg are closed across the seam
+    Pp = np.vstack([P[-kr:], P, P[:kr]])
+    C = cv2.morphologyEx(Pp, cv2.MORPH_CLOSE, kernel)[kr:-kr]
+    O = cv2.morphologyEx(Pp, cv2.MORPH_OPEN, kernel)[kr:-kr]
+    inv = flags | cv2.WARP_INVERSE_MAP
+    closed = np.maximum(cv2.warpPolar(C, (w, h), tuple(float(v) for v in centre), POLAR_RMAX, inv), grey)   # never darker
+    opened = np.minimum(cv2.warpPolar(O, (w, h), tuple(float(v) for v in centre), POLAR_RMAX, inv), grey)   # never brighter
+    black, white = cv2.subtract(closed, grey), cv2.subtract(grey, opened)
+    if op.startswith("black"):
+        return black, closed
+    if op.startswith("top"):
+        return white, opened
+    return np.maximum(black, white), closed
+
+
+def maskedOpen(crop, mask, k):
+    """Morphological open (k x k) of each colour channel using only the mask's pixels: the erosion sees pixels outside
+    the mask as 255 (they never lower a minimum), the dilation sees them as 0 (they never raise a maximum); outside
+    the mask the picture is unchanged (CHANGES 241)."""
+    if k < 2 or not mask.any():
+        return crop.copy()
+    kernel = np.ones((int(k), int(k)), np.uint8)
+    out = crop.copy()
+    for c in range(crop.shape[2]):
+        ch = crop[..., c].copy()
+        ch[~mask] = 255
+        er = cv2.erode(ch, kernel)
+        er[~mask] = 0
+        di = cv2.dilate(er, kernel)
+        out[..., c][mask] = di[mask]
+    return out
+
+
+_SAM_CACHE = {}
+
+
+def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
+    """CHANGES 245, 246, 248. Masks MobileSAM gives inside region. cfg (window values; defaults SAM_CFG):
+      mode            "MobileSAM points" / "YOLO boxes -> MobileSAM" / "both"
+      grid            a positive point every grid px inside the region (3 masks each)
+      yoloConf, yoloIou, yoloMaxDet, yoloRetina   yolo.predict(conf, iou, max_det, retina_masks; imgsz not passed since
+                      CHANGES 249 - the model's own size); the
+                      boxes covering at least yoloOverlap px of the region, 1 mask each (CHANGES 264; YOLO gets
+                      the BGR crop, as ultralytics expects of a numpy picture; MobileSAM the RGB one)
+      rGrey, preD, preSc, preSs   CHANGES 265: the crop first made a 3-channel grey from its R channel (R in all three
+                      channels), then cv2.bilateralFilter(d, sigmaColor, sigmaSpace) on it; YOLO and MobileSAM both get
+                      that picture
+      centre          the washer centre in the crop (only for the per-box console lines: r of each box centre)
+      iouMin, stabMin MobileSAM's pred_iou_thresh / stability_score_thresh
+      minRegion       min_mask_region_area: holes and islands smaller than this removed from each mask (0 = off)
+      minArea, maxArea, maxShare   the mask, clipped to the region: area limits and largest share of the region
+      boxNms          box_nms_thresh: NMS of the masks' boxes (score = predicted IoU)
+    -> (list of dict(mask, iou, stab, source, area), info dict)."""
+    if cacheKey is not None and cacheKey in _SAM_CACHE:
+        return _SAM_CACHE[cacheKey]
+    import torch
+    from torchvision.ops import batched_nms
+    from mobile_sam.utils.amg import calculate_stability_score, remove_small_regions
+    c = dict(SAM_CFG); c.update(cfg or {})
+    crop = np.array(crop, copy=True)                    # CHANGES 266: A1's own copy; the original crop is not touched
+    if c.get("rGrey"):                                  # CHANGES 265: R as a 3-channel grey, then the bilateral
+        crop = np.ascontiguousarray(np.repeat(crop[..., 2:3], 3, axis=2))
+        crop = cv2.bilateralFilter(crop, int(c["preD"]), float(c["preSc"]), float(c["preSs"]))
+    rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+    info = dict(points=0, boxes=0, raw=0, kept=0, note="", lowIou=0, lowStab=0, small=0, overArea=0, overShare=0, nms=0,
+                lowScore=0, large=0)
+    regionPx = max(int(region.sum()), 1)
+    cands = []
+    predictor.set_image(rgb)
+    thr = predictor.model.mask_threshold
+
+    def collect(logits, iou, source):
+        stab = calculate_stability_score(logits, thr, 1.0)
+        masks = (logits > thr).cpu().numpy()
+        for m, q, st in zip(masks, iou.cpu().numpy(), stab.cpu().numpy()):
+            info["raw"] += 1
+            if q < c["iouMin"]:
+                info["lowIou"] += 1
+                continue
+            if st < c["stabMin"]:
+                info["lowStab"] += 1
+                continue
+            if c["minRegion"] > 0:                     # as SamAutomaticMaskGenerator's postprocess_small_regions
+                m, _ = remove_small_regions(m, c["minRegion"], mode="holes")
+                m, _ = remove_small_regions(m, c["minRegion"], mode="islands")
+            inside = m & region
+            ai = int(inside.sum())
+            if ai < c["minArea"]:
+                info["small"] += 1
+                continue
+            info.setdefault("areas", []).append(ai)    # CHANGES 252: sizes reaching the max px filter
+            if ai > c["maxArea"]:
+                info["overArea"] += 1
+                continue
+            if ai > c["maxShare"] * regionPx:
+                info["overShare"] += 1
+                continue
+            cands.append(dict(mask=inside, iou=float(q), stab=float(st), source=source, area=ai))
+
+    with torch.inference_mode():
+        if c["mode"] in ("MobileSAM points", "both"):
+            ys, xs = np.nonzero(region)
+            g = int(c["grid"])
+            pts = np.array([(x, y) for y in range(ys.min() if len(ys) else 0, (ys.max() + 1) if len(ys) else 0, g)
+                            for x in range(xs.min() if len(xs) else 0, (xs.max() + 1) if len(xs) else 0, g)
+                            if region[y, x]], float)
+            info["points"] = len(pts)
+            for i in range(0, len(pts), SAM_BATCH):
+                cc = torch.as_tensor(pts[i:i + SAM_BATCH], dtype=torch.float, device=predictor.device)[:, None, :]
+                cc = predictor.transform.apply_coords_torch(cc, rgb.shape[:2])
+                lab = torch.ones(cc.shape[:2], dtype=torch.int, device=predictor.device)
+                logits, iou, _ = predictor.predict_torch(point_coords=cc, point_labels=lab, boxes=None,
+                                                         multimask_output=True, return_logits=True)
+                collect(logits.flatten(0, 1), iou.flatten(0, 1), "points")
+        if c["mode"] in ("YOLO boxes -> MobileSAM", "both"):
+            if yolo is None:
+                info["note"] = "YOLO weights not available here: no boxes"
+            else:
+                # CHANGES 249: imgsz not passed (1280 gave no boxes on the laptop); the model's own size is used.
+                # CHANGES 264: the BGR crop - ultralytics takes a numpy picture as BGR (cv2.imread order) and turns it
+                # to RGB itself; given rgb it saw red and blue swapped (Study_Washer_SAM and the cap check pass BGR)
+                res = yolo.predict(crop.copy(), conf=float(c["yoloConf"]), iou=float(c["yoloIou"]),
+                                   max_det=int(c["yoloMaxDet"]), retina_masks=bool(c["yoloRetina"]), verbose=False)
+                ok = len(res) and res[0].boxes is not None
+                boxes = res[0].boxes.xyxy.cpu().numpy() if ok else np.zeros((0, 4))
+                confs = res[0].boxes.conf.cpu().numpy() if ok else np.zeros(0)
+                info["yoloAll"] = len(boxes)
+                # CHANGES 264: a box is used when it covers at least yoloOverlap px of the region (was: its centre in
+                # the region - a thin arc of ~2 % of the crop, which the boxes round whole objects never centre on)
+                h, w = region.shape
+                integ = cv2.integral(region.astype(np.uint8))
+                keepB, info["yoloBoxes"] = [], []
+                for bi, (bx, bc) in enumerate(zip(boxes, confs)):
+                    x0, y0 = int(np.clip(np.floor(bx[0]), 0, w)), int(np.clip(np.floor(bx[1]), 0, h))
+                    x1, y1 = int(np.clip(np.ceil(bx[2]), 0, w)), int(np.clip(np.ceil(bx[3]), 0, h))
+                    ov = int(integ[y1, x1] - integ[y0, x1] - integ[y1, x0] + integ[y0, x0]) if x1 > x0 and y1 > y0 else 0
+                    bcx, bcy = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2
+                    r = float(np.hypot(bcx - centre[0], bcy - centre[1])) if centre is not None else float("nan")
+                    used = ov >= int(c["yoloOverlap"])
+                    info["yoloBoxes"].append(dict(conf=float(bc), box=tuple(float(v) for v in bx), r=r, overlap=ov, used=used))
+                    if used:
+                        keepB.append(bi)
+                boxes = boxes[keepB] if len(boxes) else boxes
+                info["boxes"] = len(boxes)
+                for i in range(0, len(boxes), SAM_BATCH):
+                    b = torch.as_tensor(boxes[i:i + SAM_BATCH], dtype=torch.float, device=predictor.device)
+                    b = predictor.transform.apply_boxes_torch(b, rgb.shape[:2])
+                    logits, iou, _ = predictor.predict_torch(point_coords=None, point_labels=None, boxes=b,
+                                                             multimask_output=False, return_logits=True)
+                    collect(logits[:, 0], iou[:, 0], "YOLO")
+        kept = cands
+        if len(cands) > 1 and c.get("useNms", True):   # box NMS of the masks, as SamAutomaticMaskGenerator
+            bx = []
+            for d in cands:
+                ys, xs = np.nonzero(d["mask"])
+                bx.append((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+            keep = batched_nms(torch.as_tensor(bx, dtype=torch.float), torch.as_tensor([d["iou"] for d in cands]),
+                               torch.zeros(len(cands)), float(c["boxNms"])).tolist()
+            info["nms"] = len(cands) - len(keep)
+            kept = [cands[k] for k in keep]
+    info["kept"] = len(kept)
+    # CHANGES 251: the same counts on the console (the SAMW lines printed at load are the washer outline, not this step)
+    n, steps = info["raw"], []
+    for lab, k in ((f"IoU >= {c['iouMin']:.2f}", "lowIou"), (f"stability >= {c['stabMin']:.2f}", "lowStab"),
+                   (f">= {int(c['minArea'])} px", "small"), (f"<= {int(c['maxArea'])} px", "overArea"),
+                   (f"<= {c['maxShare']:.2f} of the region", "overShare"),
+                   (f"box NMS {c['boxNms']:.2f}" if c.get("useNms", True) else "box NMS off", "nms")):
+        n -= info.get(k, 0)
+        steps.append(f"{lab} {n}")
+    for bi, b in enumerate(info.get("yoloBoxes", [])):        # CHANGES 264: every box YOLO gave
+        x0, y0, x1, y1 = b["box"]
+        print(f"   A1 YOLOBOX {bi:2d} conf {b['conf']:.3f} box ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) {x1 - x0:.0f} x {y1 - y0:.0f}"
+              f" centre r {b['r']:.0f}, overlap with region A {b['overlap']} px -> {'used' if b['used'] else 'not used'}", flush=True)
+    print(f"   A1 MOBILESAM {c['mode']}"
+          + (f" on R grey + bilateral {int(c['preD'])}, {c['preSc']:g}, {c['preSs']:g}" if c.get("rGrey") else " on the colour crop")
+          + f": {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes on region A"
+          + f" (overlap >= {int(c['yoloOverlap'])} px)"
+          + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
+          + f"; kept {len(kept)}: " + ", ".join(f"{d['area']} px ({d['source']})" for d in kept)
+          + (("; areas reaching max px (region %d px): min %d, p10 %d, p25 %d, p50 %d, p75 %d, p90 %d, max %d"
+              % ((regionPx,) + tuple(int(v) for v in np.percentile(info["areas"], [0, 10, 25, 50, 75, 90, 100]))))
+             if info.get("areas") else "")
+          + (f"; {info['note']}" if info["note"] else ""), flush=True)
+    out = (kept, info)
+    if cacheKey is not None:
+        _SAM_CACHE[cacheKey] = out
+    return out
+
+
+SAM_COLOURS = [(255, 0, 255), (0, 255, 255), (255, 128, 0), (0, 255, 0), (255, 255, 0), (128, 0, 255), (0, 128, 255),
+               (255, 0, 128), (128, 255, 0), (0, 0, 255), (255, 255, 255), (0, 200, 128)]
+
+
+def drawSamMasks(crop, region, masks):
+    """Each mask a light fill and a 1 px outline in its own colour, inside the region; no text (CHANGES 245)."""
+    out = fill(crop, region, REGION_COLOUR, 0.12)
+    for i, d in enumerate(masks):
+        col = SAM_COLOURS[i % len(SAM_COLOURS)]
+        out = fill(out, d["mask"], col, 0.25)
+        for c in cv2.findContours(d["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+            cv2.polylines(out, [c], True, col, 1)
+    return out
+
+
+def runRegion(crop, region, p):
+    """Steps 1 - 7 on one region with the values p; every intermediate picture and value."""
+    res = dict(region=region, px=int(region.sum()))
+    if p.get("rgbGamma") and region.any():             # CHANGES 254: region B's first step, all 3 channels brighter
+        gv = max(float(p.get("rgbGammaV", RGB_GAMMA)), 0.01)
+        lut = np.clip(255.0 * (np.arange(256) / 255.0) ** (1.0 / gv), 0, 255).astype(np.uint8)
+        c2 = crop.copy()
+        c2[region] = lut[crop[region]]
+        crop = c2
+        res["rgbGammaPic"] = crop
+    if p.get("samResult") is not None:                 # CHANGES 245: region A's MobileSAM masks (drawn only)
+        res["samMasks"], res["samInfo"] = p["samResult"]
+    if p.get("open") and not p.get("blueB"):           # CHANGES 241's colour open; not in this copy's region B, where
+        crop = maskedOpen(crop, region, int(p.get("openK", OPEN_KERNEL)))   # "open" = the Otsu 1 open (CHANGES 247 fix)
+    res["opened"] = crop
+    blueB = bool(p.get("blueB"))
+    if blueB:                                          # CHANGES 243: region B's first step
+        grey = crop.copy()[..., 0].copy()             # CHANGES 244: the blue channel only (was the BGR -> grey mix)
+        mean = float(grey[region].mean()) if region.any() else 0.0
+        pivot = max(mean * float(p.get("pivotF", GAMMA_PIVOT_FACTOR)), 1.0)
+        r = grey.astype(float) / pivot
+        gam = np.clip(np.where(r >= 1, pivot * r ** GAMMA_ABOVE, pivot * r ** (1.0 / GAMMA_BELOW)), 0, 255).astype(np.uint8)
+        gam[~region] = 0
+        t0 = otsu(gam[region]) if region.any() else 0.0
+        absolute = p.get("abs1", 0) > 0
+        t = float(p["abs1"]) if absolute else t0 * p["pct1"] / 100.0
+        below = (not absolute) and p.get("min1", 0) > 0 and t0 < p["min1"]
+        om = np.zeros_like(region) if below else region & (gam > t)
+        redone, firstPx, firstThr = False, int(om.sum()), t
+        if p.get("redo", True) and region.any() and om.sum() > float(p.get("redoShare", REDO_SHARE)) * region.sum():
+            t = float(p.get("redoThr", REDO_THRESHOLD))     # once only: the result stands whatever its size
+            om = region & (gam > t)
+            redone = True
+        k = int(p.get("openK", OPEN_KERNEL))
+        if p.get("open") and k >= 2 and om.any():
+            m1 = cv2.morphologyEx(om.astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)).astype(bool) & region
+        else:
+            m1 = om
+        res.update(redone1=redone, firstPx1=firstPx, firstThr1=firstThr)
+        res.update(grey=grey, gamma=gam, mean=mean, pivot=pivot, otsu1=t0, thr1=t, below1=below, abs1=absolute,
+                   dark1=False, otsuMask1=om, mask1=m1, chan1=grey, filt1=gam)
+    for k in ((2,) if blueB else (1, 2)):
+        src = crop
+        if k == 1 and p.get("chan1Open") and region.any():     # CHANGES 270: open k x k, only the region's pixels
+            src = maskedOpen(crop, region, int(p.get("chan1OpenK", 3)))
+            res["chan1Opened"] = src
+        g, dark = channel(src, p[f"src{k}"])
+        res[f"chan{k}"] = g
+        if p[f"bil{k}"] and region.any():
+            g = bilateral_filter_masked(g, region, int(p[f"d{k}"]), float(p[f"sc{k}"]), float(p[f"ss{k}"]))
+        res[f"filt{k}"] = g
+        if k == 1 and p.get("polar1") and region.any() and p.get("polarCentre") is not None:   # CHANGES 282
+            bh, _ = polarBlackHat(g, p["polarCentre"], float(p.get("polarDeg", POLAR_DEG)), int(p.get("polarPx", POLAR_PX)),
+                                  p.get("polarOp", POLAR_OPS[0]))
+            res["polarBH"] = bh
+            g, dark = bh, False                         # the legs bright: Otsu 1 takes the bright part
+        t0 = otsu(g[region]) if region.any() else 0.0
+        absolute = p.get(f"abs{k}", 0) > 0                 # CHANGES 242: a fixed threshold overrides Otsu, % and minimum
+        t = float(p[f"abs{k}"]) if absolute else t0 * p[f"pct{k}"] / 100.0
+        below = (not absolute) and p.get(f"min{k}", 0) > 0 and t0 < p[f"min{k}"]
+        m = np.zeros_like(region) if below else region & ((g <= t) if dark else (g > t))
+        res.update({f"otsu{k}": t0, f"thr{k}": t, f"mask{k}": m, f"dark{k}": dark, f"below{k}": below, f"abs{k}": absolute})
+    use1, use2 = p["and1"], p["and2"]
+    m3 = (res["mask1"] if use1 else region) & (res["mask2"] if use2 else region)
+    useSam = bool(p.get("sam") and p.get("samAnd") and res.get("samInfo"))     # CHANGES 246: the SAM masks in the AND
+    if useSam:
+        union = np.zeros_like(region)
+        for d in res.get("samMasks") or []:
+            union |= d["mask"]
+        res["samUnion"] = union
+        m3 = m3 & union
+    if not use1 and not use2 and not useSam:
+        m3 = np.zeros_like(region)
+    res["mask3"] = m3
+    res["samInAnd"] = useSam
+    res["mask3Raw"] = m3
+    if p.get("dropSmall"):                              # CHANGES 267: blobs under smallShare x the largest removed
+        share = float(p.get("smallShare", SMALL_SHARE))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m3.astype(np.uint8), connectivity=8)
+        areas = st[1:, cv2.CC_STAT_AREA] if n > 1 else np.zeros(0, int)
+        largest = int(areas.max()) if len(areas) else 0
+        keep = np.flatnonzero(areas >= share * largest) + 1 if len(areas) else np.zeros(0, int)
+        kept = np.isin(lab, keep) & m3
+        res["mask3"] = kept
+        res["mask3Small"] = kept
+        res["small"] = dict(blobs=len(areas), largest=largest, share=share, limit=share * largest,
+                            removed=int(len(areas) - len(keep)), before=int(m3.sum()), after=int(kept.sum()),
+                            removedMask=m3 & ~kept)
+    return res
+
+
+def radialPastOutline(geo):
+    """Per pixel of the crop: its distance from the washer centre minus the refined outline's radius in its direction
+    (> 0 beyond the washer)."""
+    crop, cc = geo["crop"], geo["cc"]
+    h, w = crop.shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    d = np.hypot(xx - cc[0], yy - cc[1])
+    a = np.degrees(np.arctan2(yy - cc[1], xx - cc[0])) % 360
+    return d - geo["outline"]["fr"][np.clip(a.astype(int), 0, 359)]
+
+
+def bridges(fromMask: np.ndarray, toMask: np.ndarray, past: np.ndarray, outward: bool, length: int, width: int):
+    """Uddi 14:42, built so that nothing is invented: for each piece of fromMask, its end towards the other region (the
+    outermost pixels when outward, else the innermost), the direction of its last BRIDGE_END_PX px (main axis, pointing
+    away from the rest of the piece); a length x width rectangle from that end along it, kept only up to the first pixel
+    of toMask it meets - no toMask pixel in it, no bridge. (mask of the bridges, [(end x, y, angle deg, px)])."""
+    out = np.zeros(fromMask.shape, bool)
+    info = []
+    n, lab = cv2.connectedComponents(fromMask.astype(np.uint8), connectivity=8)
+    for k in range(1, n):
+        ys, xs = np.nonzero(lab == k)
+        if len(xs) < BRIDGE_MIN_AREA:
+            continue
+        r = past[ys, xs]
+        i0 = int(np.argmax(r) if outward else np.argmin(r))
+        ex, ey = float(xs[i0]), float(ys[i0])
+        near = np.hypot(xs - ex, ys - ey) <= BRIDGE_END_PX
+        px, py = xs[near].astype(float), ys[near].astype(float)
+        if len(px) < 3:
+            continue
+        P = np.array([px.mean(), py.mean()])
+        cov = np.cov(np.vstack([px - P[0], py - P[1]]))
+        evals, evecs = np.linalg.eigh(cov)
+        axis = evecs[:, int(np.argmax(evals))]
+        away = np.array([ex, ey]) - np.array([xs.mean(), ys.mean()])     # from the rest of the piece to its end
+        if np.dot(axis, away) < 0:
+            axis = -axis
+        start = np.array([ex, ey])
+        centre = start + axis * length / 2.0
+        ang = float(np.degrees(np.arctan2(axis[1], axis[0])))
+        box = cv2.boxPoints(((float(centre[0]), float(centre[1])), (float(length), float(width)), ang))
+        rect = np.zeros(fromMask.shape, np.uint8)
+        cv2.fillPoly(rect, [np.round(box).astype(np.int32)], 1)
+        rect = rect.astype(bool)
+        hit = rect & toMask
+        if not hit.any():
+            continue
+        hy, hx = np.nonzero(hit)
+        tHit = float(((hx - start[0]) * axis[0] + (hy - start[1]) * axis[1]).min())
+        ry, rx = np.nonzero(rect)
+        t = (rx - start[0]) * axis[0] + (ry - start[1]) * axis[1]
+        keep = t <= tHit + 1
+        out[ry[keep], rx[keep]] = True
+        info.append((ex, ey, ang % 360, int(keep.sum())))
+    return out, info
+
+
+def bridgesClosest(maskA: np.ndarray, maskB: np.ndarray, length: int, width: int):
+    """CHANGES 232, the default: for each piece of maskA and each piece of maskB whose closest pixels are at most
+    length px apart, a bar width px wide between those two pixels. Only real pieces are joined: nothing is drawn
+    where no piece of the other region is within reach. (mask of the bars, [(ax, ay, bx, by, gap px)])."""
+    out = np.zeros(maskA.shape, np.uint8)
+    info = []
+    nA, labA = cv2.connectedComponents(maskA.astype(np.uint8), connectivity=8)
+    nB, labB = cv2.connectedComponents(maskB.astype(np.uint8), connectivity=8)
+    piecesB = [np.column_stack(np.nonzero(labB == j)[::-1]).astype(float) for j in range(1, nB)]
+    for i in range(1, nA):
+        a = np.column_stack(np.nonzero(labA == i)[::-1]).astype(float)
+        if len(a) < BRIDGE_MIN_AREA:
+            continue
+        for b in piecesB:
+            if len(b) < BRIDGE_MIN_AREA:
+                continue
+            d = np.hypot(a[:, None, 0] - b[None, :, 0], a[:, None, 1] - b[None, :, 1])
+            k = int(np.argmin(d))
+            ia, ib = divmod(k, d.shape[1])
+            gap = float(d[ia, ib])
+            if gap > length or gap < 1.5:
+                continue
+            pa, pb = tuple(int(v) for v in a[ia]), tuple(int(v) for v in b[ib])
+            cv2.line(out, pa, pb, 1, max(int(width), 1))
+            info.append((pa[0], pa[1], pb[0], pb[1], gap))
+    return out.astype(bool), info
+
+
+def joinMasks(mask: np.ndarray, k: int) -> np.ndarray:
+    """Uddi 12:56: a white copy of the washer area, the masks' pixels black, an open with a k x k kernel - on white that
+    is a closing of the black, so masks broken at the scallops' edge join; the black is the final mask."""
+    white = np.full(mask.shape, 255, np.uint8)
+    white[mask] = 0
+    opened = cv2.morphologyEx(white, cv2.MORPH_OPEN, np.ones((k, k), np.uint8))
+    return opened == 0
+
+
+def mask1Colour(p):
+    """CHANGES 279: mask 1 red in region A (the 150 deg sector on the split pin washer), blue in region B."""
+    return MASK1_COLOUR if p.get("blueB") else MASK3_COLOUR
+
+
+def fill(img, mask, colour, alpha=0.45):
+    if mask is None or not mask.any():
+        return img.copy()                               # CHANGES 266: always a new picture (callers draw on it)
+    over = img.copy()
+    over[mask] = colour
+    out = cv2.addWeighted(over, alpha, img, 1 - alpha, 0)
+    for c in cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+        cv2.polylines(out, [c], True, colour, 1)
+    return out
+
+
+def greyInRegion(crop, grey, region):
+    """The grey picture inside the region, the original dimmed outside it."""
+    out = (crop * 0.35).astype(np.uint8)
+    out[region] = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)[region]
+    return out
+
+
+def outlines(img, geo):
+    o = geo["outline"]
+    cv2.polylines(img, [np.round(o["pts"]).astype(np.int32)], True, SCALLOP_COLOUR, 1, cv2.LINE_AA)
+    cx, cy = geo.get("innerCentre", geo["centroid"])
+    cv2.circle(img, (int(round(cx)), int(round(cy))), int(round(geo.get("rInnerUsed", geo["rInner"]))), INNER_COLOUR, 1, cv2.LINE_AA)
+    if geo["head"]["found"] and geo["head"].get("mask") is not None:
+        for c in cv2.findContours(geo["head"]["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+            cv2.polylines(img, [c], True, (255, 255, 255), 1)
+    return img
+
+
+def unwrapMaps(cc, axisDeg, sectorDeg, rIn, rOut):
+    """CHANGES 284: maps for the horizontal strip of region A: column x = angle axis - sector + x / rMid (rad; one column
+    per px of arc at the mid radius), row y = radius r0 + y (inner edge at the top)."""
+    sec = np.radians(sectorDeg)
+    rMid = max((rIn + rOut) / 2.0, 1.0)
+    step = 1.0 / rMid
+    nA = int(np.ceil(2 * sec / step)) + 1
+    a0 = np.radians(axisDeg) - sec
+    r0 = int(np.floor(rIn)) - 1
+    nR = int(np.ceil(rOut)) + 2 - r0
+    th = a0 + np.arange(nA) * step
+    rr = r0 + np.arange(nR, dtype=float)
+    mx = (cc[0] + rr[:, None] * np.cos(th)[None, :]).astype(np.float32)
+    my = (cc[1] + rr[:, None] * np.sin(th)[None, :]).astype(np.float32)
+    return dict(mx=mx, my=my, a0=a0, step=step, r0=r0, nA=nA, nR=nR, rMid=rMid, cc=tuple(cc))
+
+
+def wrapBack(stripBool, U, shape):
+    """CHANGES 284: a strip mask back onto the crop (each crop pixel takes the strip pixel at its angle and radius)."""
+    h, w = shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    dx, dy = xx - U["cc"][0], yy - U["cc"][1]
+    x = (((np.arctan2(dy, dx) - U["a0"]) % (2 * np.pi)) / U["step"]).astype(np.float32)
+    y = (np.hypot(dx, dy) - U["r0"]).astype(np.float32)
+    out = cv2.remap(stripBool.astype(np.uint8), x, y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return out > 0
+
+
+def maskedMorph(grey, mask, op, length, height):
+    """CHANGES 284: grey close / open with a length (x) x height (y) rectangle using only the pixels in mask: for the
+    erosion the pixels outside are 255 (never lower a minimum), for the dilation 0 (never raise a maximum). Outside the
+    mask the picture is returned unchanged."""
+    k = np.ones((max(int(height), 1), max(int(length), 1)), np.uint8)
+
+    def erode(g):
+        t = g.copy()
+        t[~mask] = 255
+        return cv2.erode(t, k)
+
+    def dilate(g):
+        t = g.copy()
+        t[~mask] = 0
+        return cv2.dilate(t, k)
+
+    r = erode(dilate(grey)) if op == "close" else dilate(erode(grey))
+    out = grey.copy()
+    out[mask] = r[mask]
+    return out
+
+
+def maskedBilateral(grey, mask, d, sigmaColor, sigmaSpace):
+    """CHANGES 284: bilateral filter in which every neighbour is taken from inside the mask only (the window's pixels
+    outside the mask get weight 0); OpenCV's circular window of diameter d. Outside the mask unchanged."""
+    rad = max(int(d) // 2, 0)
+    if rad == 0 or not mask.any():
+        return grey.copy()
+    g = grey.astype(np.float64)
+    h, w = g.shape
+    gp = np.pad(g, rad, mode="edge")
+    mp = np.pad(mask, rad, constant_values=False)
+    num, den = np.zeros_like(g), np.zeros_like(g)
+    for dy in range(-rad, rad + 1):
+        for dx in range(-rad, rad + 1):
+            if dx * dx + dy * dy > rad * rad:
+                continue
+            nb = gp[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            nm = mp[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            wgt = np.exp(-(dx * dx + dy * dy) / (2.0 * sigmaSpace ** 2)) * np.exp(-((nb - g) ** 2) / (2.0 * sigmaColor ** 2)) * nm
+            num += wgt * nb
+            den += wgt
+    out = grey.copy()
+    ok = mask & (den > 0)
+    out[ok] = np.clip(np.round(num[ok] / den[ok]), 0, 255).astype(grey.dtype)
+    return out
+
+
+def runA(geo, region, p, samRes=None):
+    """CHANGES 284: region A - unwrap, grey, masked close, masked open, masked bilateral, Otsu (dark = 1), wrap back."""
+    crop, cc = geo["crop"], geo["cc"]
+    res = dict(tag="A", region=region, px=int(region.sum()))
+    if samRes is not None:
+        res["samMasks"], res["samInfo"] = samRes
+    if not region.any():
+        res["mask3"] = np.zeros_like(region)
+        return res
+    ys, xs = np.nonzero(region)
+    dd = np.hypot(xs - cc[0], ys - cc[1])
+    U = unwrapMaps(cc, geo["axis"], p["sector"], float(dd.min()), float(dd.max()))
+    # nearest-neighbour sampling: each strip pixel is one crop pixel, so the strip's region-A pixels hold only region A's
+    # values (a linear interpolation at the region's edge would mix in the pixels just outside it)
+    strip = cv2.remap(crop, U["mx"], U["my"], cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE)
+    smask = cv2.remap(region.astype(np.uint8), U["mx"], U["my"], cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT,
+                      borderValue=0) > 0
+    grey = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY)
+    closed = maskedMorph(grey, smask, "close", p["closeL"], p["closeH"])
+    opened = maskedMorph(closed, smask, "open", p["openL"], p["openH"])
+    filt = maskedBilateral(opened, smask, int(p["d"]), float(p["sc"]), float(p["ss"]))
+    t0 = otsu(filt[smask]) if smask.any() else 0.0
+    t = t0 * float(p["pct"]) / 100.0
+    sm = smask & (filt <= t)
+    back = wrapBack(sm, U, crop.shape) & region
+    final = back
+    if samRes is not None and samRes[1] and samRes[0]:             # MobileSAM on: its masks ANDed in, as in FluorescentBlue
+        union = np.zeros_like(region)
+        for d_ in samRes[0]:
+            union |= d_["mask"]
+        res["samUnion"] = union
+        final = back & union
+    res.update(U=U, strip=strip, smask=smask, grey=grey, closed=closed, opened=opened, filt=filt, otsu=t0, thr=t,
+               stripMask=sm, maskBack=back, mask3=final)
+    return res
+
+
+def runB(crop, region, p):
+    """CHANGES 284: region B - grey, masked bilateral, Otsu (bright = 1)."""
+    res = dict(tag="B", region=region, px=int(region.sum()))
+    grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    filt = maskedBilateral(grey, region, int(p["d"]), float(p["sc"]), float(p["ss"]))
+    t0 = otsu(filt[region]) if region.any() else 0.0
+    t = t0 * float(p["pct"]) / 100.0
+    res.update(grey=grey, filt=filt, otsu=t0, thr=t, mask3=region & (filt > t))
+    return res
+
+
+def stripPicture(grey, smask, red=None):
+    """CHANGES 284: the strip (grey) with the pixels outside region A dimmed, red over the mask if given, at STRIP_SCALE x."""
+    out = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
+    out[~smask] = (out[~smask] * 0.3).astype(np.uint8)
+    if red is not None:
+        out = fill(out, red, MASK3_COLOUR, 0.55)
+    return cv2.resize(out, None, fx=STRIP_SCALE, fy=STRIP_SCALE, interpolation=cv2.INTER_NEAREST)
+
+
+def stepSkipped(tag, key, p):
+    """CHANGES 284: only the MobileSAM step can be passed over (when it is off)."""
+    return key == "sam" and not p.get("sam")
+
+
+def stepPicture(crop, res, key, p):
+    """CHANGES 284: region A's strip steps on the strip, the rest on the crop."""
+    if key == "region":
+        return fill(crop, res["region"], REGION_COLOUR, 0.25)
+    if key == "sam":
+        return drawSamMasks(crop, res["region"], res.get("samMasks") or [])
+    if res.get("tag") == "A" and key in STRIP_KEYS:
+        if "strip" not in res:
+            return crop.copy()
+        if key == "unwrap":
+            return stripPicture(res["grey"], res["smask"])
+        if key == "close":
+            return stripPicture(res["closed"], res["smask"])
+        if key == "open":
+            return stripPicture(res["opened"], res["smask"])
+        if key == "bilateral" and "filt" in res:
+            return stripPicture(res["filt"], res["smask"])
+        if key == "otsu":
+            return stripPicture(res["filt"], res["smask"], res["stripMask"])
+    if key == "bilateral":                              # region B
+        return greyInRegion(crop, res["filt"], res["region"])
+    return fill(crop, res["mask3"], MASK3_COLOUR, 0.55)
+
+
+def stepLines(tag, res, upto, p):
+    """CHANGES 284: the text of the region's steps up to (and with) index upto of STEPS[tag]."""
+    lines = []
+    for i, key in enumerate(STEPS[tag][:upto + 1]):
+        head = f"{tag}{i} {STEP_TITLES[key]}"
+        if stepSkipped(tag, key, p):
+            lines.append(f"{head}: skipped (MobileSAM + YOLO off)")
+        elif key == "region":
+            lines.append(f"{head}: {res['px']} px")
+        elif key == "sam":
+            inf, ms = res.get("samInfo") or {}, res.get("samMasks") or []
+            lines.append(f"{head}: " + (f"{inf.get('kept', 0)} masks kept ({inf.get('points', 0)} points, {inf.get('boxes', 0)} YOLO boxes); "
+                                        f"their union ANDed into A7" if inf else "not run (MobileSAM not loaded)"))
+        elif "U" not in res and tag == "A":
+            lines.append(f"{head}: region empty")
+        elif tag == "A" and key == "unwrap":
+            U = res["U"]
+            lines.append(f"{head}: {U['nA']} x {U['nR']} px - angle {np.degrees(U['a0']):.0f} .. "
+                         f"{np.degrees(U['a0'] + (U['nA'] - 1) * U['step']):.0f} deg ({np.degrees(U['step']):.2f} deg a column = 1 px "
+                         f"of arc at r {U['rMid']:.1f}), radius {U['r0']} .. {U['r0'] + U['nR'] - 1} px; region A {int(res['smask'].sum())} px "
+                         f"of the strip; grey mean {float(res['grey'][res['smask']].mean()):.1f}")
+        elif tag == "A" and key in ("close", "open"):
+            L, H = (p["closeL"], p["closeH"]) if key == "close" else (p["openL"], p["openH"])
+            before = res["grey"] if key == "close" else res["closed"]
+            after = res["closed"] if key == "close" else res["opened"]
+            m = res["smask"]
+            lines.append(f"{head}: {int(L)} long x {int(H)} high, only region A's pixels; mean {float(before[m].mean()):.1f} -> "
+                         f"{float(after[m].mean()):.1f}")
+        elif key == "bilateral":
+            m = res["smask"] if tag == "A" else res["region"]
+            src = res["opened"] if tag == "A" else res["grey"]
+            lines.append(f"{head}: d {int(p['d'])}, sigmaColor {p['sc']:g}, sigmaSpace {p['ss']:g}, neighbours from region {tag} only; "
+                         f"mean {float(src[m].mean()):.1f} -> {float(res['filt'][m].mean()):.1f}")
+        elif tag == "A" and key == "otsu":
+            lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; dark = 1: {int(res['stripMask'].sum())} px of the strip")
+        elif key == "mask":
+            if tag == "A":
+                lines.append(f"{head}: wrapped back {int(res['maskBack'].sum())} px" +
+                             (f"; AND MobileSAM union {int(res['samUnion'].sum())} px -> {int(res['mask3'].sum())} px" if "samUnion" in res else ""))
+            else:
+                lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; bright = 1: {int(res['mask3'].sum())} px")
+    return lines
+
+
+def stepSkippedBlue(tag, key, p):
+    """True when Next Step / Back pass over this step (CHANGES 241)."""
+    if key == "polar1":                                 # CHANGES 282
+        return not (p["and1"] and p.get("polar1"))
+    if key in ("chan1", "filt1", "otsu1", "grey", "gamma", "open1"):
+        if key == "open1" and p["and1"]:
+            return not p.get("open")
+        return not p["and1"]
+    if key in ("chan2", "filt2", "otsu2"):
+        return not p["and2"]
+    if key == "open":
+        return not p.get("open")
+    if key == "sam":
+        return not p.get("sam")
+    if key == "small":
+        return not p.get("dropSmall")
+    if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268
+        return not p.get({"p1open": "p1Open", "p1small": "p1Small", "p1edge": "p1Edge", "p1dilate": "p1Dilate"}[key], True)
+    if key == "rgbgamma":
+        return not p.get("rgbGamma")
+    return False
+
+
+def stepPictureBlue(crop, res, key, p):
+    if key == "region":
+        return fill(crop, res["region"], REGION_COLOUR, 0.25)
+    if key == "sam":
+        return drawSamMasks(crop, res["region"], res.get("samMasks") or [])
+    if key == "rgbgamma":
+        out = crop.copy()
+        if "rgbGammaPic" in res:
+            out[res["region"]] = res["rgbGammaPic"][res["region"]]
+        return out
+    if key == "open":
+        out = crop.copy()
+        out[res["region"]] = res["opened"][res["region"]]
+        return out
+    if key == "polar1":                                 # CHANGES 282: the black-hat, stretched to 0 - 255 in the region
+        bh = res.get("polarBH")
+        if bh is None:
+            return crop.copy()
+        v = bh[res["region"]]
+        top = float(v.max()) if v.size else 1.0
+        return greyInRegion(crop, np.clip(bh.astype(float) * 255.0 / max(top, 1.0), 0, 255).astype(np.uint8), res["region"])
+    if key in ("chan1", "filt1", "chan2", "filt2", "grey", "gamma"):
+        return greyInRegion(crop, res[key], res["region"])
+    if key == "otsu1":
+        return fill(crop, res.get("otsuMask1", res["mask1"]), mask1Colour(p))
+    if key == "open1":
+        return fill(crop, res["mask1"], mask1Colour(p))
+    if key == "otsu2":
+        base = fill(crop, res["mask1"], mask1Colour(p), 0.35) if p["and1"] else crop
+        return fill(base, res["mask2"], MASK2_COLOUR, 0.35)
+    if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268: black copy of the sector, white masks
+        q = res.get("p1") or {}
+        m = q.get({"p1open": "open", "p1small": "small", "p1edge": "edge", "p1dilate": "dilate"}[key])
+        if key == "p1dilate":                           # CHANGES 269: region A's final mask, red on the original
+            return fill(crop, m, MASK3_COLOUR, 0.55)
+        bw = np.zeros(crop.shape, np.uint8)
+        if m is not None:
+            if key == "p1small":
+                bw[q["removedSmall"]] = 70              # removed: dark grey
+            if key == "p1edge":
+                bw[q["removedEdge"]] = 70
+            bw[m] = 255
+        return bw
+    if key == "small":                                  # CHANGES 267: kept red, removed blobs grey
+        return fill(fill(crop, res["small"]["removedMask"] if "small" in res else None, (170, 170, 170), 0.55),
+                    res.get("mask3Small", res["mask3"]), MASK3_COLOUR, 0.55)
+    return fill(crop, res.get("mask3Raw", res["mask3"]), MASK3_COLOUR, 0.55)
+
+
+def stepLinesBlue(tag, res, upto, p):
+    """The text of the region's steps up to (and with) index upto of STEPS[tag]; skipped steps say so."""
+    if upto < 0:
+        return []
+    lines = []
+    for i, key in enumerate(STEPS[tag][:upto + 1]):
+        head = f"{tag}{i} {STEP_TITLES[key]}"
+        if stepSkipped(tag, key, p):
+            lines.append(f"{head}: skipped" + (" (mask %s not in the AND)" % key[-1] if key != "open" else " (open off)"))
+        elif key == "region":
+            lines.append(f"{head}: {res['px']} px")
+        elif key == "rgbgamma":
+            lines.append(f"{head}: gamma {p.get('rgbGammaV', RGB_GAMMA):.2f} on B, G and R of the region's pixels "
+                         f"(255 x (v / 255) ** (1 / gamma)); the later steps on this picture")
+        elif key == "sam":
+            inf, ms = res.get("samInfo") or {}, res.get("samMasks") or []
+            if not inf:
+                lines.append(f"{head}: not run (MobileSAM not loaded)")
+            else:
+                n = inf["raw"]                          # CHANGES 250: the masks step by step
+                after = []
+                for lab, k in ((f"IoU >= {p['samIou']:.2f}", "lowIou"), (f"stability >= {p['samStab']:.2f}", "lowStab"),
+                               (f">= {int(p['samMinA'])} px", "small"), (f"<= {int(p['samMaxA'])} px", "overArea"),
+                               (f"<= {p['samShare']:.2f} of the region", "overShare"),
+                               (f"box NMS {p['samBoxNms']:.2f}" if p.get("samUseNms", True) else "box NMS off", "nms")):
+                    n -= inf.get(k, 0)
+                    after.append(f"{lab} {n}")
+                lines.append(f"{head}: {p['samMode']}"
+                             + (f" on R grey + bilateral {int(p['samPreD'])}, {p['samPreSc']:g}, {p['samPreSs']:g}"
+                                if p.get("samRGrey") else " on the colour crop")
+                             + f"; {inf['points']} points every {p['samGrid']} px, {inf['boxes']} YOLO boxes on the region"
+                             + f" (overlap >= {int(p.get('yoloOverlap', 1))} px)"
+                             + (f" (of {inf['yoloAll']} found)" if "yoloAll" in inf else "")
+                             + (f"; {inf['note']}" if inf["note"] else ""))
+                for bi, b in enumerate(inf.get("yoloBoxes", [])):    # CHANGES 264
+                    x0, y0, x1, y1 = b["box"]
+                    lines.append(f"   YOLO box {bi + 1}: conf {b['conf']:.3f}, ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}), "
+                                 f"{x1 - x0:.0f} x {y1 - y0:.0f}, centre r {b['r']:.0f}, overlap {b['overlap']} px - "
+                                 + ("used" if b["used"] else "not used"))
+                lines.append(f"   masks {inf['raw']} -> " + " -> ".join(after) + f"; kept {inf['kept']}")
+                if inf.get("areas"):                    # CHANGES 252
+                    q = np.percentile(inf["areas"], [0, 10, 25, 50, 75, 90, 100]).astype(int)
+                    lines.append(f"   sizes reaching max px (region {res['px']} px): min {q[0]}, p10 {q[1]}, p25 {q[2]}, p50 {q[3]}, "
+                                 f"p75 {q[4]}, p90 {q[5]}, max {q[6]}")
+                for i, d in enumerate(ms):
+                    lines.append(f"   mask {i + 1}: {d['source']}, {d['area']} px, IoU {d['iou']:.2f}, stability {d['stab']:.2f}")
+        elif key == "grey":
+            lines.append(f"{head}: mean in the region {res['mean']:.1f}")
+        elif key == "gamma":
+            lines.append(f"{head}: pivot {p.get('pivotF', GAMMA_PIVOT_FACTOR):.2f} x {res['mean']:.1f} = {res['pivot']:.1f}; "
+                         f"below gamma {GAMMA_BELOW}, above gamma {GAMMA_ABOVE}; no bilateral")
+        elif key == "open1":
+            k = int(p.get("openK", OPEN_KERNEL))
+            lines.append(f"{head}: {k} x {k}: {int(res['otsuMask1'].sum())} -> {int(res['mask1'].sum())} px")
+        elif key == "open":
+            lines.append(f"{head}: {int(p.get('openK', OPEN_KERNEL))} x {int(p.get('openK', OPEN_KERNEL))}, only the region's pixels")
+        elif key == "polar1":                           # CHANGES 282
+            bh = res.get("polarBH")
+            if bh is not None:
+                v = bh[res["region"]]
+                lines.append(f"{head}: (angle, radius) plane round the washer centre, {p.get('polarOp', POLAR_OPS[0])} with "
+                             f"{p.get('polarDeg', POLAR_DEG):g} deg x {int(p.get('polarPx', POLAR_PX))} px, in the region: max {int(v.max()) if v.size else 0}, "
+                             f"mean {float(v.mean()) if v.size else 0:.1f}; Otsu 1 on it, bright = 1 (shown stretched)")
+        elif key in ("chan1", "chan2"):
+            lines.append(f"{head}: {p['src' + key[-1]]}"
+                         + (f" of the crop opened {int(p.get('chan1OpenK', 3))} x {int(p.get('chan1OpenK', 3))} "
+                            f"(only the region's pixels)" if key == "chan1" and "chan1Opened" in res else ""))
+        elif key in ("filt1", "filt2"):
+            k = key[-1]
+            lines.append(f"{head}: " + (f"d {p['d' + k]}, sigmaColor {p['sc' + k]}, sigmaSpace {p['ss' + k]}" if p["bil" + k] else "bypassed"))
+        elif key in ("otsu1", "otsu2"):
+            k = int(key[-1])
+            if k == 1 and "otsuMask1" in res and res.get("redone1"):
+                lines.append(f"{head}: threshold {res['firstThr1']:.1f} gave {res['firstPx1']} px > {p.get('redoShare', REDO_SHARE):.2f} of "
+                             f"the region -> redone once at {res['thr1']:.0f}: {int(res['otsuMask1'].sum())} px (before the open)")
+                continue
+            if k == 1 and "otsuMask1" in res and not res.get("abs1") and not res.get("below1"):
+                lines.append(f"{head}: {res['otsu1']:.0f} x {p['pct1']:.2f} % = {res['thr1']:.1f} (bright = 1) "
+                             f"{int(res['otsuMask1'].sum())} px (before the open)")
+                continue
+            if res.get(f"abs{k}"):
+                lines.append(f"{head}: absolute threshold {res[f'thr{k}']:.0f} (Otsu would be {res[f'otsu{k}']:.0f}; % and minimum not used) "
+                             f"({'dark' if res[f'dark{k}'] else 'bright'} = 1) {int(res[f'mask{k}'].sum())} px")
+            elif res.get(f"below{k}"):
+                lines.append(f"{head}: {res[f'otsu{k}']:.0f} < minimum {p[f'min{k}']} -> mask {k} empty")
+            else:
+                lines.append(f"{head}: {res[f'otsu{k}']:.0f} x {p[f'pct{k}']:.2f} % = {res[f'thr{k}']:.1f} "
+                             f"({'dark' if res[f'dark{k}'] else 'bright'} = 1) {int(res[f'mask{k}'].sum())} px")
+        elif key in ("p1open", "p1small", "p1edge", "p1dilate"):   # CHANGES 268
+            q = res.get("p1") or {}
+            if not q:
+                continue
+            if key == "p1open":
+                lines.append(f"{head}: {int(p.get('p1OpenK', P1_OPEN))} x {int(p.get('p1OpenK', P1_OPEN))}: "
+                             f"{int(q['in'].sum())} -> {int(q['open'].sum())} px")
+            elif key == "p1small":
+                lines.append(f"{head}: {q['blobs']} blobs, largest {q['largest']} px; under {q['share']:.2f} x "
+                             f"{q['largest']} = {q['share'] * q['largest']:.0f} px: {q['nSmall']} removed; "
+                             f"{int(q['open'].sum())} -> {int(q['small'].sum())} px")
+            elif key == "p1edge":
+                nr = sum(1 for e in q["edgeList"] if e[5])
+                lines.append(f"{head}: depth < {q['depth']:.0f} px from the edge it touches: {nr} of {len(q['edgeList'])} "
+                             f"blobs removed; {int(q['small'].sum())} -> {int(q['edge'].sum())} px")
+                for e in q["edgeList"]:
+                    lines.append(f"   blob {e[0]} px: inner edge {'touched' if e[1] else 'not touched'}, reaches {e[2]:.1f} px;"
+                                 f" outer edge {'touched' if e[3] else 'not touched'}, reaches {e[4]:.1f} px"
+                                 + (" - removed" if e[5] else ""))
+            else:
+                k = int(p.get("p1DilateK", P1_DILATE))
+                lines.append(f"{head}: {k} x {k}: {int(q['edge'].sum())} -> {int(q['dilate'].sum())} px = region A's mask")
+        elif key == "small":                            # CHANGES 267
+            sm = res.get("small")
+            if sm:
+                lines.append(f"{head}: {sm['blobs']} blobs, largest {sm['largest']} px; under {sm['share']:.2f} x {sm['largest']}"
+                             f" = {sm['limit']:.0f} px: {sm['removed']} removed; {sm['before']} -> {sm['after']} px")
+        else:
+            used = " AND ".join(n for n, u in (("SAM masks", res.get("samInAnd")), ("mask 1", p["and1"]), ("mask 2", p["and2"])) if u) or "nothing"
+            lines.append(f"{tag}{i} mask 3 = {used}: {int(res.get('mask3Raw', res['mask3']).sum())} px")
+    return lines
+
+
+# ---------------------------------------------------------------------------------------------------- window
+def main():
+    from PySide6.QtCore import Qt, QObject, QTimer, Signal
+    from PySide6.QtGui import QImage, QPixmap
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
+                                   QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
+                                   QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QAbstractSpinBox)
+
+    class Lock(QObject):
+        """CHANGES 261: while on, no click, key or wheel reaches the value and choice boxes it watches (spin boxes are
+        also read-only). Their own enabled / disabled state (greyed-out boxes) is left alone."""
+        BLOCKED = None
+
+        def __init__(self):
+            super().__init__()
+            self.on = True
+            from PySide6.QtCore import QEvent
+            Lock.BLOCKED = {QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseButtonDblClick, QEvent.Wheel,
+                            QEvent.KeyPress, QEvent.KeyRelease}
+
+        def eventFilter(self, obj, ev):
+            return self.on and ev.type() in Lock.BLOCKED
+
+    def readable(wdg):
+        """CHANGES 239: never squeezed below the width that shows its whole value (spin box) or its longest item
+        (combo box, also in the open list)."""
+        if isinstance(wdg, QComboBox):
+            wdg.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+            fm = wdg.fontMetrics()
+            longest = max((fm.horizontalAdvance(wdg.itemText(i)) for i in range(wdg.count())), default=40)
+            wdg.setMinimumWidth(longest + 40)
+            wdg.view().setMinimumWidth(longest + 40)
+        elif isinstance(wdg, QAbstractSpinBox):
+            wdg.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.UpDownArrows)
+            wdg.setMinimumWidth(wdg.sizeHint().width() + 8)
+        return wdg
+
+    class Picture(QLabel):
+        """A picture that keeps its aspect when the panel is resized."""
+        def __init__(self, title):
+            super().__init__()
+            self.setAlignment(Qt.AlignCenter)
+            self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+            self.setStyleSheet("QLabel { background: black; }")   # the label only: its tooltip keeps its own colours (CHANGES 232)
+            self.setToolTip(title)
+            self.bgr = None
+
+        def show_(self, bgr):
+            self.bgr = bgr
+            self._draw()
+
+        def _draw(self):
+            if self.bgr is None:
+                self.clear()
+                return
+            rgb = cv2.cvtColor(self.bgr, cv2.COLOR_BGR2RGB)
+            img = QImage(rgb.data, rgb.shape[1], rgb.shape[0], rgb.strides[0], QImage.Format_RGB888).copy()
+            self.setPixmap(QPixmap.fromImage(img).scaled(max(self.width(), 10), max(self.height(), 10), Qt.KeepAspectRatio,
+                                                         Qt.SmoothTransformation))
+
+        def resizeEvent(self, e):
+            self._draw()
+            super().resizeEvent(e)
+
+    class Bridge(QObject):
+        loaded = Signal(object)
+        status = Signal(str)
+
+    class Window(QMainWindow):
+        def __init__(self, folder):
+            super().__init__()
+            self.setWindowTitle("Study_SplitPin_Steps_NoColour - the split pin legs step by step (unpainted legs)")
+            self.items, self.geo, self.models, self.step, self.busy = [], None, None, -1, False
+            self.bridge = Bridge()
+            self.bridge.loaded.connect(self.onLoaded)
+            self.bridge.status.connect(lambda s: self.status.setText(s))
+            central = QWidget()
+            lay = QVBoxLayout(central)
+
+            # ---- top 25 %: values and choice boxes
+            top = QWidget()
+            tl = QVBoxLayout(top)
+            tl.setContentsMargins(0, 0, 0, 0)
+            row = QHBoxLayout()
+            fb = QPushButton("Folder...")
+            fb.clicked.connect(self.chooseFolder)
+            self.pictureBox = QComboBox()
+            self.pictureBox.setMinimumWidth(320)
+            self.pictureBox.currentIndexChanged.connect(lambda i: self.load())
+            prev, nxt = QPushButton("< Picture"), QPushButton("Picture >")
+            prev.clicked.connect(lambda: self.pictureBox.setCurrentIndex(max(self.pictureBox.currentIndex() - 1, 0)))
+            nxt.clicked.connect(lambda: self.pictureBox.setCurrentIndex(min(self.pictureBox.currentIndex() + 1, self.pictureBox.count() - 1)))
+            self.model = QComboBox()
+            self.model.addItems(["DOST", "DOSTPLUS"])
+            self.model.setCurrentText(S.arg("--model", "DOST").upper())
+            self.model.currentIndexChanged.connect(lambda i: self.load())
+            self.side = QComboBox()                                     # CHANGES 278: the hub's side (pin axis)
+            self.side.addItems(["auto"] + list(PIN_AXES))
+            sd = S.arg("--side", "auto")
+            self.side.setCurrentText(sd.upper() if sd.upper() in PIN_AXES else "auto")
+            PIN_SIDE["side"] = self.side.currentText()
+            self.side.currentIndexChanged.connect(lambda i: (PIN_SIDE.update(side=self.side.currentText()), self.load()))
+            self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")
+            self.nextButton.clicked.connect(lambda: self.goto(self.step + 1, +1))
+            back.clicked.connect(lambda: self.goto(self.step - 1, -1))
+            runAll.clicked.connect(lambda: self.goto(len(self.sequence()) - 1))
+            reset.clicked.connect(lambda: self.goto(0))
+            self.outlinesBox = QCheckBox("Outlines on original")
+            self.outlinesBox.setChecked(True)
+            self.finalZoom = QCheckBox("Final zoomed")
+            self.finalZoom.setChecked(UI_DEFAULTS["finalZoom"])     # CHANGES 254
+            self.polarBox = QCheckBox("Outline on the polar plane")    # CHANGES 277: the top-left panel shows the plot
+            self.polarBox.setChecked(False)
+            for wdg in (self.outlinesBox, self.finalZoom, self.polarBox):
+                wdg.stateChanged.connect(lambda _: self.redraw())
+            self.stepLabel = QLabel("")
+            self.folderButton = QPushButton("Process folder")             # CHANGES 262
+            self.folderButton.clicked.connect(self.processFolder)
+            self.folderGap = QDoubleSpinBox()
+            self.folderGap.setRange(0.0, 60.0)
+            self.folderGap.setSingleStep(0.5)
+            self.folderGap.setDecimals(1)
+            self.folderGap.setValue(FOLDER_GAP_SEC)
+            readable(self.folderGap)
+            self.folderRun, self.folderTimes, self.procTime = False, [], None
+            self.samBox = QCheckBox("MobileSAM + YOLO")                    # CHANGES 284: off by default
+            self.samBox.setChecked(False)
+            self.samBox.stateChanged.connect(lambda _: self.redraw(recompute=True))
+            self.allowChange = QCheckBox("Allow changing defaults")        # CHANGES 261: off = the values locked
+            self.allowChange.setChecked(False)
+            self.allowChange.stateChanged.connect(lambda _: self.applyLock())
+            self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.side, self.nextButton, back, runAll, reset,
+                             self.outlinesBox, self.finalZoom, self.polarBox, self.samBox, self.allowChange, self.folderButton, self.folderGap}
+            for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, QLabel("Side"), self.side, self.nextButton, back, runAll, reset,
+                        self.folderButton, QLabel("gap s"), self.folderGap,
+                        self.outlinesBox, self.finalZoom, self.polarBox, self.samBox, self.allowChange, self.stepLabel):
+                row.addWidget(wdg)
+            row.addStretch(1)
+            tl.addLayout(row)
+            self.p = {"A": {}, "B": {}}
+            self.widgets = {"A": {}, "B": {}}
+            # CHANGES 239: both regions in one grid, a row per channel (were two boxes side by side, squeezed)
+            regionsBox = QGroupBox("Regions")
+            rg = QGridLayout(regionsBox)
+            rg.setContentsMargins(6, 4, 6, 4)
+            rg.setVerticalSpacing(2)
+            marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
+            preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
+            self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284
+            self.regionBoxNoColour(rg, 1, "B", "B  plate washer / seal")
+            rg.setColumnStretch(rg.columnCount(), 1)
+            boxes = QVBoxLayout()
+            boxes.addWidget(regionsBox)
+            row3 = QHBoxLayout()
+            self.joinBox = QCheckBox("Join the masks (white copy, masks black, open)")
+            self.joinBox.setChecked(UI_DEFAULTS["join"])
+            self.joinBox.stateChanged.connect(lambda _: self.redraw())
+            self.joinKernel = QSpinBox()
+            self.joinKernel.setRange(1, 15)
+            self.joinKernel.setValue(JOIN_KERNEL)
+            self.joinKernel.valueChanged.connect(lambda _: self.redraw())
+            self.bridgeBox = QCheckBox("Bridge leg ends")
+            self.bridgeBox.setChecked(UI_DEFAULTS["bridge"])
+            self.bridgeBox.stateChanged.connect(lambda _: self.redraw())
+            self.bridgeLength, self.bridgeWidth = QSpinBox(), QSpinBox()
+            for s, v in ((self.bridgeLength, BRIDGE_LENGTH), (self.bridgeWidth, BRIDGE_WIDTH)):
+                s.setRange(1, 60)
+                s.setValue(v)
+                s.valueChanged.connect(lambda _: self.redraw())
+            self.bridgeMode = QComboBox()
+            self.bridgeMode.addItems(["closest points", "leg direction"])
+            self.bridgeMode.currentIndexChanged.connect(lambda _: self.redraw())
+            for wdg in (self.joinKernel, self.bridgeLength, self.bridgeWidth, self.bridgeMode, self.model, self.side):
+                readable(wdg)
+            for wdg in (self.bridgeBox, self.bridgeMode, QLabel("length px"), self.bridgeLength, QLabel("width px"), self.bridgeWidth):
+                row3.addWidget(wdg)
+            for wdg in (self.joinBox, QLabel("kernel px"), self.joinKernel):
+                row3.addWidget(wdg)
+            self.innerBox = QCheckBox("share >=")            # CHANGES 254 (used by "bright share")
+            self.innerBox.setChecked(True)
+            self.innerBox.stateChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerMethod = QComboBox()                   # CHANGES 255
+            self.innerMethod.addItems(INNER_METHODS)
+            self.innerMethod.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerRun = {}
+            for key, lo, hi, val, step, dec in (("from", 0, INNER_RUN_MAX_D, INNER_RUN_FROM, 1, 0),
+                                                ("to", 0, INNER_RUN_MAX_D, INNER_RUN_TO, 1, 0),
+                                                ("drop", 0.0, 1.0, INNER_RUN_MIN_DROP, 0.01, 2)):
+                sp = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    sp.setDecimals(dec)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(val)
+                sp.valueChanged.connect(lambda _: self.redraw(recompute=True))
+                self.innerRun[key] = readable(sp)
+            self.innerShare = QDoubleSpinBox()
+            self.innerShare.setDecimals(2)
+            self.innerShare.setRange(0.05, 1.0)
+            self.innerShare.setSingleStep(0.05)
+            self.innerShare.setValue(INNER_BRIGHT_SHARE)
+            self.innerShare.valueChanged.connect(lambda _: self.redraw(recompute=True))
+            self.innerBox.setToolTip("The first circle round the washer's centre, from ring's inner edge outward (up to 20 px), "
+                                     "with at least this share of its points bright")
+            self.postBox = QCheckBox("After the result: open")                    # CHANGES 257
+            self.postBox.setChecked(False)                  # CHANGES 284: not asked for in this window
+            self.postBox.stateChanged.connect(self._postToggled)
+            self.postOpen, self.postLarge, self.postMin, self.postFar = QSpinBox(), QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
+            self.postClose = QSpinBox()
+            for sp, lo, hi, val, step in ((self.postOpen, 1, 15, POST_OPEN, 1), (self.postClose, 1, 15, POST_CLOSE, 1), (self.postLarge, 0.05, 1.0, POST_LARGE_SHARE, 0.05),
+                                          (self.postMin, 0.0, 1.0, POST_MIN_SHARE, 0.05), (self.postFar, 0.0, 200.0, POST_FAR_PX, 1.0)):
+                if isinstance(sp, QDoubleSpinBox):
+                    sp.setDecimals(2)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(val)
+                sp.valueChanged.connect(lambda _: self.redraw())
+                readable(sp)
+            for wdg in (QLabel("Inner edge"), readable(self.innerMethod), QLabel("d from"), self.innerRun["from"], QLabel("to"),
+                        self.innerRun["to"], QLabel("px, min drop"), self.innerRun["drop"], self.innerBox, readable(self.innerShare)):
+                row3.addWidget(wdg)
+            row3.addStretch(1)
+            tl.addLayout(row3)
+            rowP = QHBoxLayout()                    # CHANGES 257: the two steps after the result
+            for wdg in (self.postBox, self.postOpen, QLabel("then close"), self.postClose, QLabel("then connected components: the largest blobs >="), self.postLarge,
+                        QLabel("x the largest; removed if <"), self.postMin, QLabel("x the largest or >"), self.postFar,
+                        QLabel("px from the largest blobs")):
+                rowP.addWidget(wdg)
+            rowP.addStretch(1)
+            tl.addLayout(rowP)
+            tl.addLayout(boxes)
+
+            # ---- four pictures
+            mid = QWidget()
+            grid = QGridLayout(mid)
+            grid.setContentsMargins(0, 0, 0, 0)
+            self.pics = [Picture(t) for t in ("Original", "Split pin washer (A)", "Plate washer / seal (B)", "Result")]
+            for i, pic in enumerate(self.pics[:3]):
+                grid.addWidget(pic, i // 2, i % 2)
+            resultBox = QWidget()                   # CHANGES 254: the processing time above the result (not drawn on it)
+            rbl = QVBoxLayout(resultBox)
+            rbl.setContentsMargins(0, 0, 0, 0)
+            rbl.setSpacing(2)
+            self.resultCaption = QLabel("Result")
+            self.resultCaption.setStyleSheet("QLabel { font-weight: bold; }")
+            rbl.addWidget(self.resultCaption)
+            rbl.addWidget(self.pics[3], 1)
+            grid.addWidget(resultBox, 1, 1)
+            resultBox.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)   # CHANGES 256: the 4 panels share the space
+            for k in (0, 1):                    # equally again (the caption's height had taken row 0's space)
+                grid.setRowStretch(k, 1)
+                grid.setColumnStretch(k, 1)
+
+            # ---- the text (left of the pictures since CHANGES 230)
+            self.text = QPlainTextEdit()
+            self.text.setReadOnly(True)
+            self.status = QLabel("")
+            bottom = QWidget()
+            bl = QVBoxLayout(bottom)
+            bl.setContentsMargins(0, 0, 0, 0)
+            bl.addWidget(self.text, 1)
+            bl.addWidget(self.status)
+            # top 25 %: the values; bottom 75 %: the text (left 25 %) and the pictures (right 75 %) - CHANGES 230
+            lower = QWidget()
+            ll = QHBoxLayout(lower)
+            ll.setContentsMargins(0, 0, 0, 0)
+            ll.addWidget(bottom, 25)
+            ll.addWidget(mid, 75)
+            topScroll = QScrollArea()       # CHANGES 239: the values scroll if the top 25 % is too low for them
+            topScroll.setWidgetResizable(True)
+            topScroll.setWidget(top)
+            lay.addWidget(topScroll, 30)          # CHANGES 245: 30 / 70 (the MobileSAM row)
+            lay.addWidget(lower, 70)
+            self.setCentralWidget(central)
+            self.lock = Lock()                  # CHANGES 261
+            self.locked = [wdg for cls in (QAbstractSpinBox, QComboBox, QCheckBox) for wdg in top.findChildren(cls)
+                           if wdg not in self.unlocked]
+            for wdg in self.locked:
+                wdg.installEventFilter(self.lock)
+                if isinstance(wdg, QAbstractSpinBox):
+                    wdg.lineEdit().installEventFilter(self.lock)
+            self.applyLock()
+            if folder:
+                self.setFolder(pathlib.Path(folder))
+
+        def regionBox(self, g, row0, tag, title, sources, and1=True):
+            """The region's two rows in the shared grid g from row row0 (CHANGES 239)."""
+            w = self.widgets[tag]
+
+            def dv(key, default):               # CHANGES 254: Uddi's defaults per region
+                return UD[tag].get(key, default)
+
+            def spin(key, low, high, value, step=1.0, dec=0):
+                s = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    s.setDecimals(dec)
+                s.setRange(low, high)
+                s.setSingleStep(step)
+                s.setValue(value)
+                s.valueChanged.connect(lambda _: self.redraw(recompute=True))
+                w[key] = s
+                return readable(s)
+
+            def check(key, text, value):
+                c = QCheckBox(text)
+                c.setChecked(value)
+                c.stateChanged.connect(lambda _: self.redraw(recompute=True))
+                w[key] = c
+                return c
+
+            head = QLabel(f"<b>{title}</b>")
+            g.addWidget(head, row0, 0)
+            g.addWidget(QLabel("Sector +- deg"), row0, 1)
+            g.addWidget(spin("sector", 10, 120, dv("sector", SECTOR)), row0, 2)
+            if tag == "A":                      # CHANGES 245: the MobileSAM step, its own row
+                sw = QWidget()
+                sl = QHBoxLayout(sw)
+                sl.setContentsMargins(0, 0, 0, 0)
+                sl.addWidget(check("dropSmall", "drop small blobs of mask 3, under", dv("dropSmall", False)))   # CHANGES 267
+                sl.addWidget(spin("smallShare", 0.0, 1.0, dv("smallShare", SMALL_SHARE), 0.05, 2))
+                sl.addWidget(QLabel("x the largest   "))
+                sl.addWidget(check("sam", "MobileSAM masks first", dv("sam", False)))       # CHANGES 267: off
+                mode = QComboBox()
+                mode.addItems(SAM_MODES)
+                mode.setCurrentText(dv("samMode", SAM_MODE_DEFAULT))
+                mode.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                w["samMode"] = mode
+                sl.addWidget(readable(mode))
+                for lab, key, lo, hi, val, st, dec in (("grid px", "samGrid", 2, 30, SAM_GRID, 1, 0),
+                                                       ("IoU min", "samIou", 0.0, 1.0, SAM_IOU_MIN, 0.05, 2),
+                                                       ("stability min", "samStab", 0.0, 1.0, SAM_STAB_MIN, 0.05, 2),
+                                                       ("YOLO conf", "samConf", 0.01, 0.9, SAM_YOLO_CONF, 0.01, 2),
+                                                       ("max share of region", "samShare", 0.05, 1.0, SAM_MAX_SHARE, 0.05, 2),
+                                                       ("min px", "samMinA", 1, 5000, SAM_MIN_AREA, 5, 0),
+                                                       ("max px", "samMaxA", 1, 20000, SAM_MAX_AREA, 5, 0)):
+                    sl.addWidget(QLabel(lab))
+                    sl.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                sl.addWidget(check("samAnd", "SAM masks in AND", dv("samAnd", True)))      # CHANGES 246
+                sl.addStretch(1)
+                g.addWidget(sw, row0 + 2, 0, 1, -1)     # the whole width, so no value column is widened
+                sw2 = QWidget()                         # CHANGES 248: YOLO and MobileSAM settings
+                s2 = QHBoxLayout(sw2)
+                s2.setContentsMargins(0, 0, 0, 0)
+                s2.addWidget(check("samRGrey", "R grey + bilateral first", dv("samRGrey", True)))   # CHANGES 265
+                for lab, key, lo, hi, val, st, dec in (("d", "samPreD", 1, 31, SAM_CFG["preD"], 2, 0),
+                                                       ("sigmaColor", "samPreSc", 1.0, 300.0, SAM_CFG["preSc"], 5.0, 1),
+                                                       ("sigmaSpace", "samPreSs", 1.0, 300.0, SAM_CFG["preSs"], 5.0, 1)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                s2.addWidget(QLabel("   YOLO:"))
+                for lab, key, lo, hi, val, st, dec in (("max_det", "yoloMaxDet", 1, 5000, SAM_CFG["yoloMaxDet"], 50, 0),
+                                                       ("iou (NMS)", "yoloIou", 0.05, 1.0, SAM_CFG["yoloIou"], 0.05, 2),
+                                                       ("min overlap px", "yoloOverlap", 1, 20000, SAM_CFG["yoloOverlap"], 10, 0)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                s2.addWidget(check("yoloRetina", "retina_masks", dv("yoloRetina", SAM_CFG["yoloRetina"])))
+                s2.addWidget(QLabel("   MobileSAM:"))
+                s2.addWidget(check("samUseNms", "box NMS", dv("samUseNms", True)))         # CHANGES 250
+                for lab, key, lo, hi, val, st, dec in (("box_nms_thresh", "samBoxNms", 0.05, 1.0, SAM_CFG["boxNms"], 0.05, 2),
+                                                       ("min_mask_region_area", "samMinRegion", 0, 5000, SAM_CFG["minRegion"], 5, 0)):
+                    s2.addWidget(QLabel(lab))
+                    s2.addWidget(spin(key, lo, hi, dv(key, val), st, dec))
+                s2.addWidget(QLabel("(pred_iou_thresh = IoU min, stability_score_thresh = stability min)"))
+                s2.addStretch(1)
+                g.addWidget(sw2, row0 + 3, 0, 1, -1)
+                sw3 = QWidget()                         # CHANGES 268: A10 - A13 after the finalised mask
+                s3 = QHBoxLayout(sw3)
+                s3.setContentsMargins(0, 0, 0, 0)
+                s3.addWidget(check("polar1", "Polar black-hat", dv("polar1", True)))       # CHANGES 282
+                s3.addWidget(spin("polarDeg", 1.0, 30.0, dv("polarDeg", float(POLAR_DEG)), 0.5, 1))
+                s3.addWidget(QLabel("deg x"))
+                s3.addWidget(spin("polarPx", 1, 15, dv("polarPx", POLAR_PX), 1, 0))
+                s3.addWidget(QLabel("px"))
+                pop = QComboBox()                       # CHANGES 282: dark legs / bright legs / both
+                pop.addItems(POLAR_OPS)
+                pop.setCurrentText(dv("polarOp", POLAR_OPS[0]))
+                pop.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                w["polarOp"] = pop
+                s3.addWidget(readable(pop))
+                s3.addWidget(QLabel("   "))
+                s3.addWidget(check("chan1Open", "Channel 1: open in the sector", dv("chan1Open", True)))   # CHANGES 270
+                s3.addWidget(spin("chan1OpenK", 1, 15, dv("chan1OpenK", 3), 1, 0))
+                s3.addWidget(QLabel("   After A9:"))
+                s3.addWidget(check("p1Open", "open", dv("p1Open", True)))
+                s3.addWidget(spin("p1OpenK", 1, 15, dv("p1OpenK", P1_OPEN), 1, 0))
+                s3.addWidget(check("p1Small", "   drop blobs under", dv("p1Small", False)))   # CHANGES 275: off
+                s3.addWidget(spin("p1Share", 0.0, 1.0, dv("p1Share", P1_SHARE), 0.05, 2))
+                s3.addWidget(QLabel("x the largest"))
+                # CHANGES 270: the edge-skirt step commented out
+                # s3.addWidget(check("p1Edge", "   drop edge skirts, depth <", dv("p1Edge", True)))
+                # s3.addWidget(spin("p1Depth", 1, 30, dv("p1Depth", P1_DEPTH), 1, 0))
+                # s3.addWidget(QLabel("px"))
+                s3.addWidget(check("p1Dilate", "   last open", dv("p1Dilate", True)))     # CHANGES 272: was dilate
+                s3.addWidget(spin("p1DilateK", 1, 15, dv("p1DilateK", P1_DILATE), 1, 0))
+                s3.addStretch(1)
+                g.addWidget(sw3, row0 + 4, 0, 1, -1)
+            if tag == "B":                      # B: outline + from px .. outline + to px; the open first (CHANGES 241)
+                op = QWidget()
+                ol = QHBoxLayout(op)
+                ol.setContentsMargins(0, 0, 0, 0)
+                ol.addWidget(check("rgbGamma", "Colour gamma first", dv("rgbGamma", True)))     # CHANGES 254
+                ol.addWidget(spin("rgbGammaV", 0.1, 5.0, dv("rgbGammaV", RGB_GAMMA), 0.1, 2))
+                ol.addWidget(check("open", "Open Otsu 1, kernel", dv("open", True)))
+                ol.addWidget(spin("openK", 1, 25, dv("openK", OPEN_KERNEL)))
+                ol.addWidget(QLabel("Gamma pivot x mean"))
+                ol.addWidget(spin("pivotF", 0.1, 5.0, dv("pivotF", GAMMA_PIVOT_FACTOR), 0.1, 2))
+                ol.addWidget(check("redo", "Otsu 1 over", dv("redo", True)))         # CHANGES 247
+                ol.addWidget(spin("redoShare", 0.01, 1.0, dv("redoShare", REDO_SHARE), 0.05, 2))
+                ol.addWidget(QLabel("of the region -> once more at"))
+                ol.addWidget(spin("redoThr", 0, 255, dv("redoThr", REDO_THRESHOLD)))
+                ol.addStretch(1)
+                g.addWidget(op, row0 + 2, 0, 1, -1)    # CHANGES 243: own row, so the value columns keep their width
+                ft = QWidget()
+                fl = QHBoxLayout(ft)
+                fl.setContentsMargins(0, 0, 0, 0)
+                fl.addWidget(QLabel("Region B: from px past outline"))
+                fl.addWidget(spin("from", 0, 20, dv("frm", 0)))        # 0 = on the scallop outline (CHANGES 241; was 1)
+                om = QComboBox()                                        # CHANGES 260: the outer edge
+                om.addItems(OUTER_METHODS)
+                om.setCurrentText(dv("outerMethod", OUTER_METHODS[0]))
+                om.currentTextChanged.connect(lambda _: self.redraw(recompute=True))
+                w["outerMethod"] = om
+                fl.addWidget(QLabel("out to"))
+                fl.addWidget(readable(om))
+                for key, lab, val in (("outN", "N", OUTER_N), ("outE", "E", OUTER_E), ("outW", "W", OUTER_W), ("outS", "S", OUTER_S)):
+                    fl.addWidget(QLabel(lab))
+                    fl.addWidget(spin(key, 0, 80, dv(key, val)))
+                fl.addWidget(QLabel("| or past outline"))
+                fl.addWidget(spin("to", 5, 80, dv("to", 30)))
+                fl.addStretch(1)
+                g.addWidget(ft, row0 + 3, 0, 1, -1)     # CHANGES 260: own row (rows 4 - 7 for B)
+            C = 3                               # first column of the channel values
+            for k in (1, 2):
+                r = row0 + k - 1
+                src = QComboBox()
+                src.addItems(SOURCES)
+                src.setCurrentText(dv(f"src{k}", sources[k - 1]))
+                src.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                w[f"src{k}"] = src
+                g.addWidget(QLabel(f"Channel {k}"), r, C)
+                g.addWidget(readable(src), r, C + 1)
+                g.addWidget(check(f"bil{k}", "Bilateral", dv(f"bil{k}", A_BILATERAL[k] if tag == "A" else DEFAULTS[f"bil{k}"])), r, C + 2)
+                g.addWidget(QLabel("d"), r, C + 3)
+                g.addWidget(spin(f"d{k}", -1, 25, dv(f"d{k}", DEFAULTS[f"d{k}"])), r, C + 4)
+                g.addWidget(QLabel("sigmaColor"), r, C + 5)
+                g.addWidget(spin(f"sc{k}", 1, 300, dv(f"sc{k}", DEFAULTS[f"sc{k}"]), 5, 1), r, C + 6)
+                g.addWidget(QLabel("sigmaSpace"), r, C + 7)
+                g.addWidget(spin(f"ss{k}", 1, 300, dv(f"ss{k}", DEFAULTS[f"ss{k}"]), 5, 1), r, C + 8)
+                g.addWidget(QLabel("Otsu %"), r, C + 9)
+                g.addWidget(spin(f"pct{k}", 50, 300, dv(f"pct{k}", DEFAULTS[f"pct{k}"]), 0.05, 2), r, C + 10)
+                g.addWidget(QLabel("Otsu min"), r, C + 11)
+                g.addWidget(spin(f"min{k}", 0, 255, dv(f"min{k}", OTSU_MIN[tag][k - 1])), r, C + 12)
+                g.addWidget(QLabel("Absolute"), r, C + 13)        # CHANGES 242: > 0 = this threshold, Otsu / % / min not used
+                g.addWidget(spin(f"abs{k}", 0, 255, dv(f"abs{k}", 0)), r, C + 14)
+                g.addWidget(check(f"and{k}", f"Mask {k} in AND", dv(f"and{k}", (True if tag == "B" else and1) if k == 1 else True)), r, C + 15)
+                if tag == "B" and k == 1:               # CHANGES 243: B's step 1 is grey -> gamma -> Otsu -> open
+                    for key in ("src1", "bil1", "d1", "sc1", "ss1"):
+                        w[key].setEnabled(False)
+                        w[key].setToolTip("Not used: region B's step 1 is grey -> relative gamma -> Otsu -> open")
+
+        def regionBoxNoColour(self, g, row, tag, title):
+            """CHANGES 284: one row per region with this window's values."""
+            w = self.widgets[tag]
+            d = NC[tag]
+
+            def spin(key, low, high, value, step=1.0, dec=0):
+                s = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    s.setDecimals(dec)
+                s.setRange(low, high)
+                s.setSingleStep(step)
+                s.setValue(value)
+                s.valueChanged.connect(lambda _: self.redraw(recompute=True))
+                w[key] = s
+                return readable(s)
+
+            rw = QWidget()
+            rl = QHBoxLayout(rw)
+            rl.setContentsMargins(0, 0, 0, 0)
+            rl.addWidget(QLabel(f"<b>{title}</b>"))
+            rl.addWidget(QLabel("Sector +- deg"))
+            rl.addWidget(spin("sector", 10, 120, d["sector"]))
+            if tag == "A":
+                for lab, key, val in (("   close: length", "closeL", d["closeL"]), ("height", "closeH", d["closeH"]),
+                                      ("   open: length", "openL", d["openL"]), ("height", "openH", d["openH"])):
+                    rl.addWidget(QLabel(lab))
+                    rl.addWidget(spin(key, 1, 31, val))
+            else:
+                rl.addWidget(QLabel("   from px past outline"))
+                rl.addWidget(spin("from", 0, 20, d["frm"]))
+                om = QComboBox()
+                om.addItems(OUTER_METHODS)
+                om.setCurrentText(OUTER_METHODS[0])
+                om.currentTextChanged.connect(lambda _: self.redraw(recompute=True))
+                w["outerMethod"] = om
+                rl.addWidget(QLabel("out to"))
+                rl.addWidget(readable(om))
+                for key, lab, val in (("outN", "N", OUTER_N), ("outE", "E", OUTER_E), ("outW", "W", OUTER_W), ("outS", "S", OUTER_S)):
+                    rl.addWidget(QLabel(lab))
+                    rl.addWidget(spin(key, 0, 80, val))
+                rl.addWidget(QLabel("| or past outline"))
+                rl.addWidget(spin("to", 5, 80, d["to"]))
+            rl.addWidget(QLabel("   bilateral d"))
+            rl.addWidget(spin("d", 1, 25, d["d"]))
+            rl.addWidget(QLabel("sigmaColor"))
+            rl.addWidget(spin("sc", 1, 300, d["sc"], 5, 1))
+            rl.addWidget(QLabel("sigmaSpace"))
+            rl.addWidget(spin("ss", 1, 300, d["ss"], 5, 1))
+            rl.addWidget(QLabel("   Otsu %"))
+            rl.addWidget(spin("pct", 10, 300, d["pct"], 1, 1))
+            rl.addStretch(1)
+            g.addWidget(rw, row, 0, 1, -1)
+
+        def params(self, tag):
+            p = {}
+            for k, wdg in self.widgets[tag].items():
+                if isinstance(wdg, QComboBox):
+                    p[k] = wdg.currentText()
+                elif isinstance(wdg, QCheckBox):
+                    p[k] = wdg.isChecked()
+                else:
+                    p[k] = wdg.value()
+            return p
+
+        def chooseFolder(self):
+            chosen = QFileDialog.getExistingDirectory(self, "Folder of split pin pictures", str(HERE))
+            if chosen:
+                self.setFolder(pathlib.Path(chosen))
+
+        def setFolder(self, folder):
+            self.items = picturesIn(folder)
+            self.pictureBox.blockSignals(True)
+            self.pictureBox.clear()
+            self.pictureBox.addItems([f"{lab or '-'}  {p.name}" for p, lab in self.items])
+            self.pictureBox.blockSignals(False)
+            self.status.setText(f"{len(self.items)} pictures in {folder}")
+            if self.items:
+                self.load()
+
+        def load(self):
+            i = self.pictureBox.currentIndex()
+            if self.busy or not (0 <= i < len(self.items)):
+                return
+            self.busy = True
+            self.nextButton.setEnabled(False)
+            p, lab = self.items[i]
+            self.status.setText(f"{p.name}: holes, washer, outline, head ...")
+            threading.Thread(target=self._load, args=(p, lab, self.model.currentText()), daemon=True).start()
+
+        def _load(self, p, lab, model):
+            try:
+                if self.models is None:
+                    self.bridge.status.emit("Loading the hole finder and MobileSAM ...")
+                    self.models = S.setUp()[:3]
+                tr = time.perf_counter()
+                im = cv2.imread(str(p))                     # CHANGES 262: the read is not processing time
+                t0 = time.perf_counter()
+                geo = geometry(p, lab, model, self.models, im=im)
+                geo["tLoad"] = time.perf_counter() - t0     # CHANGES 254: holes, washer outline, inner edge, scallops, head
+                geo["tRead"] = t0 - tr
+                self.bridge.loaded.emit(geo)
+            except Exception as e:
+                traceback.print_exc()
+                self.bridge.loaded.emit(dict(name=p.name, label=lab, im=None, note=f"exception: {e}"))
+
+        def onLoaded(self, geo):
+            self.busy = False
+            self.nextButton.setEnabled(True)
+            self.geo = geo
+            self.res = None
+            self.procTime = None
+            self.status.setText(f"{geo['name']} ({geo['label'] or '-'}) {geo['note']}")
+            if not self.folderRun:
+                self.goto(0)
+                return
+            self.goto(len(self.sequence()) - 1)         # CHANGES 262: Process folder - straight to the full mask
+            self.folderTimes.append((geo["name"], self.procTime, geo.get("note", "")))
+            self.status.setText(f"Process folder: {len(self.folderTimes)} of {self.pictureBox.count()} - {geo['name']}"
+                                + (f" {self.procTime:.2f} s" if self.procTime is not None else f" {geo.get('note', '')}"))
+            QTimer.singleShot(int(self.folderGap.value() * 1000), self.folderNext)
+
+        def processFolder(self):
+            """CHANGES 262: the pictures of the list one after the other, each to its last step, folderGap s apart;
+            clicked again = stop after the picture in hand."""
+            if self.folderRun:
+                self.folderRun = False
+                self.folderButton.setText("Process folder")
+                self.folderSummary(stopped=True)
+                return
+            if self.busy or not self.items:
+                return
+            self.folderRun, self.folderTimes = True, []
+            self.folderButton.setText("Stop")
+            if self.pictureBox.currentIndex() == 0:
+                self.load()
+            else:
+                self.pictureBox.setCurrentIndex(0)              # its signal loads the picture
+
+        def folderNext(self):
+            if not self.folderRun:
+                return
+            i = self.pictureBox.currentIndex() + 1
+            if i < self.pictureBox.count():
+                self.pictureBox.setCurrentIndex(i)
+                return
+            self.folderRun = False
+            self.folderButton.setText("Process folder")
+            self.folderSummary()
+
+        def folderSummary(self, stopped=False):
+            ts = [t for _, t, _ in self.folderTimes if t is not None]
+            lines = [f"PROCESS FOLDER{' (stopped)' if stopped else ''}: {len(self.folderTimes)} pictures, {len(ts)} processed "
+                     "(time from the picture read to the full mask shown)"]
+            lines += [f"   {n}: " + (f"{t:.2f} s" if t is not None else f"not processed - {note}") for n, t, note in self.folderTimes]
+            if ts:
+                lines.append(f"   mean {np.mean(ts):.2f} s, median {np.median(ts):.2f} s, min {min(ts):.2f} s, max {max(ts):.2f} s; "
+                             f"over 1.5 s: {sum(t > 1.5 for t in ts)}, over 2 s: {sum(t > 2.0 for t in ts)}")
+            print("\n".join(lines), flush=True)
+            self.text.appendPlainText("\n" + "\n".join(lines))
+            self.status.setText(lines[0] + (f"; mean {np.mean(ts):.2f} s, max {max(ts):.2f} s" if ts else ""))
+
+        def compute(self):
+            geo = self.geo
+            t0 = time.perf_counter()
+            pa, pb = self.params("A"), self.params("B")
+            geo["rInnerUsed"], geo["innerNote"] = geo["rInner"], "ring's inner edge"     # CHANGES 254
+            geo["innerCentre"] = geo["centroid"]
+            prof = geo.get("innerProfile")
+            method = self.innerMethod.currentText()
+            rp = geo.get("runProfile") or {}
+            if method == "longest bright run" and "runs" in rp:          # CHANGES 255
+                d0, d1 = int(self.innerRun["from"].value()), int(self.innerRun["to"].value())
+                d0, d1 = min(d0, d1), max(d0, d1)
+                ds, runs = rp["d"][d0:d1 + 1], rp["runs"][d0:d1 + 1]
+                drops = runs[:-1] - runs[1:]                    # from each perimeter to the next one inward
+                prof_txt = ", ".join(f"d {d} r {rp['rMax'] - d:.1f}: {v:.2f}" for d, v in zip(ds, runs))
+                if len(drops) and drops.max() >= self.innerRun["drop"].value():
+                    k = int(np.argmax(drops))
+                    geo["rInnerUsed"] = float(rp["rMax"] - ds[k])
+                    geo["innerCentre"] = (rp["cx"], rp["cy"])
+                    geo["innerNote"] = (f"longest bright run: drop {drops[k]:.2f} from d {ds[k]} to d {ds[k + 1]} -> edge d {ds[k]} = "
+                                        f"r {geo['rInnerUsed']:.1f} round the scallops' centroid (outermost r {rp['rMax']:.1f}); {prof_txt}")
+                else:
+                    geo["innerNote"] = (f"longest bright run: no drop of {self.innerRun['drop'].value():.2f} between d {d0} and {d1} "
+                                        f"(largest {drops.max() if len(drops) else 0:.2f}); ring's edge r {geo['rInner']:.1f} kept; {prof_txt}")
+            elif method == "bright share" and self.innerBox.isChecked() and prof is not None:
+                radii, shares, thr = prof
+                ok = np.flatnonzero(shares >= self.innerShare.value())
+                if len(ok):
+                    geo["rInnerUsed"] = float(radii[ok[0]])
+                    geo["innerNote"] = (f"{shares[ok[0]]:.2f} of the circle bright (grey > {thr:.0f}) at r {radii[ok[0]]:.1f} "
+                                        f"(ring's edge r {geo['rInner']:.1f}, {shares[0]:.2f} bright)")
+                else:
+                    geo["innerNote"] = (f"no circle within {INNER_SEARCH_PX:.0f} px reaches {self.innerShare.value():.2f} bright "
+                                        f"(best {shares.max():.2f}); ring's edge r {geo['rInner']:.1f} kept")
+            regA, _ = regions(geo, pa["sector"], 0, 0)
+            outer = ((pb["outN"], pb["outE"], pb["outW"], pb["outS"]) if pb["outerMethod"] == OUTER_METHODS[0] else None)
+            _, regB = regions(geo, pb["sector"], pb["from"], pb["to"], outer)       # CHANGES 260
+            self._t0steps = t0
+            pa["sam"] = self.samBox.isChecked()         # CHANGES 284
+            samRes = None
+            if pa["sam"]:                               # the FluorescentBlue window's MobileSAM / YOLO defaults
+                if self.models is None:
+                    samRes = ([], {})
+                else:
+                    u = UD["A"]
+                    cfg = dict(mode=u["samMode"], grid=int(u["samGrid"]), yoloConf=u["samConf"], yoloIou=u["yoloIou"],
+                               yoloMaxDet=int(u["yoloMaxDet"]), yoloRetina=u["yoloRetina"], iouMin=u["samIou"], stabMin=u["samStab"],
+                               minRegion=int(u["samMinRegion"]), minArea=int(u["samMinA"]), maxArea=int(u["samMaxA"]),
+                               maxShare=u["samShare"], boxNms=u["samBoxNms"], useNms=u["samUseNms"], yoloOverlap=int(u["yoloOverlap"]),
+                               rGrey=u["samRGrey"], preD=int(u["samPreD"]), preSc=u["samPreSc"], preSs=u["samPreSs"])
+                    try:
+                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(cfg.items()))
+                        samRes = samMasks(geo["crop"], regA, self.models[0], S.yoloModel() if cfg["mode"] != SAM_MODES[0] else None,
+                                          cfg, key, centre=geo["cc"])
+                    except Exception as e:
+                        traceback.print_exc()
+                        samRes = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
+            self.res = dict(A=runA(geo, regA, pa, samRes), B=runB(geo["crop"], regB, pb), pa=pa, pb=pb)
+            self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
+
+        def applyLock(self):
+            """CHANGES 261: "Allow changing defaults" unticked -> the value and choice boxes cannot be changed."""
+            on = not self.allowChange.isChecked()
+            self.lock.on = on
+            for wdg in self.locked:
+                if isinstance(wdg, QAbstractSpinBox):
+                    wdg.setReadOnly(on)
+                    wdg.setButtonSymbols(QAbstractSpinBox.NoButtons if on else QAbstractSpinBox.UpDownArrows)
+                wdg.setFocusPolicy(Qt.NoFocus if on else Qt.StrongFocus)
+
+        def _postToggled(self, _=None):
+            """CHANGES 257: unticked while P1 / P2 is shown -> back to the result step."""
+            self.step = min(self.step, len(self.sequence()) - 1)
+            self.redraw(recompute=True)
+
+        def sequence(self):
+            """[(region, step key)] for A, then B, then ("R", "result") - CHANGES 241."""
+            seq = [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")]
+            if self.postBox.isChecked():                # CHANGES 257: the two steps after the result
+                seq += [("P", "binary"), ("P", "components"), ("P", "overlay")]
+            return seq
+
+        def goto(self, step, direction=0):
+            """Go to step; Next (+1) / Back (-1) pass over the steps of a mask out of the AND and the open when off."""
+            if self.geo is None:
+                return
+            seq = self.sequence()
+            step = int(np.clip(step, 0, len(seq) - 1))
+            if direction:
+                p = {"A": self.params("A"), "B": self.params("B")}
+                while 0 <= step < len(seq) and seq[step][0] in ("A", "B") and stepSkipped(seq[step][0], seq[step][1], p[seq[step][0]]):
+                    step += direction
+                step = int(np.clip(step, 0, len(seq) - 1))
+            self.step = step
+            self.redraw(recompute=True)
+
+        def redraw(self, recompute=False):
+            geo = self.geo
+            if geo is None:
+                return
+            if geo.get("crop") is None:
+                for pic in self.pics:
+                    pic.show_(None)
+                if geo.get("im") is not None:
+                    self.pics[0].show_(geo["im"])
+                self.text.setPlainText(geo["note"])
+                return
+            if recompute or self.res is None:
+                self.compute()
+            crop = geo["crop"]
+            orig = crop.copy()
+            if self.outlinesBox.isChecked():
+                outlines(orig, geo)
+            self.pics[0].show_(outlinePlot(geo) if self.polarBox.isChecked() else view(orig, geo))   # CHANGES 277
+            seq = self.sequence()
+            tagNow, keyNow = seq[self.step]
+            nA, nB = len(STEPS["A"]), len(STEPS["B"])
+            sA = self.step if tagNow == "A" else nA - 1          # index in STEPS["A"] shown / reached
+            sB = self.step - nA if tagNow == "B" else (nB - 1 if tagNow in ("R", "P") else -1)
+            atResult = tagNow in ("R", "P")
+            picA = stepPicture(crop, self.res["A"], STEPS["A"][sA], self.res["pa"])         # CHANGES 284: the strip unzoomed
+            self.pics[1].show_(picA if STEPS["A"][sA] in STRIP_KEYS and "strip" in self.res["A"] else view(picA, geo))
+            self.pics[2].show_(view(stepPicture(crop, self.res["B"], STEPS["B"][sB], self.res["pb"]) if sB >= 0 else crop, geo))
+            tRes0 = time.perf_counter()
+            if atResult:
+                mA, mB = self.res["A"]["mask3"], self.res["B"]["mask3"]
+                red = mA | mB
+                self.redBefore = int(red.sum())
+                self.bridgeInfo = None
+                bridgeMask = np.zeros_like(red)
+                if self.bridgeBox.isChecked():
+                    past = radialPastOutline(geo)
+                    L, W = self.bridgeLength.value(), self.bridgeWidth.value()
+                    if self.bridgeMode.currentText() == "closest points":
+                        bridgeMask, iC = bridgesClosest(mA, mB, L, W)
+                        self.bridgeInfo = ("closest", iC, int((bridgeMask & ~(mA | mB)).sum()))
+                    else:
+                        bAB, iAB = bridges(mA, mB, past, True, L, W)       # washer legs' outer ends -> the seal's pieces
+                        bBA, iBA = bridges(mB, mA, past, False, L, W)      # seal pieces' inner ends -> the washer's legs
+                        bridgeMask = bAB | bBA
+                        self.bridgeInfo = ("direction", (iAB, iBA), int((bridgeMask & ~(mA | mB)).sum()))
+                    red = red | bridgeMask
+                if self.joinBox.isChecked():
+                    red = joinMasks(red, self.joinKernel.value())
+                self.redAfter = int(red.sum())
+                if self.finalZoom.isChecked():
+                    final = fill(crop, red, MASK3_COLOUR, 0.55)
+                    for c in cv2.findContours((bridgeMask & ~(mA | mB)).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+                        cv2.polylines(final, [c], True, (255, 0, 255), 1)   # what the bridges added, magenta outline
+                    final = view(final, geo)
+                else:
+                    full = np.zeros(geo["im"].shape[:2], bool)
+                    full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = red
+                    final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
+                self.post = None
+                if tagNow == "P":                       # CHANGES 257: P1 / P2 on the zoomed area, black and white
+                    self.post = postProcess(red, int(self.postOpen.value()), self.postLarge.value(), self.postMin.value(),
+                                            self.postFar.value(), int(self.postClose.value()))
+                    kept = self.post["kept"]
+                    if keyNow == "overlay":                 # CHANGES 258: P3 = the kept masks on the original, as the result
+                        if self.finalZoom.isChecked():
+                            final = view(fill(crop, kept, MASK3_COLOUR, 0.55), geo)
+                        else:
+                            full = np.zeros(geo["im"].shape[:2], bool)
+                            full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = kept
+                            final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
+                    else:
+                        blackW = np.zeros(crop.shape, np.uint8)
+                        if keyNow == "binary":
+                            blackW[self.post["opened"]] = 255
+                        else:
+                            blackW[self.post["removed"]] = 70           # removed blobs dark grey, kept white
+                            blackW[kept] = 255
+                        final = view(blackW, geo)
+                self.pics[3].show_(final)
+                self.pics[3].repaint()                  # CHANGES 262: painted now, so the time runs to the mask shown
+                tRes = time.perf_counter() - tRes0      # CHANGES 254: the processing time, above the result picture
+                tl, ts = geo.get("tLoad", 0.0), getattr(self, "tSteps", 0.0)
+                # CHANGES 262: from the picture read to the full mask shown = holes, washer, edges + the steps + the result /
+                # P steps and their display (the file read itself, tRead, left out)
+                if self.step == len(seq) - 1:
+                    self.procTime = tl + ts + tRes
+                self.timeLine = (f"processing {tl + ts + tRes:.2f} s from the picture read to this mask shown (holes, washer, "
+                                 f"edges {tl:.2f} s + steps {ts:.2f} s + result and display {tRes:.2f} s; read "
+                                 f"{geo.get('tRead', 0.0):.2f} s not counted)")
+                self.resultCaption.setText("Result - " + self.timeLine)
+            else:
+                self.pics[3].show_(geo["im"])
+                self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
+            name = ("result" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
+                                                     "overlay": "P3 kept masks on the original"}[keyNow]
+                    if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
+            self.stepLabel.setText(f"Step: {name}")
+            lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
+                     f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
+                     f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
+                     f"head end: {geo['head'].get('how', '-')}",          # CHANGES 268 (a)
+                     outlineLine(geo.get("outlineCheck")),                 # CHANGES 271
+                     fitLine(geo.get("outlineFit")),                       # CHANGES 277
+                     f"inner edge: {geo.get('innerNote', '-')}"]
+            lines += stepLines("A", self.res["A"], sA, self.res["pa"])
+            lines += stepLines("B", self.res["B"], sB, self.res["pb"])
+            if atResult:
+                if self.bridgeInfo is not None:
+                    mode, info, px = self.bridgeInfo
+                    if mode == "closest":
+                        lines.append(f"bridges (closest points, up to {self.bridgeLength.value()} px, {self.bridgeWidth.value()} px wide): "
+                                     f"{len(info)}, {px} px added")
+                        for ax, ay, bx, by, gap in info:
+                            lines.append(f"   A ({ax}, {ay}) -> B ({bx}, {by}): gap {gap:.1f} px")
+                    else:
+                        iAB, iBA = info
+                        lines.append(f"bridges (leg direction, {self.bridgeLength.value()} x {self.bridgeWidth.value()}): {len(iAB)} from the "
+                                     f"washer's legs, {len(iBA)} from the seal's pieces, {px} px added")
+                        for tag, inf in (("A->B", iAB), ("B->A", iBA)):
+                            for ex, ey, ang, n in inf:
+                                lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
+                lines.append(self.timeLine)
+                if tagNow == "P" and self.post is not None:       # CHANGES 257
+                    po = self.post
+                    lines.append(f"P1 black copy, the red masks white, open {int(self.postOpen.value())} x {int(self.postOpen.value())}, "
+                                 f"close {int(self.postClose.value())} x {int(self.postClose.value())}: "
+                                 f"{int(po['opened'].sum())} px")
+                    if keyNow == "overlay":
+                        lines.append(f"P3 kept masks on the original: {int(po['kept'].sum())} px")
+                    if keyNow in ("components", "overlay"):
+                        lines.append(f"P2 connected components: {len(po['comps'])}, largest {po['amax']} px; largest blobs >= "
+                                     f"{self.postLarge.value():.2f} x it; kept {int(po['kept'].sum())} px")
+                        for i, a, dmin, reason in sorted(po["comps"], key=lambda c: -c[1]):
+                            lines.append(f"   blob {i}: {a} px, {dmin:.1f} px from the largest blobs - {reason}")
+                lines.append(f"result: A | B {self.redBefore} px; " + (f"joined (white copy, masks black, open {self.joinKernel.value()} x "
+                             f"{self.joinKernel.value()}): {self.redAfter} px red" if self.joinBox.isChecked() else "not joined"))
+            self.text.setPlainText("\n".join(lines))
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setStyle("Fusion")       # CHANGES 239: spin boxes with the up / down arrows stacked at the right (Windows 11 style: side by side)
+    try:
+        from frontend.QtMessages import installQtMessageHandler   # Qt's own messages to the log, not the C stderr
+        installQtMessageHandler()
+    except Exception:
+        pass
+    flagsWithValue = {S.arg(f) for f in ("--model", "--holes", "--sam", "--marker", "--side")}
+    folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
+    w = Window(folder)
+    w.resize(1600, 1000)
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

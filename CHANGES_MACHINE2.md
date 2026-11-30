@@ -7453,3 +7453,36 @@ Uddi (00:14): the legs will no longer be painted; a shiny metal leg crosses the 
   open trims bright features 3 px wide or less, so it can thin unpainted legs before the top-hat. The head finder already
   works without a marker (CHANGES 280).
 - Compiled only.
+
+## 284. Study_SplitPin_Steps_NoColour: a copy of the FluorescentBlue window for unpainted legs (2026-12-01)
+
+Uddi (00:40): a copy called Study_SplitPin_Steps_NoColour.py; no technique he did not ask for; the first steps exactly as
+before; then region A unwrapped and closed / opened / bilateral-filtered with only its own pixels, Otsu, wrapped back
+(dark = 1); region B bilateral + Otsu (bright = 1); the two combined; all masks red; MobileSAM + YOLO optional at the top
+(off), with the FluorescentBlue defaults. New file in both dry-run folders:
+
+- Unchanged from `Study_SplitPin_Steps_FluorescentBlue.py`: `geometry()` (holes, washer, outer outline, window check
+  and final polar fit, inner edge, head / side / legs' axis, the "no washer" note) and `regions()` (A and B, 150 deg),
+  the inner-edge choices, Process folder, the processing time, the outlines and the polar plot.
+- Region A (`runA`): A2 the region unwrapped onto a horizontal strip round the washer centre - x = angle (legs' axis
+  +- the sector; one column per px of arc at the region's mid radius), y = radius (inner edge at the top) - sampled
+  nearest-neighbour (so the strip's region pixels hold only region A's values), grey; A3 close 7 long x 3 high and A4
+  open 5 x 5 (`maskedMorph`: for the erosion the pixels outside the region count as 255, for the dilation as 0, so they
+  never decide a value); A5 bilateral d 3, sigmaColor 25, sigmaSpace 25 (`maskedBilateral`: a neighbour outside the
+  region has weight 0 - not the project's `bilateral_filter_masked`, which fills the outside with the region's mean);
+  A6 Otsu over the region's strip pixels, 100 %, dark = 1; A7 wrapped back onto the picture = region A's mask. With
+  MobileSAM + YOLO ticked: A1 its masks (FluorescentBlue `UD["A"]` values), their union ANDed into A7, as in that window.
+- Region B (`runB`): B1 grey, bilateral 3 / 50 / 25 with region B's pixels only; B2 Otsu over region B, 100 %, bright = 1.
+- Result: A OR B, red (as before). Not applied unless ticked: bridges, join, the P steps after the result ("After the
+  result" now unticked by default here), MobileSAM + YOLO.
+- Window: one row per region (sector; A: close / open length and height; B: from / out-to / N E W S / past outline;
+  both: bilateral d, sigmaColor, sigmaSpace, Otsu %); region A's strip steps shown on the strip (3 x, the pixels outside
+  the region dimmed), the rest zoomed on the washer as before. The FluorescentBlue step functions are kept in the file
+  under `...Blue` names, unused.
+- Run (sandbox): the steps on the saved crop of 19 Nov 112449877 (centre +0,+3 as in CHANGES 277; a marked picture -
+  no unpainted pictures in the repo): A strip 113 x 18 px (1.35 deg a column at r 42), close mean 143 -> 165, open ->
+  159, Otsu 152 -> 475 strip px -> 465 px wrapped back; B Otsu 103 -> 32 px; 0.23 s for both regions on the CPU. Pixels
+  outside the regions inverted -> both masks and region A's filtered values unchanged (an earlier linear sampling of the
+  strip failed this at the region's edge; fixed to nearest). Window built offscreen (PySide6, Python 3.13): defaults read
+  back as above, MobileSAM + YOLO and "After the result" off, steps A0 - A7, B0 - B2, result. A whole picture through the
+  window not run here.
