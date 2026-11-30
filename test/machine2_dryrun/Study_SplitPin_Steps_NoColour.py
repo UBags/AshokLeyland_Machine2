@@ -136,15 +136,27 @@ UD = {
 }
 # ---- CHANGES 284: this window's steps and defaults (the FluorescentBlue ones above stay defined, unused here)
 STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
-STEPS = {"A": ("region", "sam", "unwrap", "close", "open", "bilateral", "otsu", "mask"),
+STEPS = {"A": ("region", "sam", "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",      # CHANGES 287: edges
+               "close", "open", "bilateral", "otsu", "mask"),                                 # CHANGES 284: intensity
          "B": ("region", "bilateral", "mask")}
 STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", unwrap="unwrapped onto a horizontal strip, grey",
                    close="close in the mask", open="open in the mask", bilateral="bilateral in the mask",
-                   otsu="Otsu, dark = 1", mask="mask")
-STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu"}      # region A's steps shown on the strip
+                   otsu="Otsu, dark = 1", mask="mask",
+                   ebil="bilateral in the mask", edges="edges", enhance="edges enhanced", eclose="close in the mask",
+                   eotsu="Otsu, bright = 1")
+# CHANGES 287 (Uddi 01:54): region A by edges - bilateral 5 / 75 / 25, edges, the edges enhanced (stretched so the
+# 99th percentile of the region's edge values = 255), close; Otsu, bright = 1. A shiny leg on the shiny washer differs
+# little in brightness but has edges along both its sides. "intensity" = CHANGES 284's steps (close, open, bilateral,
+# Otsu dark = 1). Edges: "Sobel magnitude" (all directions), "Sobel along the angle" (only the change along the strip:
+# edges across the ring - a leg crossing it - not the ring's own inner / outer edges, which run along the strip), Canny.
+A_METHODS = ("edges", "intensity")
+EDGE_TYPES = ("Sobel magnitude", "Sobel along the angle", "Canny")
+EDGE_PCT = 99.0
+STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu", "ebil", "edges", "enhance", "eclose", "eotsu"}   # shown on the strip
 STRIP_SCALE = 3                                                     # the strip shown at 3 x
 ODD_SIZES = tuple(range(1, 32, 2))                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
-NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0),
+NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
+                method=A_METHODS[0], eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
                 d=3, sc=50.0, ss=25.0, pct=100.0)}
 UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
@@ -1278,12 +1290,35 @@ def runA(geo, region, p, samRes=None):
     smask = cv2.remap(region.astype(np.uint8), U["mx"], U["my"], cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT,
                       borderValue=0) > 0
     grey = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY)
-    closed = maskedMorph(grey, smask, "close", p["closeL"], p["closeH"])
-    opened = maskedMorph(closed, smask, "open", p["openL"], p["openH"])
-    filt = maskedBilateral(opened, smask, int(p["d"]), float(p["sc"]), float(p["ss"]))
-    t0 = otsu(filt[smask]) if smask.any() else 0.0
-    t = t0 * float(p["pct"]) / 100.0
-    sm = smask & (filt <= t)
+    if p.get("method", A_METHODS[0]) == "edges":       # CHANGES 287
+        ebil = maskedBilateral(grey, smask, int(p["eD"]), float(p["eSc"]), float(p["eSs"]))
+        inner = cv2.erode(smask.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0   # 3 x 3 neighbourhood inside the region:
+        et = p.get("edgeType", EDGE_TYPES[0])                                     # the region's own border is no edge
+        g = ebil.astype(np.float32)
+        if et == "Canny":
+            hi = otsu(ebil[smask]) if smask.any() else 100.0
+            edges = cv2.Canny(ebil, hi * 0.5, hi).astype(np.float32)
+        else:
+            gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
+            gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+            edges = np.abs(gx) if et == "Sobel along the angle" else np.hypot(gx, gy)
+        edges[~inner] = 0
+        top = float(np.percentile(edges[inner], EDGE_PCT)) if inner.any() else 1.0
+        enh = np.clip(edges * 255.0 / max(top, 1e-6), 0, 255).astype(np.uint8)
+        eclosed = maskedMorph(enh, smask, "close", p["eCloseL"], p["eCloseH"])
+        t0 = otsu(eclosed[smask]) if smask.any() else 0.0
+        t = t0 * float(p["pct"]) / 100.0
+        sm = smask & (eclosed > t)
+        res.update(ebil=ebil, edgesPic=np.clip(edges * 255.0 / max(float(edges.max()), 1e-6), 0, 255).astype(np.uint8),
+                   edgeTop=top, enh=enh, eclosed=eclosed)
+        closed = opened = filt = None
+    else:
+        closed = maskedMorph(grey, smask, "close", p["closeL"], p["closeH"])
+        opened = maskedMorph(closed, smask, "open", p["openL"], p["openH"])
+        filt = maskedBilateral(opened, smask, int(p["d"]), float(p["sc"]), float(p["ss"]))
+        t0 = otsu(filt[smask]) if smask.any() else 0.0
+        t = t0 * float(p["pct"]) / 100.0
+        sm = smask & (filt <= t)
     back = wrapBack(sm, U, crop.shape) & region
     final = back
     if samRes is not None and samRes[1] and samRes[0]:             # MobileSAM on: its masks ANDed in, as in FluorescentBlue
@@ -1318,8 +1353,16 @@ def stripPicture(grey, smask, red=None):
 
 
 def stepSkipped(tag, key, p):
-    """CHANGES 284: only the MobileSAM step can be passed over (when it is off)."""
-    return key == "sam" and not p.get("sam")
+    """CHANGES 284, 287: the MobileSAM step when off; in region A the steps of the method not chosen."""
+    if key == "sam":
+        return not p.get("sam")
+    if tag == "A":
+        edges = p.get("method", A_METHODS[0]) == "edges"
+        if key in ("ebil", "edges", "enhance", "eclose", "eotsu"):
+            return not edges
+        if key in ("close", "open", "bilateral", "otsu"):
+            return edges
+    return False
 
 
 def stepPicture(crop, res, key, p):
@@ -1333,11 +1376,21 @@ def stepPicture(crop, res, key, p):
             return crop.copy()
         if key == "unwrap":
             return stripPicture(res["grey"], res["smask"])
+        if key in ("ebil", "edges", "enhance", "eclose", "eotsu"):     # CHANGES 287
+            if "enh" not in res:
+                return stripPicture(res["grey"], res["smask"])
+            return {"ebil": lambda: stripPicture(res["ebil"], res["smask"]),
+                    "edges": lambda: stripPicture(res["edgesPic"], res["smask"]),
+                    "enhance": lambda: stripPicture(res["enh"], res["smask"]),
+                    "eclose": lambda: stripPicture(res["eclosed"], res["smask"]),
+                    "eotsu": lambda: stripPicture(res["eclosed"], res["smask"], res["stripMask"])}[key]()
+        if res.get("filt") is None:
+            return stripPicture(res["grey"], res["smask"])
         if key == "close":
             return stripPicture(res["closed"], res["smask"])
         if key == "open":
             return stripPicture(res["opened"], res["smask"])
-        if key == "bilateral" and "filt" in res:
+        if key == "bilateral" and res.get("filt") is not None:
             return stripPicture(res["filt"], res["smask"])
         if key == "otsu":
             return stripPicture(res["filt"], res["smask"], res["stripMask"])
@@ -1367,6 +1420,23 @@ def stepLines(tag, res, upto, p):
                          f"{np.degrees(U['a0'] + (U['nA'] - 1) * U['step']):.0f} deg ({np.degrees(U['step']):.2f} deg a column = 1 px "
                          f"of arc at r {U['rMid']:.1f}), radius {U['r0']} .. {U['r0'] + U['nR'] - 1} px; region A {int(res['smask'].sum())} px "
                          f"of the strip; grey mean {float(res['grey'][res['smask']].mean()):.1f}")
+        elif tag == "A" and key in ("ebil", "edges", "enhance", "eclose", "eotsu"):    # CHANGES 287
+            m = res["smask"]
+            if key == "ebil":
+                lines.append(f"{head}: d {int(p['eD'])}, sigmaColor {p['eSc']:g}, sigmaSpace {p['eSs']:g}, neighbours from region A only; "
+                             f"mean {float(res['grey'][m].mean()):.1f} -> {float(res['ebil'][m].mean()):.1f}")
+            elif key == "edges":
+                lines.append(f"{head}: {p.get('edgeType', EDGE_TYPES[0])} (3 x 3) on the bilateral; only where the 3 x 3 neighbourhood "
+                             f"is inside region A (the region's own border is no edge)")
+            elif key == "enhance":
+                lines.append(f"{head}: stretched so the {EDGE_PCT:g}th percentile ({res['edgeTop']:.1f}) = 255; mean "
+                             f"{float(res['enh'][m].mean()):.1f}")
+            elif key == "eclose":
+                lines.append(f"{head}: {p['eCloseL']} long x {p['eCloseH']} high, only region A's pixels; mean "
+                             f"{float(res['enh'][m].mean()):.1f} -> {float(res['eclosed'][m].mean()):.1f}")
+            else:
+                lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; bright = 1: "
+                             f"{int(res['stripMask'].sum())} px of the strip")
         elif tag == "A" and key in ("close", "open"):
             L, H = (p["closeL"], p["closeH"]) if key == "close" else (p["openL"], p["openH"])
             before = res["grey"] if key == "close" else res["closed"]
@@ -1735,8 +1805,8 @@ def main():
             rg.setVerticalSpacing(2)
             marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
             preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
-            self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284
-            self.regionBoxNoColour(rg, 1, "B", "B  plate washer / seal")
+            self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284 (rows 0 - 1 since 287)
+            self.regionBoxNoColour(rg, 2, "B", "B  plate washer / seal")
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
@@ -2107,6 +2177,38 @@ def main():
             rl.addWidget(spin("pct", 10, 300, d["pct"], 1, 1))
             rl.addStretch(1)
             g.addWidget(rw, row, 0, 1, -1)
+            if tag == "A":                              # CHANGES 287: the method and the edges' values, a second row
+                rw2 = QWidget()
+                r2 = QHBoxLayout(rw2)
+                r2.setContentsMargins(0, 0, 0, 0)
+
+                def combo(key, items, value, unlocked=False):
+                    cb = QComboBox()
+                    cb.addItems([str(x) for x in items])
+                    cb.setCurrentText(str(value))
+                    cb.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                    w[key] = cb
+                    if unlocked:
+                        self.unlocked.add(cb)
+                    return readable(cb)
+
+                r2.addWidget(QLabel("      method"))
+                r2.addWidget(combo("method", A_METHODS, d["method"], True))
+                r2.addWidget(QLabel("   edges: bilateral d"))
+                r2.addWidget(spin("eD", 1, 25, d["eD"]))
+                r2.addWidget(QLabel("sigmaColor"))
+                r2.addWidget(spin("eSc", 1, 300, d["eSc"], 5, 1))
+                r2.addWidget(QLabel("sigmaSpace"))
+                r2.addWidget(spin("eSs", 1, 300, d["eSs"], 5, 1))
+                r2.addWidget(QLabel("   edges"))
+                r2.addWidget(combo("edgeType", EDGE_TYPES, d["edgeType"], True))
+                r2.addWidget(QLabel("   close: length"))
+                r2.addWidget(combo("eCloseL", ODD_SIZES, d["eCloseL"], True))
+                r2.addWidget(QLabel("height"))
+                r2.addWidget(combo("eCloseH", ODD_SIZES, d["eCloseH"], True))
+                r2.addWidget(QLabel("(Otsu % and the intensity method's values: the row above)"))
+                r2.addStretch(1)
+                g.addWidget(rw2, row + 1, 0, 1, -1)
 
         def params(self, tag):
             p = {}

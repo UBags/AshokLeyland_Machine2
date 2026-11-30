@@ -7507,3 +7507,21 @@ Uddi (01:24). `Study_SplitPin_Steps_NoColour.py` (both dry-run folders); the alg
 
 Uddi (01:39): CHANGES 285 (b) was the wrong way round - a found split pin head gives pictures 2, 3 and 4 a green border,
 no head a red one (also when there is no washer: no head search). `setBorders`, both dry-run folders. Compiled only.
+
+## 287. Study_SplitPin_Steps_NoColour: region A by edges (2026-12-01)
+
+Uddi (01:54): the split pin over the washer is not found at all; try a 5 / 75 / 25 bilateral, edges, the edges enhanced,
+then a close. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders), region A on the unwrapped strip as before:
+
+- Method "edges" (new default; "intensity" = CHANGES 284's close / open / bilateral / Otsu dark = 1, kept): A3 bilateral
+  d 5, sigmaColor 75, sigmaSpace 25 (region A's pixels only); A4 edges - "Sobel along the angle" (|d/dx| on the strip:
+  the change across a leg crossing the ring; the ring's own inner / outer edges run along the strip and give little),
+  "Sobel magnitude" or "Canny" (Otsu of the region as the high threshold, half as the low), 3 x 3, kept only where the
+  3 x 3 neighbourhood is inside region A (the region's own border is no edge); A5 enhanced: stretched so the 99th
+  percentile of the region's edge values = 255; A6 close 7 long x 3 high (odd drop-downs, region A's pixels only); A7
+  Otsu over the region, the row's Otsu %, bright = 1; then wrapped back (A12) as before. Second row under region A:
+  method, the edges' bilateral, edge type, close length / height (all but the bilateral changeable while locked).
+- Run (sandbox, 6 of Uddi's unpainted RH pictures of 30 Nov, geometry by the morphology hole finder): the legs crossing
+  the washer come out red on all 6 with each edge type; "Sobel magnitude" and Canny also mark arcs along the washer's
+  inner / outer edges and scallops, "Sobel along the angle" the fewest - hence its default. Before (intensity, dark = 1)
+  the mask lay on the washer's dark edges and shadows, not on the legs (reported after CHANGES 284).
