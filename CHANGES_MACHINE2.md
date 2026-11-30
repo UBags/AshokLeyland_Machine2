@@ -7330,3 +7330,22 @@ round, or 90 deg windows every 15 deg, would fix what is left). `Study_SplitPin_
   largest residual afterwards.
 - Run on the two sandbox outlines: 455488 -> 48 - 89 deg replaced, 2 rounds, afterwards max 1.1 px off, no steps at the
   ends; 449877 -> unchanged (well defined, max 0.9 px).
+
+## 277. Split pin blue study: final outline = a curve fitted on the (angle, radius) plane (2026-11-30)
+
+Uddi (13:57): keep every step as it is; as the last step, unwrap the outline onto the polar plane, fit the best curve
+there (sinusoidal), wrap it back and use / draw that as the final shape. `Study_SplitPin_Steps_FluorescentBlue.py`
+(both dry-run folders):
+
+- `fitOutline` after `checkOutline` in `geometry()`: the per-degree radii round the washer centre fitted by
+  `Study_Washer_SAM.robustFit` (iteratively re-weighted least squares, degrees beyond 2 robust sigma get no weight) with
+  a constant + harmonics 1, 2 (centre offset, slight oval) + 12, 24, 36, 48 (one scallop shape repeated every 30 deg).
+  The fitted curve, wrapped back round the centre, replaces the outline's points and radii; regions, region B's distance
+  from the outline and the head search use it. Text: "final outline = curve fitted ...: r, centre offset, scallop
+  amplitude; outline vs curve rms, max, degrees given no weight".
+- "Outline on the polar plane" (top row, off): the top-left panel shows the unwrapped plot instead of the picture -
+  as first drawn (blue), after the window check (yellow), final curve (green), grey lines every 30 deg; no text.
+- Run on the outlines of 20261119112449877 saved earlier (sandbox): with the centre nudged +0,+3 (close to the laptop's
+  check line) - scallop amplitude 1.37 px, outline vs curve rms 0.30 px, the final outline on the scallops. With the
+  centre nudged +0,-5 the outline drawn before is nearly a circle (scallop amplitude 0.34 px): the fit reproduces it
+  (rms 0.37 px) - a curve fitted to the outline cannot restore scallops the outline does not have.

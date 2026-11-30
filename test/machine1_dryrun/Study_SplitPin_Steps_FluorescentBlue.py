@@ -411,6 +411,50 @@ OUTLINE_WIN, OUTLINE_STEP, OUTLINE_RES, OUTLINE_SHARE, OUTLINE_MEAN, OUTLINE_PAD
 OUTLINE_GROW, OUTLINE_ROUNDS = 1.0, 3
 
 
+# CHANGES 277 (Uddi 13:57): the last step of the outline - the radii unwrapped onto the (angle, radius) plane, a curve
+# fitted to them there, and that curve, wrapped back round the centre, is the final outline. The curve: a constant, the
+# 1st and 2nd harmonics (the centre's offset, a slight oval) and the 12th, 24th, 36th and 48th (one scallop shape,
+# repeated identically every 30 deg); fitted by robust least squares (degrees far off the curve lose their weight, so a
+# bulge does not pull it).
+OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+
+
+def fitOutline(outline, cc) -> tuple:
+    """CHANGES 277: (outline = the fitted curve all round, info)."""
+    fr = np.asarray(outline["fr"], float)
+    fit, w, coef = S.robustFit(fr.copy(), OUTLINE_FINAL_HARMONICS)
+    if fit is None:
+        return outline, dict(note="fit failed - outline left as it was")
+    t = np.deg2rad(np.arange(len(fr)) + 0.5)
+    pts = np.column_stack([cc[0] + fit * np.cos(t), cc[1] + fit * np.sin(t)])
+    res = fr - fit
+    out = dict(outline)
+    out.update(pts=pts, fr=fit, frChecked=fr, frDrawn=outline.get("frDrawn", fr))
+    info = dict(r0=float(coef["c"]), offset=float(np.hypot(coef["a1"], coef["b1"])),
+                scallop=float(np.hypot(coef["a12"], coef["b12"])), rms=float(np.sqrt(np.mean(res[w] ** 2))) if w.any() else 0.0,
+                maxRes=float(np.abs(res).max()), outliers=int((~w).sum()))
+    return out, info
+
+
+def outlinePlot(geo, width=720, height=300):
+    """CHANGES 277: the outline unwrapped onto the (angle, radius) plane, no text: as first drawn (blue), after the window
+    check (yellow), the final fitted curve (green); a grey line every 30 deg."""
+    o = geo["outline"]
+    curves = [(o.get("frDrawn"), (255, 120, 0)), (o.get("frChecked"), (0, 220, 255)), (o.get("fr"), (0, 220, 0))]
+    curves = [(np.asarray(r, float), c) for r, c in curves if r is not None]
+    img = np.zeros((height, width, 3), np.uint8)
+    lo = min(float(r.min()) for r, _ in curves) - 1
+    hi = max(float(r.max()) for r, _ in curves) + 1
+    for a in range(0, 361, 30):
+        x = int(round(a / 360 * (width - 1)))
+        cv2.line(img, (x, 0), (x, height - 1), (60, 60, 60), 1)
+    for r, col in curves:
+        xs = (np.arange(len(r)) + 0.5) / 360 * (width - 1)
+        ys = (height - 1) - (r - lo) / max(hi - lo, 1e-6) * (height - 1)
+        cv2.polylines(img, [np.round(np.column_stack([xs, ys])).astype(np.int32)], False, col, 1, cv2.LINE_AA)
+    return img
+
+
 def checkOutline(outline, cc) -> tuple:
     """CHANGES 271, 276: up to OUTLINE_ROUNDS rounds of checkOutlineOnce. -> (outline, info of all rounds)."""
     info = dict(windows=[], fixed=[], maxRes=None, rounds=0)
@@ -503,6 +547,17 @@ def checkOutlineOnce(outline, cc) -> tuple:
     out.update(pts=pts, fr=frNew, frDrawn=outline.get("frDrawn", fr),
                fixedDeg=bad | np.asarray(outline.get("fixedDeg", np.zeros(nb, bool))))
     return out, info
+
+
+def fitLine(info) -> str:
+    """CHANGES 277: the final fitted outline in one line of the text box."""
+    if not info:
+        return "final outline: not fitted"
+    if info.get("note"):
+        return f"final outline: {info['note']}"
+    return (f"final outline = curve fitted on the (angle, radius) plane: r {info['r0']:.1f} px, centre offset {info['offset']:.1f} px, "
+            f"scallop amplitude {info['scallop']:.2f} px; outline vs curve rms {info['rms']:.2f} px, max {info['maxRes']:.1f} px, "
+            f"{info['outliers']} deg given no weight")
 
 
 def outlineLine(info) -> str:
@@ -622,6 +677,7 @@ def geometry(path, label, model, models, im=None):
     rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
     outline, outlineCheck = checkOutline(outline, cc)     # CHANGES 271: badly defined stretches fitted from the rest
+    outline, outlineFit = fitOutline(outline, cc)         # CHANGES 277: last step - the fitted curve is the outline
     # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
     runProfile = None
     try:
@@ -640,7 +696,7 @@ def geometry(path, label, model, models, im=None):
     except Exception as e:
         runProfile = dict(error=str(e))
     head = findHeadBlue(crop, cc, outline["fr"])          # CHANGES 268 (a)
-    out.update(innerProfile=innerProfile, runProfile=runProfile, outlineCheck=outlineCheck)
+    out.update(innerProfile=innerProfile, runProfile=runProfile, outlineCheck=outlineCheck, outlineFit=outlineFit)
     out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
                axis=(head["end"] + 180) % 360)
     if not head["found"]:
@@ -1365,7 +1421,9 @@ def main():
             self.outlinesBox.setChecked(True)
             self.finalZoom = QCheckBox("Final zoomed")
             self.finalZoom.setChecked(UI_DEFAULTS["finalZoom"])     # CHANGES 254
-            for wdg in (self.outlinesBox, self.finalZoom):
+            self.polarBox = QCheckBox("Outline on the polar plane")    # CHANGES 277: the top-left panel shows the plot
+            self.polarBox.setChecked(False)
+            for wdg in (self.outlinesBox, self.finalZoom, self.polarBox):
                 wdg.stateChanged.connect(lambda _: self.redraw())
             self.stepLabel = QLabel("")
             self.folderButton = QPushButton("Process folder")             # CHANGES 262
@@ -1381,10 +1439,10 @@ def main():
             self.allowChange.setChecked(False)
             self.allowChange.stateChanged.connect(lambda _: self.applyLock())
             self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.nextButton, back, runAll, reset,
-                             self.outlinesBox, self.finalZoom, self.allowChange, self.folderButton, self.folderGap}
+                             self.outlinesBox, self.finalZoom, self.polarBox, self.allowChange, self.folderButton, self.folderGap}
             for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, self.nextButton, back, runAll, reset,
                         self.folderButton, QLabel("gap s"), self.folderGap,
-                        self.outlinesBox, self.finalZoom, self.allowChange, self.stepLabel):
+                        self.outlinesBox, self.finalZoom, self.polarBox, self.allowChange, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
             tl.addLayout(row)
@@ -1920,7 +1978,7 @@ def main():
             orig = crop.copy()
             if self.outlinesBox.isChecked():
                 outlines(orig, geo)
-            self.pics[0].show_(view(orig, geo))
+            self.pics[0].show_(outlinePlot(geo) if self.polarBox.isChecked() else view(orig, geo))   # CHANGES 277
             seq = self.sequence()
             tagNow, keyNow = seq[self.step]
             nA, nB = len(STEPS["A"]), len(STEPS["B"])
@@ -2004,6 +2062,7 @@ def main():
                      f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
                      f"head end: {geo['head'].get('how', '-')}",          # CHANGES 268 (a)
                      outlineLine(geo.get("outlineCheck")),                 # CHANGES 271
+                     fitLine(geo.get("outlineFit")),                       # CHANGES 277
                      f"inner edge: {geo.get('innerNote', '-')}"]
             lines += stepLines("A", self.res["A"], sA, self.res["pa"])
             lines += stepLines("B", self.res["B"], sB, self.res["pb"])
