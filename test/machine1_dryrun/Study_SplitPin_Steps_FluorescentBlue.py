@@ -366,7 +366,13 @@ def otsu(vals) -> float:
 # legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
 # taken for paint at the other end.
 PIN_AXES = {"LH": 116.7, "RH": 64.5}
-PIN_SIDE = {"side": "LH"}                 # set from --side / the window's Side box
+PIN_SIDE = {"side": "auto"}               # set from --side / the window's Side box (CHANGES 281: auto by default)
+# CHANGES 281 (Uddi 20:47: an RH picture run as LH put region A on the wrong side): side "auto" - the pin is the axis
+# with pin (bright metal or paint) past the washer outline at BOTH its ends (the head at one, the legs at the other):
+# per axis the smaller of its two ends' counts (+- SIDE_TOL deg, SIDE_BAND px past the outline); the larger wins when it
+# is >= SIDE_MIN px and >= SIDE_RATIO x the other axis's; else LH and the text says the side was not clear. Bent legs can
+# lie along the other axis (19 Nov LH: 241 - 293 px at 64 deg) but not at both its ends.
+SIDE_TOL, SIDE_BAND, SIDE_MIN, SIDE_RATIO = 12, (3, 20), 10, 2.0
 # Head or legs when the blue marker does not decide: the legs reach farther past the washer outline than the head's loop
 # (30 Nov RH: legs ~26 - 33 px past, the loop ~6 - 11 px). Reach = the farthest bright, unsaturated pixel within
 # +- HEAD_TOL deg of the end, up to HEAD_REACH_MAX px past the outline; decisive when the two reaches differ by
@@ -381,6 +387,7 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     import _legs_profile as LP
     side = side or PIN_SIDE["side"]
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
+    sideNote = ""
     bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
     _, _, d, a = LP._polar(crop.shape, cc)
     FR = fr[np.clip(a.astype(int), 0, LP.NB - 1)]
@@ -396,6 +403,18 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     pin = metal | blue                                  # CHANGES 280: painted legs count for the reach too
     band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
     past = d - FR
+    if side not in PIN_AXES:                            # CHANGES 281: auto
+        bandS = (past >= SIDE_BAND[0]) & (past <= SIDE_BAND[1]) & pin
+        ev = {sd: min(int((bandS & (LP._rel(a, e) <= SIDE_TOL)).sum()) for e in (x % 360, (x + 180) % 360))
+              for sd, x in PIN_AXES.items()}
+        best = max(ev, key=ev.get)
+        other = max(v for sd, v in ev.items() if sd != best)
+        if ev[best] >= SIDE_MIN and ev[best] >= SIDE_RATIO * max(other, 1):
+            side = best
+            sideNote = f"side {best} found (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + "); "
+        else:
+            side = "LH"
+            sideNote = f"side not clear (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + ") - LH taken; "
     ax = PIN_AXES.get(side, PIN_AXES["LH"])
     e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
     info = {}
@@ -424,7 +443,7 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     legs = e1 if head == e0 else e0
     out.update(end=head, area=info[head]["head"], mask=info[head]["mask"],
                found=rule != "the larger bright blob" or info[head]["head"] >= LP.HEAD_AREA_MIN,
-               how=f"{side} axis ({e0:.0f} / {e1:.0f} deg), {rule}: head at {head:.0f}, legs at {legs:.0f} ({per})")
+               how=f"{sideNote}{side} axis ({e0:.0f} / {e1:.0f} deg), {rule}: head at {head:.0f}, legs at {legs:.0f} ({per})")
     return out
 
 
@@ -1461,8 +1480,9 @@ def main():
             self.model.setCurrentText(S.arg("--model", "DOST").upper())
             self.model.currentIndexChanged.connect(lambda i: self.load())
             self.side = QComboBox()                                     # CHANGES 278: the hub's side (pin axis)
-            self.side.addItems(list(PIN_AXES))
-            self.side.setCurrentText(S.arg("--side", "LH").upper())
+            self.side.addItems(["auto"] + list(PIN_AXES))
+            sd = S.arg("--side", "auto")
+            self.side.setCurrentText(sd.upper() if sd.upper() in PIN_AXES else "auto")
             PIN_SIDE["side"] = self.side.currentText()
             self.side.currentIndexChanged.connect(lambda i: (PIN_SIDE.update(side=self.side.currentText()), self.load()))
             self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")

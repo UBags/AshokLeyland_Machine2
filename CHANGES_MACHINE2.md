@@ -7399,3 +7399,21 @@ the shorter reach and could be taken for the head's.
 - Run (centre / washer radius by hand, as in 278): 3 RH pictures without marker - head 244 / 244 / 64 by the reach
   (legs 28 - 33 px past the outline vs 13 - 15); 19 Nov LH blue-marker pictures 112449877 / 112455488 - head 297 by
   the paint (304 / 260 px vs 21 / 19). No red or highlighter pictures in the repo: those are not checked.
+
+## 281. Split pin blue study: hub side found from the picture (Side "auto", default) (2026-11-30)
+
+Uddi (20:47): "no washer" is reported (CHANGES 279 confirmed); region A still sat on the wrong side of an RH picture -
+it was run with the default side LH (CHANGES 278), so the sector was put opposite the LH head end, not opposite the
+pin's head. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+
+- Side "auto" (the Side box's first choice and the default; `--side LH|RH|auto`): the pin lies on the axis that has
+  pin - bright metal or paint - past the washer outline at both ends (the head at one, the legs at the other). Per axis
+  the smaller of its two ends' counts (+- 12 deg, 3 - 20 px past the outline); that axis wins when it is >= 10 px and
+  >= 2 x the other's. Otherwise LH is taken and the text says "side not clear". Then the head / legs rules of CHANGES
+  278 / 280 on that axis, and region A centred on the legs' end, opposite the head.
+- Tried first: counts over the washer itself (the washer is bright metal and swamps the pin) and the larger single end
+  (bent LH legs lie along the RH axis's 64 deg end: 241 - 293 px) - neither separates the sides.
+- Run (centre / washer radius by hand 44 / 47 px): 3 RH pictures -> RH (73 - 144 px vs 0 - 29), heads 244 / 244 / 64 as
+  in the pictures; 19 Nov LH 112449877 / 112455488 -> LH at 44 px (69 / 58 vs 10 / 6), "not clear -> LH" at 47 px
+  (17 / 5 vs 10 / 6) - right in all 10 but thin on the LH pictures, whose legs are bent onto the washer. On the laptop
+  the outline's own radii are used, not a hand radius.
