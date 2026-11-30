@@ -7297,3 +7297,11 @@ mask", box "last open" (on, kernel 3). Internal keys (`p1Dilate`, `p1DilateK`, `
 Uddi (12:29). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders): the default kernel of CHANGES 270's
 open of the colour crop (only the sector's pixels) before channel 1 is 3 (`chan1OpenK`; the code fallbacks too).
 Compiled only.
+
+## 274. Split pin blue study: A9 (mask 3's small blobs removed) off by default (2026-11-30)
+
+Uddi (12:43 / 12:45): a leg still disappeared on 20261119113252611 - A9 removed it ("9 blobs, largest 370 px; under 0.25 x
+370 = 92 px: 8 removed; 498 -> 370 px": mask 1 had broken the upper leg into pieces under 92 px each, while the other
+leg with the dark band beside it was one 370 px blob). "drop small blobs of mask 3" now unticked by default
+(`Study_SplitPin_Steps_FluorescentBlue.py`, both dry-run folders); A9 is skipped unless ticked. A11 (the same 0.25 rule
+after A10's open) unchanged. Compiled only.

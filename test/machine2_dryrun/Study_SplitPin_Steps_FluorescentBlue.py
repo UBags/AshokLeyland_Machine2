@@ -197,7 +197,7 @@ UD = {
               src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=75, yoloOverlap=1, dropSmall=True, smallShare=SMALL_SHARE,
+              samMinRegion=75, yoloOverlap=1, dropSmall=False, smallShare=SMALL_SHARE,   # dropSmall off: CHANGES 274
               p1Open=True, p1OpenK=P1_OPEN, p1Small=True, p1Share=P1_SHARE, p1Edge=True, p1Depth=P1_DEPTH,
               p1Dilate=True, p1DilateK=P1_DILATE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
@@ -1523,7 +1523,7 @@ def main():
                 sw = QWidget()
                 sl = QHBoxLayout(sw)
                 sl.setContentsMargins(0, 0, 0, 0)
-                sl.addWidget(check("dropSmall", "drop small blobs of mask 3, under", dv("dropSmall", True)))   # CHANGES 267
+                sl.addWidget(check("dropSmall", "drop small blobs of mask 3, under", dv("dropSmall", False)))   # CHANGES 267
                 sl.addWidget(spin("smallShare", 0.0, 1.0, dv("smallShare", SMALL_SHARE), 0.05, 2))
                 sl.addWidget(QLabel("x the largest   "))
                 sl.addWidget(check("sam", "MobileSAM masks first", dv("sam", False)))       # CHANGES 267: off
