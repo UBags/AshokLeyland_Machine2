@@ -195,9 +195,9 @@ A_BILATERAL = {1: False, 2: False}
 UD = {
     # CHANGES 270: region A's two bilaterals d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25);
     # channel 1 from the crop opened 3 x 3 (CHANGES 273; was 5 x 5) with only the region's pixels (chan1Open, chan1OpenK)
-    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=False,
+    "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=True,    # CHANGES 283: mask 1 (the polar top-hat legs) in the AND
               chan1Open=True, chan1OpenK=3,                 # CHANGES 273: 3 x 3 (was 5)
-              src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=True,
+              src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=False,   # CHANGES 283: mask 2 (dark B, a blue marker) out
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
               samMinRegion=75, yoloOverlap=1, dropSmall=False, smallShare=SMALL_SHARE,   # dropSmall off: CHANGES 274
@@ -811,7 +811,7 @@ def regions(geo, sector, fromPx, toPx, outer=None):
 POLAR_ROWS_PER_DEG, POLAR_DEG, POLAR_PX, POLAR_RMAX = 2, 10, 3, 120   # 10 deg: 5 deg is barely wider than a leg (~4 deg at r 40)
 # What the step keeps: dark legs (black-hat: close - picture; a dark marker across the bright washer), bright legs
 # (top-hat: picture - open; unpainted silver legs on the washer, as on the 30 Nov RH pictures), or both (the larger)
-POLAR_OPS = ("both", "black-hat (dark legs)", "top-hat (bright legs)")
+POLAR_OPS = ("top-hat (bright legs)", "black-hat (dark legs)", "both")   # CHANGES 283: top-hat first = the default
 
 
 def polarBlackHat(grey, centre, deg=POLAR_DEG, px=POLAR_PX, op=POLAR_OPS[0]):

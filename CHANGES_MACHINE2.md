@@ -7439,3 +7439,17 @@ Uddi (22:01 / 00:03): an annulus-sector kernel to pick out the legs on the washe
   162530803 the bright leg crossing at the lower right and the head's shank (top-hat); 15 deg x 5 px about the same as
   10. Default 10 deg. Legs bent to lie along the ring are not taken out by an along-ring kernel (they are as long as it
   along the ring). Window not driven.
+
+## 283. Split pin blue study: default case = unpainted legs (shiny metal on the shiny washer) (2026-12-01)
+
+Uddi (00:14): the legs will no longer be painted; a shiny metal leg crosses the shiny washer - make that the default.
+`Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders), region A defaults:
+
+- Polar step (CHANGES 282): "top-hat (bright legs)" first in the choice and the default (was "both").
+- "Mask 1 in AND" ticked (was unticked), so A2 - A5 (channel 1, bilateral 1, polar top-hat, Otsu 1 -> mask 1 = the
+  bright legs) are used; "Mask 2 in AND" unticked (was ticked) - mask 2 is the dark blue channel, made for the blue
+  marker, and would remove bright legs from the AND. Mask 3 = mask 1.
+- Unchanged and noted: channel 1 still starts from CHANGES 270 / 273's 3 x 3 open of the colour crop in the sector; an
+  open trims bright features 3 px wide or less, so it can thin unpainted legs before the top-hat. The head finder already
+  works without a marker (CHANGES 280).
+- Compiled only.
