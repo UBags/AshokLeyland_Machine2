@@ -7226,3 +7226,26 @@ masks smaller than 25 % of the largest. `Study_SplitPin_Steps_FluorescentBlue.py
   Text: "n blobs, largest L px; under 0.25 x L = T px: k removed; before -> after px". Region B unchanged.
 - Run: synthetic blobs 400 / 120 / 100 / 99 px -> the 99 px blob removed (limit 100); blue picture 20261119112228657
   with the defaults: 17 blobs, largest 130 px, 15 removed, 207 -> 163 px. Window not driven.
+
+## 268. Split pin blue study: pin head's end from the blue legs; region A steps A10 - A13 after the finalised mask (2026-11-30)
+
+Uddi (10:44). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders).
+
+- (a) Head / legs side wrong on some pictures. The head's end was `_legs_profile.findHead` alone: of the two ends of
+  the fixed axis (116.7 / 296.7 deg), the one with the larger bright, unsaturated blob past the outline - a bright,
+  unpainted stretch of leg or a highlight on the legs' side can outsize the head, which flips the axis. Now
+  `findHeadBlue`: blue paint (blurred B - max(G, R) >= 25) counted at each end (+-25 deg, from 25 px inside to 30 px
+  past the outline); when one end has >= 30 px and >= 2 x the other's, the legs are there and the head opposite;
+  otherwise the bright-blob rule as before. Used for both head look-ups in `geometry()` (`_legs_profile` unchanged -
+  other windows use it). The text box gives the decision ("head end: blue marker: n px at .. vs m at .. -> legs at ..,
+  head at ..", and when it overrules the bright-blob rule, what that rule gave). Not run on the pictures where it
+  failed (they are on the laptop).
+- (b) - (e) region A after A9 (`phase1Post`, each step with its box, all on): A10 the masks white on a black copy of
+  the sector, open k x k (3); A11 blobs (8-connected) under share (0.25) x the largest removed; A12 a blob that touches
+  the inner edge (inner circle) or the outer edge (scallop outline) within 1.5 px and reaches less than depth (3) px
+  from it is removed (depth = px from that edge, 0 on it); A13 dilate k x k (3, not clipped to the sector). The result
+  uses A13's mask. Pictures black / white (removed blobs dark grey); text: px before -> after, and per blob of A12 which
+  edge it touches and how far it reaches. Controls on a new row under region A ("After A9: ..."); region B one row down.
+- Checked on synthetic masks only (as asked, no long runs): a leg across the ring kept; 3 px bands on the inner and on
+  the outer edge removed by A12 (after the depth fix: the outline's distance now 0 on its own pixels, as the inner
+  edge's); a 1 px speck removed by the open. Window not driven.

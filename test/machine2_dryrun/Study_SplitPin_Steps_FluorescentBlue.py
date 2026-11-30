@@ -137,13 +137,26 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
            "B (dark = 1)", "R - B (dark = 1)", "R (dark = 1)")      # R (dark = 1): CHANGES 263
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
-STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small"),   # small: 267
+STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small",   # small: 267
+               "p1open", "p1small", "p1edge", "p1dilate"),                                    # CHANGES 268
          "B": ("region", "rgbgamma", "grey", "gamma", "otsu1", "open1", "chan2", "filt2", "otsu2", "mask3")}   # CHANGES 243, 254
 STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", filt1="bilateral 1",
                    otsu1="Otsu 1 -> mask 1", chan2="channel 2", filt2="bilateral 2", otsu2="Otsu 2 -> mask 2",
                    mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
                    open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)",
-                   small="mask 3 blobs under share x the largest removed")
+                   small="mask 3 blobs under share x the largest removed",
+                   p1open="black sector, white masks, open", p1small="blobs under share x the largest removed",
+                   p1edge="blobs only skirting the inner / outer edge removed", p1dilate="dilate -> region A's mask")
+# CHANGES 268 (Uddi 10:44): region A after A9 - the masks white on a black copy of the sector, open k x k (3); blobs
+# under share (0.25) x the largest removed; blobs that only skirt the inner or the outer edge (touch it and reach less
+# than depth px (3) from it) removed; dilate k x k (3). The result = this mask.
+P1_OPEN, P1_SHARE, P1_DEPTH, P1_DILATE = 3, 0.25, 3, 3
+# CHANGES 268 (Uddi 10:44, (a)): the pin head's end. The fixed axis has two ends; the legs end carries the blue marker.
+# Blue paint (blurred B - max(G, R) >= HEAD_BLUE_MIN) is counted at each end (+- HEAD_BLUE_TOL deg, from
+# HEAD_BLUE_BAND[0] inside to HEAD_BLUE_BAND[1] px past the washer outline): when one end has at least HEAD_BLUE_PX and
+# HEAD_BLUE_RATIO x the other's, the legs are there and the head at the other end; otherwise the head as before (the
+# larger bright, unsaturated blob past the outline, _legs_profile.findHead).
+HEAD_BLUE_MIN, HEAD_BLUE_TOL, HEAD_BLUE_BAND, HEAD_BLUE_PX, HEAD_BLUE_RATIO = 25, 25, (-25, 30), 30, 2.0
 # CHANGES 267 (Uddi 10:02): region A - YOLO + MobileSAM off by default; after mask 3, its blobs (8-connected) smaller than
 # SMALL_SHARE x the largest blob removed (box "drop small blobs", on)
 SMALL_SHARE = 0.25
@@ -179,7 +192,9 @@ UD = {
               src2="B (dark = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=70.0, min2=0, abs2=0, and2=True,
               sam=False, samMode="both", samGrid=2, samIou=0.45, samStab=0.25, samConf=0.05, samShare=0.50, samMinA=100,
               samMaxA=700, samAnd=True, yoloMaxDet=1000, yoloIou=0.90, yoloRetina=False, samUseNms=True, samBoxNms=0.90,
-              samMinRegion=75, yoloOverlap=1, dropSmall=True, smallShare=SMALL_SHARE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
+              samMinRegion=75, yoloOverlap=1, dropSmall=True, smallShare=SMALL_SHARE,
+              p1Open=True, p1OpenK=P1_OPEN, p1Small=True, p1Share=P1_SHARE, p1Edge=True, p1Depth=P1_DEPTH,
+              p1Dilate=True, p1DilateK=P1_DILATE, samRGrey=True, samPreD=5, samPreSc=50.0, samPreSs=25.0),                    # CHANGES 261: conf 0.05, retina False, stability 0.25, min region 75
     "B": dict(sector=82, src1="max(R - B, 0) (bright = 1)", bil1=True, d1=9, sc1=75.0, ss1=50.0, pct1=100.0, min1=0, abs1=0,
               and1=False, src2="R - B (bright = 1)", bil2=True, d2=9, sc2=25.0, ss2=25.0, pct2=90.0, min2=5, abs2=0, and2=True,
               frm=0, to=29, open=False, openK=5, pivotF=2.0, redo=False, redoShare=0.20, redoThr=100,
@@ -336,6 +351,104 @@ def otsu(vals) -> float:
     return float(t)
 
 
+def findHeadBlue(crop, cc, fr) -> dict:
+    """CHANGES 268 (a): the pin head's end on the fixed axis, from the blue marker on the legs where it decides, else
+    _legs_profile.findHead. dict as findHead (found, end, area, mask) + how (text) + blue / heads per end."""
+    import _legs_profile as LP
+    base = LP.findHead(crop, cc, fr)
+    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
+    bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
+    _, _, d, a = LP._polar(crop.shape, cc)
+    FR = fr[np.clip(a.astype(int), 0, LP.NB - 1)]
+    rg = bl[..., 2] - bl[..., 1]
+    cand = ((d >= FR + LP.HEAD_BAND[0]) & (d <= FR + LP.HEAD_BAND[1]) & (hsv[..., 2] >= LP.HEAD_V_MIN)
+            & (hsv[..., 1] <= LP.HEAD_S_MAX) & (rg < LP.RG_PAINT))
+    blue = (bl[..., 0] - np.maximum(bl[..., 1], bl[..., 2])) >= HEAD_BLUE_MIN
+    band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
+    ends = (LP.HEAD_AXIS % 360, (LP.HEAD_AXIS + 180) % 360)
+    info = {}
+    for e in ends:
+        n, lab, st, _ = cv2.connectedComponentsWithStats((cand & (LP._rel(a, e) <= LP.HEAD_TOL)).astype(np.uint8), 8)
+        k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
+        info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
+                       head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None)
+    e0, e1 = ends
+    b0, b1 = info[e0]["blue"], info[e1]["blue"]
+    out = dict(base)
+    out["perEnd"] = {e: dict(blue=v["blue"], head=v["head"]) for e, v in info.items()}
+    hi, lo = (e0, e1) if b0 >= b1 else (e1, e0)
+    if info[hi]["blue"] >= HEAD_BLUE_PX and info[hi]["blue"] >= HEAD_BLUE_RATIO * max(info[lo]["blue"], 1):
+        headEnd = lo                                    # the legs (blue) at hi, the head opposite
+        out.update(end=headEnd, area=info[headEnd]["head"], mask=info[headEnd]["mask"],
+                   found=True,                         # the end is decided by the legs' marker
+                   how=f"blue marker: {info[hi]['blue']} px at {hi:.0f} deg vs {info[lo]['blue']} at {lo:.0f} -> legs at "
+                       f"{hi:.0f}, head at {headEnd:.0f} (bright blob there {info[headEnd]['head']} px)")
+        if headEnd != base["end"]:
+            out["how"] += f"; the bright-blob rule alone gave the head at {base['end']:.0f} ({base['area']} px)"
+    else:
+        out["how"] = (f"bright blob: {info[e0]['head']} px at {e0:.0f} deg, {info[e1]['head']} at {e1:.0f} -> head at "
+                      f"{base['end']:.0f} (blue {b0} / {b1} px: not decisive)")
+    return out
+
+
+def edgeDepths(geo):
+    """CHANGES 268: per pixel of the crop, px inside region A from its inner edge (the inner circle) and from its outer
+    edge (the scallop outline)."""
+    crop = geo["crop"]
+    h, w = crop.shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    ic = geo.get("innerCentre", geo["centroid"])
+    dIn = np.hypot(xx - ic[0], yy - ic[1]) - geo.get("rInnerUsed", geo["rInner"])
+    inside = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+    dOut = np.maximum(cv2.distanceTransform(inside, cv2.DIST_L2, 5) - 1.0, 0.0)   # 0 on the outline's own pixels, as dIn
+    return dIn, dOut
+
+
+def phase1Post(resA, geo, p):
+    """CHANGES 268: region A after A9 (the finalised mask 3). Each step on / off; the result = the last mask."""
+    m = resA["mask3"].copy()
+    out = resA.setdefault("p1", {})
+    out["in"] = m.copy()
+    k = int(p.get("p1OpenK", P1_OPEN))
+    if p.get("p1Open", True) and k >= 2:               # (b) black copy of the sector, the masks white, open
+        m = cv2.morphologyEx(m.astype(np.uint8) * 255, cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) > 0
+    out["open"] = m.copy()
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+    areas = st[1:, cv2.CC_STAT_AREA] if n > 1 else np.zeros(0, int)
+    largest = int(areas.max()) if len(areas) else 0
+    share = float(p.get("p1Share", P1_SHARE))
+    removedSmall = np.zeros_like(m)
+    if p.get("p1Small", True) and len(areas):          # (c) blobs under share x the largest
+        small = np.flatnonzero(areas < share * largest) + 1
+        removedSmall = np.isin(lab, small)
+        m = m & ~removedSmall
+    out.update(small=m.copy(), removedSmall=removedSmall, blobs=len(areas), largest=largest, share=share,
+               nSmall=int(len(np.flatnonzero(areas < share * largest))) if p.get("p1Small", True) else 0)
+    depth = float(p.get("p1Depth", P1_DEPTH))
+    removedEdge, edgeList = np.zeros_like(m), []
+    if p.get("p1Edge", True) and m.any():              # (d) blobs that only skirt the inner or the outer edge
+        dIn, dOut = edgeDepths(geo)
+        n2, lab2, st2, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), connectivity=8)
+        for j in range(1, n2):
+            b = lab2 == j
+            di, do = dIn[b], dOut[b]
+            onIn, onOut = float(di.min()) <= 1.5, float(do.min()) <= 1.5
+            reachIn, reachOut = float(di.max()), float(do.max())
+            skirt = (onIn and reachIn < depth) or (onOut and reachOut < depth)
+            edgeList.append((int(st2[j, cv2.CC_STAT_AREA]), onIn, reachIn, onOut, reachOut, skirt))
+            if skirt:
+                removedEdge |= b
+        m = m & ~removedEdge
+    out.update(edge=m.copy(), removedEdge=removedEdge, edgeList=edgeList, depth=depth)
+    kd = int(p.get("p1DilateK", P1_DILATE))
+    if p.get("p1Dilate", True) and kd >= 2:            # (e) dilate
+        m = cv2.dilate(m.astype(np.uint8), np.ones((kd, kd), np.uint8)) > 0
+    out["dilate"] = m.copy()
+    resA["mask3"] = m
+    return resA
+
+
 def geometry(path, label, model, models, im=None):
     """Everything up to the two regions' axis: dict, or dict(note=...) when a step fails. im = the picture already read."""
     pred, FindHubHoles, SP = models
@@ -374,7 +487,7 @@ def geometry(path, label, model, models, im=None):
         ys = np.clip(np.round(R["centroid"][1] + rr * np.sin(ang)).astype(int), 0, crop.shape[0] - 1)
         shares.append(float((greyC[ys, xs] > R["threshold"]).mean()))
     innerProfile = (radii, np.array(shares), float(R["threshold"]))
-    head0 = LP.findHead(crop, cc, g["fo"])
+    head0 = findHeadBlue(crop, cc, g["fo"])               # CHANGES 268 (a)
     rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
     # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
@@ -394,7 +507,7 @@ def geometry(path, label, model, models, im=None):
         runProfile = dict(cx=mcx, cy=mcy, rMax=rMax, d=ds, runs=np.array(runs))
     except Exception as e:
         runProfile = dict(error=str(e))
-    head = LP.findHead(crop, cc, outline["fr"])
+    head = findHeadBlue(crop, cc, outline["fr"])          # CHANGES 268 (a)
     out.update(innerProfile=innerProfile, runProfile=runProfile)
     out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
                axis=(head["end"] + 180) % 360)
@@ -704,6 +817,7 @@ def runRegion(crop, region, p):
         keep = np.flatnonzero(areas >= share * largest) + 1 if len(areas) else np.zeros(0, int)
         kept = np.isin(lab, keep) & m3
         res["mask3"] = kept
+        res["mask3Small"] = kept
         res["small"] = dict(blobs=len(areas), largest=largest, share=share, limit=share * largest,
                             removed=int(len(areas) - len(keep)), before=int(m3.sum()), after=int(kept.sum()),
                             removedMask=m3 & ~kept)
@@ -827,7 +941,7 @@ def outlines(img, geo):
     cv2.polylines(img, [np.round(o["pts"]).astype(np.int32)], True, SCALLOP_COLOUR, 1, cv2.LINE_AA)
     cx, cy = geo.get("innerCentre", geo["centroid"])
     cv2.circle(img, (int(round(cx)), int(round(cy))), int(round(geo.get("rInnerUsed", geo["rInner"]))), INNER_COLOUR, 1, cv2.LINE_AA)
-    if geo["head"]["found"]:
+    if geo["head"]["found"] and geo["head"].get("mask") is not None:
         for c in cv2.findContours(geo["head"]["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
             cv2.polylines(img, [c], True, (255, 255, 255), 1)
     return img
@@ -847,6 +961,8 @@ def stepSkipped(tag, key, p):
         return not p.get("sam")
     if key == "small":
         return not p.get("dropSmall")
+    if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268
+        return not p.get({"p1open": "p1Open", "p1small": "p1Small", "p1edge": "p1Edge", "p1dilate": "p1Dilate"}[key], True)
     if key == "rgbgamma":
         return not p.get("rgbGamma")
     return False
@@ -875,9 +991,20 @@ def stepPicture(crop, res, key, p):
     if key == "otsu2":
         base = fill(crop, res["mask1"], MASK1_COLOUR, 0.35) if p["and1"] else crop
         return fill(base, res["mask2"], MASK2_COLOUR, 0.35)
+    if key in ("p1open", "p1small", "p1edge", "p1dilate"):     # CHANGES 268: black copy of the sector, white masks
+        q = res.get("p1") or {}
+        m = q.get({"p1open": "open", "p1small": "small", "p1edge": "edge", "p1dilate": "dilate"}[key])
+        bw = np.zeros(crop.shape, np.uint8)
+        if m is not None:
+            if key == "p1small":
+                bw[q["removedSmall"]] = 70              # removed: dark grey
+            if key == "p1edge":
+                bw[q["removedEdge"]] = 70
+            bw[m] = 255
+        return bw
     if key == "small":                                  # CHANGES 267: kept red, removed blobs grey
         return fill(fill(crop, res["small"]["removedMask"] if "small" in res else None, (170, 170, 170), 0.55),
-                    res["mask3"], MASK3_COLOUR, 0.55)
+                    res.get("mask3Small", res["mask3"]), MASK3_COLOUR, 0.55)
     return fill(crop, res.get("mask3Raw", res["mask3"]), MASK3_COLOUR, 0.55)
 
 
@@ -960,6 +1087,28 @@ def stepLines(tag, res, upto, p):
             else:
                 lines.append(f"{head}: {res[f'otsu{k}']:.0f} x {p[f'pct{k}']:.2f} % = {res[f'thr{k}']:.1f} "
                              f"({'dark' if res[f'dark{k}'] else 'bright'} = 1) {int(res[f'mask{k}'].sum())} px")
+        elif key in ("p1open", "p1small", "p1edge", "p1dilate"):   # CHANGES 268
+            q = res.get("p1") or {}
+            if not q:
+                continue
+            if key == "p1open":
+                lines.append(f"{head}: {int(p.get('p1OpenK', P1_OPEN))} x {int(p.get('p1OpenK', P1_OPEN))}: "
+                             f"{int(q['in'].sum())} -> {int(q['open'].sum())} px")
+            elif key == "p1small":
+                lines.append(f"{head}: {q['blobs']} blobs, largest {q['largest']} px; under {q['share']:.2f} x "
+                             f"{q['largest']} = {q['share'] * q['largest']:.0f} px: {q['nSmall']} removed; "
+                             f"{int(q['open'].sum())} -> {int(q['small'].sum())} px")
+            elif key == "p1edge":
+                nr = sum(1 for e in q["edgeList"] if e[5])
+                lines.append(f"{head}: depth < {q['depth']:.0f} px from the edge it touches: {nr} of {len(q['edgeList'])} "
+                             f"blobs removed; {int(q['small'].sum())} -> {int(q['edge'].sum())} px")
+                for e in q["edgeList"]:
+                    lines.append(f"   blob {e[0]} px: inner edge {'touched' if e[1] else 'not touched'}, reaches {e[2]:.1f} px;"
+                                 f" outer edge {'touched' if e[3] else 'not touched'}, reaches {e[4]:.1f} px"
+                                 + (" - removed" if e[5] else ""))
+            else:
+                k = int(p.get("p1DilateK", P1_DILATE))
+                lines.append(f"{head}: {k} x {k}: {int(q['edge'].sum())} -> {int(q['dilate'].sum())} px = region A's mask")
         elif key == "small":                            # CHANGES 267
             sm = res.get("small")
             if sm:
@@ -1109,7 +1258,7 @@ def main():
             marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
             preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
             self.regionBox(rg, 0, "A", "A  split pin washer", preset["A"], preset["and1"])
-            self.regionBox(rg, 4, "B", "B  plate washer / seal", preset["B"], preset["and1"])     # rows 4 - 6 (A: 0 - 3)
+            self.regionBox(rg, 5, "B", "B  plate washer / seal", preset["B"], preset["and1"])     # rows 5 - 7 (A: 0 - 4, CHANGES 268)
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
@@ -1325,6 +1474,22 @@ def main():
                 s2.addWidget(QLabel("(pred_iou_thresh = IoU min, stability_score_thresh = stability min)"))
                 s2.addStretch(1)
                 g.addWidget(sw2, row0 + 3, 0, 1, -1)
+                sw3 = QWidget()                         # CHANGES 268: A10 - A13 after the finalised mask
+                s3 = QHBoxLayout(sw3)
+                s3.setContentsMargins(0, 0, 0, 0)
+                s3.addWidget(QLabel("After A9:"))
+                s3.addWidget(check("p1Open", "open", dv("p1Open", True)))
+                s3.addWidget(spin("p1OpenK", 1, 15, dv("p1OpenK", P1_OPEN), 1, 0))
+                s3.addWidget(check("p1Small", "   drop blobs under", dv("p1Small", True)))
+                s3.addWidget(spin("p1Share", 0.0, 1.0, dv("p1Share", P1_SHARE), 0.05, 2))
+                s3.addWidget(QLabel("x the largest"))
+                s3.addWidget(check("p1Edge", "   drop edge skirts, depth <", dv("p1Edge", True)))
+                s3.addWidget(spin("p1Depth", 1, 30, dv("p1Depth", P1_DEPTH), 1, 0))
+                s3.addWidget(QLabel("px"))
+                s3.addWidget(check("p1Dilate", "   dilate", dv("p1Dilate", True)))
+                s3.addWidget(spin("p1DilateK", 1, 15, dv("p1DilateK", P1_DILATE), 1, 0))
+                s3.addStretch(1)
+                g.addWidget(sw3, row0 + 4, 0, 1, -1)
             if tag == "B":                      # B: outline + from px .. outline + to px; the open first (CHANGES 241)
                 op = QWidget()
                 ol = QHBoxLayout(op)
@@ -1555,7 +1720,8 @@ def main():
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
-            self.res = dict(A=runRegion(geo["crop"], regA, pa), B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
+            resA = phase1Post(runRegion(geo["crop"], regA, pa), geo, pa)          # CHANGES 268: A10 - A13
+            self.res = dict(A=resA, B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
 
         def applyLock(self):
@@ -1693,6 +1859,7 @@ def main():
             lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
                      f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
+                     f"head end: {geo['head'].get('how', '-')}",          # CHANGES 268 (a)
                      f"inner edge: {geo.get('innerNote', '-')}"]
             lines += stepLines("A", self.res["A"], sA, self.res["pa"])
             lines += stepLines("B", self.res["B"], sB, self.res["pb"])
