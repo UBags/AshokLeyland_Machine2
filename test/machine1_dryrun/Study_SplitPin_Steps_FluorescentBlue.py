@@ -191,7 +191,7 @@ A_BILATERAL = {1: False, 2: False}
 # the later one (stability min 0.35)
 UD = {
     # CHANGES 270: region A's two bilaterals d 3, sigmaColor 75, sigmaSpace 75 (were 9 / 75 / 50 and 9 / 25 / 25);
-    # channel 1 from the crop opened 5 x 5 with only the region's pixels (chan1Open, chan1OpenK)
+    # channel 1 from the crop opened 3 x 3 (CHANGES 273; was 5 x 5) with only the region's pixels (chan1Open, chan1OpenK)
     "A": dict(sector=75, src1="grey (dark = 1)", bil1=False, d1=3, sc1=75.0, ss1=75.0, pct1=100.0, min1=0, abs1=0, and1=False,
               chan1Open=True, chan1OpenK=3,                 # CHANGES 273: 3 x 3 (was 5)
               src2="B (dark = 1)", bil2=True, d2=3, sc2=75.0, ss2=75.0, pct2=70.0, min2=0, abs2=0, and2=True,
@@ -1160,7 +1160,7 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: {int(p.get('openK', OPEN_KERNEL))} x {int(p.get('openK', OPEN_KERNEL))}, only the region's pixels")
         elif key in ("chan1", "chan2"):
             lines.append(f"{head}: {p['src' + key[-1]]}"
-                         + (f" of the crop opened {int(p.get('chan1OpenK', 5))} x {int(p.get('chan1OpenK', 5))} "
+                         + (f" of the crop opened {int(p.get('chan1OpenK', 3))} x {int(p.get('chan1OpenK', 3))} "
                             f"(only the region's pixels)" if key == "chan1" and "chan1Opened" in res else ""))
         elif key in ("filt1", "filt2"):
             k = key[-1]
