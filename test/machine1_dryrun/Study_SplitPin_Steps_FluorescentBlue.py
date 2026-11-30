@@ -396,6 +396,85 @@ def findHeadBlue(crop, cc, fr) -> dict:
     return out
 
 
+# CHANGES 271 (Uddi 11:29): the scallop outline checked after it is drawn. Its radii round the washer centre (one per
+# degree) are fitted over the whole 360 deg (robust least squares, harmonics OUTLINE_HARMONICS: offset, ellipse, the
+# 12 scallops and their sharper corners). In windows of OUTLINE_WIN deg (+- 45) every OUTLINE_STEP deg (30) the outline
+# is badly defined when the share of its degrees more than OUTLINE_RES px off the fit exceeds OUTLINE_SHARE, or their mean
+# |residual| exceeds OUTLINE_MEAN. Only in such windows the degrees more than OUTLINE_RES px off (widened by
+# OUTLINE_PAD deg each side) are replaced by the fit made without them; the rest of the outline is left as drawn.
+OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
+OUTLINE_WIN, OUTLINE_STEP, OUTLINE_RES, OUTLINE_SHARE, OUTLINE_MEAN, OUTLINE_PAD = 90, 30, 3.0, 0.20, 2.0, 3
+
+
+def checkOutline(outline, cc) -> tuple:
+    """CHANGES 271: (outline with the badly defined stretches replaced by the 360 deg fit, info dict)."""
+    fr = np.asarray(outline["fr"], float)
+    nb = len(fr)
+    fit, _, _ = S.robustFit(fr.copy(), OUTLINE_HARMONICS)
+    info = dict(windows=[], fixed=[], maxRes=0.0)
+    if fit is None:
+        info["note"] = "fit failed - outline left as drawn"
+        return outline, info
+    res = fr - fit
+    info["maxRes"] = float(np.abs(res).max())
+    off = np.abs(res) > OUTLINE_RES
+    bad = np.zeros(nb, bool)
+    for c0 in range(0, 360, OUTLINE_STEP):
+        idx = np.arange(c0 - OUTLINE_WIN // 2, c0 + OUTLINE_WIN // 2) % nb
+        share, mean = float(off[idx].mean()), float(np.abs(res[idx]).mean())
+        if share > OUTLINE_SHARE or mean > OUTLINE_MEAN:
+            info["windows"].append((c0, share, mean))
+            bad[idx[off[idx]]] = True
+    if not bad.any():
+        return outline, info
+    pad = np.zeros(nb, bool)                            # widened by OUTLINE_PAD deg each side
+    for k in range(-OUTLINE_PAD, OUTLINE_PAD + 1):
+        pad |= np.roll(bad, k)
+    bad = pad
+    r = fr.copy()
+    r[bad] = np.nan
+    fit2, _, _ = S.robustFit(r, OUTLINE_HARMONICS)
+    if fit2 is None:
+        info["note"] = "fit without the bad degrees failed - outline left as drawn"
+        return outline, info
+    frNew = fr.copy()
+    frNew[bad] = fit2[bad]
+    pts = np.array(outline["pts"], float, copy=True)
+    ang = np.degrees(np.arctan2(pts[:, 1] - cc[1], pts[:, 0] - cc[0])) % 360
+    deg = np.clip(ang.astype(int), 0, nb - 1)
+    sel = bad[deg]
+    rr = np.interp(ang[sel], np.arange(nb) + 0.5, frNew, period=360)
+    pts[sel, 0] = cc[0] + rr * np.cos(np.deg2rad(ang[sel]))
+    pts[sel, 1] = cc[1] + rr * np.sin(np.deg2rad(ang[sel]))
+    runs, start = [], None                              # the replaced stretches, for the text
+    for i in range(nb + 1):
+        b = bad[i % nb] if i < nb else False
+        if b and start is None:
+            start = i
+        if not b and start is not None:
+            runs.append((start, i - 1, float(np.abs(res[start:i]).max())))
+            start = None
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][1] == nb - 1:     # a stretch across 0 deg
+        runs = [(runs[-1][0], runs[0][1], max(runs[0][2], runs[-1][2]))] + runs[1:-1]
+    info["fixed"] = runs
+    out = dict(outline)
+    out.update(pts=pts, fr=frNew, frDrawn=fr, fixedDeg=bad)
+    return out, info
+
+
+def outlineLine(info) -> str:
+    """CHANGES 271: the outline check in one line of the text box."""
+    if not info:
+        return "scallop outline: not checked"
+    if info.get("note"):
+        return f"scallop outline: {info['note']}"
+    if not info["fixed"]:
+        return f"scallop outline: well defined in every {OUTLINE_WIN} deg window (max {info['maxRes']:.1f} px off the 360 deg fit)"
+    return ("scallop outline: badly defined in the windows centred " + ", ".join(f"{c} deg ({sh:.2f} off, mean {m:.1f} px)"
+            for c, sh, m in info["windows"]) + "; replaced by the fit: " + ", ".join(
+            f"{a % 360} - {b % 360} deg (up to {mx:.1f} px off)" for a, b, mx in info["fixed"]))
+
+
 def edgeDepths(geo):
     """CHANGES 268: per pixel of the crop, px inside region A from its inner edge (the inner circle) and from its outer
     edge (the scallop outline)."""
@@ -498,6 +577,7 @@ def geometry(path, label, model, models, im=None):
     head0 = findHeadBlue(crop, cc, g["fo"])               # CHANGES 268 (a)
     rough = LP.roughLegs(crop, cc, g["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
     outline = LP.refineOutline(crop, cc, g["fo"], rough)
+    outline, outlineCheck = checkOutline(outline, cc)     # CHANGES 271: badly defined stretches fitted from the rest
     # CHANGES 255: longest bright run on circles round the scallop polygon's centroid, outermost scallop radius - d
     runProfile = None
     try:
@@ -516,7 +596,7 @@ def geometry(path, label, model, models, im=None):
     except Exception as e:
         runProfile = dict(error=str(e))
     head = findHeadBlue(crop, cc, outline["fr"])          # CHANGES 268 (a)
-    out.update(innerProfile=innerProfile, runProfile=runProfile)
+    out.update(innerProfile=innerProfile, runProfile=runProfile, outlineCheck=outlineCheck)
     out.update(crop=crop, x0=x0, y0=y0, cc=cc, rInner=R["rInner"], centroid=R["centroid"], outline=outline, head=head,
                axis=(head["end"] + 180) % 360)
     if not head["found"]:
@@ -1879,6 +1959,7 @@ def main():
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
                      f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
                      f"head end: {geo['head'].get('how', '-')}",          # CHANGES 268 (a)
+                     outlineLine(geo.get("outlineCheck")),                 # CHANGES 271
                      f"inner edge: {geo.get('innerNote', '-')}"]
             lines += stepLines("A", self.res["A"], sA, self.res["pa"])
             lines += stepLines("B", self.res["B"], sB, self.res["pb"])

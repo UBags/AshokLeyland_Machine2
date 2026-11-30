@@ -7268,3 +7268,20 @@ Uddi (11:15). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders), 
 - CHANGES 268's (d) - blobs only skirting the inner / outer edge removed - commented out: the code in `phase1Post`, the
   step in `STEPS["A"]` and its two widgets. Region A's steps are now A0 - A12 (A10 open, A11 small blobs, A12 dilate).
 - Compiled only (as asked: no runs).
+
+## 271. Split pin blue study: scallop outline checked in rolling 90 deg windows; bad stretches replaced by the 360 deg fit (2026-11-30)
+
+Uddi (11:29, screenshot: the outline dragged out along the blue legs at the upper right). `Study_SplitPin_Steps_FluorescentBlue.py`
+(both dry-run folders), `checkOutline` right after `_legs_profile.refineOutline` in `geometry()`:
+
+- The outline's radii round the washer centre (one per degree) fitted over the whole 360 deg by `Study_Washer_SAM.robustFit`
+  (iteratively re-weighted least squares) with harmonics 1, 2, 12, 24, 36 (offset, ellipse, the 12 scallops and their corners).
+- Windows of 90 deg (+- 45) centred every 30 deg: badly defined when more than 0.20 of its degrees are over 3 px off the
+  fit, or their mean |residual| is over 2 px. Only inside such windows the degrees over 3 px off, widened by 3 deg each
+  side, are replaced by a fit made without them; everything else stays as drawn. The polygon points and the per-degree
+  radii are both updated, so the regions, region B's distance from the outline and the head search use the fixed outline.
+- Text box: "scallop outline: well defined in every 90 deg window (max x px off the 360 deg fit)" or the windows found and
+  the stretches replaced ("305 - 334 deg (up to 9.5 px off)").
+- Checked on a synthetic scalloped outline only: clean -> nothing changed (max 1.3 px off); with a 9 px bulge over
+  300 - 339 deg -> windows 300 / 330 flagged, 305 - 334 deg replaced, within 0.9 px of the true outline there, the rest
+  untouched. Not run on the screenshot's picture (on the laptop).
