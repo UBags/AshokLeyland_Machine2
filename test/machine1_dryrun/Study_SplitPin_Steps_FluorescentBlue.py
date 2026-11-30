@@ -137,7 +137,7 @@ SOURCES = ("grey (dark = 1)", "grey (bright = 1)", "2R - G - B (bright = 1)", "m
            "B (dark = 1)", "R - B (dark = 1)", "R (dark = 1)")      # R (dark = 1): CHANGES 263
 # Steps per region (CHANGES 241: region B starts with the open; a step whose mask is out of the AND, or the open when
 # off, is skipped by Next Step / Back)
-STEPS = {"A": ("region", "sam", "chan1", "filt1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small",   # small: 267
+STEPS = {"A": ("region", "sam", "chan1", "filt1", "polar1", "otsu1", "chan2", "filt2", "otsu2", "mask3", "small",   # small: 267
                "p1open", "p1small",
                # "p1edge",           # CHANGES 270 (Uddi 11:15): the edge-skirt step commented out
                "p1dilate"),                                                                    # CHANGES 268
@@ -147,6 +147,7 @@ STEP_TITLES = dict(region="region", open="open in the mask", chan1="channel 1", 
                    mask3="mask 3 = (SAM masks) AND mask 1 AND mask 2", grey="grey = blue channel (deep copy)", gamma="relative gamma",
                    open1="open of the Otsu mask -> mask 1", sam="MobileSAM masks", rgbgamma="colour gamma (all 3 channels)",
                    small="mask 3 blobs under share x the largest removed",
+                   polar1="polar black-hat / top-hat (legs bright)",
                    p1open="black sector, white masks, open", p1small="blobs under share x the largest removed",
                    p1edge="blobs only skirting the inner / outer edge removed", p1dilate="open -> region A's mask")   # CHANGES 272: was dilate
 # CHANGES 268 (Uddi 10:44): region A after A9 - the masks white on a black copy of the sector, open k x k (3); blobs
@@ -803,6 +804,39 @@ def regions(geo, sector, fromPx, toPx, outer=None):
     return sec & (din >= rIn) & (inside == 1), sec & out & (dist > fromPx - 0.5) & far
 
 
+# CHANGES 282 (Uddi 00:03): channel 1 unwrapped onto the (angle, radius) plane round the washer centre (POLAR_ROWS_PER_DEG
+# rows a degree, 1 px a column), closed there with a POLAR_DEG deg x POLAR_PX px rectangle - an annulus sector along the
+# ring at every point - and wrapped back; legs = closed - channel 1 (black-hat: the dark legs across the bright washer,
+# narrower along the ring than the kernel, come out bright). Otsu 1 then takes the bright part (mask 1 = the legs).
+POLAR_ROWS_PER_DEG, POLAR_DEG, POLAR_PX, POLAR_RMAX = 2, 10, 3, 120   # 10 deg: 5 deg is barely wider than a leg (~4 deg at r 40)
+# What the step keeps: dark legs (black-hat: close - picture; a dark marker across the bright washer), bright legs
+# (top-hat: picture - open; unpainted silver legs on the washer, as on the 30 Nov RH pictures), or both (the larger)
+POLAR_OPS = ("both", "black-hat (dark legs)", "top-hat (bright legs)")
+
+
+def polarBlackHat(grey, centre, deg=POLAR_DEG, px=POLAR_PX, op=POLAR_OPS[0]):
+    """CHANGES 282: (legs picture, closed picture) in the crop's coordinates; op one of POLAR_OPS."""
+    h, w = grey.shape[:2]
+    rows = 360 * POLAR_ROWS_PER_DEG
+    flags = cv2.WARP_POLAR_LINEAR | cv2.INTER_LINEAR | cv2.WARP_FILL_OUTLIERS
+    P = cv2.warpPolar(grey, (POLAR_RMAX, rows), tuple(float(v) for v in centre), POLAR_RMAX, flags)
+    kr = max(int(round(deg * POLAR_ROWS_PER_DEG)), 1)
+    kernel = np.ones((kr, max(int(px), 1)), np.uint8)     # rows = angle (along the ring), columns = radius
+    # the angle wraps: pad by the kernel's height top and bottom so 0 / 360 deg are closed across the seam
+    Pp = np.vstack([P[-kr:], P, P[:kr]])
+    C = cv2.morphologyEx(Pp, cv2.MORPH_CLOSE, kernel)[kr:-kr]
+    O = cv2.morphologyEx(Pp, cv2.MORPH_OPEN, kernel)[kr:-kr]
+    inv = flags | cv2.WARP_INVERSE_MAP
+    closed = np.maximum(cv2.warpPolar(C, (w, h), tuple(float(v) for v in centre), POLAR_RMAX, inv), grey)   # never darker
+    opened = np.minimum(cv2.warpPolar(O, (w, h), tuple(float(v) for v in centre), POLAR_RMAX, inv), grey)   # never brighter
+    black, white = cv2.subtract(closed, grey), cv2.subtract(grey, opened)
+    if op.startswith("black"):
+        return black, closed
+    if op.startswith("top"):
+        return white, opened
+    return np.maximum(black, white), closed
+
+
 def maskedOpen(crop, mask, k):
     """Morphological open (k x k) of each colour channel using only the mask's pixels: the erosion sees pixels outside
     the mask as 255 (they never lower a minimum), the dilation sees them as 0 (they never raise a maximum); outside
@@ -1043,6 +1077,11 @@ def runRegion(crop, region, p):
         if p[f"bil{k}"] and region.any():
             g = bilateral_filter_masked(g, region, int(p[f"d{k}"]), float(p[f"sc{k}"]), float(p[f"ss{k}"]))
         res[f"filt{k}"] = g
+        if k == 1 and p.get("polar1") and region.any() and p.get("polarCentre") is not None:   # CHANGES 282
+            bh, _ = polarBlackHat(g, p["polarCentre"], float(p.get("polarDeg", POLAR_DEG)), int(p.get("polarPx", POLAR_PX)),
+                                  p.get("polarOp", POLAR_OPS[0]))
+            res["polarBH"] = bh
+            g, dark = bh, False                         # the legs bright: Otsu 1 takes the bright part
         t0 = otsu(g[region]) if region.any() else 0.0
         absolute = p.get(f"abs{k}", 0) > 0                 # CHANGES 242: a fixed threshold overrides Otsu, % and minimum
         t = float(p[f"abs{k}"]) if absolute else t0 * p[f"pct{k}"] / 100.0
@@ -1208,6 +1247,8 @@ def outlines(img, geo):
 
 def stepSkipped(tag, key, p):
     """True when Next Step / Back pass over this step (CHANGES 241)."""
+    if key == "polar1":                                 # CHANGES 282
+        return not (p["and1"] and p.get("polar1"))
     if key in ("chan1", "filt1", "otsu1", "grey", "gamma", "open1"):
         if key == "open1" and p["and1"]:
             return not p.get("open")
@@ -1241,6 +1282,13 @@ def stepPicture(crop, res, key, p):
         out = crop.copy()
         out[res["region"]] = res["opened"][res["region"]]
         return out
+    if key == "polar1":                                 # CHANGES 282: the black-hat, stretched to 0 - 255 in the region
+        bh = res.get("polarBH")
+        if bh is None:
+            return crop.copy()
+        v = bh[res["region"]]
+        top = float(v.max()) if v.size else 1.0
+        return greyInRegion(crop, np.clip(bh.astype(float) * 255.0 / max(top, 1.0), 0, 255).astype(np.uint8), res["region"])
     if key in ("chan1", "filt1", "chan2", "filt2", "grey", "gamma"):
         return greyInRegion(crop, res[key], res["region"])
     if key == "otsu1":
@@ -1325,6 +1373,13 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: {k} x {k}: {int(res['otsuMask1'].sum())} -> {int(res['mask1'].sum())} px")
         elif key == "open":
             lines.append(f"{head}: {int(p.get('openK', OPEN_KERNEL))} x {int(p.get('openK', OPEN_KERNEL))}, only the region's pixels")
+        elif key == "polar1":                           # CHANGES 282
+            bh = res.get("polarBH")
+            if bh is not None:
+                v = bh[res["region"]]
+                lines.append(f"{head}: (angle, radius) plane round the washer centre, {p.get('polarOp', POLAR_OPS[0])} with "
+                             f"{p.get('polarDeg', POLAR_DEG):g} deg x {int(p.get('polarPx', POLAR_PX))} px, in the region: max {int(v.max()) if v.size else 0}, "
+                             f"mean {float(v.mean()) if v.size else 0:.1f}; Otsu 1 on it, bright = 1 (shown stretched)")
         elif key in ("chan1", "chan2"):
             lines.append(f"{head}: {p['src' + key[-1]]}"
                          + (f" of the crop opened {int(p.get('chan1OpenK', 3))} x {int(p.get('chan1OpenK', 3))} "
@@ -1748,6 +1803,18 @@ def main():
                 sw3 = QWidget()                         # CHANGES 268: A10 - A13 after the finalised mask
                 s3 = QHBoxLayout(sw3)
                 s3.setContentsMargins(0, 0, 0, 0)
+                s3.addWidget(check("polar1", "Polar black-hat", dv("polar1", True)))       # CHANGES 282
+                s3.addWidget(spin("polarDeg", 1.0, 30.0, dv("polarDeg", float(POLAR_DEG)), 0.5, 1))
+                s3.addWidget(QLabel("deg x"))
+                s3.addWidget(spin("polarPx", 1, 15, dv("polarPx", POLAR_PX), 1, 0))
+                s3.addWidget(QLabel("px"))
+                pop = QComboBox()                       # CHANGES 282: dark legs / bright legs / both
+                pop.addItems(POLAR_OPS)
+                pop.setCurrentText(dv("polarOp", POLAR_OPS[0]))
+                pop.currentIndexChanged.connect(lambda _: self.redraw(recompute=True))
+                w["polarOp"] = pop
+                s3.addWidget(readable(pop))
+                s3.addWidget(QLabel("   "))
                 s3.addWidget(check("chan1Open", "Channel 1: open in the sector", dv("chan1Open", True)))   # CHANGES 270
                 s3.addWidget(spin("chan1OpenK", 1, 15, dv("chan1OpenK", 3), 1, 0))
                 s3.addWidget(QLabel("   After A9:"))
@@ -1994,6 +2061,7 @@ def main():
                     except Exception as e:
                         traceback.print_exc()
                         pa["samResult"] = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
+            pa["polarCentre"] = geo["cc"]               # CHANGES 282: the polar black-hat round the washer centre
             resA = phase1Post(runRegion(geo["crop"], regA, pa), geo, pa)          # CHANGES 268: A10 - A13
             self.res = dict(A=resA, B=runRegion(geo["crop"], regB, pb), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)

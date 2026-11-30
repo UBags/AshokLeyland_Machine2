@@ -7417,3 +7417,25 @@ pin's head. `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
   in the pictures; 19 Nov LH 112449877 / 112455488 -> LH at 44 px (69 / 58 vs 10 / 6), "not clear -> LH" at 47 px
   (17 / 5 vs 10 / 6) - right in all 10 but thin on the LH pictures, whose legs are bent onto the washer. On the laptop
   the outline's own radii are used, not a hand radius.
+
+## 282. Split pin blue study: region A - polar black-hat / top-hat of channel 1 (2026-12-01)
+
+Uddi (22:01 / 00:03): an annulus-sector kernel to pick out the legs on the washer; done on the (angle, radius) plane.
+`Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
+
+- A 5 x 5 annulus sector at the washer's radius (~40 px in the crop) is a straight bar (a 5 px arc bends 0.08 px) whose
+  direction has to follow the ring, so the morphology is done on the unwrapped picture instead: `polarBlackHat` -
+  channel 1 (after bilateral 1) warped onto the (angle, radius) plane round the washer centre (2 rows a degree, 1 px a
+  column, out to 120 px; padded across 0 / 360 deg), closed and opened there with a POLAR_DEG x POLAR_PX rectangle (an
+  annulus sector along the ring everywhere), wrapped back; black-hat = closed - picture (dark legs: a dark marker
+  across the bright washer), top-hat = picture - opened (bright legs: unpainted silver), or both (the larger).
+- New step A4 "polar black-hat / top-hat (legs bright)" between bilateral 1 and Otsu 1 (box "Polar black-hat" on,
+  deg 10, px 3, choice both / black-hat / top-hat at the start of region A's last row): Otsu 1 then works on it with
+  bright = 1, so mask 1 = the legs. Shown stretched to 0 - 255 inside the region; text: operation, kernel, max / mean.
+  Only used when mask 1 is in the AND (its steps are skipped otherwise, as before). Region A's steps are now A0 - A13.
+- Looked at (sandbox, hand centre for the RH picture): 5 deg x 3 px brings out mostly the washer's own texture and edges
+  (5 deg is barely wider than a leg, ~4 deg at r 40); 10 deg x 3 px brings out the legs: 19 Nov 112449877 (centre as
+  in CHANGES 277's +0,+3 run) the dark blue leg crossing the ring at the lower left (black-hat), the RH 30 Nov
+  162530803 the bright leg crossing at the lower right and the head's shank (top-hat); 15 deg x 5 px about the same as
+  10. Default 10 deg. Legs bent to lie along the ring are not taken out by an along-ring kernel (they are as long as it
+  along the ring). Window not driven.
