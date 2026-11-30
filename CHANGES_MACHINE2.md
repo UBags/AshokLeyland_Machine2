@@ -7383,3 +7383,19 @@ Uddi (20:31). `Study_SplitPin_Steps_FluorescentBlue.py` (both dry-run folders):
 - Mask 1 in region A (the 150 deg sector on the split pin washer) drawn red (Otsu 1, its open, and under mask 2); region
   B keeps blue.
 - Compiled only.
+
+## 280. Split pin blue study: head / legs finder for any marker colour or none (2026-11-30)
+
+Uddi (20:36): the head finder (and so the legs' sector) must work with no colour, red, blue and highlighter. It did not:
+the marker rule counted blue only (B - max(G, R), since 278 also S >= 80), and the reach and bright-blob rules used
+only unsaturated metal (S <= 100, R - G < 10) - red / highlighter legs were invisible to all three, so their end had
+the shorter reach and could be taken for the head's.
+
+- `findHeadBlue`: paint = a saturated pixel of any hue (S >= 80, V >= 50); the washer, the head and unpainted legs are
+  unsaturated metal, the washer / seal's blue cast of the 30 Nov pictures is S 33 - 53. The legs' end = the end with
+  >= 60 px of paint (was 30: the unpainted RH picture 162530803 had 39 px of incidental colour at the legs' end) and
+  >= 2 x the other's. The reach is measured on metal or paint, so painted legs reach as far as they are. Order unchanged:
+  paint, then reach, then the larger bright blob.
+- Run (centre / washer radius by hand, as in 278): 3 RH pictures without marker - head 244 / 244 / 64 by the reach
+  (legs 28 - 33 px past the outline vs 13 - 15); 19 Nov LH blue-marker pictures 112449877 / 112455488 - head 297 by
+  the paint (304 / 260 px vs 21 / 19). No red or highlighter pictures in the repo: those are not checked.

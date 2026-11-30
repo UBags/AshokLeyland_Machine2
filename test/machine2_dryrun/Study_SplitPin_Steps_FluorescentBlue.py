@@ -158,8 +158,9 @@ P1_OPEN, P1_SHARE, P1_DEPTH, P1_DILATE = 3, 0.25, 3, 3
 # HEAD_BLUE_BAND[0] inside to HEAD_BLUE_BAND[1] px past the washer outline): when one end has at least HEAD_BLUE_PX and
 # HEAD_BLUE_RATIO x the other's, the legs are there and the head at the other end; otherwise the head as before (the
 # larger bright, unsaturated blob past the outline, _legs_profile.findHead).
-HEAD_BLUE_MIN, HEAD_BLUE_TOL, HEAD_BLUE_BAND, HEAD_BLUE_PX, HEAD_BLUE_RATIO = 25, 25, (-25, 30), 30, 2.0
-HEAD_BLUE_S_MIN = 80        # CHANGES 278
+HEAD_BLUE_MIN, HEAD_BLUE_TOL, HEAD_BLUE_BAND, HEAD_BLUE_PX, HEAD_BLUE_RATIO = 25, 25, (-25, 30), 60, 2.0   # PX 60 (was 30): CHANGES 280
+HEAD_BLUE_S_MIN = 80        # CHANGES 278; since 280 the saturation of any marker colour
+PAINT_V_MIN = 50            # CHANGES 280
 # CHANGES 267 (Uddi 10:02): region A - YOLO + MobileSAM off by default; after mask 3, its blobs (8-connected) smaller than
 # SMALL_SHARE x the largest blob removed (box "drop small blobs", on)
 SMALL_SHARE = 0.25
@@ -386,10 +387,13 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     rg = bl[..., 2] - bl[..., 1]
     metal = (hsv[..., 2] >= LP.HEAD_V_MIN) & (hsv[..., 1] <= LP.HEAD_S_MAX) & (rg < LP.RG_PAINT)
     cand = (d >= FR + LP.HEAD_BAND[0]) & (d <= FR + LP.HEAD_BAND[1]) & metal
-    # the marker also saturated (S >= HEAD_BLUE_S_MIN): the washer / seal of the 30 Nov pictures (no marker) have a blue
-    # cast, B - max(G, R) 25 - 30 at S 33 - 53, which the B - max rule alone took for paint
+    # CHANGES 280: any marker colour (blue, red, highlighter yellow / pink / green): paint = a saturated pixel (S >=
+    # HEAD_BLUE_S_MIN, V >= PAINT_V_MIN) of any hue - the washer, the head and unpainted legs are unsaturated metal; the
+    # washer / seal's blue cast of the 30 Nov pictures stays below (S 33 - 53). The legs' end = the end with clearly more
+    # paint; a pin with no marker has none at either end and the reach rule decides.
     hsvB = cv2.cvtColor(cv2.GaussianBlur(crop, (5, 5), 0), cv2.COLOR_BGR2HSV)
-    blue = ((bl[..., 0] - np.maximum(bl[..., 1], bl[..., 2])) >= HEAD_BLUE_MIN) & (hsvB[..., 1] >= HEAD_BLUE_S_MIN)
+    blue = (hsvB[..., 1] >= HEAD_BLUE_S_MIN) & (hsvB[..., 2] >= PAINT_V_MIN)
+    pin = metal | blue                                  # CHANGES 280: painted legs count for the reach too
     band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
     past = d - FR
     ax = PIN_AXES.get(side, PIN_AXES["LH"])
@@ -401,18 +405,18 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
         k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
         # reach: only bright pieces that start at the outline (touch it within HEAD_REACH_START px) - not the hub's bright
         # rings farther out
-        nR, labR, _, _ = cv2.connectedComponentsWithStats((metal & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
+        nR, labR, _, _ = cv2.connectedComponentsWithStats((pin & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
         touch = np.unique(labR[(labR > 0) & (past <= HEAD_REACH_START)])
         reachPx = np.isin(labR, touch) & (past >= 0)
         info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
                        head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
                        reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
     out = dict(side=side, perEnd={e: dict(blue=v["blue"], head=v["head"], reach=v["reach"]) for e, v in info.items()})
-    per = ", ".join(f"{e:.0f}: blue {v['blue']}, reach {v['reach']:.0f} px, bright {v['head']}" for e, v in info.items())
+    per = ", ".join(f"{e:.0f}: paint {v['blue']}, reach {v['reach']:.0f} px, bright {v['head']}" for e, v in info.items())
     hiB, loB = (e0, e1) if info[e0]["blue"] >= info[e1]["blue"] else (e1, e0)
     hiR, loR = (e0, e1) if info[e0]["reach"] >= info[e1]["reach"] else (e1, e0)
     if info[hiB]["blue"] >= HEAD_BLUE_PX and info[hiB]["blue"] >= HEAD_BLUE_RATIO * max(info[loB]["blue"], 1):
-        head, rule = loB, "blue marker on the legs"
+        head, rule = loB, "marker paint on the legs"
     elif info[hiR]["reach"] - info[loR]["reach"] >= HEAD_REACH_DIFF:
         head, rule = loR, "the legs reach farther past the outline"
     else:
