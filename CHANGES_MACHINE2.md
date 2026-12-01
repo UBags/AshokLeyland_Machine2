@@ -7763,3 +7763,14 @@ larger bright blob", under `HEAD_AREA_MIN` px - head "not found", even when that
   depth, side or inner edge change); the frames set after it; the oval drawn on the original (green found, red not);
   the rules' result kept as a text line. Your four pictures (163950556, 164005782, 164006677, 164007596): RH, head at
   244, margins 0.44 - 0.56, frames green (offscreen run).
+
+## 302. NoColour study: shallow bright runs at region B's inner and outer edges removed (2026-12-01)
+
+Uddi 18:02 (picture 2026113016410390): with both legs tucked on the split pin washer the plate washer's Otsu is low
+(41 on the laptop) and region B's mask is bands along its inner and outer edges.
+- `runB(..., geo)`: after the Otsu (bright = 1), `removeShallowOuterRuns` on region B from its outer edge and from its
+  inner edge (the scallop outline): bright runs starting within 2 px of an edge and less than `edgeDepth` px deep
+  (default 5, 0 - 15, shown in phase 2's row) removed. New step B2 (removed runs red), B3 mask.
+- Checked (sandbox, 75 pictures, legs end from the labels): legs out across the plate washer (0 - 35) 4,577 -> 3,971 px,
+  none emptied; one leg straight out (48 - 54) 715 -> 569, none emptied; legs on the washer (55 - 74) 957 -> 369, 12 of
+  20 emptied; 2026113016410390 (sandbox Otsu 57) 57 -> 0. Window offscreen on four pictures.

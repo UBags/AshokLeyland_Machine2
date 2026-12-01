@@ -139,7 +139,7 @@ STEPS = {"A": ("region",
                "gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim",                       # CHANGES 293, 296, 297: GUI pipeline
                "legsA", "samin", "sam",                                                         # CHANGES 298: Step A / Step B
                "mask"),
-         "B": ("region", "bilateral", "mask")}
+         "B": ("region", "bilateral", "bedge", "mask")}          # CHANGES 302: bedge
 STEP_TITLES = dict(region="region", sam="Step B: MobileSAM + YOLO masks",
                    legsA="Step A: legs from the seams (3 x 1 dilate along the angle, gaps filled)",
                    samin="Step B: picture for MobileSAM (average with the seams, bilateral 3 / 50 / 50)", spre1="for SAM: bilateral in the mask",
@@ -149,7 +149,7 @@ STEP_TITLES = dict(region="region", sam="Step B: MobileSAM + YOLO masks",
                    ebil="bilateral in the mask", edges="edges", enhance="edges enhanced", eclose="close in the mask",
                    eotsu="Otsu, bright = 1",
                    gbil="bilateral (ImageNormalisationWithMask)", gcontrast="contrast normalisation",
-                   gunsharp="unsharp masking", gotsu="Otsu local block", grim="shallow black at the outer and inner edges removed", gdots="black dots removed (hit-miss)")
+                   gunsharp="unsharp masking", gotsu="Otsu local block", grim="shallow black at the outer and inner edges removed", gdots="black dots removed (hit-miss)", bedge="shallow bright at the inner and outer edges removed")
 # CHANGES 287 (Uddi 01:54): region A by edges - bilateral 5 / 75 / 25, edges, the edges enhanced (stretched so the
 # 99th percentile of the region's edge values = 255), close; Otsu, bright = 1. A shiny leg on the shiny washer differs
 # little in brightness but has edges along both its sides. "intensity" = CHANGES 284's steps (close, open, bilateral,
@@ -180,7 +180,7 @@ SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
                 **GUI_DEFAULTS, method=A_METHODS[2], cont="Step A", eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
-                d=3, sc=50.0, ss=25.0, pct=120.0)}       # CHANGES 298: Otsu 120 % (Uddi 16:06)
+                d=3, sc=50.0, ss=25.0, pct=120.0, edgeDepth=5)}   # CHANGES 302: edgeDepth       # CHANGES 298: Otsu 120 % (Uddi 16:06)
 # CHANGES 298 (Uddi 16:06): after phase 1's fixed steps, one of two continuations (radio buttons; Step A the default)
 CONT_STEPS = ("Step A", "Step B")
 UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
@@ -1667,14 +1667,23 @@ def runA(geo, region, p, samRes=None, samFn=None):
     return res
 
 
-def runB(crop, region, p):
-    """CHANGES 284: region B - grey, masked bilateral, Otsu (bright = 1)."""
+def runB(crop, region, p, geo=None):
+    """CHANGES 284: region B - grey, masked bilateral, Otsu (bright = 1). CHANGES 302: then the bright runs starting at
+    region B's inner edge (the scallop outline) or its outer edge and less than edgeDepth px deep removed, per ray as in
+    region A (with both legs on the split pin washer the Otsu is low and the edges' bands come out bright)."""
     res = dict(tag="B", region=region, px=int(region.sum()))
     grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     filt = maskedBilateral(grey, region, int(p["d"]), float(p["sc"]), float(p["ss"]))
     t0 = otsu(filt[region]) if region.any() else 0.0
     t = t0 * float(p["pct"]) / 100.0
-    res.update(grey=grey, filt=filt, otsu=t0, thr=t, mask3=region & (filt > t))
+    bright = region & (filt > t)
+    dep = float(p.get("edgeDepth", 0))
+    if geo is not None and dep > 0 and bright.any():
+        k1, rOut = removeShallowOuterRuns(bright, region, geo, dep, edge="outer")
+        k2, rIn = removeShallowOuterRuns(k1, region, geo, dep, edge="inner")
+    else:
+        k2, rOut, rIn = bright, np.zeros_like(bright), np.zeros_like(bright)
+    res.update(grey=grey, filt=filt, otsu=t0, thr=t, bright=bright, edgeOut=rOut, edgeIn=rIn, mask3=k2)
     return res
 
 
@@ -1809,6 +1818,9 @@ def stepPicture(crop, res, key, p):
             return stripPicture(res["filt"], res["smask"])
         if key == "otsu":
             return stripPicture(res["filt"], res["smask"], res["stripMask"])
+    if key == "bedge" and "bright" in res:              # CHANGES 302: the Otsu mask, the removed edge runs red
+        out = fill(crop, res["mask3"], MASK1_COLOUR, 0.6)
+        return fill(out, res["edgeOut"] | res["edgeIn"], MASK3_COLOUR, 0.9)
     if key == "bilateral":                              # region B
         return greyInRegion(crop, res["filt"], res["region"])
     return fill(crop, res["mask3"], MASK3_COLOUR, 0.55)
@@ -1928,12 +1940,18 @@ def stepLines(tag, res, upto, p):
                          f"mean {float(src[m].mean()):.1f} -> {float(res['filt'][m].mean()):.1f}")
         elif tag == "A" and key == "otsu":
             lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; dark = 1: {int(res['stripMask'].sum())} px of the strip")
+        elif key == "bedge" and "bright" in res:       # CHANGES 302
+            lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}, bright = 1: {int(res['bright'].sum())} px; "
+                         f"bright starting within {EDGE_START_PX} px of the inner / outer edge and less than {float(p.get('edgeDepth', 0)):g} px "
+                         f"deep (per ray; 0 = off): {int(res['edgeIn'].sum())} px at the inner + {int(res['edgeOut'].sum())} px at the outer "
+                         f"edge removed (shown red)")
         elif key == "mask":
             if tag == "A":
                 lines.append(f"{head}: wrapped back {int(res['maskBack'].sum())} px" +
                              (f"; AND MobileSAM union {int(res['samUnion'].sum())} px -> {int(res['mask3'].sum())} px" if "samUnion" in res else ""))
             else:
-                lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; bright = 1: {int(res['mask3'].sum())} px")
+                lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; bright = 1: "
+                             + (f"{int(res['bright'].sum())} px, after the edges {int(res['mask3'].sum())} px" if "bright" in res else f"{int(res['mask3'].sum())} px"))
     return lines
 
 
@@ -2729,7 +2747,8 @@ def main():
             line(1, "      then:", self.contA, "   ", self.contB)
             self.samRow(g, 2)                           # rows 2 - 3: the MobileSAM + YOLO values (used by Step B)
             line(4, f"<b>Phase 2 - plate washer / seal (B)</b>:  grey  ->  bilateral {b['d']} / {b['sc']:g} / {b['ss']:g} "
-                    f"(region B's pixels only)  ->  Otsu, bright = 1, at", pct("B", "pct", b["pct"]), "% of Otsu")
+                    f"(region B's pixels only)  ->  Otsu, bright = 1, at", pct("B", "pct", b["pct"]), "% of Otsu  ->  bright at the inner "
+                    "and outer edges less than", pct("B", "edgeDepth", b["edgeDepth"], 0, 15, 1), "px deep removed")
             self.joinKernel = QComboBox()
             self.joinKernel.addItems([str(k) for k in ODD_SIZES[:8]])
             self.joinKernel.setCurrentText(str(JOIN_KERNEL))
@@ -3018,7 +3037,7 @@ def main():
                     except Exception as e:
                         traceback.print_exc()
                         samRes = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
-            self.res = dict(A=runA(geo, regA, pa, samRes, samFn=samFn), B=runB(geo["crop"], regB, pb), pa=pa, pb=pb)
+            self.res = dict(A=runA(geo, regA, pa, samRes, samFn=samFn), B=runB(geo["crop"], regB, pb, geo), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
 
         def applyLock(self):
