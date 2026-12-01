@@ -7800,3 +7800,10 @@ centre outward along C -> centre, the first point outside the outline polygon. N
 
 Uddi 19:01: point A moved `A_PAST_PX` (2) px farther along C -> centre, past the scallop outline into the plate washer.
 Not run.
+
+## 306. NoColour study: region B's threshold never below 78 (2026-12-01)
+
+Uddi 19:24 (picture 20261130164100724 NOT OK on the laptop: both legs tucked, the plate washer's Otsu low, so bright
+masks on it): region B's threshold = max(`minThr` 78, Otsu x Otsu %) (`NC["B"]["minThr"]`, named in phase 2's row; B2 /
+B3 lines show both). Sandbox: that picture's Otsu is 78 there (x 120 % = 93.6, above the floor), region B empty, OK -
+the laptop's lower Otsu not reproduced here.

@@ -180,7 +180,7 @@ SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
                 **GUI_DEFAULTS, method=A_METHODS[2], cont="Step A", eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
-                d=3, sc=50.0, ss=25.0, pct=120.0, edgeDepth=5)}   # CHANGES 302: edgeDepth       # CHANGES 298: Otsu 120 % (Uddi 16:06)
+                d=3, sc=50.0, ss=25.0, pct=120.0, edgeDepth=5, minThr=78)}   # CHANGES 306: minThr   # CHANGES 302: edgeDepth       # CHANGES 298: Otsu 120 % (Uddi 16:06)
 # CHANGES 298 (Uddi 16:06): after phase 1's fixed steps, one of two continuations (radio buttons; Step A the default)
 CONT_STEPS = ("Step A", "Step B")
 UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
@@ -1775,7 +1775,7 @@ def runB(crop, region, p, geo=None):
     grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     filt = maskedBilateral(grey, region, int(p["d"]), float(p["sc"]), float(p["ss"]))
     t0 = otsu(filt[region]) if region.any() else 0.0
-    t = t0 * float(p["pct"]) / 100.0
+    t = max(float(p.get("minThr", 0)), t0 * float(p["pct"]) / 100.0)   # CHANGES 306 (Uddi 19:24): never below minThr
     bright = region & (filt > t)
     dep = float(p.get("edgeDepth", 0))
     if geo is not None and dep > 0 and bright.any():
@@ -2041,7 +2041,7 @@ def stepLines(tag, res, upto, p):
         elif tag == "A" and key == "otsu":
             lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; dark = 1: {int(res['stripMask'].sum())} px of the strip")
         elif key == "bedge" and "bright" in res:       # CHANGES 302
-            lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}, bright = 1: {int(res['bright'].sum())} px; "
+            lines.append(f"{head}: max({float(p.get('minThr', 0)):g}, Otsu {res['otsu']:.0f} x {p['pct']:.0f} %) = {res['thr']:.1f}, bright = 1: {int(res['bright'].sum())} px; "
                          f"bright starting within {EDGE_START_PX} px of the inner / outer edge and less than {float(p.get('edgeDepth', 0)):g} px "
                          f"deep (per ray; 0 = off): {int(res['edgeIn'].sum())} px at the inner + {int(res['edgeOut'].sum())} px at the outer "
                          f"edge removed (shown red)")
@@ -2050,7 +2050,7 @@ def stepLines(tag, res, upto, p):
                 lines.append(f"{head}: wrapped back {int(res['maskBack'].sum())} px" +
                              (f"; AND MobileSAM union {int(res['samUnion'].sum())} px -> {int(res['mask3'].sum())} px" if "samUnion" in res else ""))
             else:
-                lines.append(f"{head}: Otsu {res['otsu']:.0f} x {p['pct']:.0f} % = {res['thr']:.1f}; bright = 1: "
+                lines.append(f"{head}: max({float(p.get('minThr', 0)):g}, Otsu {res['otsu']:.0f} x {p['pct']:.0f} %) = {res['thr']:.1f}; bright = 1: "
                              + (f"{int(res['bright'].sum())} px, after the edges {int(res['mask3'].sum())} px" if "bright" in res else f"{int(res['mask3'].sum())} px"))
     return lines
 
@@ -2847,7 +2847,7 @@ def main():
             line(1, "      then:", self.contA, "   ", self.contB)
             self.samRow(g, 2)                           # rows 2 - 3: the MobileSAM + YOLO values (used by Step B)
             line(4, f"<b>Phase 2 - plate washer / seal (B)</b>:  grey  ->  bilateral {b['d']} / {b['sc']:g} / {b['ss']:g} "
-                    f"(region B's pixels only)  ->  Otsu, bright = 1, at", pct("B", "pct", b["pct"]), "% of Otsu  ->  bright at the inner "
+                    f"(region B's pixels only)  ->  Otsu, bright = 1, at", pct("B", "pct", b["pct"]), f"% of Otsu (at least {b['minThr']})  ->  bright at the inner "
                     "and outer edges less than", pct("B", "edgeDepth", b["edgeDepth"], 0, 15, 1), "px deep removed")
             self.joinKernel = QComboBox()
             self.joinKernel.addItems([str(k) for k in ODD_SIZES[:8]])
