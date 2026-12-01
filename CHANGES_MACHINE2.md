@@ -7692,3 +7692,24 @@ leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture.
   into one band, or a smear along the bottom), 2 times (14, 18) a large false arc from the dark band along the inner
   edge; clean in 6. (C), MobileSAM points only (no YOLO weights here), 60 - 116 s a picture on the CPU: the masks tile
   the washer into pieces bounded by the seams; a leg gets a mask of its own only now and then - not usable as it is.
+
+## 298. NoColour study window cleaned up: fixed phases, Step A / Step B, join (2026-12-01)
+
+Uddi 16:06: far fewer choices; the steps fixed.
+- Phase 1 (split pin washer, region A, 150 deg): bilateral 5 / 50 / 75, contrast norm 10 / 10 / 30, unsharp 5 / 5.0,
+  Otsu local block 50 x picture / 12, black dots up to 3 px, black at the outer edge less than 5 px deep (per ray) -
+  only the Otsu % shown (default 60). Then one of two radio buttons: Step A (default) = `legsBySeamFill`; Step B =
+  `samInputFromSeams` (average with the seams, bilateral 3 / 50 / 50) then MobileSAM + YOLO with every one of its values
+  shown (the CHANGES 291 defaults, min_mask_region_area and mask min px 60); region A's mask = the union of the kept
+  masks. Steps A7 Step A, A8 / A9 Step B, A10 mask.
+- Phase 2 (plate washer / seal, region B): grey, bilateral 3 / 50 / 25, Otsu bright = 1 - only the Otsu % shown
+  (default 120).
+- Join A and B: always on, a step (the last), kernel from a drop-down (1 - 15 odd, default 5).
+- Gone from the window (their code kept): the MobileSAM box and "Allow changing defaults", region A's methods (edges /
+  intensity), the sector, kernel, bilateral and pipeline values, the pre-SAM picture steps and their row, region B's
+  sector / extent / bilateral values, the bridges, the inner-edge choice (longest bright run, d 12 - 16, drop 0.10),
+  the after-result steps. One row each, one below the other: phase 1, its continuation, the two MobileSAM / YOLO rows,
+  phase 2, the join.
+- Checked: the window driven offscreen on one picture (Python 3.13, PySide6): defaults 60 / 120 / 60 / 60 / 5, the 15
+  steps, Next passes over the continuation not chosen; Step A 406 px, Step B (MobileSAM points only, no YOLO weights
+  here) 4 masks, 668 px; the join shown as the last step.

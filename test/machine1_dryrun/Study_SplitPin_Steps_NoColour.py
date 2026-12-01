@@ -133,13 +133,16 @@ UD = {
 }
 # ---- CHANGES 284: this window's steps and defaults (the FluorescentBlue ones above stay defined, unused here)
 STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
-STEPS = {"A": ("region", "spre1", "sunsharp", "spre2", "sam",                                 # CHANGES 292: before SAM
-               "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",                          # CHANGES 287: edges
-               "close", "open", "bilateral", "otsu",                                            # CHANGES 284: intensity
+STEPS_NC_ALL = ("region", "spre1", "sunsharp", "spre2", "sam", "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",
+                "close", "open", "bilateral", "otsu")   # CHANGES 284 - 292: steps not shown since CHANGES 298 (methods kept)
+STEPS = {"A": ("region",
                "gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim",                       # CHANGES 293, 296, 297: GUI pipeline
+               "legsA", "samin", "sam",                                                         # CHANGES 298: Step A / Step B
                "mask"),
          "B": ("region", "bilateral", "mask")}
-STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", spre1="for SAM: bilateral in the mask",
+STEP_TITLES = dict(region="region", sam="Step B: MobileSAM + YOLO masks",
+                   legsA="Step A: legs from the seams (3 x 1 dilate along the angle, gaps filled)",
+                   samin="Step B: picture for MobileSAM (average with the seams, bilateral 3 / 50 / 50)", spre1="for SAM: bilateral in the mask",
                    sunsharp="for SAM: unsharp in the mask", spre2="for SAM: bilateral in the mask", unwrap="unwrapped onto a horizontal strip, grey",
                    close="close in the mask", open="open in the mask", bilateral="bilateral in the mask",
                    otsu="Otsu, dark = 1", mask="mask",
@@ -160,7 +163,7 @@ A_METHODS = ("edges", "intensity", "GUI pipeline")    # GUI pipeline: CHANGES 29
 #   pixUnsharpMaskingGray_masked(halfwidth 5, fract 5.0), otsu_threshold_local_block_masked(block_height 50, block_width 0);
 # then black dots removed with a hit-miss transform (leptonica pixHMT, `removeDotsHMT`).
 GUI_DEFAULTS = dict(gD=5, gSc=50.0, gSs=75.0, gSx=10, gSy=10, gMindiff=30, gHalfwidth=5, gFract=5.0, gBlockH=50, gBlockW=0,
-                    gOtsuPct=100, gRimDepth=5, gRimMode="per ray", gDotMax=3, gPolarity="dark = 1")
+                    gOtsuPct=60, gRimDepth=5, gRimMode="per ray", gDotMax=3, gPolarity="dark = 1")
 GUI_POLARITIES = ("dark = 1", "bright = 1")
 EDGE_TYPES = ("Sobel magnitude", "Sobel along the angle", "Canny")
 EDGE_PCT = 99.0
@@ -168,15 +171,17 @@ STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu", "ebil", "edges", "
 STRIP_SCALE = 3                                                     # the strip shown at 3 x
 ODD_SIZES = tuple(range(1, 32, 2))
 # CHANGES 291 (Uddi 09:29, his screenshots): this window's MobileSAM + YOLO defaults
-SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion=25, samUseNms=True, samBoxNms=0.90,
-              samMinA=15, samMaxA=700, samShare=0.70, samConf=0.05, yoloIou=0.90, yoloMaxDet=1000, yoloRetina=False,
+SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion=60, samUseNms=True, samBoxNms=0.90,   # CHANGES 298: min areas 60
+              samMinA=60, samMaxA=700, samShare=0.70, samConf=0.05, yoloIou=0.90, yoloMaxDet=1000, yoloRetina=False,
               yoloOverlap=1,
               # CHANGES 292 (Uddi 11:01): the picture MobileSAM / YOLO get - a copy of region A: bilateral, unsharp, bilateral
               pre1D=5, pre1Sc=75.0, pre1Ss=25.0, usSigma=1.0, usAmount=1.0, pre2D=5, pre2Sc=75.0, pre2Ss=75.0)                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
-                **GUI_DEFAULTS, method=A_METHODS[0], eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
+                **GUI_DEFAULTS, method=A_METHODS[2], cont="Step A", eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
-                d=3, sc=50.0, ss=25.0, pct=100.0)}
+                d=3, sc=50.0, ss=25.0, pct=120.0)}       # CHANGES 298: Otsu 120 % (Uddi 16:06)
+# CHANGES 298 (Uddi 16:06): after phase 1's fixed steps, one of two continuations (radio buttons; Step A the default)
+CONT_STEPS = ("Step A", "Step B")
 UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
                    outlines=True, finalZoom=True)
 # Region B's first step (CHANGES 254): every colour channel of the region's pixels through gamma 2.0 (brighter:
@@ -1004,9 +1009,9 @@ def samMasks(crop, region, predictor, yolo, cfg, cacheKey=None, centre=None):
         steps.append(f"{lab} {n}")
     for bi, b in enumerate(info.get("yoloBoxes", [])):        # CHANGES 264: every box YOLO gave
         x0, y0, x1, y1 = b["box"]
-        print(f"   A1 YOLOBOX {bi:2d} conf {b['conf']:.3f} box ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) {x1 - x0:.0f} x {y1 - y0:.0f}"
+        print(f"   YOLOBOX {bi:2d} conf {b['conf']:.3f} box ({x0:.0f},{y0:.0f})-({x1:.0f},{y1:.0f}) {x1 - x0:.0f} x {y1 - y0:.0f}"
               f" centre r {b['r']:.0f}, overlap with region A {b['overlap']} px -> {'used' if b['used'] else 'not used'}", flush=True)
-    print(f"   A1 MOBILESAM {c['mode']} on the colour crop"
+    print(f"   MOBILESAM {c['mode']}"
           + f": {info['points']} points every {int(c['grid'])} px, {info['boxes']} YOLO boxes on region A"
           + f" (overlap >= {int(c['yoloOverlap'])} px)"
           + (f" (of {info['yoloAll']})" if "yoloAll" in info else "") + f"; masks {info['raw']} -> " + " -> ".join(steps)
@@ -1477,7 +1482,7 @@ def samInputFromSeams(geo, region, black, bil=SAMIN_BIL):
     return avg, filt, cv2.cvtColor(filt, cv2.COLOR_GRAY2BGR)
 
 
-def runA(geo, region, p, samRes=None):
+def runA(geo, region, p, samRes=None, samFn=None):
     """CHANGES 284: region A - unwrap, grey, masked close, masked open, masked bilateral, Otsu (dark = 1), wrap back."""
     crop, cc = geo["crop"], geo["cc"]
     res = dict(tag="A", region=region, px=int(region.sum()))
@@ -1486,6 +1491,21 @@ def runA(geo, region, p, samRes=None):
         res["samPre"] = p.get("samPre")                 # CHANGES 292
     if not region.any():
         res["mask3"] = np.zeros_like(region)
+        return res
+    if p.get("method") == "GUI pipeline" and "cont" in p:     # CHANGES 298: Step A / Step B after the pipeline
+        res.update(runGuiPipeline(geo, region, p))
+        seams = res["gmask"]
+        if p["cont"] == CONT_STEPS[0]:
+            res["legsDil"], res["legsA"] = legsBySeamFill(seams, region, geo, p["sector"])
+            final = res["legsA"]
+        else:
+            res["samAvg"], res["samFilt"], bgr = samInputFromSeams(geo, region, seams)
+            sr = samFn(bgr) if callable(samFn) else ([], {})
+            res["samMasks"], res["samInfo"] = sr
+            final = np.zeros_like(region)
+            for d_ in sr[0]:
+                final |= d_["mask"]
+        res["maskBack"] = res["mask3"] = final & region
         return res
     if p.get("method") == "GUI pipeline":              # CHANGES 293
         res.update(runGuiPipeline(geo, region, p))
@@ -1613,6 +1633,10 @@ def maskedUnsharpColour(img, mask, sigma, amount):
 
 def stepSkipped(tag, key, p):
     """CHANGES 284, 287, 292: the MobileSAM steps when off; in region A the steps of the method not chosen."""
+    if tag == "A" and key == "legsA":                    # CHANGES 298
+        return p.get("cont", CONT_STEPS[0]) != CONT_STEPS[0]
+    if tag == "A" and key in ("samin", "sam") and "cont" in p:
+        return p["cont"] != CONT_STEPS[1]
     if key in ("sam", "spre1", "sunsharp", "spre2"):
         return not p.get("sam")
     if tag == "A":
@@ -1645,6 +1669,13 @@ def stepPicture(crop, res, key, p):
             bw = np.where(res["region"] & ~res["gcleaned"], 255, 0).astype(np.uint8)
             return fill(greyInRegion(crop, bw, res["region"]), res["gremoved"], MASK3_COLOUR, 0.9)
         return greyInRegion(crop, res[key], res["region"])
+    if key == "legsA":                                  # CHANGES 298: Step A's legs red
+        return fill(crop, res.get("legsA"), MASK3_COLOUR, 0.6)
+    if key == "samin":                                  # CHANGES 298: the picture MobileSAM gets
+        return greyInRegion(crop, res["samFilt"], res["region"]) if "samFilt" in res else crop.copy()
+    if key == "sam" and "samFilt" in res:               # CHANGES 298: the masks on that picture
+        base = cv2.cvtColor(res["samFilt"], cv2.COLOR_GRAY2BGR)
+        return drawSamMasks(base, res["region"], res.get("samMasks") or [])
     if key in ("spre1", "sunsharp", "spre2"):              # CHANGES 292: the copy for SAM, on the picture
         pre = (res.get("samPre") or {}).get(key)
         if pre is None:
@@ -1692,7 +1723,16 @@ def stepLines(tag, res, upto, p):
     for i, key in enumerate(STEPS[tag][:upto + 1]):
         head = f"{tag}{i} {STEP_TITLES[key]}"
         if stepSkipped(tag, key, p):                    # CHANGES 289: the reason named
-            lines.append(f"{head}: skipped (" + ("MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
+            lines.append(f"{head}: skipped (" + (f"{p['cont']} chosen" if key in ("legsA", "samin", "sam") and "cont" in p
+                                                 else "MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
+        elif key == "legsA":                            # CHANGES 298
+            if "legsA" in res:
+                lines.append(f"{head}: region A unwrapped; seams dilated 3 x 1 along the angle ({int(res['legsDil'].sum())} px); "
+                             f"white runs with a seam at both ends and at most {LEG_GAP} px long filled along the angle and the "
+                             f"radius; wrapped back: {int(res['legsA'].sum())} px")
+        elif key == "samin":                            # CHANGES 298
+            lines.append(f"{head}: inside region A (grey + seam picture (seams 0, else 255)) / 2, then bilateral "
+                         f"{SAMIN_BIL[0]} / {SAMIN_BIL[1]:g} / {SAMIN_BIL[2]:g} with neighbours from region A only")
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
         elif key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim"):   # CHANGES 293
@@ -1741,10 +1781,12 @@ def stepLines(tag, res, upto, p):
                     after.append(f"{lab} {n}")
                 lines.append(f"{head}: {inf.get('points', 0)} points, {inf.get('boxes', 0)} YOLO boxes on region A"
                              + (f" (of {inf['yoloAll']})" if "yoloAll" in inf else "") + f"; masks {inf.get('raw', 0)} -> "
-                             + " -> ".join(after) + f"; kept {inf.get('kept', 0)}, their union ANDed into A{STEPS['A'].index('mask')}"
+                             + " -> ".join(after) + f"; kept {inf.get('kept', 0)}, their union = A{STEPS['A'].index('mask')}"
                              + (f"; {inf['note']}" if inf.get("note") else ""))
                 for i, d_ in enumerate(ms):
                     lines.append(f"   mask {i + 1}: {d_['source']}, {d_['area']} px, IoU {d_['iou']:.2f}, stability {d_['stab']:.2f}")
+        elif tag == "A" and key == "mask" and "gmask" in res and "cont" in p:     # CHANGES 298
+            lines.append(f"{head}: {p['cont']}: {int(res['mask3'].sum())} px")
         elif tag == "A" and key == "mask" and "gmask" in res:     # CHANGES 293
             lines.append(f"{head}: {int(res['maskBack'].sum())} px" +
                          (f"; AND MobileSAM union {int(res['samUnion'].sum())} px -> {int(res['mask3'].sum())} px" if "samUnion" in res else ""))
@@ -1993,7 +2035,8 @@ def main():
     from PySide6.QtGui import QImage, QPixmap
     from PySide6.QtWidgets import (QFrame, QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QGridLayout,
                                    QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QPushButton, QScrollArea,
-                                   QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QAbstractSpinBox)
+                                   QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QAbstractSpinBox,
+                                   QRadioButton, QButtonGroup)   # CHANGES 298: the continuation choice
 
     class Lock(QObject):
         """CHANGES 261: while on, no click, key or wheel reaches the value and choice boxes it watches (spin boxes are
@@ -2116,43 +2159,32 @@ def main():
             self.folderGap.setValue(FOLDER_GAP_SEC)
             readable(self.folderGap)
             self.folderRun, self.folderTimes, self.procTime = False, [], None
-            self.samBox = QCheckBox("MobileSAM + YOLO")                    # CHANGES 284: off by default
-            self.samBox.setChecked(False)
-            self.samBox.stateChanged.connect(lambda _: self.redraw(recompute=True))
-            self.allowChange = QCheckBox("Allow changing defaults")        # CHANGES 261: off = the values locked
-            self.allowChange.setChecked(False)
-            self.allowChange.stateChanged.connect(lambda _: self.applyLock())
-            self.unlocked = {fb, self.pictureBox, prev, nxt, self.model, self.side, self.nextButton, back, runAll, reset,
-                             self.outlinesBox, self.finalZoom, self.polarBox, self.samBox, self.allowChange, self.folderButton, self.folderGap}
+            # CHANGES 298: the MobileSAM box and "Allow changing defaults" gone (Step B is a continuation; the values fixed)
+            self.allowChange = QCheckBox()
+            self.unlocked = set()
             for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, QLabel("Side"), self.side, self.nextButton, back, runAll, reset,
                         self.folderButton, QLabel("gap s"), self.folderGap,
-                        self.outlinesBox, self.finalZoom, self.polarBox, self.samBox, self.allowChange, self.stepLabel):
+                        self.outlinesBox, self.finalZoom, self.polarBox, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
             tl.addLayout(row)
             self.p = {"A": {}, "B": {}}
             self.widgets = {"A": {}, "B": {}, "S": {}}     # S: MobileSAM / YOLO values (CHANGES 290)
-            # CHANGES 239: both regions in one grid, a row per channel (were two boxes side by side, squeezed)
-            regionsBox = QGroupBox("Regions")
+            # CHANGES 298 (Uddi 16:06): the steps fixed; one below the other - phase 1 (washer), its continuation
+            # (Step A / Step B with the MobileSAM + YOLO values), phase 2 (plate washer), the join
+            regionsBox = QGroupBox("Steps")
             rg = QGridLayout(regionsBox)
             rg.setContentsMargins(6, 4, 6, 4)
             rg.setVerticalSpacing(2)
-            marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
-            preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
-            self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284 (rows 0 - 1 since 287)
-            self.regionBoxNoColour(rg, 3, "B", "B  plate washer / seal")
-            self.samRow(rg, 4)                              # CHANGES 290: MobileSAM + YOLO values
+            self.phaseRows(rg)
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
             row3 = QHBoxLayout()
             self.joinBox = QCheckBox("Join the masks (white copy, masks black, open)")
-            self.joinBox.setChecked(UI_DEFAULTS["join"])
+            self.joinBox.setChecked(True)               # CHANGES 298: the join is a step (its kernel in the Steps box)
             self.joinBox.stateChanged.connect(lambda _: self.redraw())
-            self.joinKernel = QSpinBox()
-            self.joinKernel.setRange(1, 15)
-            self.joinKernel.setValue(JOIN_KERNEL)
-            self.joinKernel.valueChanged.connect(lambda _: self.redraw())
+            self.joinKernelOld = QSpinBox()              # CHANGES 298: replaced by the join row's drop-down
             self.bridgeBox = QCheckBox("Bridge leg ends")
             self.bridgeBox.setChecked(UI_DEFAULTS["bridge"])
             self.bridgeBox.stateChanged.connect(lambda _: self.redraw())
@@ -2164,11 +2196,11 @@ def main():
             self.bridgeMode = QComboBox()
             self.bridgeMode.addItems(["closest points", "leg direction"])
             self.bridgeMode.currentIndexChanged.connect(lambda _: self.redraw())
-            for wdg in (self.joinKernel, self.bridgeLength, self.bridgeWidth, self.bridgeMode, self.model, self.side):
+            for wdg in (self.joinKernelOld, self.bridgeLength, self.bridgeWidth, self.bridgeMode, self.model, self.side):
                 readable(wdg)
             for wdg in (self.bridgeBox, self.bridgeMode, QLabel("length px"), self.bridgeLength, QLabel("width px"), self.bridgeWidth):
                 row3.addWidget(wdg)
-            for wdg in (self.joinBox, QLabel("kernel px"), self.joinKernel):
+            for wdg in (self.joinBox, QLabel("kernel px"), self.joinKernelOld):
                 row3.addWidget(wdg)
             self.innerBox = QCheckBox("share >=")            # CHANGES 254 (used by "bright share")
             self.innerBox.setChecked(True)
@@ -2213,16 +2245,15 @@ def main():
             for wdg in (QLabel("Inner edge"), readable(self.innerMethod), QLabel("d from"), self.innerRun["from"], QLabel("to"),
                         self.innerRun["to"], QLabel("px, min drop"), self.innerRun["drop"], self.innerBox, readable(self.innerShare)):
                 row3.addWidget(wdg)
-            row3.addStretch(1)
-            tl.addLayout(row3)
+            row3.addStretch(1)                  # CHANGES 298: row3 (bridges, join, inner edge) not shown - their defaults used
             rowP = QHBoxLayout()                    # CHANGES 257: the two steps after the result
             for wdg in (self.postBox, self.postOpen, QLabel("then close"), self.postClose, QLabel("then connected components: the largest blobs >="), self.postLarge,
                         QLabel("x the largest; removed if <"), self.postMin, QLabel("x the largest or >"), self.postFar,
                         QLabel("px from the largest blobs")):
                 rowP.addWidget(wdg)
-            rowP.addStretch(1)
-            tl.addLayout(rowP)
+            rowP.addStretch(1)                  # CHANGES 298: the after-result steps not shown (off)
             tl.addLayout(boxes)
+            tl.addStretch(1)
 
             # ---- four pictures
             mid = QFrame()                          # CHANGES 285: the four pictures' holding panel (its border = washer found)
@@ -2268,9 +2299,8 @@ def main():
             lay.addWidget(topScroll, 30)          # CHANGES 245: 30 / 70 (the MobileSAM row)
             lay.addWidget(lower, 70)
             self.setCentralWidget(central)
-            self.lock = Lock()                  # CHANGES 261
-            self.locked = [wdg for cls in (QAbstractSpinBox, QComboBox, QCheckBox) for wdg in top.findChildren(cls)
-                           if wdg not in self.unlocked]
+            self.lock = Lock()                  # CHANGES 261; nothing locked since CHANGES 298 (only the values shown can change)
+            self.locked = []
             for wdg in self.locked:
                 wdg.installEventFilter(self.lock)
                 if isinstance(wdg, QAbstractSpinBox):
@@ -2559,13 +2589,63 @@ def main():
                 r3.addStretch(1)
                 g.addWidget(rw3, row + 2, 0, 1, -1)
 
+        def phaseRows(self, g):
+            """CHANGES 298: phase 1 (fixed steps, Otsu %), its continuation (Step A / Step B and the MobileSAM + YOLO
+            values), phase 2 (fixed steps, Otsu %), the join (kernel) - one below the other."""
+            a, b = NC["A"], NC["B"]
+
+            def line(row, *wdgs):
+                rw = QWidget()
+                rl = QHBoxLayout(rw)
+                rl.setContentsMargins(0, 0, 0, 0)
+                for x in wdgs:
+                    rl.addWidget(QLabel(x) if isinstance(x, str) else x)
+                rl.addStretch(1)
+                g.addWidget(rw, row, 0, 1, -1)
+
+            def pct(tag, key, value):
+                sp = QSpinBox()
+                sp.setRange(10, 300)
+                sp.setSingleStep(5)
+                sp.setValue(int(value))
+                sp.valueChanged.connect(lambda _: self.redraw(recompute=True))
+                self.widgets[tag][key] = sp
+                return readable(sp)
+
+            line(0, f"<b>Phase 1 - split pin washer (A, {2 * a['sector']} deg)</b>:  bilateral {a['gD']} / {a['gSc']:g} / {a['gSs']:g}"
+                    f"  ->  contrast norm {a['gSx']} / {a['gSy']} / {a['gMindiff']}  ->  unsharp {a['gHalfwidth']} / {a['gFract']:g}"
+                    f"  ->  Otsu local block {a['gBlockH']} x picture / 12  at", pct("A", "gOtsuPct", a["gOtsuPct"]),
+                 f"% of Otsu  ->  black dots up to {a['gDotMax']} px removed  ->  black at the outer edge less than "
+                 f"{a['gRimDepth']:g} px deep removed  ->  black = seams")
+            self.contA = QRadioButton("Step A - legs from the seams (3 x 1 dilate along the angle, gaps up to %d px filled)" % LEG_GAP)
+            self.contB = QRadioButton("Step B - MobileSAM + YOLO on (grey + seams) / 2, bilateral %d / %g / %g" % SAMIN_BIL)
+            self.contA.setChecked(True)
+            self.contGroup = QButtonGroup(self)
+            for rb in (self.contA, self.contB):
+                self.contGroup.addButton(rb)
+            self.contA.toggled.connect(lambda _: self.redraw(recompute=True))
+            line(1, "      then:", self.contA, "   ", self.contB)
+            self.samRow(g, 2)                           # rows 2 - 3: the MobileSAM + YOLO values (used by Step B)
+            line(4, f"<b>Phase 2 - plate washer / seal (B)</b>:  grey  ->  bilateral {b['d']} / {b['sc']:g} / {b['ss']:g} "
+                    f"(region B's pixels only)  ->  Otsu, bright = 1, at", pct("B", "pct", b["pct"]), "% of Otsu")
+            self.joinKernel = QComboBox()
+            self.joinKernel.addItems([str(k) for k in ODD_SIZES[:8]])
+            self.joinKernel.setCurrentText(str(JOIN_KERNEL))
+            self.joinKernel.currentIndexChanged.connect(lambda _: self.redraw())
+            line(5, "<b>Join A and B</b>:  a white copy, the masks of A and B black, open with a kernel of",
+                 readable(self.joinKernel), "x the same px (on white: a closing of the black)")
+
+        def joinK(self):
+            """CHANGES 298: the join's kernel (px)."""
+            return int(self.joinKernel.currentText())
+
         def samRow(self, g, row):
             """CHANGES 290, 291: the MobileSAM + YOLO values (defaults SAM_NC), two rows;
             used when "MobileSAM + YOLO" is ticked; always changeable (not locked)."""
             w, u = self.widgets["S"], SAM_NC
 
             def add(lay, key, wdg, sig):
-                sig.connect(lambda *_: self.redraw(recompute=True) if self.samBox.isChecked() else None)
+                sig.connect(lambda *_: self.redraw(recompute=True) if self.contB.isChecked() else None)
                 w[key] = wdg
                 self.unlocked.add(wdg)
                 lay.addWidget(readable(wdg) if not isinstance(wdg, QCheckBox) else wdg)
@@ -2592,7 +2672,7 @@ def main():
                 rl.setContentsMargins(0, 0, 0, 0)
                 rows.append((rw, rl))
             r1, r2 = rows[0][1], rows[1][1]
-            r1.addWidget(QLabel("<b>MobileSAM + YOLO</b>   mode"))
+            r1.addWidget(QLabel("            Step B  MobileSAM:  mode"))
             mode = QComboBox()
             mode.addItems(SAM_MODES)
             mode.setCurrentText(u["samMode"])
@@ -2607,30 +2687,22 @@ def main():
             spin(r1, "max px", "samMaxA", 1, 20000, 5, 0)
             spin(r1, "max share of region", "samShare", 0.05, 1.0, 0.05, 2)
             r1.addStretch(1)
-            r2.addWidget(QLabel("      YOLO conf"))
+            r2.addWidget(QLabel("            Step B  YOLO:  conf"))
             spin(r2, "", "samConf", 0.01, 0.9, 0.01, 2)
             spin(r2, "iou (NMS)", "yoloIou", 0.05, 1.0, 0.05, 2)
             spin(r2, "max_det", "yoloMaxDet", 1, 5000, 50, 0)
             check(r2, "retina_masks", "yoloRetina")
             spin(r2, "min overlap px", "yoloOverlap", 1, 20000, 10, 0)
             r2.addStretch(1)
-            r3 = rows[2][1]
-            r3.addWidget(QLabel("      picture for SAM (region A only): bilateral d"))
-            spin(r3, "", "pre1D", 1, 25, 2, 0)
-            spin(r3, "sigmaColor", "pre1Sc", 1.0, 300.0, 5.0, 1)
-            spin(r3, "sigmaSpace", "pre1Ss", 1.0, 300.0, 5.0, 1)
-            spin(r3, "   unsharp sigma", "usSigma", 0.3, 10.0, 0.1, 1)
-            spin(r3, "amount", "usAmount", 0.0, 5.0, 0.1, 1)
-            spin(r3, "   bilateral d", "pre2D", 1, 25, 2, 0)
-            spin(r3, "sigmaColor", "pre2Sc", 1.0, 300.0, 5.0, 1)
-            spin(r3, "sigmaSpace", "pre2Ss", 1.0, 300.0, 5.0, 1)
-            r3.addStretch(1)
-            g.addWidget(rows[0][0], row, 0, 1, -1)
+            g.addWidget(rows[0][0], row, 0, 1, -1)    # CHANGES 298: the third row (CHANGES 292's picture for SAM) gone
             g.addWidget(rows[1][0], row + 1, 0, 1, -1)
-            g.addWidget(rows[2][0], row + 2, 0, 1, -1)
 
         def params(self, tag):
-            p = {}
+            # CHANGES 298: the fixed values, then the few shown in the window
+            p = dict(NC[tag]) if tag in NC else dict(SAM_NC)
+            if tag == "B":
+                p.update(outerMethod=OUTER_METHODS[0], outN=OUTER_N, outE=OUTER_E, outW=OUTER_W, outS=OUTER_S)
+                p["from"] = p["frm"]
             for k, wdg in self.widgets[tag].items():
                 if isinstance(wdg, QComboBox):
                     p[k] = wdg.currentText()
@@ -2638,8 +2710,10 @@ def main():
                     p[k] = wdg.isChecked()
                 else:
                     p[k] = wdg.value()
-            if tag == "A":                              # CHANGES 289: Next / Back skipped A1 - the box was not in the values
-                p["sam"] = self.samBox.isChecked()
+            if tag == "A":                              # CHANGES 298: the continuation chosen
+                p["method"] = A_METHODS[2]
+                p["cont"] = CONT_STEPS[0] if self.contA.isChecked() else CONT_STEPS[1]
+                p["sam"] = p["cont"] == CONT_STEPS[1]
             return p
 
         def chooseFolder(self):
@@ -2777,9 +2851,27 @@ def main():
             outer = ((pb["outN"], pb["outE"], pb["outW"], pb["outS"]) if pb["outerMethod"] == OUTER_METHODS[0] else None)
             _, regB = regions(geo, pb["sector"], pb["from"], pb["to"], outer)       # CHANGES 260
             self._t0steps = t0
-            pa["sam"] = self.samBox.isChecked()         # CHANGES 284
+            samFn = None
+            if pa["cont"] == CONT_STEPS[1]:             # CHANGES 298: Step B - MobileSAM + YOLO on the picture from the seams
+                u = self.params("S")
+                cfg = dict(mode=u["samMode"], grid=int(u["samGrid"]), yoloConf=u["samConf"], yoloIou=u["yoloIou"],
+                           yoloMaxDet=int(u["yoloMaxDet"]), yoloRetina=u["yoloRetina"], iouMin=u["samIou"], stabMin=u["samStab"],
+                           minRegion=int(u["samMinRegion"]), minArea=int(u["samMinA"]), maxArea=int(u["samMaxA"]),
+                           maxShare=u["samShare"], boxNms=u["samBoxNms"], useNms=u["samUseNms"], yoloOverlap=int(u["yoloOverlap"]))
+
+                def samFn(bgr):
+                    if self.models is None:
+                        return [], {}
+                    try:
+                        key = ("stepB", geo["name"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2)),
+                               pa["gOtsuPct"]) + tuple(sorted(u.items()))
+                        return samMasks(bgr, regA, self.models[0], S.yoloModel() if cfg["mode"] != SAM_MODES[0] else None,
+                                        cfg, key, centre=geo["cc"])
+                    except Exception as e:
+                        traceback.print_exc()
+                        return [], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}")
             samRes = None
-            if pa["sam"]:                               # the FluorescentBlue window's MobileSAM / YOLO defaults
+            if False:                                   # CHANGES 284 - 297's MobileSAM before the steps (not used since 298)                               # the FluorescentBlue window's MobileSAM / YOLO defaults
                 if self.models is None:
                     samRes = ([], {})
                 else:
@@ -2801,7 +2893,7 @@ def main():
                     except Exception as e:
                         traceback.print_exc()
                         samRes = ([], dict(points=0, boxes=0, raw=0, kept=0, note=f"failed: {e}"))
-            self.res = dict(A=runA(geo, regA, pa, samRes), B=runB(geo["crop"], regB, pb), pa=pa, pb=pb)
+            self.res = dict(A=runA(geo, regA, pa, samRes, samFn=samFn), B=runB(geo["crop"], regB, pb), pa=pa, pb=pb)
             self.tSteps = time.perf_counter() - t0          # CHANGES 254: the steps' time (MobileSAM included unless cached)
 
         def applyLock(self):
@@ -2899,7 +2991,7 @@ def main():
                         self.bridgeInfo = ("direction", (iAB, iBA), int((bridgeMask & ~(mA | mB)).sum()))
                     red = red | bridgeMask
                 if self.joinBox.isChecked():
-                    red = joinMasks(red, self.joinKernel.value())
+                    red = joinMasks(red, self.joinK())
                 self.redAfter = int(red.sum())
                 if self.finalZoom.isChecked():
                     final = fill(crop, red, MASK3_COLOUR, 0.55)
@@ -2945,7 +3037,7 @@ def main():
             else:
                 self.pics[3].show_(geo["im"])
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
-            name = ("result" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
+            name = (f"join A and B (open {self.joinK()} x {self.joinK()})" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
                                                      "overlay": "P3 kept masks on the original"}[keyNow]
                     if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
             self.stepLabel.setText(f"Step: {name}")
@@ -2986,8 +3078,8 @@ def main():
                                      f"{self.postLarge.value():.2f} x it; kept {int(po['kept'].sum())} px")
                         for i, a, dmin, reason in sorted(po["comps"], key=lambda c: -c[1]):
                             lines.append(f"   blob {i}: {a} px, {dmin:.1f} px from the largest blobs - {reason}")
-                lines.append(f"result: A | B {self.redBefore} px; " + (f"joined (white copy, masks black, open {self.joinKernel.value()} x "
-                             f"{self.joinKernel.value()}): {self.redAfter} px red" if self.joinBox.isChecked() else "not joined"))
+                lines.append(f"result: A | B {self.redBefore} px; " + (f"joined (white copy, masks black, open {self.joinK()} x "
+                             f"{self.joinK()}): {self.redAfter} px red" if self.joinBox.isChecked() else "not joined"))
             self.text.setPlainText("\n".join(lines))
 
     app = QApplication.instance() or QApplication(sys.argv)
