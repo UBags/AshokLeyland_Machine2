@@ -7795,3 +7795,8 @@ when its last step is shown (no washer: at load).
 Uddi 18:56: point A is where the line from the head oval's centre C through the washer's centre leaves the split pin
 washer's scallop outline on the far side (CHANGES 303 took the plate washer's outer edge). `assessOK`: from the washer
 centre outward along C -> centre, the first point outside the outline polygon. Not run (Uddi: no test needed).
+
+## 305. NoColour study: point A 2 px past the scallop outline (2026-12-01)
+
+Uddi 19:01: point A moved `A_PAST_PX` (2) px farther along C -> centre, past the scallop outline into the plate washer.
+Not run.

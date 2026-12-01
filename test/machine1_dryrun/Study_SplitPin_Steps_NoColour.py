@@ -1347,6 +1347,7 @@ def headByOval(geo, pa, side="auto"):
 # within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
 # OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
 FAN_DEG = 85.0
+A_PAST_PX = 2.0          # CHANGES 305 (Uddi 19:01): point A this many px past the scallop outline, into the plate washer
 OK_MIN_RED = 100
 
 
@@ -1372,7 +1373,7 @@ def assessOK(geo, red):
     for t in np.arange(np.hypot(wx - cx, wy - cy), 400.0, 0.25):   # CHANGES 304: from the washer centre on, to the scallop outline
         px, py = cx + t * d[0], cy + t * d[1]
         if cv2.pointPolygonTest(poly, (float(px), float(py)), False) < 0:
-            A = (float(px), float(py))
+            A = (float(px + A_PAST_PX * d[0]), float(py + A_PAST_PX * d[1]))   # CHANGES 305: 2 px into the plate washer
             break
     if A is None:
         out["reasons"].append("point A not found")
