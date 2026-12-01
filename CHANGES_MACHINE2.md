@@ -7862,3 +7862,15 @@ log and in the DB row's remarks; "(OFF)" after the split pin tile's title; the o
   247 / 247, `DryRun_Import_Boundaries`, `DryRun_Camera_State_File` 19 / 19, `DryRun_Vision_Worker_Backoff` 6 / 6,
   `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines. Not run here: the YOLO hole finder, the GPU
   times, unpainted pictures (none in the repo), the code graph SVGs (no mermaid-cli).
+
+## 308. DryRun_FEServer_Cycles: English and this PC's passwords (2026-12-02)
+
+`test/machine1_dryrun` and `test/machine2_dryrun/DryRun_FEServer_Cycles.py` only. The frontend started in the PC's saved
+language (`Internal/frontend_language.txt`), and the checks compare English texts: on a PC saved in Hindi, F1 (torque
+tiles), F6 (Machine Settings menu, changes at Save) and F9 (notices) failed. F8 and F12 typed a fixed `admin123`, not
+`frontend.abort.password` / `machine.settings.password`: F8 failed, left the cycle open, and F10 then stopped the run
+("scenario aborted"), so F10 - F18 never ran. Same failures before 307 (109 / 122 in Hindi at 618918b).
+Now the frontend starts in English for the dry run (the saved language is not changed), F8 uses
+`frontend.abort.password` and F12 `machine.settings.password` from the properties. No product code changed.
+Tested: Hindi saved, passwords `CHANGE_ME`: 172 / 173 on both machines; the one failure, F1 "'Rotation Not Done' fits
+inside the tile", is the headless window here (tile 108 px wide; 214 px on the laptop, where it passed).

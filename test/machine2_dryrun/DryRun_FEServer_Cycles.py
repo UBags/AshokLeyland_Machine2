@@ -570,11 +570,13 @@ def driver():
                   f"{state().name} {SCREENS} {_errors}")
         r.delete(fe2ioq); SCREENS.clear()
         qr0, cam0 = r.xlen(io2qrcodeabortq), r.xlen(io2cameraq)
-        _feModule.getJustPassword = lambda *a, **k: "admin123"
+        from Configuration import CosThetaConfigurator as _CCAbort
+        _abortPassword = _CCAbort.getInstance().getFrontendAbortPassword()      # frontend.abort.password of this PC
+        _feModule.getJustPassword = lambda *a, **k: _abortPassword
         _gui.call.emit(fe.manualAbort)
         sent = wait_for(lambda: r.xlen(fe2ioq) > 0, 5)
         msgs = [{k.decode(): v.decode() for k, v in m[1].items()} for m in r.xrange(fe2ioq)]
-        check("F8 password admin123 -> only the PLC-flag request to the IOServer (FrontendAbortRequest on fe2io.q), no ABORT",
+        check("F8 right password (frontend.abort.password) -> only the PLC-flag request to the IOServer (FrontendAbortRequest on fe2io.q), no ABORT",
               sent and [x.get("action") for x in msgs] == [FRONTEND_ABORT_REQUEST], str(msgs))
         check("F8 ... which the IOServer reads as a request, not an abort",
               readAbortInIOServerFromFEServer(r, block=100, withKind=True)[0] == "request")
@@ -739,8 +741,8 @@ def driver():
         check("F12 password cancelled -> not saved, nothing shown", SP.confirmMachineSettingsChange("DOST", new, old) is False
               and asked == [], str(asked))
         asked.clear(); prompts.clear()
-        SP.getJustPassword = lambda *a, **k: prompts.append(a[0] if a else k.get("textToShow", "")) or "admin123"
-        check("F12 admin123 at Save -> saved, no Yes / No; the prompt lists the change and says the password confirms it",
+        SP.getJustPassword = lambda *a, **k: prompts.append(a[0] if a else k.get("textToShow", "")) or SP.machineSettingsPassword()
+        check("F12 right password (machine.settings.password) at Save -> saved, no Yes / No; the prompt lists the change and says the password confirms it",
               SP.confirmMachineSettingsChange("DOST", new, old) is True and asked == [] and prompts
               and "Bypass Component Press and Second Tightening: Yes" in prompts[0]
               and "confirms this change" in prompts[0], str((asked, prompts)))
@@ -961,6 +963,10 @@ def _syncLog(level, text):
     SYNC.append((level, text)); print(f"  [{level}] {text}", flush=True); _origSyncLog(level, text)
 _feModule.StateSyncWorker._log = staticmethod(_syncLog)
 
+# The checks compare the English texts: the frontend starts in English whatever language this PC saved
+# (Internal/frontend_language.txt); the saved language is not changed.
+from frontend.FrontendI18n import setLanguage
+_feModule.useSavedLanguage = lambda: (setLanguage("en", save=False), "en")[1]
 fe = FE(mode="Test", username="admin", role="Administrator")
 FE_WINDOW.append(fe)
 threading.Thread(target=driver, daemon=True).start()
