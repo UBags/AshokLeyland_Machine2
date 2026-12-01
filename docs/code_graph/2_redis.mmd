@@ -15,13 +15,14 @@ flowchart LR
   QR -->|"qrcode2camera.q · component QR"| CAM
   IO -->|"io2camera.q · take picture N + request id / END_OF_CYCLE"| CAM
   CAM -->|"camera2io.q · OK / NOT OK + request id"| IO
-  CAM -->|"camera2fe.q · original + processed PNG, result"| FE
+  CAM -->|"camera2fe.q · original + processed PNG, result, skipped"| FE
   IO -->|"camera2fe.q · NOT OK when camera down / timeout"| FE
   IO -->|"io2frontend.q · state, torque, events"| FE
   IO -->|"io2festate.q · every state change (state sync)"| FE
   IO -->|"emergency.q · emergency abort"| FE
   FE -->|"fe2io.q · password-protected abort request"| IO
-  FE -->|"fe2db.q · cycle record (FIFO, acked)"| DB
+  FE -->|"fe2db.q · cycle record (FIFO, acked; remarks)"| DB
+  FE -->|"fe2camera.splitpin.q · split pin check ON / OFF, who (logged; CHANGES 307)"| CAM
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
   HB -->|"hb2io.q · per-server status"| IO
@@ -38,4 +39,5 @@ flowchart LR
     K5["log:cycleContext · IO → loggers"]
     K6["ioserver:started · IO (restart detection)"]
     K7["redis.healthcheck.q · HB, MainProgram"]
+    K8["camera:splitPinCheck · FE writes on / off (on at start) → camera reads at every split pin check (CHANGES 307)"]
   end

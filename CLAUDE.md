@@ -146,12 +146,18 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   the PLC design: the PC also resets some PLC_PC tags, with set timings. Do not propose changing it (a single-writer
   request / acknowledge "v2" was dropped on 2026-11-15).
 - Torque OK / NOT OK is the PLC's decision; the PC only records the values.
-- Split pin + washer check (CHANGES 162, 163): `skip.splitpin.and.washer.check=True` (tuning block, read at every check;
-  CHANGES 173) = pictures still taken, the check not run, always OK; False (delivered) = the check below decides.
-  The hub's holes in the picture (`FindHubHoles.findHoles`) + offset give the
-  expected washer centre (holes not found = NOT OK; `centre.source=fixed` = the fixed centre); washer region round it,
-  blue-marked legs, NOT OK when more than 2 marker pixels lie more than 8 px outside the washer. Values from 3 OK parts
-  (21 OK / 58 NOT OK pictures, all as labelled) - strict like the bung check.
+- **Split pin + washer check (CHANGES 307, Uddi 2026-12-01):** `camera/CheckSplitPinAndWasher.py` = the default path of
+  `Study_SplitPin_Steps_NoColour.py` (CHANGES 306), function by function, with the same values (`vision.<vendor>.
+  splitpinandwasher.*`, 110 keys; reference commit for the verifier); unpainted legs. Differences from the study, agreed:
+  side LH / RH from the QR code (study: Side auto), region X may hold up to `region.x.red.max` (5) red px, one picture
+  (its own branch in `assessPictures`, not the 2-of-3 vote). Picture: washer outline dark green 2 px, head oval dark blue
+  2 px, legs red, line C - A and region X's edges. `DryRun_SplitPin_Check_UI.py --auto` compares production with the
+  study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
+  Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; ON at every start, not stored;
+  camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
+  remark "Split pin and washer check OFF (not run)" in the DB row. The old properties switch and the blue-marker check
+  are gone. Known (accepted): region X guards only about +- 25 deg round the legs' axis; the head finder was tuned on RH
+  hubs only.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
@@ -224,7 +230,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 10 Cap seating: seated brass / silver OK, tilted / pushed-aside silver NOT OK, seating lines, check time; hub-centre distance lines (CHANGES 128, 129, 143) | Not reported yet |
 | 11 Frontend languages: the four languages, restart keeps the choice, DB / log English, native-speaker review of the translations (CHANGES 156) | Dialogs **passed** (Uddi, 2026-11-19: Kannada, Tamil, Hindi shown correctly); the rest not reported yet |
 | 12 Exit: the DB server's drain line, a record in FailedRecords with PostgreSQL down, no `[Configuration]` lines (CHANGES 157) | Not reported yet |
-| 13 Split pin and washer: dry-run window, turned / straight / standing legs, no washer, log lines of a shift (CHANGES 162) | Not reported yet |
+| 13 Split pin and washer (CHANGES 307, unpainted legs): laptop `DryRun_SplitPin_Check_UI.py --auto` on the 30 Nov pictures (every picture as the study), the Machine Settings switch, log lines of a shift | Not reported yet |
 | 14 Hub holes by YOLO + MobileSAM: laptop `DryRun_Hub_Holes_SAM.py --wrong-model` PASS, its offsets into the properties before the build, repeatability, (sam) in the log lines, check times (CHANGES 164) | Laptop runs of 2026-11-19 (Uddi): every good picture found, the other model never; offsets set (CHANGES 165); re-run after 165: all found, DOST still two modes; Uddi 2026-11-20: thin-annulus finder slow and wrong -> new finder (CHANGES 169); laptop run of 2026-11-20 (Uddi): 163 pictures, 0.5 - 0.7 s each, every good picture found, the other model never, area cutoffs and offsets set (CHANGES 170); plant not yet |
 | 15 Start-up: the backup beside the mode / login dialogs, its time and any wait before the DB server; the launcher polling every 2 s (CHANGES 174) | Not reported yet |
 | 16 Model files checked at start: missing -> message on the screen for 5 s, MainProgram exits, nothing started (CHANGES 175) | Not reported yet |

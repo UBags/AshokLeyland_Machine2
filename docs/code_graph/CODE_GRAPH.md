@@ -138,13 +138,14 @@ flowchart LR
   QR -->|"qrcode2camera.q · component QR"| CAM
   IO -->|"io2camera.q · take picture N + request id / END_OF_CYCLE"| CAM
   CAM -->|"camera2io.q · OK / NOT OK + request id"| IO
-  CAM -->|"camera2fe.q · original + processed PNG, result"| FE
+  CAM -->|"camera2fe.q · original + processed PNG, result, skipped"| FE
   IO -->|"camera2fe.q · NOT OK when camera down / timeout"| FE
   IO -->|"io2frontend.q · state, torque, events"| FE
   IO -->|"io2festate.q · every state change (state sync)"| FE
   IO -->|"emergency.q · emergency abort"| FE
   FE -->|"fe2io.q · password-protected abort request"| IO
-  FE -->|"fe2db.q · cycle record (FIFO, acked)"| DB
+  FE -->|"fe2db.q · cycle record (FIFO, acked; remarks)"| DB
+  FE -->|"fe2camera.splitpin.q · split pin check ON / OFF, who (logged; CHANGES 307)"| CAM
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
   HB -->|"hb2io.q · per-server status"| IO
@@ -161,6 +162,7 @@ flowchart LR
     K5["log:cycleContext · IO → loggers"]
     K6["ioserver:started · IO (restart detection)"]
     K7["redis.healthcheck.q · HB, MainProgram"]
+    K8["camera:splitPinCheck · FE writes on / off (on at start) → camera reads at every split pin check (CHANGES 307)"]
   end
 ```
 
@@ -190,6 +192,7 @@ flowchart TB
   M --> T["TakePictures<br/>RTSPCam frames"]
   T --> C["ConverterScalerAndProcessor<br/>resize per state"]
   C -->|"assess(state, images, timeout)"| W["VisionCheckWorker<br/>child process · 12 s deadline · restart on hang"]
+  SW[("camera:splitPinCheck<br/>+ fe2camera.splitpin.q")] -.->|"S20: OFF = OK, no job for the worker (CHANGES 307)"| C
   W --> A["assessPictures(state)"]
   IP["ImageProcessor (class state)<br/>QR code · earlier pictures · hubCentre<br/>top-bearing ring · knuckle frame"]
   SF[("Temp/camera_server_state.pkl<br/>camera/CameraStateFile")]
@@ -204,7 +207,7 @@ flowchart TB
   A -->|"S13 bung for component press"| NCB["CheckNoCapBung"] --> BS["BungSegmenter"]
   NCB --> CB
   A -->|"S16 no bung"| NB["CheckNoBung"] --> HN
-  A -->|"S20 split pin + washer"| SP["CheckSplitPinAndWasher"]
+  A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>washer by MobileSAM, outline, head oval,<br/>phase 1 seams / phase 2, region X"]
   A -->|"S22 cap"| CP["CheckCap"] --> CMF["CapMaskFinder"]
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
@@ -214,6 +217,7 @@ flowchart TB
   HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)"]
   FH -.-> MM
   CP -.-> MM
+  SP -.->|"own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
@@ -378,7 +382,7 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
-    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1725 lines</small>"]
+    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1757 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>305 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
@@ -389,7 +393,7 @@ flowchart LR
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
     camera_CheckNoCapBung["CheckNoCapBung<br/><small>502 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
-    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>250 lines</small>"]
+    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1126 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
     camera_FindHubHoles["FindHubHoles<br/><small>844 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
@@ -408,7 +412,7 @@ flowchart LR
     costhetaio_commonplc_MockPLCDataIO["MockPLCDataIO<br/><small>42 lines</small>"]
     costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>141 lines</small>"]
     costhetaio_commonplc_PLCDataIOFactory["PLCDataIOFactory<br/><small>44 lines</small>"]
-    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3323 lines</small>"]
+    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3347 lines</small>"]
   end
   subgraph pkg_costhetaio_qrcodescanner["costhetaio.qrcodescanner"]
     costhetaio_qrcodescanner_QRCodeScanningServer["QRCodeScanningServer<br/><small>711 lines</small>"]
@@ -424,13 +428,13 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2454 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2486 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>138 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
-    frontend_SimplePopups["SimplePopups<br/><small>2091 lines</small>"]
+    frontend_SimplePopups["SimplePopups<br/><small>2157 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
     frontend_frontendutils_CosThetaImageUtils["CosThetaImageUtils<br/><small>496 lines</small>"]
@@ -439,7 +443,7 @@ flowchart LR
   end
   subgraph pkg_frontend_newwidgets["frontend.newwidgets"]
     frontend_newwidgets_CosThetaOutcomeContainer["CosThetaOutcomeContainer<br/><small>458 lines</small>"]
-    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>413 lines</small>"]
+    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>438 lines</small>"]
     frontend_newwidgets_CosThetaSimpleMessageContainer["CosThetaSimpleMessageContainer<br/><small>124 lines</small>"]
     frontend_newwidgets_ToggleMessageContainer["ToggleMessageContainer<br/><small>121 lines</small>"]
   end
@@ -455,14 +459,14 @@ flowchart LR
     monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>329 lines</small>"]
   end
   subgraph pkg_persistence["persistence"]
-    persistence_DBServer["DBServer<br/><small>723 lines</small>"]
-    persistence_Persistence["Persistence<br/><small>2985 lines</small>"]
+    persistence_DBServer["DBServer<br/><small>725 lines</small>"]
+    persistence_Persistence["Persistence<br/><small>3072 lines</small>"]
     persistence_PostgresBackupUtility["PostgresBackupUtility<br/><small>1351 lines</small>"]
   end
   subgraph pkg_utils["utils"]
     utils_CameraReboot["CameraReboot<br/><small>70 lines</small>"]
     utils_IPUtils["IPUtils<br/><small>109 lines</small>"]
-    utils_ImageNormalisationWithMask["ImageNormalisationWithMask<br/><small>2659 lines</small>"]
+    utils_ImageNormalisationWithMask["ImageNormalisationWithMask<br/><small>2800 lines</small>"]
     utils_ModelsCheck["ModelsCheck<br/><small>74 lines</small>"]
     utils_PictureRetention["PictureRetention<br/><small>100 lines</small>"]
     utils_ProcessSupervisor["ProcessSupervisor<br/><small>113 lines</small>"]
@@ -522,6 +526,8 @@ flowchart LR
   camera_CheckNutAndPlateWasher --> camera_CheckTopBearing
   camera_CheckNutAndPlateWasher --> camera_HexagonNutDetector
   camera_CheckSplitPinAndWasher --> camera_FindHubHoles
+  camera_CheckSplitPinAndWasher --> utils_ImageNormalisationWithMask
+  camera_CheckSplitPinAndWasher -.-> camera_ModelManager
   camera_CheckTopBearing --> utils_ImageNormalisationWithMask
   camera_FindHubHoles -.-> camera_CheckCap
   camera_FindHubHoles -.-> camera_CheckHubAndBottomBearing

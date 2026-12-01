@@ -115,6 +115,7 @@ tighteningTorque2RotationDoneKeyString : str = "torque2RotationDone"
 abortedKeyString : str = "aborted"                  # cycle record: aborted ("1" / "0")
 abortReasonKeyString : str = "abortReason"          # cycle record: why it was aborted
 bypassedKeyString : str = "bypassedPressAndTightening2"   # cycle record: bung / press / second tightening bypassed
+remarksKeyString : str = "remarks"                     # cycle record: remarks (CHANGES 307: split pin check switched off)
 rotationDoneKeyString : str = "rotationDone"           # io2fe: with a Station 2 torque value
 # io2camera -> camera2io / camera2fe: the IOServer's id for one picture request, echoed in the answers, so that an
 # answer that comes too late (after the IOServer stopped waiting for it) is not taken for a later request's result
@@ -129,6 +130,15 @@ FRONTEND_NOTICE_PREFIX : str = "feNotice:"             # IOServer -> frontend: m
 IO_STATE_STREAM : str = "io2festate.q"
 IO_STATE_KEY : str = "io:state"
 IO_STATE_STREAM_MAXLEN : int = CosThetaConfigurator.getTuning("redis.io.state.stream.maxlen", 500, minimum=10)
+# Split pin and washer check on / off (CHANGES 307): Machine Settings -> frontend writes the key ("on" / "off") and
+# sends a message on the stream (frontend -> camera server); the camera server reads the key at every split pin check
+# (a missing key or a failed read = on) and logs the messages. The frontend writes "on" at every start.
+SPLITPIN_CHECK_KEY : str = "camera:splitPinCheck"
+SPLITPIN_CHECK_STREAM : str = "fe2camera.splitpin.q"
+SPLITPIN_CHECK_STREAM_MAXLEN : int = 100
+skippedKeyString : str = "skipped"                     # camera2fe: the check was switched off (bypassed, OK)
+switchKeyString : str = "switch"                       # fe2camera.splitpin.q: "on" / "off"
+userKeyString : str = "user"                           # fe2camera.splitpin.q: who switched it
 
 
 def encodeOptionalBool(value) -> str:
@@ -1128,6 +1138,53 @@ def clearFrontendNotice(redisConnection: redis.client.Redis, name: str) -> None:
         noteSuppressed()
 
 
+def setSplitPinCheckSwitch(redisConnection: redis.client.Redis, on: bool, user: str = "", aProducer: str = "FEServer") -> bool:
+    """Frontend (CHANGES 307): the split pin and washer check on / off - the key the camera server reads at every split
+    pin check, and a message on SPLITPIN_CHECK_STREAM saying who switched it. True when the key was written."""
+    value = "on" if on else "off"
+    try:
+        redisConnection.set(SPLITPIN_CHECK_KEY, value)
+    except Exception:
+        noteSuppressed()
+        return False
+    try:
+        redisConnection.xadd(SPLITPIN_CHECK_STREAM, {switchKeyString: value, userKeyString: str(user or ""),
+                                                     producerKeyString: aProducer, timeKeyString: getCurrentTimeInMS()},
+                             maxlen=SPLITPIN_CHECK_STREAM_MAXLEN, approximate=False)
+    except Exception:
+        noteSuppressed()
+    return True
+
+
+def readSplitPinCheckSwitch(redisConnection: redis.client.Redis) -> bool:
+    """Camera server (CHANGES 307): True when the split pin and washer check is to run - the key says "on", is missing,
+    or cannot be read (the check is never skipped by accident)."""
+    try:
+        value = redisConnection.get(SPLITPIN_CHECK_KEY)
+    except Exception:
+        noteSuppressed()
+        return True
+    if value is None:
+        return True
+    value = value.decode("utf-8", errors="ignore") if isinstance(value, bytes) else str(value)
+    return value.strip().lower() != "off"
+
+
+def readSplitPinCheckSwitchMessagesInCameraServerFromFEServer(redisConnection: redis.client.Redis) -> list:
+    """Camera server (CHANGES 307): the switch messages sent since the last read, oldest first, each deleted once read:
+    [(time, "on" / "off", user)]. Never blocks."""
+    out = []
+    try:
+        for messageId, data in redisConnection.xrange(SPLITPIN_CHECK_STREAM, count=SPLITPIN_CHECK_STREAM_MAXLEN):
+            d = {k.decode("utf-8") if isinstance(k, bytes) else k: (v.decode("utf-8", errors="ignore") if isinstance(v, bytes) else v)
+                 for k, v in data.items()}
+            out.append((d.get(timeKeyString, ""), d.get(switchKeyString, ""), d.get(userKeyString, "")))
+            redisConnection.xdel(SPLITPIN_CHECK_STREAM, messageId)
+    except Exception:
+        noteSuppressed()
+    return out
+
+
 def readFrontendNotices(redisConnection: redis.client.Redis) -> Optional[list]:
     """The notices to show, in FRONTEND_NOTICE_ORDER; None if Redis could not be read."""
     try:
@@ -1202,7 +1259,7 @@ def sendDataFromFEServerToDatabaseServer(redisConnection : redis.client.Redis,
                                          tighteningTorque1RotationDone : Optional[bool] = None,
                                          tighteningTorque2RotationDone : Optional[bool] = None,
                                          aborted : bool = False, abortReason : str = "",
-                                         bypassedPressAndTightening2 : bool = False):
+                                         bypassedPressAndTightening2 : bool = False, remarks : str = ""):
 
     # print("Reached here - 1")
     if (qrCode is None) or (qrCode == ""):
@@ -1348,6 +1405,7 @@ def sendDataFromFEServerToDatabaseServer(redisConnection : redis.client.Redis,
         abortedKeyString : "1" if aborted else "0",
         abortReasonKeyString : str(abortReason or "") if aborted else "",
         bypassedKeyString : "1" if bypassedPressAndTightening2 else "0",
+        remarksKeyString : str(remarks or ""),
     }
     # print(f"size of data is {sys.getsizeof(data)}")
     # print(f"{data = }")
@@ -1466,7 +1524,8 @@ def readDataInFEServerFromQRCodeServer(redisConnection: redis.client.Redis, bloc
 # IF decodedResult IS None, it is interpreted as if there is no message in the queue and therefore, the result should be ignored
 
 def readDataInFEServerFromCameraServer(redisConnection: redis.client.Redis, block : int = 500,
-                                       filterStale : bool = True):
+                                       filterStale : bool = True, withSkipped : bool = False):
+    # withSkipped=True (CHANGES 307): a sixth value, True when the camera server did not run the check (switched off)
     # filterStale: a result carrying a request id other than the active one (ACTIVE_CAMERA_REQUEST_KEY, set by the
     # IOServer) is deleted and not returned - it answers a request the IOServer stopped waiting for
     # Note this is not in a 'while not done' loop. This ensures that this function call does not block
@@ -1478,11 +1537,13 @@ def readDataInFEServerFromCameraServer(redisConnection: redis.client.Redis, bloc
     timeOfMessage = None
     aProducer = None
     currentMachineState = MachineState.INVALID_STATE
+    skipped = False
+    _out = lambda *v: (v + (skipped,)) if withSkipped else v
 
     if redisConnection is None:
         printBoldRed("Redis connection is None in readDataInFEServerFromCameraServer(). Cannot receive data.")
         # raise Exception("Redis Connection is None")
-        return timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState
+        return _out(timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState)
 
     last_id = 0
     try:
@@ -1507,12 +1568,13 @@ def readDataInFEServerFromCameraServer(redisConnection: redis.client.Redis, bloc
                     # an answer to a picture request the IOServer no longer waits for (it timed out): not shown
                     redisConnection.xdel(camera2feq, last_id)
                     printBoldRed(f"Camera result for request {requestId} ignored (the active request is {active})")
-                    return None, None, None, None, MachineState.INVALID_STATE
+                    return _out(None, None, None, None, MachineState.INVALID_STATE)
             decodedResult = newData[resultKeyString].decode('utf-8')
             timeOfMessage = newData[timeKeyString].decode('utf-8')
             currentMachineState = newData[currentMachineStateKeyString].decode('utf-8')
             currentMachineState = MachineState.getMachineStateFromString(currentMachineState)
             aProducer = newData[producerKeyString].decode('utf-8')
+            skipped = (newData.get(skippedKeyString) or b"0").decode('utf-8') == "1"
             decodedOriginalImage = blankWhiteImage
             decodedProcessedImage = blankWhiteImage
             if decodedResult != HANDSHAKE:
@@ -1540,10 +1602,10 @@ def readDataInFEServerFromCameraServer(redisConnection: redis.client.Redis, bloc
             except Exception:
                 noteSuppressed()
         printBoldRed(f"Could not read a camera result in readDataInFEServerFromCameraServer(): {e1}")
-        return timeOfMessage, None, None, None, MachineState.INVALID_STATE
+        return _out(timeOfMessage, None, None, None, MachineState.INVALID_STATE)
     if decodedResult == HANDSHAKE:
-        return timeOfMessage, None, None, None, MachineState.INVALID_STATE
-    return timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState
+        return _out(timeOfMessage, None, None, None, MachineState.INVALID_STATE)
+    return _out(timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState)
 
 # returns 4 things - cameraServerStatus, qrCodeServerStatus, ioServerStatus, dbServerStatus as booleans, in that order
 lastReportedRedisStatus : dict = {"alive": True}     # the Redis check result last received by this process (frontend)
@@ -1827,9 +1889,10 @@ def readAbortDataInQRCodeServerFromIOServer(redisConnection: redis.client.Redis,
 
 # ********************************** COMMUNICATION OUTWARD FROM CAMERA SERVER *************************
 
-def sendDataFromCameraServerToFEServer(redisConnection : redis.client.Redis, originalImage : Union[np.ndarray, None], processedImage : Union[np.ndarray, None], result : ResultType, currentMachineState : MachineState, aProducer : str = "CameraServer", handshake : bool = False, requestId : Optional[str] = None, reason : Optional[str] = None):
+def sendDataFromCameraServerToFEServer(redisConnection : redis.client.Redis, originalImage : Union[np.ndarray, None], processedImage : Union[np.ndarray, None], result : ResultType, currentMachineState : MachineState, aProducer : str = "CameraServer", handshake : bool = False, requestId : Optional[str] = None, reason : Optional[str] = None, skipped : bool = False):
     # requestId: the IOServer's picture request this answers (the frontend shows it only while it is the active request)
     # reason: why the result is NOT OK when it is not the check's own verdict (camera down, check timed out, ...)
+    # skipped: the check was switched off in Machine Settings and not run (OK; CHANGES 307, split pin and washer)
     originalImageAsMessage = ""
     try:
         if validate_image(originalImage):
@@ -1853,6 +1916,8 @@ def sendDataFromCameraServerToFEServer(redisConnection : redis.client.Redis, ori
         data[requestIdKeyString] = requestId
     if reason:
         data[reasonKeyString] = reason
+    if skipped:
+        data[skippedKeyString] = "1"
     if not handshake:
         return sendData(redisConnection=redisConnection, data=data, queueName=camera2feq, aProducer=f"{aProducer}")
     else:
@@ -2281,7 +2346,7 @@ def readAllHeartbeatsInHeartbeatServer(redisConnection: redis.client.Redis, bloc
 def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, block : int = 500, printStatements : bool = False,
                                          deleteAfterRead : bool = True, returnMessageId : bool = False,
                                          returnRotationDone : bool = False, returnAbort : bool = False,
-                                         returnBypassed : bool = False):
+                                         returnBypassed : bool = False, returnRemarks : bool = False):
     # Reads the OLDEST pending cycle record on fe2db.q (FIFO). The queue is never trimmed here, so records that arrive
     # while the DB server is busy are kept, not discarded.
     #   deleteAfterRead=False + returnMessageId=True: the caller deletes the record with
@@ -2291,6 +2356,7 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
     #   None) are appended after overallResult (before the message id).
     #   With returnAbort=True, aborted (bool) and abortReason (str) are appended after those (before the message id).
     #   With returnBypassed=True, bypassedPressAndTightening2 (bool) is appended after those (before the message id).
+    #   With returnRemarks=True, the record's remarks (str, CHANGES 307) are appended after those (before the message id).
 
     # Note this is not in a 'while not done' loop. This ensures that this function call does not block
     # Calling programs will need to implement a loop, if needed. Or, run this as an aync call
@@ -2344,6 +2410,7 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
     aborted = False
     abortReason = ""
     bypassed = False
+    remarks = ""
     timeOfMessage = None
     aProducer = None
 
@@ -2372,6 +2439,8 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
             _result = _result + (aborted, abortReason)
         if returnBypassed:
             _result = _result + (bypassed,)
+        if returnRemarks:
+            _result = _result + (remarks,)
         return (_result + (messageId,)) if returnMessageId else _result
 
     last_id = 0
@@ -2658,6 +2727,7 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
             aborted = newData.get(abortedKeyString, b"0").decode("utf-8") == "1"     # absent (older sender): not aborted
             abortReason = newData.get(abortReasonKeyString, b"").decode("utf-8")
             bypassed = newData.get(bypassedKeyString, b"0").decode("utf-8") == "1"       # absent: not bypassed
+            remarks = newData.get(remarksKeyString, b"").decode("utf-8")                # absent: no remarks
 
             if deleteAfterRead:
                 redisConnection.xdel(fe2dbq, last_id)
@@ -2687,6 +2757,8 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
             _result = _result + (aborted, abortReason)
         if returnBypassed:
             _result = _result + (bypassed,)
+        if returnRemarks:
+            _result = _result + (remarks,)
         return (_result + (messageId,)) if returnMessageId else _result
 
     _result = (genuineDataReceived, timeOfMessage, qrCode,
@@ -2711,6 +2783,8 @@ def readDataInDatabaseServerFromFEServer(redisConnection : redis.client.Redis, b
         _result = _result + (aborted, abortReason)
     if returnBypassed:
         _result = _result + (bypassed,)
+    if returnRemarks:
+        _result = _result + (remarks,)
     return (_result + (messageId,)) if returnMessageId else _result
 
 

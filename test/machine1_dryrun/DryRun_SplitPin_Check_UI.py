@@ -1,33 +1,31 @@
 """
-DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAndWasher, state 20; CHANGES 162) on
-pictures, with this machine's settings, one picture at a time with the check's own marked picture.
+DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAndWasher, state 20; CHANGES 307:
+unpainted legs, the steps and values of Study_SplitPin_Steps_NoColour) on pictures, with this machine's settings, one
+picture at a time with the check's own marked picture.
 
-  1. Starts with this folder's splitpin_images/ (sub-folders OK/ and NOT_OK/: the expected verdict comes from the
-     sub-folder). "Folder..." takes another folder (its OK/ and NOT_OK/ sub-folders if it has them, else the pictures
-     in it, with no expected verdict); "Picture..." one picture. Then Start.
-  2. "Seconds between pictures" (0.5 - 10, starts at 1) can be changed at any time. "Only mismatches" skips the
-     pictures whose verdict equals the expected one (they are still counted). Stop ends the run.
-  3. The picture shown is exactly the one the check gives the frontend: outlines only - the washer outline (green OK /
-     red NOT OK) and, when a leg ends outside the washer, the outline of that blue (red). Verdict, expected verdict,
-     check time, reason and every value go to the list at the bottom and to the terminal. "Zoom on the nut" (on at
-     start) shows the region round vision.splitpin.centre enlarged; off, the whole picture.
-  4. At the end: OK / NOT OK counts and, with expected verdicts, how many matched; and (CHANGES 183) per model the
-     mean of washer centre - hub hole circle centre over the pictures checked OK with the hub's holes found, i.e. the
-     value for vision.splitpin.hub.offset.<model> (SPLITPIN OFFSET line). "Save marked pictures" writes the
-     pictures to <folder>/splitpin_check_results/.
+  1. Starts with this folder's splitpin_images/ (sub-folders OK/ and NOT_OK/: an expected verdict from the sub-folder -
+     those of 19 Nov have blue-marked legs, labelled for the marker check of CHANGES 162; shown, not required).
+     "Folder..." takes another folder, "Picture..." one picture. Then Start.
+  2. "Seconds between pictures", "Only mismatches", Stop as before. "Zoom on the washer" (on at start) shows the region
+     round the washer found, enlarged; off, the whole picture.
+  3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
+     legs red, line C - A and region X's edges; verdict, check time, reason and values in the list and the terminal.
 
-  --auto [folder]   no window: checks every picture, prints one line each and the counts; exit code 0 when every
-                    picture with an expected verdict matched, except the pictures named in KNOWN_DISAGREEMENTS (none
-                    since CHANGES 163); 1 otherwise.
+  --auto [folder]   no window: every picture through the production check AND through the study's own functions
+                    (Study_SplitPin_Steps_NoColour: geometry, the inner edge, headByOval, regions, runA (Step A),
+                    runB, joinMasks, assessOK - its window's "Run all" with its defaults and the same side); the
+                    washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
+                    identical, and the verdict the study's with region X allowed SPLITPIN_X_RED_MAX px. Exit code 0
+                    when every picture agrees; 1 otherwise.
+  --side LH|RH|auto  the hub's side (default: from the model's QR code below, as production: LHS -> LH).
 
-Settings: vision.<vendor>.splitpin.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
-allenbradley, machine2 = siemens). The hub's holes (where the washer is looked for) by YOLO + MobileSAM since
-CHANGES 164: the models (models/MobileSAM with the YOLO weights) as in production; --holes morphology = the dark-blob
-finder with its own offsets (no models needed). No Redis, PLC or camera needed. Without this cycle's hub check, the
-hole finder first runs over the hub check's own annulus (slower than in production).
+Settings: vision.<vendor>.splitpinandwasher.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
+allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in production; --holes morphology = the
+dark-blob finder with its own offsets (no YOLO weights needed; MobileSAM still is - --sam <mobile_sam.pt> when
+ModelManager cannot load its models). No Redis, PLC or camera needed.
 
-Run from the project root:   python test/machine2_dryrun/DryRun_SplitPin_Check_UI.py   [--auto [folder]] [--model DOST|DOSTPLUS] [--holes morphology]
-                                                                    [--hub-image <hub picture>]
+Run from the project root:   python test/machine2_dryrun/DryRun_SplitPin_Check_UI.py   [--auto [folder]] [--model DOST|DOSTPLUS]
+                                                       [--side LH|RH|auto] [--holes morphology] [--hub-image <hub picture>]
 """
 import os
 import pathlib
@@ -47,7 +45,7 @@ from camera.CheckSplitPinAndWasher import CheckSplitPinAndWasher
 
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
 VIEW_W, VIEW_H = 1120, 630
-ZOOM_HALF = 180                 # "Zoom on the nut": CENTRE +- this many px
+ZOOM_HALF = 180                 # "Zoom on the washer": the washer centre +- this many px
 QRS = {"DOST": "7204838$400112VA1D$11770$09.03.2025$C5211701$MEK$40cR4-B$1$SPDL ASSY-KNULH$SNPL-MAT$",
        "DOSTPLUS": "8201206$400112VA1C$22881$15.10.2026$C5211702$MEK$40cR4-B$1$SPDL ASSY-KNULH$SNPL-MAT$"}
 # --model DOST|DOSTPLUS (CHANGES 177; "Model" in the window): production takes the model from the QR code; the hole
@@ -66,8 +64,6 @@ def currentQR() -> str:
     return QRS[currentModel()]
 # the pictures live in the Machine 2 folder; the Machine 1 copy uses them too
 IMAGES = HERE / "splitpin_images" if (HERE / "splitpin_images").is_dir() else ROOT / "test" / "machine2_dryrun" / "splitpin_images"
-# pictures whose expected verdict cannot be met for a known reason (file name -> reason); none since CHANGES 163
-KNOWN_DISAGREEMENTS = {}
 
 _messages = []
 CheckModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -91,28 +87,27 @@ def picturesIn(folder: pathlib.Path):
     return found
 
 
-OFFSETS = []  # (model, dx, dy, refined): washer centre - hub hole circle centre of the pictures checked OK (CHANGES 183)
-
-
-def offsetLines() -> list:
-    """SPLITPIN OFFSET lines: per model the mean / sd of washer centre - hub hole circle centre (pictures checked OK)."""
-    import numpy as np
-    out = []
-    for model in ("DOST", "DOSTPLUS"):
-        rows = [r for r in OFFSETS if r[0] == model]
-        if not rows:
-            continue
-        a = np.array([(r[1], r[2]) for r in rows])
-        refined = sum(1 for r in rows if r[3])
-        now = CheckSplitPinAndWasher.HUB_OFFSET_DOSTPLUS if model == "DOSTPLUS" else CheckSplitPinAndWasher.HUB_OFFSET_DOST
-        out.append(f"SPLITPIN OFFSET {model}: washer centre - hub hole circle centre = ({a[:, 0].mean():.2f}, "
-                   f"{a[:, 1].mean():.2f}) sd ({a[:, 0].std():.2f}, {a[:, 1].std():.2f}), n {len(rows)} ({refined} "
-                   f"refined holes); in the properties now ({float(now[0]):g}, {float(now[1]):g}) -> "
-                   f"vision.{model.lower()}.splitpin.hub.offset={a[:, 0].mean():.1f},{a[:, 1].mean():.1f}")
-    return out
-
-
 _recorder = None  # HubHolesRecorder, installed in __main__: the hub's holes ringed on the picture, HUBHOLES line
+SIDE = {"value": sys.argv[sys.argv.index("--side") + 1] if "--side" in sys.argv and sys.argv.index("--side") + 1 < len(sys.argv)
+        else None}                    # None: from the QR code, as production
+
+
+def currentSide() -> str:
+    if SIDE["value"]:
+        v = SIDE["value"].strip().upper()
+        return v if v in ("LH", "RH") else "auto"
+    return CheckSplitPinAndWasher.sideFromQRCode(currentQR())[1]
+
+
+def washerCentre(result):
+    """The washer centre in the picture (None when no washer was found)."""
+    geo = result.get("geo") or {}
+    if geo.get("cc") is None:
+        return None
+    return geo["x0"] + geo["cc"][0], geo["y0"] + geo["cc"][1]
+
+
+LAST = {}     # the last production result (for the zoom and the comparison)
 
 
 def runCheck(path: pathlib.Path):
@@ -124,21 +119,19 @@ def runCheck(path: pathlib.Path):
     if _recorder is not None:
         _recorder.clear()
     started = time.perf_counter()
-    result = CheckSplitPinAndWasher.measure(image, currentModel())
-    marked = CheckSplitPinAndWasher.markedPicture(image, result)
+    result = CheckSplitPinAndWasher.measure(image, currentModel(), currentSide())
+    marked = CheckSplitPinAndWasher.markedPicture(result)
     elapsed = time.perf_counter() - started
+    LAST.clear(); LAST.update(result=result, image=image)
     holes = _recorder.take() if _recorder is not None else []
-    if holes:
+    if holes and marked is not None:
         marked = _recorder.draw(marked, holes)
-    # the production entry point too (its log line), on the same picture
+    # the production entry point too (its log line), on the same picture; the side from the QR code
     _messages.clear()
-    _, ok = CheckSplitPinAndWasher.checkSplitPinAndWasher(image.copy(), {}, currentQR())
-    assert bool(ok) == bool(result["ok"]), "checkSplitPinAndWasher and measure disagree"
-    values = CheckSplitPinAndWasher.summary(result)
-    found = (result.get("_masks") or {}).get("holes") or {}
-    if result["ok"] and found.get("found") and result.get("centre"):
-        OFFSETS.append((currentModel(), float(result["centre"][0]) - float(found["cx"]),
-                        float(result["centre"][1]) - float(found["cy"]), bool(found.get("refined"))))
+    if SIDE["value"] is None:
+        _, ok = CheckSplitPinAndWasher.checkSplitPinAndWasher(image.copy(), {}, currentQR())
+        assert bool(ok) == bool(result["ok"]), "checkSplitPinAndWasher and measure disagree"
+    values = "; ".join(f"{k} {v}" for k, v in result["values"].items())
     if holes:
         values += f"\n      HUBHOLES {_recorder.text(holes)}"
     return ("OK" if result["ok"] else "NOT OK"), marked, elapsed, result["reason"], values
@@ -150,62 +143,121 @@ def line(path, expected, verdict, elapsed, reason):
             + (f"   {reason}" if reason else ""))
 
 
-def skipSwitch(items) -> list:
-    """skip.splitpin.and.washer.check (CHANGES 173): True -> checkSplitPinAndWasher returns OK with the picture as taken,
-    whatever the picture (here a NOT OK one); False -> the check's own result. The switch is read through getTuning at
-    every check; set here by standing in for getTuning."""
-    from Configuration import CosThetaConfigurator as C
-    bad = [p for p, e in items if e == "NOT OK"][:1] or [p for p, _ in items][:1]
-    if not bad:
-        return []
-    image = cv2.resize(cv2.imread(str(bad[0])), (1280, 720))
-    real = C.getTuning
-    out = []
+# ------------------------------------------------------------------------------------------ the study, for --auto
+_STUDY = {}
+
+
+def study():
+    """Study_SplitPin_Steps_NoColour imported once, with the MobileSAM model the production check uses."""
+    if not _STUDY:
+        import Study_SplitPin_Steps_NoColour as N
+        pred, src = N.S.samPredictor()
+        CheckSplitPinAndWasher.samModelProvider = lambda: pred.model        # the same weights on both sides
+        from camera.FindHubHoles import FindHubHoles
+        _STUDY.update(N=N, models=(pred, FindHubHoles, CheckSplitPinAndWasher), src=src)
+    return _STUDY
+
+
+def studyRun(path: pathlib.Path, model: str, side: str) -> dict:
+    """The study window's Run all with its defaults (Window.compute and redraw at the result), headless."""
+    st = study()
+    N = st["N"]
+    N.PIN_SIDE["side"] = side
+    geo = N.geometry(path, "", model, st["models"])
+    if geo.get("crop") is None:
+        return dict(geo=geo, washer=False)
+    pa = dict(N.NC["A"]); pa.update(method=N.A_METHODS[2], cont=N.CONT_STEPS[0], sam=False)
+    pb = dict(N.NC["B"]); pb.update(outerMethod=N.OUTER_METHODS[0], outN=N.OUTER_N, outE=N.OUTER_E, outW=N.OUTER_W,
+                                    outS=N.OUTER_S); pb["from"] = pb["frm"]
+    geo["rInnerUsed"], geo["innerCentre"] = geo["rInner"], geo["centroid"]      # compute(): "longest bright run"
+    rp = geo.get("runProfile") or {}
+    if "runs" in rp:
+        d0, d1 = min(N.INNER_RUN_FROM, N.INNER_RUN_TO), max(N.INNER_RUN_FROM, N.INNER_RUN_TO)
+        ds, runs = rp["d"][d0:d1 + 1], rp["runs"][d0:d1 + 1]
+        drops = runs[:-1] - runs[1:]
+        if len(drops) and drops.max() >= N.INNER_RUN_MIN_DROP:
+            k = int(drops.argmax())
+            geo["rInnerUsed"], geo["innerCentre"] = float(rp["rMax"] - ds[k]), (rp["cx"], rp["cy"])
+    geo.setdefault("headRule", geo["head"])
     try:
-        for value in (True, False):
-            C.getTuning = classmethod(lambda cls, key, default, minimum=None, _v=value: _v
-                                      if key == "skip.splitpin.and.washer.check" else real(key, default, minimum))
-            picture, ok = CheckSplitPinAndWasher.checkSplitPinAndWasher(image.copy(), {}, currentQR())
-            expected = True if value else bool(CheckSplitPinAndWasher.measure(image, currentModel())["ok"])
-            same = picture is not None and (not value or (picture.shape == image.shape and (picture == image).all()))
-            print(f"  skip.splitpin.and.washer.check={value}: {bad[0].name} -> {'OK' if ok else 'NOT OK'}"
-                  + (" (picture as taken)" if value and same else ""), flush=True)
-            if bool(ok) != expected or not same:
-                out.append((bad[0].name, f"switch {value}", "OK" if ok else "NOT OK"))
-    finally:
-        C.getTuning = real
+        ho = N.headByOval(geo, pa, side)
+        geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
+    except Exception as e:
+        geo["head"] = dict(geo["headRule"], how=geo["headRule"].get("how", "") + f" (oval failed: {e})")
+    regA, _ = N.regions(geo, pa["sector"], 0, 0)
+    _, regB = N.regions(geo, pb["sector"], pb["from"], pb["to"], (pb["outN"], pb["outE"], pb["outW"], pb["outS"]))
+    resA = N.runA(geo, regA, pa, None, samFn=None)
+    resB = N.runB(geo["crop"], regB, pb, geo)
+    red = N.joinMasks(resA["mask3"] | resB["mask3"], N.JOIN_KERNEL)
+    return dict(geo=geo, washer=True, regA=regA, regB=regB, mA=resA["mask3"], mB=resB["mask3"], red=red,
+                a=N.assessOK(geo, red))
+
+
+def compare(path: pathlib.Path, result: dict) -> list:
+    """Differences between the production result and the study's on the same picture (empty = identical)."""
+    import numpy as np
+    from camera import CheckSplitPinAndWasher as M
+    s = studyRun(path, currentModel(), currentSide())
+    g, sg = result["geo"], s["geo"]
+    if not s["washer"]:
+        return [] if g.get("outline") is None else [f"study: no washer ({sg.get('note')}), production found one"]
+    if g.get("outline") is None:
+        return [f"production: no washer ({result['reason']}), study found one"]
+    out = []
+    same = lambda a, b: a is not None and b is not None and np.array_equal(np.asarray(a), np.asarray(b))
+    for what, a, b in (("crop origin", (g["x0"], g["y0"]), (sg["x0"], sg["y0"])), ("centre", g["cc"], sg["cc"]),
+                       ("outline", g["outline"]["pts"], sg["outline"]["pts"]),
+                       ("inner edge", (g["rInnerUsed"], *g["innerCentre"]), (sg["rInnerUsed"], *sg["innerCentre"])),
+                       ("head end", g["head"]["end"], sg["head"]["end"]), ("head found", g["head"]["found"], sg["head"]["found"]),
+                       ("head oval", g["head"].get("oval"), sg["head"].get("oval")), ("legs axis", g["axis"], sg["axis"]),
+                       ("region A", g["regionA"], s["regA"]), ("region B", g["regionB"], s["regB"]),
+                       ("mask A", g["maskA"], s["mA"]), ("mask B", g["maskB"], s["mB"]), ("red", g["red"], s["red"])):
+        if not same(a, b):
+            out.append(f"{what} differs")
+    a, sa = g["assessment"], s["a"]
+    if (a["inX"], a["outX"]) != (sa["inX"], sa["outX"]):
+        out.append(f"region X counts differ: {a['inX']} / {a['outX']} vs study {sa['inX']} / {sa['outX']}")
+    studyOk = bool(sg["head"].get("found")) and sa.get("A") is not None and sa["inX"] <= M.SPLITPIN_X_RED_MAX \
+        and sa["outX"] >= M.OK_MIN_RED
+    if studyOk != bool(result["ok"]):
+        out.append(f"verdict {'OK' if result['ok'] else 'NOT OK'} vs the study's (region X up to {M.SPLITPIN_X_RED_MAX} px) "
+                   f"{'OK' if studyOk else 'NOT OK'}")
     return out
 
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model)", flush=True)
+    print(f"Model: {currentModel()} (--model), side {currentSide()}", flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
-    counts, mismatches, known = {}, [], []
+    study()
+    print(f"Study_SplitPin_Steps_NoColour: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
+    counts, differ, labelled, matched, times = {}, [], 0, 0, []
     for path, expected in items:
         verdict, _, elapsed, reason, values = runCheck(path)
         counts[verdict] = counts.get(verdict, 0) + 1
+        times.append(elapsed)
         print(line(path, expected, verdict, elapsed, reason) + f"\n      {values}", flush=True)
-        if expected and verdict != expected:
-            (known if path.name in KNOWN_DISAGREEMENTS else mismatches).append((path.name, expected, verdict))
-    labelled = sum(1 for _, e in items if e)
+        if expected:
+            labelled += 1
+            matched += expected == verdict
+        if verdict == "UNREADABLE":
+            continue
+        diffs = compare(path, LAST["result"])
+        print("      STUDY " + ("identical" if not diffs else "DIFFERS: " + "; ".join(diffs)), flush=True)
+        if diffs:
+            differ.append((path.name, diffs))
     print(f"\n{len(items)} pictures: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
-    for sub, expected in (("OK", "OK"), ("NOT_OK", "NOT OK")):
-        n = sum(1 for _, e in items if e == expected)
-        if n:
-            right = n - sum(1 for _, e, _ in mismatches + known if e == expected)
-            print(f"  expected {expected:6s}: {right} of {n} right")
-    for name, e, v in known:
-        print(f"  known disagreement: {name} labelled {e}, checked {v} ({KNOWN_DISAGREEMENTS[name]})")
-    for name, e, v in mismatches:
-        print(f"  MISMATCH: {name} expected {e}, checked {v}")
-    for text in offsetLines():
-        print(text)
-    mismatches += skipSwitch(items)
-    print("RESULT:", "PASS" if not mismatches else f"FAIL ({len(mismatches)} mismatch(es))", f"({labelled} labelled)")
-    return 0 if not mismatches else 1
+    if labelled:
+        print(f"  as labelled (the 19 Nov labels were made for blue-marked legs): {matched} of {labelled}")
+    if times:
+        import numpy as np
+        print(f"  check time: mean {np.mean(times):.2f} s, median {np.median(times):.2f} s, max {max(times):.2f} s")
+    for name, diffs in differ:
+        print(f"  DIFFERS FROM THE STUDY: {name}: {'; '.join(diffs)}")
+    print("RESULT:", "PASS (every picture as the study)" if not differ else f"FAIL ({len(differ)} picture(s) differ from the study)")
+    return 0 if not differ else 1
 
 
 def window():
@@ -237,17 +289,16 @@ def window():
             self.onlyMismatches = tk.BooleanVar(master=root, value=False)
             ttk.Checkbutton(bar, text="Only mismatches", variable=self.onlyMismatches).pack(side="left", padx=8)
             self.zoom = tk.BooleanVar(master=root, value=True)
-            ttk.Checkbutton(bar, text="Zoom on the nut", variable=self.zoom, command=self.redraw).pack(side="left", padx=4)
+            ttk.Checkbutton(bar, text="Zoom on the washer", variable=self.zoom, command=self.redraw).pack(side="left", padx=4)
             self.save = tk.BooleanVar(master=root, value=False)
             ttk.Checkbutton(bar, text="Save marked pictures", variable=self.save).pack(side="left", padx=4)
             self.startButton = ttk.Button(bar, text="Start", command=self.start); self.startButton.pack(side="left")
             self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
             self.stopButton.pack(side="left", padx=4)
             C = CheckSplitPinAndWasher
-            ttk.Label(root, text=(f"washer centre: {C.CENTRE_SOURCE} (hub holes + offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS {tuple(C.HUB_OFFSET_DOSTPLUS)}; fixed {tuple(C.CENTRE)}), washer tip radius {C.WASHER_TIP_RADIUS_MIN} - "
-                                  f"{C.WASHER_TIP_RADIUS_MAX} px, cover >= {C.WASHER_COVER_MIN}, blue >= "
-                                  f"{C.MARKER_PIXELS_MIN} px, at most {C.LEG_OUTSIDE_PIXELS_MAX} blue px more than "
-                                  f"{C.LEG_OUTSIDE_DISTANCE} px outside the washer")).pack(fill="x", padx=6)
+            ttk.Label(root, text=(f"side {currentSide()} (--side; default from the QR code), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
+                                  f"{tuple(C.HUB_OFFSET_DOSTPLUS)}; OK: washer and head found, at most {CheckModule.SPLITPIN_X_RED_MAX} red px "
+                                  f"in region X and at least {CheckModule.OK_MIN_RED} outside it")).pack(fill="x", padx=6)
             self.canvas = tk.Label(root, background="black", width=VIEW_W, height=VIEW_H); self.canvas.pack(padx=6)
             self.status = tk.StringVar(master=root, value="Start checks the pictures listed above.")
             ttk.Label(root, textvariable=self.status).pack(fill="x", padx=6)
@@ -284,7 +335,6 @@ def window():
             if not self.items:
                 self.status.set("Choose a folder or a picture first."); return
             self.index, self.results, self.running = 0, [], True
-            OFFSETS.clear()
             self.listbox.delete(0, "end")
             self.startButton.configure(state="disabled"); self.stopButton.configure(state="normal")
             self.step()
@@ -327,8 +377,9 @@ def window():
 
         def show(self, marked):
             self.lastMarked = marked
-            if self.zoom.get():                          # the nut region, CENTRE +- ZOOM_HALF, enlarged
-                cx, cy = (int(v) for v in CheckSplitPinAndWasher.CENTRE)
+            centre = washerCentre(LAST.get("result") or {})
+            if self.zoom.get() and centre is not None:   # the washer, its centre +- ZOOM_HALF, enlarged
+                cx, cy = (int(v) for v in centre)
                 y0, x0 = max(0, cy - ZOOM_HALF), max(0, cx - ZOOM_HALF)
                 marked = marked[y0:cy + ZOOM_HALF, x0:cx + ZOOM_HALF]
             rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)

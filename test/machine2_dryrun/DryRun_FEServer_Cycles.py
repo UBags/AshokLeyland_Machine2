@@ -26,6 +26,9 @@ Test_FEServer_Mock_With_Image_Files_UI.py and Test_FEServer_With_Live_Camera_UI.
       code -> the 4 skipped tiles show 'Bypassed'; Torque 1 with moveToState = split pin picture -> the frontend skips
       to it; the record: overall OK, 'Bypassed' / no datetime / torque 2 -1.0 / no pictures for the skipped steps,
       marked bypassed; the next component runs in full. Machine Settings: the checkbox, password, Yes / No.
+  F18. Split pin and washer check switch (CHANGES 307): ON at start (key "on"); setSplitPinCheck(False) -> key "off", a
+      message for the camera server, the tile's title "(OFF)"; a cycle whose split pin answer says skipped -> its record
+      has the step OK and the remark "Split pin and washer check OFF (not run)"; ON again -> title back, no remark.
   F13. The Tk windows that play the servers, with "Bypass ..." ticked (needs a display: xvfb-run): the simulated-inputs
       window drives a whole bypassed cycle (11 messages, record OK and bypassed); the image-files window publishes the
       bypass with the QR code and sends Torque 1 with moveToState = split pin (both move there; 4 steps 'Bypassed').
@@ -141,13 +144,14 @@ def scan(code, display):
     sendDataFromQRCodeServerToFEServer(r, qrCode=code, displayString=display, qrCodeStatus=ok)
     assert wait_for(lambda: state() == MS.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE), f"QR not accepted ({state().name})"
 
-def send_step(st, kind, value, result=ok, expect_next=True, seed=0):
+def send_step(st, kind, value, result=ok, expect_next=True, seed=0, skipped=False):
     assert wait_for(lambda: state() == st), f"FE not in {st.name} (in {state().name})"
     time.sleep(0.3)
     if kind == "picture":
         orig, proc = picture(f"{st.name[:20]} orig", seed), picture(f"{st.name[:20]} proc", seed + 1)
         if result == ok: SENT_ORIGINALS[st] = orig
-        sendDataFromCameraServerToFEServer(r, originalImage=orig, processedImage=proc, result=result, currentMachineState=st)
+        sendDataFromCameraServerToFEServer(r, originalImage=orig, processedImage=proc, result=result, currentMachineState=st,
+                                           skipped=skipped)
         q = camera2feq
     else:
         action = moveAheadToNextComponent if st == MS.READ_FREE_ROTATION_TORQUE_1 else updateValueCommand
@@ -258,6 +262,46 @@ def driver():
         check("F1 every tile set with OK (14 tiles: 9 pictures, 2 tightening torques, 2 presses, free-rotation torque)", len(TILES) == 14 and all(res == ok for _, res in TILES), str(TILES))
         check("F1 back to READ_QR_CODE", wait_for(lambda: state() == MS.READ_QR_CODE), state().name)
         check("F1 exactly one record per cycle", take_record(timeout=2) is None)
+
+        # ---------------- F18 (CHANGES 307) ----------------
+        print("\n=== F18. Split pin and washer check switch (Machine Settings) ===", flush=True)
+        _sp = FE_WINDOW[0]
+        _title = _sp.resultsContainer.splitpin_and_washer_check_container.title_label
+        SPLIT = MS.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER
+        def _remarksRecord(timeout=8):
+            t0 = time.time()
+            while time.time() - t0 < timeout:
+                got = readDataInDatabaseServerFromFEServer(r, block=200, returnRemarks=True)
+                if got[0]:
+                    return got
+            return None
+        check("F18 at start: ON - key 'on', title without '(OFF)'", r.get(SPLITPIN_CHECK_KEY) == b"on" and _sp.splitPinCheckOn is True
+              and not _title.text().endswith("(OFF)"), f"{r.get(SPLITPIN_CHECK_KEY)} {_title.text()}")
+        r.delete(SPLITPIN_CHECK_STREAM)
+        _done = []
+        _gui.call.emit(lambda: _done.append(_sp.setSplitPinCheck(False)))
+        wait_for(lambda: _done, 5)
+        check("F18 OFF: key 'off', a message for the camera server, the tile's title ends '(OFF)'",
+              _done == [True] and r.get(SPLITPIN_CHECK_KEY) == b"off" and r.xlen(SPLITPIN_CHECK_STREAM) == 1
+              and _title.text().endswith("(OFF)"), f"{_done} {r.get(SPLITPIN_CHECK_KEY)} {_title.text()}")
+        TILES.clear(); SCREENS.clear(); SENT_ORIGINALS.clear()
+        scan(QR1, "DOST - LHS - 2.0T : 11770 : 09.03.2025")
+        for i, (st, kind, value) in enumerate(SEQUENCE):
+            send_step(st, kind, value, expect_next=(st != MS.READ_FREE_ROTATION_TORQUE_1), seed=10 * i, skipped=(st == SPLIT))
+        rec = _remarksRecord()
+        check("F18 skipped split pin step: the record has it OK and the remark 'Split pin and washer check OFF (not run)'",
+              rec is not None and rec[30] == ok and rec[-1] == FE.SPLITPIN_CHECK_OFF_REMARK, str(rec[30:31] + rec[-1:]) if rec else None)
+        _gui.call.emit(lambda: _done.append(_sp.setSplitPinCheck(True)))
+        wait_for(lambda: len(_done) == 2, 5)
+        check("F18 ON again: key 'on', title without '(OFF)'", _done == [True, True] and r.get(SPLITPIN_CHECK_KEY) == b"on"
+              and not _title.text().endswith("(OFF)"), f"{_done} {_title.text()}")
+        assert wait_for(lambda: state() == MS.READ_QR_CODE, 10)
+        TILES.clear(); SCREENS.clear(); SENT_ORIGINALS.clear()
+        scan(QR1, "DOST - LHS - 2.0T : 11770 : 09.03.2025")
+        run_steps()
+        rec = _remarksRecord()
+        check("F18 next component (check run): no remark", rec is not None and rec[-1] == "", str(rec[-1:]) if rec else None)
+        r.delete(SPLITPIN_CHECK_STREAM)
 
         # ---------------- F2 + F3 ----------------
         print("\n=== F2/F3. Camera NOT OK then OK; IO message for the wrong state ===", flush=True)

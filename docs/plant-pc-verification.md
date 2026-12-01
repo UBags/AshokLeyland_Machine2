@@ -251,26 +251,27 @@ On the Machine 2 PC, with the new exe:
 4. Any `[Configuration] ...` line in the log at start-up names a properties key that is missing or has a value of the
    wrong type: correct the properties file.
 
-## 13. Split pin and washer check (CHANGES 162)
+## 13. Split pin and washer check (CHANGES 307; before: 162, 173)
 
-`skip.splitpin.and.washer.check` (CHANGES 173, delivered False): True = at the split pin step the pictures are still
-taken but the check is not run and the step is OK (log: `CheckSplitPinAndWasher: OK - check skipped`). Check the
-delivered exe has False unless the plant wants the check off.
+The check of unpainted legs (`Study_SplitPin_Steps_NoColour`'s process and values, `vision.siemens.splitpinandwasher.*`),
+on the first picture only. On / off: Machine Settings -> "Split Pin and Washer Check" (applies at once, the password
+asked again; ON at every start; not stored). The old properties key `skip.splitpin.and.washer.check` is gone.
 
-1. On the laptop: `python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py` - go through the pictures (zoom on the
-   nut): green washer outline on the OK ones, red outline and the leg beyond the washer outlined red on the NOT OK
-   ones. `--auto` prints `RESULT: PASS`.
-2. On the machine: a pin with both legs turned round and pressed down -> OK; one leg left straight, half bent or
-   standing up -> NOT OK; no washer -> NOT OK. The log line `CheckSplitPinAndWasher: OK|NOT OK in <s> - ...` per
-   picture (three per check) gives `expected ... hub from 4 holes ...`, `offsetFromExpected`, `tipRadius`, `cover`,
-   `markerPixels`, `outsidePixels`, `outsideMax`. A good part NOT OK with "the hub's N holes not found" is the thing to
-   report (CHANGES 163: the washer is placed from the hub's holes; `vision.siemens.splitpin.centre.source=fixed` goes back).
-3. Send the lines of a shift (and the pictures of any OK part called NOT OK, or the reverse): the limits come from 3
-   OK parts; `vision.splitpin.leg.outside.distance` (8.0) / `.pixels.max` (2) are the ones to look at.
-4. DOSTPLUS (CHANGES 177): the limits and the offset 1.9,2.1 come from DOST parts only. Run the window with
-   `--model DOSTPLUS --hub-image <the same part's hub picture>` (or Model / "Hub picture..." in the window) on DOSTPLUS
-   pictures sorted into `OK\` / `NOT_OK\`; the marker count (`markerPixels`) of the OK ones is the value to send - the
-   one DOSTPLUS pin picture of 2026-11-20 had 8 blue px (DOST OK pictures: 204 and more).
+1. On the laptop: `python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py <folder of unpainted pictures> --auto`
+   (the study's pictures of 30 Nov): every picture `STUDY identical`, `RESULT: PASS` - the production check gives what
+   the study window's Run all gives; the window (without `--auto`) shows the picture the frontend gets: washer outline
+   dark green, head oval dark blue, legs red, line C - A and region X's edges. `DryRun_SplitPin_Switch.py`: `RESULT: PASS`.
+2. On the machine: both legs bent round onto the washer -> OK; a leg left straight out over the plate washer -> NOT OK;
+   no washer / no pin -> NOT OK. One log line per check: `CheckSplitPinAndWasher: OK|NOT OK in <s> (<model> <LH|RH>) -
+   holes ...; outline ...; inner ...; head ...; masks A / B / joined; regionX red <n> px in region X, <m> outside`.
+3. The switch: Machine Settings -> untick "Split Pin and Washer Check" -> password -> the split pin tile's title reads
+   "Split Pin & Washer (OFF)"; the next component's split pin step is OK at once (log `check skipped (switched off in
+   Machine Settings)`, `Split pin and washer check switched OFF by <user>`), and its DB row has the remark
+   "Split pin and washer check OFF (not run)". Tick it again -> the title without "(OFF)", the check runs. Restart the
+   application -> ON.
+4. Send the lines of a shift (and the pictures of any part judged wrongly). Known from the study: region X guards only
+   about +- 25 deg round the legs' axis (Uddi, 2026-12-01: accepted); the head finder was tuned on RH hubs only - LH
+   parts are the ones to watch.
 
 ## 14. Hub holes by YOLO + MobileSAM in the cap, bung and split pin checks (CHANGES 164, 168)
 
@@ -287,7 +288,7 @@ On the laptop first (models with the YOLO weights), after `git pull`, **before b
    found by SAM wherever the dark-blob finder found them, never the other model's; `RESULT: PASS`.
 2. The end of its output prints, per check and model, the mean difference between the two finders' centres and the
    offset that keeps each check's target where it was (`vision.<model>.cap.seating.hub.distance.offset.cap`,
-   `vision.<model>.bung.seating.hub.offset`, `vision.<model>.splitpin.hub.offset`). The values in the properties are
+   `vision.<model>.bung.seating.hub.offset`, `vision.<model>.splitpinandwasher.hub.offset`). The values in the properties are
    still those measured with the dark-blob finder (no YOLO in the sandbox): replace them with the laptop's (all three properties
    files, both `allenbradley.` and `siemens.`), then run `DryRun_SplitPin_Check_UI.py --auto`,
    `DryRun_Bung_Hub_Holes.py`, `DryRun_Cap_Hub_Distance.py` and build. Note the sd it prints: the cap rule allows 5 px.
@@ -312,7 +313,7 @@ On the Machine 2 PC with the new exe:
 9. (CHANGES 183; switched off in 184, `refine.checks=none` - nothing to verify) Split pin only: its holes refined - the split pin log line says `refined (moved .. px; unrefined (..)
    r ..)`; the DOST circle radius should come in one mode (no r ~148 / ~149 split), the refine adds a few tenths of a
    second on the GPU. Then `DryRun_SplitPin_Check_UI.py --auto` on the laptop prints `SPLITPIN OFFSET <model>` - that
-   value goes into `vision.siemens.<model>.splitpin.hub.offset` (DOSTPLUS with `--model DOSTPLUS` on DOSTPLUS pictures).
+   value goes into `vision.siemens.<model>.splitpinandwasher.hub.offset` (DOSTPLUS with `--model DOSTPLUS` on DOSTPLUS pictures).
    `vision.siemens.hubholes.refine.checks=` (empty) goes back.
 7. To go back: `vision.siemens.hubholes.method=morphology` (with the offsets of CHANGES 152, 153, 163:
    cap 0.2,-0.1 / -0.6,-5.3; bung 4.9,-13.7 / 4.2,-16.0; split pin 1.8,1.6).

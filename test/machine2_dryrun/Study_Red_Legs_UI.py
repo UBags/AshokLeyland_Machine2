@@ -94,8 +94,8 @@ def processOne(p, lab, model, models):
         # the hub's holes not found: the washer step from the fixed centre (vision.splitpin.centre) instead, so the
         # legs can still be looked at - logged; the production check would be NOT OK here
         off = tuple(SP.HUB_OFFSET_DOSTPLUS if model == "DOSTPLUS" else SP.HUB_OFFSET_DOST)
-        fake = dict(cx=float(SP.CENTRE[0]) - float(off[0]), cy=float(SP.CENTRE[1]) - float(off[1]), radius=None, points=None)
-        S.log(f"   HOLES not found - washer step from the fixed centre {tuple(SP.CENTRE)} instead")
+        fake = dict(cx=float(getattr(SP, "CENTRE", (644, 345))[0]) - float(off[0]), cy=float(getattr(SP, "CENTRE", (644, 345))[1]) - float(off[1]), radius=None, points=None)
+        S.log(f"   HOLES not found - washer step from the fixed centre {tuple(getattr(SP, 'CENTRE', (644, 345)))} instead")
         t1 = time.perf_counter()
         r2, g = S.analyse(im, model, pred, fake, off)
         r2.update(model=model, label=lab, name=p.name, holes_fallback="fixed centre", t_holes=r.get("t_holes", 0),

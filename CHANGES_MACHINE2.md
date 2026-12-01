@@ -7807,3 +7807,58 @@ Uddi 19:24 (picture 20261130164100724 NOT OK on the laptop: both legs tucked, th
 masks on it): region B's threshold = max(`minThr` 78, Otsu x Otsu %) (`NC["B"]["minThr"]`, named in phase 2's row; B2 /
 B3 lines show both). Sandbox: that picture's Otsu is 78 there (x 120 % = 93.6, above the floor), region B empty, OK -
 the laptop's lower Otsu not reproduced here.
+
+## 307. Split pin and washer check = the NoColour study's process; ON / OFF in Machine Settings (2026-12-01)
+
+Uddi 22:03 / 22:17: replace checkSplitPinAndWasher() with the exact process and defaults of
+`Study_SplitPin_Steps_NoColour.py` (CHANGES 306); values as `vision.<vendor>.splitpinandwasher.*` keys; washer outline
+dark green 2 px, head oval dark blue 2 px, legs red; no sounds (a NOT OK alarms as every check does); the properties
+switch replaced by a Machine Settings item (ON at every start, FE -> camera server by Redis). Decided with him: one
+picture; side LH / RH from the QR code; region X may hold up to 5 red px (the study: none); the region X weakness
+(only about +- 25 deg round the legs' axis) accepted; the C - A line and region X's edges drawn; skipped checks in the
+log and in the DB row's remarks; "(OFF)" after the split pin tile's title; the old blue-marker check not kept.
+- **`camera/CheckSplitPinAndWasher.py`** (rewritten): the study's default path, function by function - hub holes +
+  offset; washer by MobileSAM (Study_Washer_SAM.analyse with nut / legs steps off; per-thread `SamPredictor` on
+  ModelManager's model, as FindHubHoles); inner edge (_legs_length.ring); head by the rules -> rough legs ->
+  scallops (_legs_profile.refineOutline) -> window check -> final fit (no 12-scallop pattern -> NOT OK); inner edge by
+  the longest bright run (d 12 - 16, drop 0.10); head by its oval (side from the QR code; "auto" when the QR code has
+  none); regions A (+- 75 deg) / B (+- 82 deg, inner edge + 25 / 28 / 28 / 31); phase 1 seams (bilateral 5 / 50 / 75,
+  contrast norm 10 / 10 / 40, unsharp 5 / 5.0, local Otsu 50 x 107 at 55 %, dots <= 3, edge runs < 5 px) -> Step A
+  (seams dilated 3 x 1, gaps <= 8 filled); phase 2 (bilateral 3 / 50 / 25, max(78, 120 % Otsu), edge runs < 5 px);
+  join 5 x 5; region X (fan 85 deg from 2 px past the outline); OK = washer + head + <= 5 red px in X + >= 100 outside.
+  `measure(image, model, side)` gives every intermediate (outline, inner edge, head, regions, masks, red); the
+  picture: the 1280 x 720 frame with the outlines (no washer: red border). The steps the window never runs by default
+  (edges / intensity methods, Step B MobileSAM + YOLO, bridges, P steps) are not ported.
+- **Values:** 110 keys per vendor (`vision.<vendor>.splitpinandwasher.*`, model ones `vision.<vendor>.<dost|dostplus>.
+  splitpinandwasher.*`: hub offset, washer / nut radius), in the three example properties files; both vendors the code
+  defaults except `vision.siemens.dost.splitpinandwasher.hub.offset=1.3,-3.6` (the Machine 2 value of CHANGES 170).
+  The 21 old `vision.<vendor>.splitpin.*` keys and `skip.splitpin.and.washer.check` removed. Reference commit
+  a9b9dcc (values hard-coded); `baseline_per_file` of the file in both manifests points at it.
+- **Camera server:** the split pin state has its own branch in `assessPictures` - `ImageProcessor.checkSplitPinAndWasher`
+  once on the first picture (was: six threads, 5 s, 2 of 3 - six MobileSAM runs on one predictor would have clashed).
+  Before the job goes to the worker, `splitPinCheckSwitchedOn()` logs the switch messages and reads the key
+  `camera:splitPinCheck` (missing / unreadable = ON); OFF = OK with the first picture, no worker job, no alarm,
+  `skipped` in the answer to the frontend. NOT OK alarms as before (`sendAlarmSignalToHeartbeatServer`).
+- **Redis (`utils/RedisUtils.py`):** `setSplitPinCheckSwitch` (key + message on `fe2camera.splitpin.q`, capped 100),
+  `readSplitPinCheckSwitch`, `readSplitPinCheckSwitchMessagesInCameraServerFromFEServer`; `camera2fe.q` field
+  `skipped` (`readDataInFEServerFromCameraServer(withSkipped=True)`); `fe2db.q` field `remarks`
+  (`readDataInDatabaseServerFromFEServer(returnRemarks=True)`).
+- **Frontend:** `setSplitPinCheck(on)` (key + message, the tile's title "Split Pin & Washer (OFF)" with its own font
+  size if needed, log); ON at every start; Machine Settings checkbox "Split Pin and Washer Check" (applies at once,
+  every model, `machine.settings.password` again; `switchSplitPinCheckFromMachineSettings`); a skipped answer puts
+  "Split pin and washer check OFF (not run)" into the record's remarks. DB server: remarks = DUPLICATE; <frontend's>.
+  Seven new texts in the kn / ta / hi catalogues (drafts, like the rest).
+- **Run (sandbox, CPU; the morphology hole finder - no YOLO weights here; MobileSAM weights from ChaoningZhang/MobileSAM):**
+  `DryRun_SplitPin_Check_UI.py --auto --holes morphology` (rewritten: production vs the study's own functions on the
+  same picture): 79 / 79 pictures identical (outline, inner edge, head, axis, regions A / B, masks A / B, joined red,
+  region X counts, verdict); all 79 washers found, 22 to the verdict (14 OK, 8 NOT OK by region X, one at exactly 5 px),
+  57 "no split pin head" (these 19 Nov pictures are blue-marked LH parts - the study gives the same); 1.81 s mean on the
+  CPU. `assessPictures` at the split pin state on 3 pictures: the check once, verdict = measure's, dark green / dark
+  blue outlines on the frame. `DryRun_SplitPin_Switch.py` (new): 42 / 42 over two environments (W4 needs torch, W5 / W6
+  Tk / PySide6 - not one environment here). `DryRun_FEServer_Cycles.py` F18 (new, the real frontend): 5 / 5; the run
+  121 / 127, the 6 failures (F8) the same as before the change. Real DB server + PostgreSQL: remarks
+  "Split pin and washer check OFF (not run)", and "DUPLICATE; ..." on a repeated QR code. `DryRun_FEServer_To_DBServer_
+  Pipeline`, `DryRun_DBServer_And_Persistence` 70 / 70, `DryRun_Frontend_Languages` 100 / 100, `DryRun_Tuning_Keys`
+  247 / 247, `DryRun_Import_Boundaries`, `DryRun_Camera_State_File` 19 / 19, `DryRun_Vision_Worker_Backoff` 6 / 6,
+  `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines. Not run here: the YOLO hole finder, the GPU
+  times, unpainted pictures (none in the repo), the code graph SVGs (no mermaid-cli).

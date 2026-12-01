@@ -14,7 +14,7 @@ offsets that keep every check's target where it was:
 
   cap       vision.cap.seating.hub.distance.offset.cap.<model>   + mean(morphology - SAM)
   bung      vision.<model>.bung.seating.hub.offset               + mean(morphology - SAM)
-  splitpin  vision.splitpin.hub.offset.<model>                   + mean(morphology - SAM)
+  splitpin  vision.<model>.splitpinandwasher.hub.offset          + mean(morphology - SAM)
 
 (the SAM masks are the holes' outlines on the disc face; the dark blobs are the shadowed inside of each hole, seen a
 few px off by the camera's slight angle - so the two centres differ by a steady amount per model).
@@ -189,7 +189,7 @@ def main() -> int:
                ("bung", "DOST"): BS.SEATING_HUB_OFFSET_DOST, ("bung", "DOSTPLUS"): BS.SEATING_HUB_OFFSET_DOSTPLUS,
                ("splitpin", "DOST"): SP.HUB_OFFSET_DOST, ("splitpin", "DOSTPLUS"): SP.HUB_OFFSET_DOSTPLUS}
     keys = {"cap": "cap.seating.hub.distance.offset.cap", "bung": "bung.seating.hub.offset",     # vision.<model>.<key>
-            "splitpin": "splitpin.hub.offset"}                                                     # (CHANGES 213)
+            "splitpin": "splitpinandwasher.hub.offset"}                                            # (CHANGES 213, 307)
     for kind in ("hub", "splitpin", "cap", "bung"):
         for model in ("DOST", "DOSTPLUS"):
             d = np.array([r[2] for r in rows if r[0] == kind and r[1] == model])

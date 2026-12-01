@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QSizePolicy, QSpacerI
 from numpy import ndarray
 from frontend.newwidgets.CosThetaOutcomeContainer import CosThetaOutcomeContainer
 from Configuration import CosThetaConfigurator
-from frontend.FrontendI18n import tr, N_, adjustedPointSize
+from frontend.FrontendI18n import tr, N_, adjustedPointSize, bind
 from frontend.CosThetaMonitorDimensions import getAppInstance, populateMonitorDimensions
 from frontend.frontendutils.CosThetaLabelUtils import largestFittingPointSize, fittingPointSize
 import frontend.frontendutils.CosThetaLabelUtils  # noqa: F401 - was "from frontend.frontendutils.CosThetaLabelUtils import *"; nothing used from it, imported for its import-time effects
@@ -161,7 +161,9 @@ class CosThetaResultsContainer(QFrame):
         is measured (CHANGES 156): in Kannada, Tamil and Hindi the number of characters does not follow the drawn
         width, so the text with the most characters is not always the widest."""
         tiles = self.outcomeContainers()
-        titleSize = adjustedPointSize(min(largestFittingPointSize(t.title_label, t.title_label.text()) for t in tiles))
+        # each tile's own title (tr(t.title)): the split pin tile's " (OFF)" (CHANGES 307) is fitted on its own below
+        titleSize = adjustedPointSize(min(largestFittingPointSize(t.title_label, tr(t.title)) for t in tiles))
+        self.titlePointSize = titleSize
         resultSize = adjustedPointSize(min(largestFittingPointSize(tiles[0].result_label, tr(status))
                                            for status in (tiles[0].default_status, "OK", "Not OK", "Bypassed")))
         # the hints shown while a tile waits (e.g. "Knuckle\nCheck", up to 4 lines): every one measured inside 90 % of its
@@ -174,7 +176,30 @@ class CosThetaResultsContainer(QFrame):
             t.setTitlePointSize(titleSize)
             t.setResultPointSize(resultSize)
             t.setHintPointSize(hintSize)
+        if getattr(self, "splitPinCheckOff", False):
+            self._fitSplitPinTitle()
         return titleSize, resultSize
+
+    SPLITPIN_OFF_FORMAT = "{} (OFF)"          # the split pin tile's title while its check is switched off (CHANGES 307)
+
+    def setSplitPinCheckOff(self, off: bool) -> None:
+        """CHANGES 307: the split pin and washer tile's title with " (OFF)" while the check is switched off in Machine
+        Settings; that title alone gets a smaller font if it needs one (the other titles keep theirs)."""
+        self.splitPinCheckOff = bool(off)
+        t = self.splitpin_and_washer_check_container
+        bind(t.title_label, t.title, fmt=CosThetaResultsContainer.SPLITPIN_OFF_FORMAT if off else "{}")
+        size = getattr(self, "titlePointSize", None)
+        if size:
+            t.setTitlePointSize(size)
+            if off:
+                self._fitSplitPinTitle()
+
+    def _fitSplitPinTitle(self) -> None:
+        t = self.splitpin_and_washer_check_container
+        size = getattr(self, "titlePointSize", None)
+        if size:
+            own = adjustedPointSize(largestFittingPointSize(t.title_label, t.title_label.text()))
+            t.setTitlePointSize(min(size, own))
 
     def setKnuckleCheckData(self, value, result):
         if isinstance(value, str) or isinstance(value, float) or isinstance(value, int):

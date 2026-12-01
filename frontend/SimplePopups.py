@@ -1926,6 +1926,33 @@ def rebootCameraFromMachineSettings(cycleIdle, currentUser: str = "") -> bool:
     return ok
 
 
+# Split pin and washer check ON / OFF (CHANGES 307): a checkbox of Machine Settings, applied at once for every model
+# after the machine settings password is entered again (as Reboot Camera); not stored - ON at every start. The frontend
+# writes the Redis key the camera server reads at every split pin check (AshokLeylandFrontEnd.setSplitPinCheck).
+
+def switchSplitPinCheckFromMachineSettings(on: bool, setter, currentUser: str = "") -> bool:
+    """The checkbox changed: confirm by password, then setter(on). True when the switch was changed."""
+    entered = getJustPassword(trf("Split pin and washer check -> {value}.\n\nEntering the password confirms this change.\n"
+                                  "Enter the machine settings password:", value=tr("ON") if on else tr("OFF")))
+    if entered is None or entered == "":
+        return False
+    if entered != machineSettingsPassword():
+        showErrorMessage("Wrong password: the split pin and washer check not changed")
+        return False
+    if not setter(on):
+        showErrorMessage("The split pin and washer check could not be changed (Redis)")
+        return False
+    try:
+        from logutils.SlaveLoggers import logBoth
+        from logutils.Logger import Logger
+        logBoth('logTakeAction', "frontend.SimplePopups",
+                f"Split pin and washer check switched {'ON' if on else 'OFF'} by {currentUser or '-'} in Machine Settings",
+                Logger.GENERAL if on else Logger.RISK)
+    except Exception:
+        pass
+    return True
+
+
 def canChangeMachineSettings(role: str) -> bool:
     return (role or "").strip().lower() in MACHINE_SETTINGS_ROLES
 
@@ -1967,12 +1994,13 @@ def parseMachineSettingsInputs(values: dict):
     return settings, errors
 
 
-def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool = True, cycleIdle=None):
+def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool = True, cycleIdle=None, splitPinCheck=None):
     """Machine Settings dialog (Administrator and Supervisor only). First line: the model (the models of
     qrcode.partmapping.N); the settings in force for that model are shown, and shown again when another model is
     chosen. Save stores a new row for the chosen model in machine_settings with updated_by = currentUser. Returns True
     if new settings were saved. Reboot Camera (CHANGES 177): see rebootCameraFromMachineSettings; cycleIdle = a
-    callable, True when no component is in the cycle (None: the button is shown disabled)."""
+    callable, True when no component is in the cycle (None: the button is shown disabled). splitPinCheck (CHANGES 307) =
+    (getter, setter) of the split pin and washer check switch (None: the checkbox is shown disabled)."""
     global aWindowIsInProgress
     if aWindowIsInProgress:
         return False
@@ -2031,7 +2059,12 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                    [sg.Button(tr("Save"), key="Save"), sg.Button(tr("Reset"), key="Reset"), sg.Button(tr("Cancel"), key="Cancel")],
                    [sg.HorizontalSeparator()],
                    [sg.Button(tr("Reboot Camera"), key="RebootCamera", disabled=cycleIdle is None),
-                    sg.Text(tr("Only between components; the password is asked again as the final confirmation."), font=12)]])
+                    sg.Text(tr("Only between components; the password is asked again as the final confirmation."), font=12)],
+                   [sg.HorizontalSeparator()],
+                   [sg.Checkbox(tr("Split Pin and Washer Check"), default=bool(splitPinCheck[0]()) if splitPinCheck else True,
+                                font=16, k="SplitPinCheck", enable_events=True, disabled=splitPinCheck is None),
+                    sg.Text(tr("Applies at once to every model; ON again at every start. The password is asked again."),
+                            font=12)]])
         window = sg.Window(tr("Machine Settings"), layout, modal=modal, keep_on_top=True, finalize=True,
                            disable_minimize=True, grab_anywhere=False)
         while True:
@@ -2040,6 +2073,12 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                 break
             if event == "RebootCamera":
                 rebootCameraFromMachineSettings(cycleIdle, currentUser)
+                continue
+            if event == "SplitPinCheck":
+                wanted = bool(values.get("SplitPinCheck"))
+                if splitPinCheck is not None and wanted != bool(splitPinCheck[0]()):
+                    switchSplitPinCheckFromMachineSettings(wanted, splitPinCheck[1], currentUser)
+                window["SplitPinCheck"].update(bool(splitPinCheck[0]()) if splitPinCheck else True)   # the switch as it is now
                 continue
             if event in ("model_name", "Reset"):
                 if event == "model_name":

@@ -87,7 +87,7 @@ from frontend.newwidgets.CosThetaSimpleMessageContainer import SimpleMessageCont
 from frontend.newwidgets.ToggleMessageContainer import ToggleMessageContainer
 
 # From utils.RedisUtils
-from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
+from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, setSplitPinCheckSwitch, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
 
 # From persistence (setDatabaseName is defined here, not in RedisUtils)
 from persistence.Persistence import (
@@ -103,6 +103,7 @@ from persistence.Persistence import (
 # From utils.CosThetaPrintUtils
 from utils.StateSync import StateSyncMonitor     # state sync phase A (CHANGES 108): logging only
 from logutils.SlaveLoggers import logBoth
+from logutils.Logger import Logger
 from utils.CosThetaPrintUtils import (printBoldBlue, printBlue, printBoldRed, printBoldGreen, printYellow, printGreen, printRed, getCurrentTime)
 
 from frontend.frontendutils.CosThetaImageUtils import (
@@ -209,6 +210,8 @@ class AshokLeylandFrontEnd(QMainWindow):
     processedSplitPinAndWasherCheckImage: Union[np.ndarray, None] = None
     currentSplitPinAndWasherCheckResult: Union[str, None] = None
     currentSplitPinAndWasherCheckDatetime: str = defaultTime
+    currentSplitPinAndWasherCheckSkipped: bool = False    # CHANGES 307: the check was switched off (not run) - DB remarks
+    SPLITPIN_CHECK_OFF_REMARK: str = "Split pin and washer check OFF (not run)"
 
     originalCapCheckImage: Union[np.ndarray, None] = None
     processedCapCheckImage: Union[np.ndarray, None] = None
@@ -287,6 +290,9 @@ class AshokLeylandFrontEnd(QMainWindow):
                                                  CosThetaConfigurator.getInstance().getSplashScreenTime())
             splash.display()
             self.connectToRedis()
+            # CHANGES 307: the split pin and washer check is ON at every start (Machine Settings switches it)
+            self.splitPinCheckOn = True
+            self.setSplitPinCheck(True, announce=False)
             self.showMaximized()
             QApplication.processEvents()
             self.resultsContainer.fitInstructionFont(self.machineState.getAllInstructions())
@@ -809,7 +815,8 @@ class AshokLeylandFrontEnd(QMainWindow):
         machine_settings_act = bind(QAction('Machine Settings', self), 'Machine Settings', fmt=' {} ')
         machine_settings_act.setShortcut(' Ctrl+Alt+U ')
         machine_settings_act.triggered.connect(lambda: self._runDialog(updateMachineSettingsDialog, currentUser=self.username, currentRole=self.role,
-                                                                              cycleIdle=lambda: self.getCurrentState() == MachineState.READ_QR_CODE))
+                                                                              cycleIdle=lambda: self.getCurrentState() == MachineState.READ_QR_CODE,
+                                                                              splitPinCheck=(lambda: self.splitPinCheckOn, self.setSplitPinCheck)))
         machine_settings_menu = bind(menu_bar.addMenu('Machine Settings'), 'Machine Settings', 'setTitle', fmt=' {} ')
         machine_settings_menu.addAction(machine_settings_act)
         if not canChangeMachineSettings(self.role):
@@ -1027,6 +1034,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         AshokLeylandFrontEnd.processedSplitPinAndWasherCheckImage = None
         AshokLeylandFrontEnd.currentSplitPinAndWasherCheckResult = None
         AshokLeylandFrontEnd.currentSplitPinAndWasherCheckDatetime = defaultTime
+        AshokLeylandFrontEnd.currentSplitPinAndWasherCheckSkipped = False
 
         AshokLeylandFrontEnd.originalCapCheckImage = None
         AshokLeylandFrontEnd.processedCapCheckImage = None
@@ -1066,6 +1074,26 @@ class AshokLeylandFrontEnd(QMainWindow):
 
     lastGuiTickAt: float = time.monotonic()     # set every second by a timer of the GUI thread (heartbeat)
     dialogsOpen: int = 0                        # FreeSimpleGUI dialogs open on the GUI thread (_runDialog)
+
+    def setSplitPinCheck(self, on: bool, announce: bool = True) -> bool:
+        """CHANGES 307: the split pin and washer check ON / OFF - the Redis key the camera server reads at every split
+        pin check and a message to it (utils.RedisUtils.setSplitPinCheckSwitch), the tile's title "(OFF)", the log.
+        Not stored: ON again at every start. False when the key could not be written (nothing changed then)."""
+        written = setSplitPinCheckSwitch(AshokLeylandFrontEnd.processUpdationRedisConnection, on, user=self.username)
+        if not written:
+            logBoth('logError', AshokLeylandFrontEnd.logSource,
+                    f"Split pin and washer check: could not switch it {'ON' if on else 'OFF'} (Redis)", Logger.ISSUE)
+            if not announce:                      # at start: shown as ON - the camera server takes a missing key as ON
+                self.splitPinCheckOn = True
+                self.resultsContainer.setSplitPinCheckOff(False)
+            return False
+        self.splitPinCheckOn = bool(on)
+        self.resultsContainer.setSplitPinCheckOff(not on)
+        logBoth('logInfo' if on else 'logWarning', AshokLeylandFrontEnd.logSource,
+                f"Split pin and washer check {'ON' if on else 'OFF'}" + (f" (switched by {self.username} in Machine Settings)"
+                                                                         if announce else " (at start)"),
+                Logger.SUCCESS if on else Logger.RISK)
+        return True
 
     def _runDialog(self, dialog, *args, **kwargs):
         """Run a FreeSimpleGUI (tkinter) dialog of the menu. It runs its own event loop on the GUI thread, so the Qt
@@ -1813,7 +1841,9 @@ class AshokLeylandFrontEnd(QMainWindow):
                                              tighteningTorque2RotationDone=None if bypassed else AshokLeylandFrontEnd.currentTighteningTorque2RotationDone,
                                              aborted=aborted,
                                              abortReason=abortReason or "aborted",
-                                             bypassedPressAndTightening2=bypassed
+                                             bypassedPressAndTightening2=bypassed,
+                                             remarks=(AshokLeylandFrontEnd.SPLITPIN_CHECK_OFF_REMARK
+                                                      if AshokLeylandFrontEnd.currentSplitPinAndWasherCheckSkipped else "")
                                              )
         self.resetAllDataPoints()
         self.setCurrentState(MachineState.READ_QR_CODE)
@@ -2033,7 +2063,8 @@ class GetPictureAndResultWorker(QObject):
             return
 
         try:
-            timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState = readDataInFEServerFromCameraServer(AshokLeylandFrontEnd.processUpdationRedisConnection)
+            timeOfMessage, decodedOriginalImage, decodedProcessedImage, decodedResult, currentMachineState, checkSkipped = \
+                readDataInFEServerFromCameraServer(AshokLeylandFrontEnd.processUpdationRedisConnection, withSkipped=True)
 
             if decodedResult is not None:
 
@@ -2092,6 +2123,7 @@ class GetPictureAndResultWorker(QObject):
                     AshokLeylandFrontEnd.processedSplitPinAndWasherCheckImage = decodedProcessedImage
                     AshokLeylandFrontEnd.currentSplitPinAndWasherCheckResult = decodedResult
                     AshokLeylandFrontEnd.currentSplitPinAndWasherCheckDatetime = getPostgresDatetimeFromString(getCurrentTime())
+                    AshokLeylandFrontEnd.currentSplitPinAndWasherCheckSkipped = bool(checkSkipped)    # CHANGES 307
 
                 elif currentState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_CAP:
                     AshokLeylandFrontEnd.originalCapCheckImage = decodedOriginalImage

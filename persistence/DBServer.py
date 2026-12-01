@@ -334,10 +334,10 @@ class DataPersistence():
                             capPressDone, capPressDoneDatetime,
                             freeRotationTorque1, freeRotationTorque1Result, freeRotationTorque1Datetime,
                             overallResult, tighteningTorque1RotationDone, tighteningTorque2RotationDone,
-                            aborted, abortReason, bypassed,
+                            aborted, abortReason, bypassed, recordRemarks,
                             messageId) = readDataInDatabaseServerFromFEServer(
                                 redisConnection=self.redisConnection, deleteAfterRead=False, returnMessageId=True,
-                                returnRotationDone=True, returnAbort=True, returnBypassed=True)
+                                returnRotationDone=True, returnAbort=True, returnBypassed=True, returnRemarks=True)
                 except Exception as e:
                     printBoldYellow(f"Encountered exception {e} in readDataInDatabaseServerFromFEServer()")
 
@@ -456,7 +456,8 @@ class DataPersistence():
                             free_rotation_torque_1_datetime = freeRotationTorque1Datetime,
                             ok_notok_result = overallResult,
                             username = self.username,
-                            remarks = "DUPLICATE" if qrCodeExists else "",
+                            # the frontend's remarks (CHANGES 307: split pin check switched off) after DUPLICATE
+                            remarks = "; ".join(r for r in ("DUPLICATE" if qrCodeExists else "", recordRemarks) if r)[:255],
                             setting_rotation_rpm = cycleSettings.get("rotation_rpm"),
                             setting_tightening_torque1_setpoint = cycleSettings.get("tightening_torque1_setpoint"),
                             setting_tightening_torque2_setpoint = cycleSettings.get("tightening_torque2_setpoint"),

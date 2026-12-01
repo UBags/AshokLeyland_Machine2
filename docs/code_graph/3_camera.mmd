@@ -3,6 +3,7 @@ flowchart TB
   M --> T["TakePictures<br/>RTSPCam frames"]
   T --> C["ConverterScalerAndProcessor<br/>resize per state"]
   C -->|"assess(state, images, timeout)"| W["VisionCheckWorker<br/>child process · 12 s deadline · restart on hang"]
+  SW[("camera:splitPinCheck<br/>+ fe2camera.splitpin.q")] -.->|"S20: OFF = OK, no job for the worker (CHANGES 307)"| C
   W --> A["assessPictures(state)"]
   IP["ImageProcessor (class state)<br/>QR code · earlier pictures · hubCentre<br/>top-bearing ring · knuckle frame"]
   SF[("Temp/camera_server_state.pkl<br/>camera/CameraStateFile")]
@@ -17,7 +18,7 @@ flowchart TB
   A -->|"S13 bung for component press"| NCB["CheckNoCapBung"] --> BS["BungSegmenter"]
   NCB --> CB
   A -->|"S16 no bung"| NB["CheckNoBung"] --> HN
-  A -->|"S20 split pin + washer"| SP["CheckSplitPinAndWasher"]
+  A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>washer by MobileSAM, outline, head oval,<br/>phase 1 seams / phase 2, region X"]
   A -->|"S22 cap"| CP["CheckCap"] --> CMF["CapMaskFinder"]
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
@@ -27,6 +28,7 @@ flowchart TB
   HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)"]
   FH -.-> MM
   CP -.-> MM
+  SP -.->|"own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]

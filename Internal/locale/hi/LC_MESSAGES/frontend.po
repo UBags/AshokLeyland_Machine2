@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AshokLeyland_Machine2 VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-19 00:00+0530\n"
+"POT-Creation-Date: 2026-11-19 00:00+0553\n"
 "PO-Revision-Date: 2026-11-19 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: hi\n"
@@ -12,161 +12,161 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.18.0\n"
+"Generated-By: Babel 2.19.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:417 frontend/AshokLeylandFrontEnd.py:908
+#: frontend/AshokLeylandFrontEnd.py:423 frontend/AshokLeylandFrontEnd.py:915
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr "{mode} मोड में"
 
-#: frontend/AshokLeylandFrontEnd.py:425
+#: frontend/AshokLeylandFrontEnd.py:431
 msgid "Mode"
 msgstr "मोड"
 
-#: frontend/AshokLeylandFrontEnd.py:431 frontend/AshokLeylandFrontEnd.py:909
+#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:916
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr "{mode} - नकल, हब और डिस्क असेंबली"
 
-#: frontend/AshokLeylandFrontEnd.py:492
+#: frontend/AshokLeylandFrontEnd.py:498
 msgid "Camera connected"
 msgstr "कैमरा जुड़ा है"
 
-#: frontend/AshokLeylandFrontEnd.py:493
+#: frontend/AshokLeylandFrontEnd.py:499
 msgid "Camera not connected"
 msgstr "कैमरा नहीं जुड़ा"
 
-#: frontend/AshokLeylandFrontEnd.py:499
+#: frontend/AshokLeylandFrontEnd.py:505
 msgid "I/O Module connected"
 msgstr "I/O मॉड्यूल जुड़ा है"
 
-#: frontend/AshokLeylandFrontEnd.py:500
+#: frontend/AshokLeylandFrontEnd.py:506
 msgid "I/O Module not connected"
 msgstr "I/O मॉड्यूल नहीं जुड़ा"
 
-#: frontend/AshokLeylandFrontEnd.py:507
+#: frontend/AshokLeylandFrontEnd.py:513
 msgid "Database connected"
 msgstr "डेटाबेस जुड़ा है"
 
-#: frontend/AshokLeylandFrontEnd.py:508
+#: frontend/AshokLeylandFrontEnd.py:514
 msgid "Database not connected"
 msgstr "डेटाबेस नहीं जुड़ा"
 
-#: frontend/AshokLeylandFrontEnd.py:515
+#: frontend/AshokLeylandFrontEnd.py:521
 msgid "QRCode Scanner connected"
 msgstr "QR कोड स्कैनर जुड़ा है"
 
-#: frontend/AshokLeylandFrontEnd.py:516
+#: frontend/AshokLeylandFrontEnd.py:522
 msgid "QRCode Scanner not connected"
 msgstr "QR कोड स्कैनर नहीं जुड़ा"
 
-#: frontend/AshokLeylandFrontEnd.py:524
+#: frontend/AshokLeylandFrontEnd.py:530
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr "उपकरणों की कनेक्शन स्थिति"
 
-#: frontend/AshokLeylandFrontEnd.py:568 frontend/AshokLeylandFrontEnd.py:911
+#: frontend/AshokLeylandFrontEnd.py:574 frontend/AshokLeylandFrontEnd.py:918
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr "कॉसथीटा टेक्नोलॉजीज़ और अशोक लेलैंड द्वारा निर्मित"
 
-#: frontend/AshokLeylandFrontEnd.py:614
+#: frontend/AshokLeylandFrontEnd.py:620
 msgid "DATE / RUNNING DURATION PANEL"
 msgstr "तारीख / चालू अवधि पैनल"
 
-#: frontend/AshokLeylandFrontEnd.py:708
+#: frontend/AshokLeylandFrontEnd.py:714
 msgid "Change Own Password"
 msgstr "अपना पासवर्ड बदलें"
 
-#: frontend/AshokLeylandFrontEnd.py:712 frontend/SimplePopups.py:1418 frontend/SimplePopups.py:1500
+#: frontend/AshokLeylandFrontEnd.py:718 frontend/SimplePopups.py:1418 frontend/SimplePopups.py:1500
 #: frontend/SimplePopups.py:1581 frontend/SimplePopups.py:1650 frontend/SimplePopups.py:1713
 msgid "Exit"
 msgstr "बाहर निकलें"
 
-#: frontend/AshokLeylandFrontEnd.py:716
+#: frontend/AshokLeylandFrontEnd.py:722
 msgid "Add New User"
 msgstr "नया उपयोगकर्ता जोड़ें"
 
-#: frontend/AshokLeylandFrontEnd.py:720
+#: frontend/AshokLeylandFrontEnd.py:726
 msgid "Manage Other Users Passwords"
 msgstr "अन्य उपयोगकर्ताओं के पासवर्ड प्रबंधित करें"
 
-#: frontend/AshokLeylandFrontEnd.py:724
+#: frontend/AshokLeylandFrontEnd.py:730
 msgid "Change User Role"
 msgstr "उपयोगकर्ता की भूमिका बदलें"
 
-#: frontend/AshokLeylandFrontEnd.py:728
+#: frontend/AshokLeylandFrontEnd.py:734
 msgid "Activate an Inactive User"
 msgstr "निष्क्रिय उपयोगकर्ता को सक्रिय करें"
 
-#: frontend/AshokLeylandFrontEnd.py:732 frontend/SimplePopups.py:1145
+#: frontend/AshokLeylandFrontEnd.py:738 frontend/SimplePopups.py:1145
 msgid "Inactivate User"
 msgstr "उपयोगकर्ता को निष्क्रिय करें"
 
-#: frontend/AshokLeylandFrontEnd.py:736
+#: frontend/AshokLeylandFrontEnd.py:742
 msgid "Create Production Report By Model Name"
 msgstr "मॉडल नाम के अनुसार उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:740
+#: frontend/AshokLeylandFrontEnd.py:746
 msgid "Create Production Report By Model Name For a Period"
 msgstr "एक अवधि के लिए मॉडल नाम के अनुसार उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:744
+#: frontend/AshokLeylandFrontEnd.py:750
 msgid "Create Production Report By Model Name For Today"
 msgstr "आज के लिए मॉडल नाम के अनुसार उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:748
+#: frontend/AshokLeylandFrontEnd.py:754
 msgid "Create Production Report for a Period for all Models"
 msgstr "सभी मॉडलों के लिए एक अवधि की उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:752
+#: frontend/AshokLeylandFrontEnd.py:758
 msgid "Create Full Production Report for Today for all Models"
 msgstr "सभी मॉडलों के लिए आज की पूरी उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:756
+#: frontend/AshokLeylandFrontEnd.py:762
 msgid "About"
 msgstr "परिचय"
 
-#: frontend/AshokLeylandFrontEnd.py:760
+#: frontend/AshokLeylandFrontEnd.py:766
 msgid "Help"
 msgstr "सहायता"
 
-#: frontend/AshokLeylandFrontEnd.py:765
+#: frontend/AshokLeylandFrontEnd.py:771
 msgid "(Z)Manual Abort"
 msgstr "(Z)मैनुअल रद्द"
 
-#: frontend/AshokLeylandFrontEnd.py:775
+#: frontend/AshokLeylandFrontEnd.py:781
 msgid "Actions"
 msgstr "क्रियाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:782
+#: frontend/AshokLeylandFrontEnd.py:788
 msgid "Administration"
 msgstr "प्रशासन"
 
-#: frontend/AshokLeylandFrontEnd.py:788
+#: frontend/AshokLeylandFrontEnd.py:794
 msgid "Activate / Inactivate"
 msgstr "सक्रिय / निष्क्रिय"
 
-#: frontend/AshokLeylandFrontEnd.py:793
+#: frontend/AshokLeylandFrontEnd.py:799
 msgid "Report"
 msgstr "रिपोर्ट"
 
-#: frontend/AshokLeylandFrontEnd.py:803 frontend/AshokLeylandFrontEnd.py:878
+#: frontend/AshokLeylandFrontEnd.py:809 frontend/AshokLeylandFrontEnd.py:885
 msgid "Information"
 msgstr "जानकारी"
 
-#: frontend/AshokLeylandFrontEnd.py:809 frontend/AshokLeylandFrontEnd.py:813 frontend/SimplePopups.py:2027
-#: frontend/SimplePopups.py:2035
+#: frontend/AshokLeylandFrontEnd.py:815 frontend/AshokLeylandFrontEnd.py:820 frontend/SimplePopups.py:2055
+#: frontend/SimplePopups.py:2068
 msgid "Machine Settings"
 msgstr "मशीन सेटिंग्स"
 
-#: frontend/AshokLeylandFrontEnd.py:841
+#: frontend/AshokLeylandFrontEnd.py:848
 msgid "Close Application"
 msgstr "एप्लिकेशन बंद करें"
 
-#: frontend/AshokLeylandFrontEnd.py:841
+#: frontend/AshokLeylandFrontEnd.py:848
 msgid "Are you sure you want to exit the application ?"
 msgstr "क्या आप वाकई एप्लिकेशन से बाहर निकलना चाहते हैं ?"
 
-#: frontend/AshokLeylandFrontEnd.py:879
+#: frontend/AshokLeylandFrontEnd.py:886
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -182,11 +182,11 @@ msgstr ""
 "यह एप्लिकेशन फ्रंट एक्सल के नकल, हब और डिस्क की असेंबली की जाँच और रिकॉर्डिंग करता है: हर कंपोनेंट की हर विज़न जाँच, "
 "टॉर्क और प्रेस, उसके QR कोड के साथ।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:889
+#: frontend/AshokLeylandFrontEnd.py:896
 msgid "Help about using the menu"
 msgstr "मेनू के उपयोग में सहायता"
 
-#: frontend/AshokLeylandFrontEnd.py:890
+#: frontend/AshokLeylandFrontEnd.py:897
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -202,7 +202,7 @@ msgstr ""
 "या रद्द नहीं होती, तब तक किसी अन्य मेनू आइटम पर क्लिक करने पर \n"
 "सिस्टम कोई कार्रवाई नहीं करेगा।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:1189
+#: frontend/AshokLeylandFrontEnd.py:1217
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -213,7 +213,7 @@ msgstr ""
 "\n"
 "उपयोगकर्ता: {user}; वर्तमान कंपोनेंट का प्रोसेसिंग समय: {processing}    ; आज उत्पादित कंपोनेंट - {todayCount}"
 
-#: frontend/AshokLeylandFrontEnd.py:1293
+#: frontend/AshokLeylandFrontEnd.py:1321
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
@@ -221,31 +221,31 @@ msgstr ""
 "फ्रंटएंड रद्द (केवल यह स्क्रीन)।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1298 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1326 frontend/FrontendNotices.py:56
 msgid "Wrong password - nothing aborted"
 msgstr "गलत पासवर्ड - कुछ भी रद्द नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:1331 frontend/AshokLeylandFrontEnd.py:1335
+#: frontend/AshokLeylandFrontEnd.py:1359 frontend/AshokLeylandFrontEnd.py:1363
 msgid "QR CODE : "
 msgstr "QR कोड : "
 
-#: frontend/AshokLeylandFrontEnd.py:1617 frontend/AshokLeylandFrontEnd.py:1641 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1645 frontend/AshokLeylandFrontEnd.py:1669 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr "पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2366
+#: frontend/AshokLeylandFrontEnd.py:2398
 msgid "Large Image Display"
 msgstr "बड़ी छवि प्रदर्शन"
 
-#: frontend/AshokLeylandFrontEnd.py:2414
+#: frontend/AshokLeylandFrontEnd.py:2446
 msgid "Component Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2420
+#: frontend/AshokLeylandFrontEnd.py:2452
 msgid "Component Not Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:2426
+#: frontend/AshokLeylandFrontEnd.py:2458
 msgid "Component Processing Aborted"
 msgstr "कंपोनेंट प्रोसेसिंग रद्द हुई"
 
@@ -453,7 +453,7 @@ msgstr "Redis डेटा संग्रहीत नहीं कर रह�
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:902 frontend/SimplePopups.py:1007 frontend/SimplePopups.py:1023
 #: frontend/SimplePopups.py:1126 frontend/SimplePopups.py:1138 frontend/SimplePopups.py:1206 frontend/SimplePopups.py:1333
-#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2031
+#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2059
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -953,69 +953,106 @@ msgstr "कैमरा रीबूट हो रहा है। लगभग 
 msgid "The camera could not be rebooted: {reason}"
 msgstr "कैमरा रीबूट नहीं हो सका: {reason}"
 
-#: frontend/SimplePopups.py:1950
+#: frontend/SimplePopups.py:1935
+#, python-brace-format
+msgid ""
+"Split pin and washer check -> {value}.\n"
+"\n"
+"Entering the password confirms this change.\n"
+"Enter the machine settings password:"
+msgstr ""
+"स्प्लिट पिन और वॉशर जाँच -> {value}.\n"
+"\n"
+"पासवर्ड दर्ज करना इस बदलाव की पुष्टि करता है।\n"
+"मशीन सेटिंग्स का पासवर्ड दर्ज करें:"
+
+#: frontend/SimplePopups.py:1936
+msgid "ON"
+msgstr "चालू"
+
+#: frontend/SimplePopups.py:1936
+msgid "OFF"
+msgstr "बंद"
+
+#: frontend/SimplePopups.py:1940
+msgid "Wrong password: the split pin and washer check not changed"
+msgstr "गलत पासवर्ड: स्प्लिट पिन और वॉशर जाँच नहीं बदली"
+
+#: frontend/SimplePopups.py:1943
+msgid "The split pin and washer check could not be changed (Redis)"
+msgstr "स्प्लिट पिन और वॉशर जाँच बदली नहीं जा सकी (Redis)"
+
+#: frontend/SimplePopups.py:1977
 #, python-brace-format
 msgid "{name}: at most 2 decimals"
 msgstr "{name}: अधिकतम 2 दशमलव"
 
-#: frontend/SimplePopups.py:1954
+#: frontend/SimplePopups.py:1981
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid whole number"
 msgstr "{name}: '{text}' मान्य पूर्ण संख्या नहीं है"
 
-#: frontend/SimplePopups.py:1954
+#: frontend/SimplePopups.py:1981
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid number"
 msgstr "{name}: '{text}' मान्य संख्या नहीं है"
 
-#: frontend/SimplePopups.py:1961
+#: frontend/SimplePopups.py:1988
 #, python-brace-format
 msgid "{name}: '{text}' is not one of {allowed}"
 msgstr "{name}: '{text}' {allowed} में से एक नहीं है"
 
-#: frontend/SimplePopups.py:1980
+#: frontend/SimplePopups.py:2008
 msgid "Only an Administrator or a Supervisor can change the machine settings"
 msgstr "केवल एडमिनिस्ट्रेटर या सुपरवाइज़र ही मशीन सेटिंग्स बदल सकते हैं"
 
-#: frontend/SimplePopups.py:1990
+#: frontend/SimplePopups.py:2018
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "प्रॉपर्टीज़ फ़ाइल के qrcode.partmapping.N में कोई मॉडल नहीं मिला"
 
-#: frontend/SimplePopups.py:2004
+#: frontend/SimplePopups.py:2032
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model} के लिए {since} से लागू ({user} द्वारा सेट)"
 
-#: frontend/SimplePopups.py:2006
+#: frontend/SimplePopups.py:2034
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model} के लिए डिफ़ॉल्ट सेटिंग्स"
 
-#: frontend/SimplePopups.py:2009
+#: frontend/SimplePopups.py:2037
 msgid "Model"
 msgstr "मॉडल"
 
-#: frontend/SimplePopups.py:2030
+#: frontend/SimplePopups.py:2058
 msgid "New settings apply from the next component of the chosen model."
 msgstr "नई सेटिंग्स चुने गए मॉडल के अगले कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2031
+#: frontend/SimplePopups.py:2059
 msgid "Save"
 msgstr "सहेजें"
 
-#: frontend/SimplePopups.py:2031
+#: frontend/SimplePopups.py:2059
 msgid "Reset"
 msgstr "रीसेट करें"
 
-#: frontend/SimplePopups.py:2033
+#: frontend/SimplePopups.py:2061
 msgid "Reboot Camera"
 msgstr "कैमरा रीबूट करें"
 
-#: frontend/SimplePopups.py:2034
+#: frontend/SimplePopups.py:2062
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "केवल कंपोनेंट्स के बीच; अंतिम पुष्टि के लिए पासवर्ड फिर से पूछा जाएगा।"
 
-#: frontend/SimplePopups.py:2067
+#: frontend/SimplePopups.py:2064
+msgid "Split Pin and Washer Check"
+msgstr "स्प्लिट पिन और वॉशर जाँच"
+
+#: frontend/SimplePopups.py:2066
+msgid "Applies at once to every model; ON again at every start. The password is asked again."
+msgstr "हर मॉडल पर तुरंत लागू; हर शुरुआत पर फिर से चालू। पासवर्ड फिर से पूछा जाएगा।"
+
+#: frontend/SimplePopups.py:2106
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1024,11 +1061,11 @@ msgstr ""
 "{model} के लिए मशीन सेटिंग्स सहेजी गईं।\n"
 "ये अगले {model} कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2069
+#: frontend/SimplePopups.py:2108
 msgid "Could not save the machine settings"
 msgstr "मशीन सेटिंग्स सहेजी नहीं जा सकीं"
 
-#: frontend/SimplePopups.py:2072
+#: frontend/SimplePopups.py:2111
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "मशीन सेटिंग्स: {error}"
@@ -1207,11 +1244,11 @@ msgstr ""
 "रोटेशन\n"
 "टॉर्क"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:216 frontend/newwidgets/CosThetaResultsContainer.py:262
+#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
 msgid "Rotation Done"
 msgstr "रोटेशन पूर्ण"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:216 frontend/newwidgets/CosThetaResultsContainer.py:262
+#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
 msgid "Rotation Not Done"
 msgstr "रोटेशन नहीं हुआ"
 

@@ -25,7 +25,8 @@ from statemachine.StateMachine import MachineState
 from utils.RedisUtils import (
     readComponentQRCodeInCameraServerFromQRCodeServer, readDataInCameraServerFromIOServer,
     sendAlarmSignalToHeartbeatServer, sendDataFromCameraServerToFEServer, sendDataFromCameraServerToIOServer,
-    sendHeartbeatFromCameraServerToHeartbeatServer, sendStoppedResponse, setFrontendNotice)
+    sendHeartbeatFromCameraServerToHeartbeatServer, sendStoppedResponse, setFrontendNotice, readSplitPinCheckSwitch,
+    readSplitPinCheckSwitchMessagesInCameraServerFromFEServer)
 from processors.GenericQueueProcessor import GenericQueueProcessor
 from utils.CosThetaFileUtils import getFileNameForSaving, saveFileWithFullPath
 import utils.RedisUtils  # noqa: F401 - was "from utils.RedisUtils import *"; nothing used from it, imported for its import-time effects
@@ -496,6 +497,14 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
     def preWorkLoop(self):
         return
 
+    def splitPinCheckSwitchedOn(self) -> bool:
+        """CHANGES 307: the Machine Settings switch of the split pin and washer check, read from Redis at every split
+        pin check (missing or unreadable = on); the switch messages since the last check are logged."""
+        for when, value, user in readSplitPinCheckSwitchMessagesInCameraServerFromFEServer(self.redisConnection):
+            logBoth('logInfo', ConverterScalerAndProcessor.logSource,
+                    f"Split pin and washer check switched {value.upper() or '?'} by {user or '-'} (at {when})", Logger.GENERAL)
+        return readSplitPinCheckSwitch(self.redisConnection)
+
     def runAssessment(self, currentMachineState: MachineState, imagesToBeProcessed: list):
         """assessPictures with a deadline (vision.<vendor>.check.timeout.sec, read at each check):
         (allok, processed image, original image, reason). reason is None when the check itself gave the verdict, else
@@ -609,9 +618,19 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
             noPictureReason = item.get(NO_PICTURE_REASON)
             if noPictureReason is None and all(pic is None for pic in imagesToBeProcessed):
                 noPictureReason = "no picture from the camera"
+            skipped = False
+            if currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER:
+                skipped = not self.splitPinCheckSwitchedOn()
             if noPictureReason:
                 # no (new) picture: NOT OK without running a check on it (a check on an old frame could pass)
                 allok, chosenProcessedImage, chosenOriginalImage, reason = False, None, None, noPictureReason
+            elif skipped:
+                # CHANGES 307: the split pin and washer check switched off in Machine Settings - the picture is taken
+                # and shown, the check is not run (no job for the worker), the step is OK; the frontend marks the record
+                picture = next((pic for pic in imagesToBeProcessed if pic is not None), None)
+                allok, chosenProcessedImage, chosenOriginalImage, reason = True, picture, picture, None
+                logBoth('logInfo', ConverterScalerAndProcessor.logSource,
+                        "CheckSplitPinAndWasher: OK - check skipped (switched off in Machine Settings)", Logger.SUCCESS)
             else:
                 if currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE:
                     ImageProcessor.prepareForKnuckleCheck()
@@ -632,7 +651,7 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
             sendDataFromCameraServerToFEServer(redisConnection=self.redisConnection, originalImage=chosenOriginalImage,
                                                processedImage=chosenProcessedImage, result=ok if allok else notok,
                                                currentMachineState=currentMachineState, requestId=requestId,
-                                               reason=reason)
+                                               reason=reason, skipped=skipped)
             sendDataFromCameraServerToIOServer(redisConnection=self.redisConnection, result=ok if allok else notok,
                                                currentMachineState=currentMachineState, requestId=requestId)
         else:
@@ -684,6 +703,8 @@ def assessPictures(currentMachineState: MachineState, imagesToBeProcessed: list)
     is_no_bung = (currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_NO_BUNG)
     is_top_bearing = (
                 currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_TOP_BEARING)
+    # split pin and washer (CHANGES 307): one picture, the check once (MobileSAM inside; not six threads and a vote)
+    is_split_pin = (currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER)
     # knuckle by segmentation (Machine 2): one MobileSAM run on one picture instead of three pictures and a vote
     is_knuckle_segmentation = (currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE
                                and str(CheckKnuckle.METHOD).strip().lower() == "segmentation")
@@ -727,7 +748,18 @@ def assessPictures(currentMachineState: MachineState, imagesToBeProcessed: list)
         # assessment, in ImageProcessor.prepareForKnuckleCheck, so that a knuckle retake keeps the cycle's QR code)
 
         try:
-            if is_knuckle_segmentation:
+            if is_split_pin:
+                test_image = imagesToBeProcessed[0]
+                try:
+                    # ImageProcessor.checkSplitPinAndWasher: the trial picture saved, the cycle's picture kept
+                    chosenProcessedImage, allok = ImageProcessor.checkSplitPinAndWasher(test_image, 0)
+                except Exception as e:
+                    logBoth('logWarning', ConverterScalerAndProcessor.logSource,
+                            f"CheckSplitPinAndWasher exception: {e}", Logger.ISSUE)
+                    allok, chosenProcessedImage = False, test_image
+                chosenOriginalImage = test_image
+
+            elif is_knuckle_segmentation:
                 test_image = imagesToBeProcessed[0]
                 ImageProcessor.setVisionFrame(None)
                 try:
@@ -999,7 +1031,7 @@ def assessPictures(currentMachineState: MachineState, imagesToBeProcessed: list)
             pass
 
     is_cap = currentMachineState == MachineState.READ_TAKE_PICTURE_FOR_CHECKING_CAP
-    if not is_cap and not is_knuckle_segmentation and not is_hub_and_bearing and not is_bung and not is_nocap_bung and not is_nut_and_washer and not is_no_bung and not is_top_bearing:
+    if not is_cap and not is_split_pin and not is_knuckle_segmentation and not is_hub_and_bearing and not is_bung and not is_nocap_bung and not is_nut_and_washer and not is_no_bung and not is_top_bearing:
         allok = False
         # Original voting mechanism
         okcount: int = 0

@@ -64,11 +64,12 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `io2qrcode.q`, `io2qrcodeabort.q` | IO → QR | Arm the QR read; abort it |
 | `qrcode2io.q`, `qrcode2fe.q`, `qrcode2camera.q` | QR → IO / FE / camera | QR code and status |
 | `io2camera.q` | IO → camera | Take picture for state N, with request id; END_OF_CYCLE (completed / aborted) when the machine returns to READ_QR_CODE |
-| `camera2io.q`, `camera2fe.q` | Camera → IO / FE | Result (and images, to FE), with request id |
+| `camera2io.q`, `camera2fe.q` | Camera → IO / FE | Result (and images, to FE), with request id; to FE also `skipped` when the split pin check was switched off (CHANGES 307) |
 | `io2frontend.q` | IO → FE | State, move-to state, torque values, results |
 | `io2festate.q` | IO → FE | Every IOServer state change (state sync, `docs/state_sync.md`): the frontend compares it with its own state and logs differences (`STATE-SYNC ...`) |
 | `fe2io.q` | FE → IO | Frontend abort request (password-protected Ctrl+Alt+Z): the IOServer aborts only if it can set `PC_PLC_CycleAborted`; `Abort` (test tools): abort at once |
-| `fe2db.q` | FE → DB | Completed component record |
+| `fe2db.q` | FE → DB | Completed component record (with `remarks`: "Split pin and washer check OFF (not run)" when it was skipped, CHANGES 307) |
+| `fe2camera.splitpin.q` | FE → camera | The split pin and washer check switched ON / OFF in Machine Settings, and by whom (CHANGES 307; capped at 100); the camera server logs them at its next split pin check |
 | `*2hb.q` | Each server → heartbeat server | Heartbeats (ALIVE / DEAD) |
 | `hb2fe.q`, `hb2io.q` | Heartbeat server → FE / IO | Per-server status, including redis |
 | `emergency.q` | IO → FE | Emergency abort (also sent by a restarted IOServer) |
@@ -86,6 +87,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `io:state` | IO → FE | The IOServer's latest state snapshot (state sync; read by a frontend that starts mid-cycle) |
 | `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`) |
 | `ioserver:started` | IO | Lets a restarted IOServer know it is a restart |
+| `camera:splitPinCheck` | FE → camera | `on` / `off`: the split pin and washer check (Machine Settings; the frontend writes `on` at every start). The camera server reads it at every split pin check; missing or unreadable = on (CHANGES 307) |
 | `redis.healthcheck.q` | Heartbeat server, MainProgram | Write and read-back check. Not used by anything else |
 
 ### 4.3 PLC
@@ -121,7 +123,7 @@ runs in the vision check worker process (`camera/VisionCheckWorker.py`) within `
 | 9 | Nut and plate washer (`CheckNutAndPlateWasher`) | Hexagon nut (MobileSAM masks, hexagon and size tests; ring fallback); washer by the colour change on the bearing race against the top bearing picture (Machine 2: red only). Bearing-ring guard: a bearing-sized ring on the nut picture = NOT OK (run in the camera server beside the worker) | one |
 | 13, 24 | Bung for component press / cap press (`CheckNoCapBung`, `CheckBung`) | MobileSAM holes (YOLO boxes + a 20 px point grid over the r135 hole disc): DOST 4 in a square, DOSTPLUS 2 opposite each other at the configured spacing; then (Machine 2) seating: hole-pattern centre near the seated position - since CHANGES 153 the circle through the hub's 4 / 5 holes round the bung in the same picture plus an offset (the cap check's method) -, a round, clean top-face oval inside the reference oval centred there. DOSTPLUS on Machine 2 since CHANGES 220 (`dostplus.bung.method=hubcentre`): the hub's 5 holes first (not found -> NOT OK), the holes searched within r135 of the hub centre H, the hole-pattern centre inside an egg-shaped region round H (east-west 27 / north 33 / south 11 px), top-face roundness and its share outside the oval on H, two-stage verdict | one |
 | 16 | No bung (`CheckNoBung`) | Nut found by the hexagon nut detector | one |
-| 20 | Split pin and washer (`CheckSplitPinAndWasher`, CHANGES 162, 163) | Expected washer centre = the hub's 4 / 5 holes in the picture (the cap check's method) + offset (holes not found = NOT OK); washer = bright region round it (present, round, all round the nut); legs = blue marker pixels; NOT OK when more than 2 marker pixels lie more than 8 px outside the washer (a leg not turned round the nut) | 2 of 3 |
+| 20 | Split pin and washer (`CheckSplitPinAndWasher`, CHANGES 307: unpainted legs, the process and values of `Study_SplitPin_Steps_NoColour`) | Expected washer centre = the hub's 4 / 5 holes + offset (holes not found = NOT OK); the washer by MobileSAM, its scalloped outline (no 12-scallop pattern = no washer = NOT OK) and inner edge; the pin head by its oval loop at the side's axis (LH / RH from the QR code; not found = NOT OK); legs on the split pin washer from the seams beside them (region A), bright legs on the plate washer (region B); NOT OK when more than 5 red px lie in region X (beyond the washer opposite the head) or fewer than 100 outside it. Switched off in Machine Settings: not run, OK, remarked in the record | The first (one picture) |
 | 22 | Cap (`CheckCap`) | Which cap (brass / silver / none) by colour and brightness; must be the model's; brightening against the hub, top bearing and nut pictures; then (Machine 2) seating: brass by circles fitted to the cap and bore edges, silver by the hub centre left uncovered (hub circle from the cycle's hub picture) and the top face edge on one circle; both: the cap's centre (ellipse of the cap mask) within 5 px of the hub's centre - the circle through the hub's 4 / 5 holes round the cap in the same picture (CHANGES 152; before: the cycle's hub check, CHANGES 143) | steps before seating on 3, 2 must pass; seating once |
 
 **Hub holes in the cap, bung and split pin pictures (CHANGES 164, `camera/FindHubHoles.py`).** The three checks above
