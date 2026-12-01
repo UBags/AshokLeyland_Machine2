@@ -160,7 +160,7 @@ A_METHODS = ("edges", "intensity", "GUI pipeline")    # GUI pipeline: CHANGES 29
 #   pixUnsharpMaskingGray_masked(halfwidth 5, fract 5.0), otsu_threshold_local_block_masked(block_height 50, block_width 0);
 # then black dots removed with a hit-miss transform (leptonica pixHMT, `removeDotsHMT`).
 GUI_DEFAULTS = dict(gD=5, gSc=50.0, gSs=75.0, gSx=10, gSy=10, gMindiff=30, gHalfwidth=5, gFract=5.0, gBlockH=50, gBlockW=0,
-                    gDotMax=3, gPolarity="dark = 1")
+                    gOtsuPct=100, gDotMax=3, gPolarity="dark = 1")
 GUI_POLARITIES = ("dark = 1", "bright = 1")
 EDGE_TYPES = ("Sobel magnitude", "Sobel along the angle", "Canny")
 EDGE_PCT = 99.0
@@ -1347,7 +1347,8 @@ def runGuiPipeline(geo, region, p):
     s1 = bil(rgb, full, d=int(p["gD"]), sigmaColor=float(p["gSc"]), sigmaSpace=float(p["gSs"]))
     s2 = pixContrastNorm_masked(s1, full, sx=int(p["gSx"]), sy=int(p["gSy"]), mindiff=int(p["gMindiff"]))
     s3 = pixUnsharpMaskingGray_masked(s2, full, halfwidth=int(p["gHalfwidth"]), fract=float(p["gFract"]))
-    s4 = otsu_threshold_local_block_masked(s3, full, block_height=int(p["gBlockH"]), block_width=int(p["gBlockW"]))
+    s4 = otsu_threshold_local_block_masked(s3, full, block_height=int(p["gBlockH"]), block_width=int(p["gBlockW"]),
+                                           otsu_pct=float(p.get("gOtsuPct", 100.0)))    # CHANGES 295
     cut = lambda a: a[y0:y0 + h, x0:x0 + w]
     otsuBin = cut(s4) > 127
     black = region & ~otsuBin                                        # the black pixels of the Otsu picture in region A
@@ -1585,7 +1586,7 @@ def stepLines(tag, res, upto, p):
             elif key == "gunsharp":
                 lines.append(f"{head}: pixUnsharpMaskingGray_masked(halfwidth {int(p['gHalfwidth'])}, fract {p['gFract']:g})")
             elif key == "gotsu":
-                lines.append(f"{head}: otsu_threshold_local_block_masked(block_height {int(p['gBlockH'])}, block_width {int(p['gBlockW'])}) - "
+                lines.append(f"{head}: otsu_threshold_local_block_masked(block_height {int(p['gBlockH'])}, block_width {int(p['gBlockW'])}, otsu_pct {float(p.get('gOtsuPct', 100.0)):g}) - "
                              f"blocks {res['gBlockHUsed']} x {res['gBlockWUsed']} px of the whole picture; region A: "
                              f"{int(res['gotsu'][res['region']].sum())} px white, {int(res['gblack'].sum())} px black")
             else:
@@ -2422,6 +2423,7 @@ def main():
                                                   ("mindiff", "gMindiff", 1, 255, 5, 0), ("   unsharp halfwidth", "gHalfwidth", 1, 50, 1, 0),
                                                   ("fract", "gFract", 0.0, 20.0, 0.5, 1), ("   Otsu block height", "gBlockH", 3, 400, 2, 0),
                                                   ("width (0 = picture / 12)", "gBlockW", 0, 1280, 2, 0),
+                                                  ("Otsu %", "gOtsuPct", 10, 200, 5, 0),
                                                   ("   dots up to", "gDotMax", 1, 31, 2, 0)):
                     if lab:
                         r3.addWidget(QLabel(lab))

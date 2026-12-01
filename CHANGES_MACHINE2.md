@@ -7650,3 +7650,13 @@ leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture.
 - Checked: synthetic - `ooo|oxo|ooo` removes the 1 px dot, `oooo|oxxo|oooo` the 1 x 2 pair, the 5 x 5 pattern the
   3 x 3 square; `removeDotsHMT(…, 3)` removes all three (12 px); Otsu 80 % gives more white than 100 %. Files compile;
   the GUI window was not opened here.
+
+## 295. NoColour study: Otsu % in the GUI pipeline (2026-12-01)
+
+- `Study_SplitPin_Steps_NoColour.py` (both folders): the "GUI pipeline" row has "Otsu %" (`gOtsuPct`, default 100,
+  10 - 200), passed to `otsu_threshold_local_block_masked(otsu_pct=...)` (CHANGES 294).
+- Run (sandbox, morphology hole finder): the 75 of the 125 unpainted pictures with a washer found, region A by the GUI
+  pipeline at 100 % and 60 %. At 60 % fewer pixels are black (mask 351 - 508 px vs 388 - 602 px at 100 % on the first
+  pictures): the washer's lower-surface patches mostly gone, but the legs are not segmented at either value - region A
+  shows the dark seams along the legs' edges and the washer's dark outer rim; a leg lying along the ring keeps only a
+  broken seam at 60 %. In 11 pictures region A lies on the head's end (head chosen wrong), so it holds no legs.
