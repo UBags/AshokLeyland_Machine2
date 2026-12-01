@@ -1341,6 +1341,106 @@ def headByOval(geo, pa, side="auto"):
                      + f"; all ends: {txt}"))
 
 
+# ---- CHANGES 303 (Uddi 18:30): OK / NOT OK. C = the head oval's centre; A = where the line from C through the washer's
+# centre meets the plate washer's outer edge (region B's outer profile) on the far side; region X = the fan beyond A,
+# within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
+# OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
+FAN_DEG = 85.0
+OK_MIN_RED = 100
+
+
+def assessOK(geo, red):
+    """CHANGES 303: dict(ok, reasons, C, A, X (crop mask), inX, outX)."""
+    out = dict(ok=False, reasons=[], C=None, A=None, X=None, inX=0, outX=int(red.sum()) if red is not None else 0)
+    if geo is None or geo.get("crop") is None:
+        out["reasons"].append("no split pin washer")
+        return out
+    h = geo.get("head") or {}
+    if not h.get("found") or h.get("oval") is None:
+        out["reasons"].append("no split pin head")
+        return out
+    cx, cy = h["oval"][:2]
+    wx, wy = geo["cc"]
+    d = np.array([wx - cx, wy - cy], float)
+    if np.hypot(*d) < 1e-6:
+        out["reasons"].append("head oval at the washer's centre")
+        return out
+    d /= np.hypot(*d)
+    ic = geo.get("innerCentre", geo["centroid"])
+    rIn = geo.get("rInnerUsed", geo["rInner"])
+    A = None
+    for t in np.arange(0.0, 400.0, 0.25):              # along C -> washer centre -> beyond, to the plate washer's outer edge
+        px, py = cx + t * d[0], cy + t * d[1]
+        if t > np.hypot(wx - cx, wy - cy) and np.hypot(px - ic[0], py - ic[1]) >= float(
+                outerProfileRadius(np.arctan2(py - ic[1], px - ic[0]), rIn, OUTER_N, OUTER_E, OUTER_W, OUTER_S)):
+            A = (float(px), float(py))
+            break
+    if A is None:
+        out["reasons"].append("point A not found")
+        return out
+    hh, ww = geo["crop"].shape[:2]
+    yy, xx = np.mgrid[:hh, :ww]
+    vx, vy = xx - A[0], yy - A[1]
+    X = (vx * d[0] + vy * d[1]) >= np.hypot(vx, vy) * np.cos(np.radians(FAN_DEG))
+    inX, outX = int((red & X).sum()), int((red & ~X).sum())
+    out.update(C=(float(cx), float(cy)), A=A, X=X, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])))
+    if inX > 0:
+        out["reasons"].append(f"{inX} px of red in region X")
+    if outX < OK_MIN_RED:
+        out["reasons"].append(f"only {outX} px of red outside region X (< {OK_MIN_RED})")
+    out["ok"] = not out["reasons"]
+    return out
+
+
+def drawAssessment(img, a):
+    """CHANGES 303: line C - A and region X's two edges (outlines only), on a crop-sized picture."""
+    if a.get("A") is None:
+        return img
+    (cx, cy), (ax, ay), (dx, dy) = a["C"], a["A"], a["dir"]
+    col = (0, 200, 0) if a["ok"] else (0, 0, 255)
+    sh = lambda x, y: (int(round(x * 4)), int(round(y * 4)))
+    cv2.line(img, sh(cx, cy), sh(ax, ay), (0, 220, 220), 1, cv2.LINE_AA, shift=2)
+    for sgn in (1, -1):
+        r = np.radians(sgn * FAN_DEG)
+        ux, uy = dx * np.cos(r) - dy * np.sin(r), dx * np.sin(r) + dy * np.cos(r)
+        cv2.line(img, sh(ax, ay), sh(ax + 200 * ux, ay + 200 * uy), col, 1, cv2.LINE_AA, shift=2)
+    return img
+
+
+def verdictSound(ok):
+    """CHANGES 303: OK = a short high beep (a barcode scanner's), NOT OK = a low grating buzz. Windows: winsound from a
+    thread (the window is not held up); elsewhere the system beep."""
+    import io, wave
+    rate = 22050
+    if ok:
+        t = np.arange(int(rate * 0.09)) / rate
+        sig = 0.6 * np.sin(2 * np.pi * 2700 * t) * np.minimum(1, np.minimum(t, t[-1] - t) / 0.005)
+    else:
+        t = np.arange(int(rate * 0.45)) / rate
+        saw = 2 * ((t * 110) % 1) - 1                    # sawtooth 110 Hz + a little noise: a grating buzz
+        sig = 0.5 * np.clip(1.5 * saw + 0.25 * np.random.default_rng(0).standard_normal(len(t)), -1, 1)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes((sig * 32767).astype(np.int16).tobytes())
+    data = buf.getvalue()
+    try:
+        if not sys.platform.startswith("win"):        # a winsound stand-in is set elsewhere on other systems
+            raise RuntimeError("not Windows")
+        import winsound
+        threading.Thread(target=lambda: winsound.PlaySound(data, winsound.SND_MEMORY), daemon=True).start()
+        return "winsound"
+    except Exception:
+        try:
+            from PySide6.QtWidgets import QApplication
+            QApplication.beep()
+            return "system beep"
+        except Exception:
+            return "no sound"
+
+
 def unwrapMaps(cc, axisDeg, sectorDeg, rIn, rOut):
     """CHANGES 284: maps for the horizontal strip of region A: column x = angle axis - sector + x / rMid (rad; one column
     per px of arc at the mid radius), row y = radius r0 + y (inner edge at the top)."""
@@ -2893,7 +2993,8 @@ def main():
                     self.goto(0)
                 return
             self.goto(len(self.sequence()) - 1)         # CHANGES 262: Process folder - straight to the full mask
-            self.folderTimes.append((geo["name"], self.procTime, geo.get("note", "")))
+            a = getattr(self, "assess", None) if geo.get("crop") is not None else None     # CHANGES 303: the verdict
+            self.folderTimes.append((geo["name"], self.procTime, geo.get("note", "") + ("" if a is None else (" OK" if a["ok"] else " NOT OK: " + "; ".join(a["reasons"])))))
             self.status.setText(f"Process folder: {len(self.folderTimes)} of {self.pictureBox.count()} - {geo['name']}"
                                 + (f" {self.procTime:.2f} s" if self.procTime is not None else f" {geo.get('note', '')}"))
             QTimer.singleShot(int(self.folderGap.value() * 1000), self.folderNext)
@@ -2939,7 +3040,7 @@ def main():
             ts = [t for _, t, _ in self.folderTimes if t is not None]
             lines = [f"PROCESS FOLDER{' (stopped)' if stopped else ''}: {len(self.folderTimes)} pictures, {len(ts)} processed "
                      "(time from the picture read to the full mask shown)"]
-            lines += [f"   {n}: " + (f"{t:.2f} s" if t is not None else f"not processed - {note}") for n, t, note in self.folderTimes]
+            lines += [f"   {n}: " + (f"{t:.2f} s {note}" if t is not None else f"not processed - {note}") for n, t, note in self.folderTimes]
             if ts:
                 lines.append(f"   mean {np.mean(ts):.2f} s, median {np.median(ts):.2f} s, min {min(ts):.2f} s, max {max(ts):.2f} s; "
                              f"over 1.5 s: {sum(t > 1.5 for t in ts)}, over 2 s: {sum(t > 2.0 for t in ts)}")
@@ -3097,7 +3198,13 @@ def main():
                     pic.show_(None)
                 if geo.get("im") is not None:
                     self.pics[0].show_(geo["im"])
-                self.text.setPlainText(geo["note"])
+                self.assess = assessOK(None, None)      # CHANGES 303: no washer = NOT OK
+                self.resultCaption.setText("NOT OK - no split pin washer")
+                self.resultCaption.setStyleSheet("QLabel { font-weight: bold; color: white; background: red; }")
+                if getattr(self, "soundKey", None) != (geo.get("name"), False):
+                    self.soundKey = (geo.get("name"), False)
+                    self.soundHow = verdictSound(False)
+                self.text.setPlainText(geo["note"] + "\nASSESSMENT: NOT OK - no split pin washer")
                 return
             if recompute or self.res is None:
                 self.compute()
@@ -3138,8 +3245,9 @@ def main():
                 if self.joinBox.isChecked():
                     red = joinMasks(red, self.joinK())
                 self.redAfter = int(red.sum())
+                self.assess = assessOK(geo, red)        # CHANGES 303
                 if self.finalZoom.isChecked():
-                    final = fill(crop, red, MASK3_COLOUR, 0.55)
+                    final = drawAssessment(fill(crop, red, MASK3_COLOUR, 0.55), self.assess)
                     for c in cv2.findContours((bridgeMask & ~(mA | mB)).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
                         cv2.polylines(final, [c], True, (255, 0, 255), 1)   # what the bridges added, magenta outline
                     final = view(final, geo)
@@ -3178,8 +3286,14 @@ def main():
                 self.timeLine = (f"processing {tl + ts + tRes:.2f} s from the picture read to this mask shown (holes, washer, "
                                  f"edges {tl:.2f} s + steps {ts:.2f} s + result and display {tRes:.2f} s; read "
                                  f"{geo.get('tRead', 0.0):.2f} s not counted)")
-                self.resultCaption.setText("Result - " + self.timeLine)
+                a = self.assess                         # CHANGES 303: the verdict above the result (not on it), and its sound
+                self.resultCaption.setText(("OK" if a["ok"] else "NOT OK") + " - " + self.timeLine)
+                self.resultCaption.setStyleSheet("QLabel { font-weight: bold; color: white; background: %s; }" % ("green" if a["ok"] else "red"))
+                if self.step == len(seq) - 1 and getattr(self, "soundKey", None) != (geo["name"], a["ok"]):
+                    self.soundKey = (geo["name"], a["ok"])
+                    self.soundHow = verdictSound(a["ok"])
             else:
+                self.resultCaption.setStyleSheet("QLabel { font-weight: bold; }")
                 self.pics[3].show_(geo["im"])
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
             name = (f"join A and B (open {self.joinK()} x {self.joinK()})" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
@@ -3211,6 +3325,10 @@ def main():
                         for tag, inf in (("A->B", iAB), ("B->A", iBA)):
                             for ex, ey, ang, n in inf:
                                 lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
+                a = self.assess                         # CHANGES 303
+                lines.append(f"ASSESSMENT: {'OK' if a['ok'] else 'NOT OK'}" + (f" - {'; '.join(a['reasons'])}" if a["reasons"] else "")
+                             + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X fan +- {FAN_DEG:g} deg: "
+                                f"red {a['inX']} px in it, {a['outX']} px outside (OK needs 0 and >= {OK_MIN_RED})" if a.get("A") else ""))
                 lines.append(self.timeLine)
                 if tagNow == "P" and self.post is not None:       # CHANGES 257
                     po = self.post

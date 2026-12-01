@@ -7774,3 +7774,18 @@ Uddi 18:02 (picture 2026113016410390): with both legs tucked on the split pin wa
 - Checked (sandbox, 75 pictures, legs end from the labels): legs out across the plate washer (0 - 35) 4,577 -> 3,971 px,
   none emptied; one leg straight out (48 - 54) 715 -> 569, none emptied; legs on the washer (55 - 74) 957 -> 369, 12 of
   20 emptied; 2026113016410390 (sandbox Otsu 57) 57 -> 0. Window offscreen on four pictures.
+
+## 303. NoColour study: OK / NOT OK with region X, and its sounds (2026-12-01)
+
+Uddi 18:30. `assessOK`: C = the head oval's centre; A = where the line from C through the washer's centre meets the
+plate washer's outer edge (region B's outer profile) on the far side; region X = the fan beyond A within 85 deg of
+C -> A on either side. OK = split pin washer found + head found + no red (the joined result) in region X + at least
+100 px of red outside it. The verdict above the result picture (green OK / red NOT OK), an ASSESSMENT line with the
+reasons and counts, line C - A (cyan) and region X's two edges (green / red) drawn on the zoomed result; Process
+folder lists the verdict per picture. `verdictSound`: OK = 2.7 kHz beep 90 ms (a barcode scanner's), NOT OK = 110 Hz
+sawtooth buzz with noise, 450 ms; winsound from a thread on Windows, else the system beep; played once per picture
+when its last step is shown (no washer: at load).
+- Run (sandbox, all 125 pictures, window offscreen): 79 OK, 43 NOT OK (no washer), 3 NOT OK (no head: 163612114,
+  163613277, 163614347 - no split pin in them). Red in region X: 0 pictures - the red masks exist only in regions A and
+  B, and B ends at the plate washer's outer edge, i.e. at A; so legs standing straight out past A (e.g. 163529535) are
+  OK. Open: how region X should see such legs (Uddi to decide).
