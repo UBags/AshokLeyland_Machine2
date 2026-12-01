@@ -343,6 +343,7 @@ HEAD_REACH_MAX, HEAD_REACH_DIFF, HEAD_REACH_START = 50, 6, 4
 # Set on 28 of Uddi's unpainted RH pictures of 30 Nov, read by eye: 27 right with the side given (the old rules 23).
 LOOP_TOL, LOOP_IN, LOOP_OUT, LOOP_V_MIN, LOOP_S_MAX = 20, 8, 25, 110, 110
 LOOP_EYE_MIN, LOOP_EYE_OTHER, LOOP_OUT_MIN, LOOP_OUT_NONE = 25, 10, 15, 5
+LOOP_EYE_AREA, LOOP_EYE_ELONG = (8, 150), 3.0          # CHANGES 289
 
 
 def loopFeatures(crop, cc, fr, e) -> dict:
@@ -358,7 +359,18 @@ def loopFeatures(crop, cc, fr, e) -> dict:
     n, lab, st, _ = cv2.connectedComponentsWithStats(dark, connectivity=4)
     edge = band & ~(cv2.erode(band.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     touching = set(np.unique(lab[edge & (dark > 0)]).tolist())
-    eye = sum(int(st[k, cv2.CC_STAT_AREA]) for k in range(1, n) if k not in touching and 4 <= st[k, cv2.CC_STAT_AREA] <= 150)
+    # CHANGES 289: the eye = the largest closed dark patch that is roundish (elongation = sqrt of the ratio of the
+    # pixel spread's two principal variances <= LOOP_EYE_ELONG). The loop's eye measured 1.3 - 1.9; the gap closed
+    # between the two legs is long and thin (5 - 6) and had been summed in as an "eye" at the legs' end.
+    eye = 0
+    for k in range(1, n):
+        ar = int(st[k, cv2.CC_STAT_AREA])
+        if k in touching or not (LOOP_EYE_AREA[0] <= ar <= LOOP_EYE_AREA[1]):
+            continue
+        ys, xs = np.nonzero(lab == k)
+        ev = np.sort(np.linalg.eigvalsh(np.cov(np.vstack([xs, ys]).astype(float))))
+        if np.sqrt(ev[1] / max(ev[0], 1e-3)) <= LOOP_EYE_ELONG:
+            eye = max(eye, ar)
     return dict(eye=eye, out=int((metal & sec & (past >= 2) & (past <= LOOP_OUT)).sum()))
 
 
@@ -1440,14 +1452,26 @@ def stepLines(tag, res, upto, p):
     lines = []
     for i, key in enumerate(STEPS[tag][:upto + 1]):
         head = f"{tag}{i} {STEP_TITLES[key]}"
-        if stepSkipped(tag, key, p):
-            lines.append(f"{head}: skipped (MobileSAM + YOLO off)")
+        if stepSkipped(tag, key, p):                    # CHANGES 289: the reason named
+            lines.append(f"{head}: skipped (" + ("MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
         elif key == "sam":
             inf, ms = res.get("samInfo") or {}, res.get("samMasks") or []
-            lines.append(f"{head}: " + (f"{inf.get('kept', 0)} masks kept ({inf.get('points', 0)} points, {inf.get('boxes', 0)} YOLO boxes); "
-                                        f"their union ANDed into A7" if inf else "not run (MobileSAM not loaded)"))
+            if not inf:
+                lines.append(f"{head}: not run (MobileSAM not loaded)")
+            else:                                       # CHANGES 289: every kept mask listed
+                n, after = inf.get("raw", 0), []
+                for lab, k in (("IoU", "lowIou"), ("stability", "lowStab"), ("min px", "small"), ("max px", "overArea"),
+                               ("share of region", "overShare"), ("box NMS", "nms")):
+                    n -= inf.get(k, 0)
+                    after.append(f"{lab} {n}")
+                lines.append(f"{head}: {inf.get('points', 0)} points, {inf.get('boxes', 0)} YOLO boxes on region A"
+                             + (f" (of {inf['yoloAll']})" if "yoloAll" in inf else "") + f"; masks {inf.get('raw', 0)} -> "
+                             + " -> ".join(after) + f"; kept {inf.get('kept', 0)}, their union ANDed into A12"
+                             + (f"; {inf['note']}" if inf.get("note") else ""))
+                for i, d_ in enumerate(ms):
+                    lines.append(f"   mask {i + 1}: {d_['source']}, {d_['area']} px, IoU {d_['iou']:.2f}, stability {d_['stab']:.2f}")
         elif "U" not in res and tag == "A":
             lines.append(f"{head}: region empty")
         elif tag == "A" and key == "unwrap":
@@ -2255,6 +2279,8 @@ def main():
                     p[k] = wdg.isChecked()
                 else:
                     p[k] = wdg.value()
+            if tag == "A":                              # CHANGES 289: Next / Back skipped A1 - the box was not in the values
+                p["sam"] = self.samBox.isChecked()
             return p
 
         def chooseFolder(self):

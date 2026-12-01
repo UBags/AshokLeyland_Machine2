@@ -7546,3 +7546,22 @@ grey seal, sometimes only a little. `Study_SplitPin_Steps_NoColour.py` (both dry
   than the loop); Side auto - 24 right (also the 2 side errors, unchanged). The thresholds were set on these same
   pictures, so they are not an independent test. The Feb pictures (another camera set-up) not run: this window's crop and
   washer positions do not fit them.
+
+## 289. Study_SplitPin_Steps_NoColour: the loop's eye must be roundish; MobileSAM step shown and listed (2026-12-01)
+
+Uddi (09:00): (1) 2026113016373625 - the head found at the wrong end (laptop); (2) with MobileSAM + YOLO ticked, Next
+Step should show its masks and the text list them. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders):
+
+- (1) Sandbox on the same picture (morphology hole finder): head at 244 deg, right, by "the smaller projection"; the
+  legs' end (64 deg) had an "eye" of 20 px - the dark gap closed between the two legs, below the 25 px threshold here.
+  On the 28 pictures of CHANGES 288 the loop's eyes are one patch of 34 - 134 px, elongation 1.3 - 1.9 (sqrt of the
+  ratio of the pixel spread's principal variances); the gaps between the legs are 12 - 20 px at 5 - 6. The eye was the
+  SUM of all closed patches, so with the laptop's own outline / centre such a gap can pass 25 px and put the head at
+  the legs. Now the eye = the largest closed patch of 8 - 150 px with elongation <= 3.0. The 28: Side RH 27 right (as
+  before; 20261130163948840 still wrong), Side auto 25. The laptop's geometry for 2026113016373625 cannot be reproduced
+  here (YOLO hole finder), so the fix is for the cause found, not checked on that run.
+- (2) Next Step / Back passed over A1 even with the box ticked: the window's values for Next / Back did not include the
+  box (`params("A")` now adds it). A1 shows MobileSAM's kept masks on the picture (a colour each, as in the
+  FluorescentBlue window); the text gives points, YOLO boxes, the count left after each filter and every kept mask
+  (source, px, IoU, stability). Skipped steps now say why ("method edges" / "MobileSAM + YOLO off").
+- Compiled; the head rules re-run on the 28 saved geometries.
