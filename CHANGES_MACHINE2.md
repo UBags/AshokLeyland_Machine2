@@ -7741,3 +7741,25 @@ Uddi 16:06: far fewer choices; the steps fixed.
   (64 / 75). As a fallback only where the current rule is weak (not the loop's eye, not "only this end projects" with
   the side found - 32 pictures), the end with the larger seam blob: 72 / 75 (wrong 17, 19, 27 (tie)) - on the same
   pictures it was found on. 7 of the 11 wrong had "side not clear - LH taken".
+
+## 301. NoColour study: the split pin head found by its oval loop over the two washers (2026-12-01)
+
+Uddi 17:24 / 17:28: four pictures with the legs right but the frames red; asked for the full oval head over both
+washers. Cause of the red frames: the rules (eye / pin past the outline / smaller projection) fell through to "the
+larger bright blob", under `HEAD_AREA_MIN` px - head "not found", even when that last guess was right.
+- Labels: the 75 unpainted 30 Nov pictures with a washer marked by eye - all RH; 0 - 47 head at 244.5 deg, 48 - 74 at
+  64.5 deg. The rules: 64 / 75 (wrong 20 - 23, 27, 28, 32 - 34, 63, 72; 7 of them "side not clear - LH taken").
+- `headWireMap`: phase 1's seams over the whole split pin washer (dilated 3 x 3) OR plain Otsu's bright pixels on the
+  plate washer (outside the outline, up to 32 px past it). `headByOval`: at each end of both axes (LH and RH, or the
+  Side box's) an oval ring (long axis radial; semi-axes 8 x 6 .. 11 x 8 px, from the loops of pictures 5, 30, 52, 66:
+  about 18 x 20 px, wire 3 - 4 px, eye about 8 x 6) slid round the outline (radius -12 .. +25 px, +- 24 deg); score =
+  the least covered of its four quarters minus its eye's share on wire (two straight legs cover the sides, not the
+  rounded ends). Head = the best end, its side = that axis; found when it beats every other end by 0.20.
+- Measured (sandbox, morphology hole finder): first the plain ring coverage - 75 / 75 but margin down to 0.09 (straight
+  leg pairs 51 - 54); with the four quarters 75 / 75, head end >= 0.56, other ends <= 0.50, margin >= 0.31; all 75
+  found; 112 ms a picture (max 175) with the 360 deg phase 1 run. The grey-only ring (bright ring, dark eye): 61 / 75.
+  Measured and tuned on the same pictures; no LH hub among them.
+- The window: the head (and so the legs axis and regions A / B) from `headByOval` in compute() (re-run when the Otsu %,
+  depth, side or inner edge change); the frames set after it; the oval drawn on the original (green found, red not);
+  the rules' result kept as a text line. Your four pictures (163950556, 164005782, 164006677, 164007596): RH, head at
+  244, margins 0.44 - 0.56, frames green (offscreen run).

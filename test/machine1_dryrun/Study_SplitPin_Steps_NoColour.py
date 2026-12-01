@@ -1258,7 +1258,87 @@ def outlines(img, geo):
     if geo["head"]["found"] and geo["head"].get("mask") is not None:
         for c in cv2.findContours(geo["head"]["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
             cv2.polylines(img, [c], True, (255, 255, 255), 1)
+    if geo["head"].get("oval") is not None:             # CHANGES 301: the head's oval (green found, red not)
+        cx, cy, a, b, e = geo["head"]["oval"]
+        ex, ey = np.cos(np.radians(e)), np.sin(np.radians(e))
+        pts = np.stack([cx + a * np.cos(_OV_TH) * ex - b * np.sin(_OV_TH) * ey, cy + a * np.cos(_OV_TH) * ey + b * np.sin(_OV_TH) * ex], 1)
+        cv2.polylines(img, [np.round(pts * 4).astype(np.int32)], True, (0, 200, 0) if geo["head"]["found"] else (0, 0, 255),
+                      1, cv2.LINE_AA, shift=2)
     return img
+
+
+# ---- CHANGES 301 (Uddi 17:28): the head by its oval loop over the two washers. Wire map = phase 1's seams over the
+# whole split pin washer (dilated 3 x 3) OR plain Otsu's bright pixels on the plate washer (outside the scallop outline,
+# up to HEAD_PLATE_PX past its largest radius). At each end of both pin axes an oval ring (long axis radial, sizes
+# HEAD_OVAL_SIZES = semi-axes a x b px) is slid round the outline (radius outline - 12 .. + 25 px, +- 24 deg); score =
+# the least covered of its four quarters (both rounded ends and both sides on wire - two straight legs leave the ends
+# open) minus the share of its eye (0.35 x the oval) on wire. Head = the best end; found when it beats every other end
+# by HEAD_OVAL_MARGIN. Measured on the 75 unpainted 30 Nov pictures with a washer (all RH; sandbox geometry): head end
+# >= 0.56, other ends <= 0.50, margin >= 0.31 - 75 / 75 (the rules before: 64 / 75).
+HEAD_OVAL_SIZES = ((8, 6), (9, 6.5), (10, 7), (11, 8))
+HEAD_OVAL_DEG, HEAD_OVAL_DEG_STEP = 24, 2
+HEAD_OVAL_R = (-12, 25)
+HEAD_PLATE_PX = 32
+HEAD_OVAL_MARGIN = 0.20
+_OV_TH = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+_OV_Q = (((_OV_TH + np.pi / 4) % (2 * np.pi)) // (np.pi / 2)).astype(int)    # 0 / 2: the rounded ends, 1 / 3: the sides
+_OV_EYE = _OV_TH[::5]
+
+
+def headWireMap(geo, pa):
+    """CHANGES 301: the wire map (bool, crop) - phase 1's seams over the whole washer OR plain Otsu bright on the plate."""
+    crop = geo["crop"]
+    grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    whole, _ = regions(geo, 180, 0, 0)                  # the split pin washer all round (sector +- 180)
+    seams = runGuiPipeline(geo, whole, pa)["gmask"]
+    inside = np.zeros(grey.shape, np.uint8)
+    cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+    yy, xx = np.mgrid[:grey.shape[0], :grey.shape[1]]
+    d = np.hypot(xx - geo["cc"][0], yy - geo["cc"][1])
+    plate = (inside == 0) & (d <= float(np.max(geo["outline"]["fr"])) + HEAD_PLATE_PX)
+    t = otsu(grey[plate]) if plate.any() else 255.0
+    return (plate & (grey > t)) | (cv2.dilate(seams.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+
+
+def headByOval(geo, pa, side="auto"):
+    """CHANGES 301: dict(found, end, side, how, perEnd, oval=(cx, cy, a, b, e), score, margin, mask=None, area=0)."""
+    wire = headWireMap(geo, pa).astype(np.float32)
+    fr, cc = geo["outline"]["fr"], geo["cc"]
+    sides = [side] if side in PIN_AXES else list(PIN_AXES)
+    ends = [(sd, round((PIN_AXES[sd] + k) % 360, 1)) for sd in sides for k in (0, 180)]
+    per = {}
+    for sd, e in ends:
+        ex, ey = np.cos(np.radians(e)), np.sin(np.radians(e))
+        tx, ty = -ey, ex
+        rOut = float(fr[int(round(e)) % len(fr)])
+        cands = [(R, dl, a, b) for dl in np.arange(-HEAD_OVAL_DEG, HEAD_OVAL_DEG + 1, HEAD_OVAL_DEG_STEP)
+                 for R in np.arange(rOut + HEAD_OVAL_R[0], rOut + HEAD_OVAL_R[1] + 1, 1.0) for a, b in HEAD_OVAL_SIZES]
+        C = np.array(cands, np.float64)
+        ad = np.radians(e + C[:, 1])
+        cx, cy = cc[0] + C[:, 0] * np.cos(ad), cc[1] + C[:, 0] * np.sin(ad)
+        u, v = C[:, 2:3] * np.cos(_OV_TH)[None], C[:, 3:4] * np.sin(_OV_TH)[None]
+        rx, ry = cx[:, None] + u * ex + v * tx, cy[:, None] + u * ey + v * ty
+        eu, ev = 0.35 * C[:, 2:3] * np.cos(_OV_EYE)[None], 0.35 * C[:, 3:4] * np.sin(_OV_EYE)[None]
+        qx = np.hstack([cx[:, None], cx[:, None] + eu * ex + ev * tx])
+        qy = np.hstack([cy[:, None], cy[:, None] + eu * ey + ev * ty])
+        ring = cv2.remap(wire, rx.astype(np.float32), ry.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT) > 0.5
+        eye = cv2.remap(wire, qx.astype(np.float32), qy.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT) > 0.5
+        quart = np.stack([ring[:, _OV_Q == q].mean(axis=1) for q in range(4)], 1)
+        score = quart.min(axis=1) - eye.mean(axis=1)
+        k = int(np.argmax(score))
+        per[e] = dict(side=sd, score=float(score[k]), oval=(float(cx[k]), float(cy[k]), float(C[k, 2]), float(C[k, 3]), e),
+                      quarters=tuple(round(float(x), 2) for x in quart[k]), eye=round(float(eye[k].mean()), 2))
+    best = max(per, key=lambda e: per[e]["score"])
+    second = max((v["score"] for e, v in per.items() if e != best), default=0.0)
+    margin = per[best]["score"] - second
+    found = margin >= HEAD_OVAL_MARGIN
+    txt = ", ".join(f"{e:.0f} ({v['side']}) {v['score']:.2f}" for e, v in sorted(per.items(), key=lambda t: -t[1]["score"]))
+    return dict(found=found, end=best, side=per[best]["side"], score=per[best]["score"], margin=margin, oval=per[best]["oval"],
+                perEnd=per, mask=None, area=0,
+                how=(f"oval loop over the two washers (CHANGES 301): {per[best]['side']} head at {best:.0f} deg, score "
+                     f"{per[best]['score']:.2f} (quarters {per[best]['quarters']}, eye {per[best]['eye']}), "
+                     f"{margin:.2f} above the next end - " + ("found" if found else f"not found (margin < {HEAD_OVAL_MARGIN})")
+                     + f"; all ends: {txt}"))
 
 
 def unwrapMaps(cc, axisDeg, sectorDeg, rIn, rOut):
@@ -2882,6 +2962,16 @@ def main():
                 else:
                     geo["innerNote"] = (f"no circle within {INNER_SEARCH_PX:.0f} px reaches {self.innerShare.value():.2f} bright "
                                         f"(best {shares.max():.2f}); ring's edge r {geo['rInner']:.1f} kept")
+            hk = (pa["gOtsuPct"], pa["gRimDepth"], PIN_SIDE["side"], round(geo["rInnerUsed"], 2))   # CHANGES 301
+            if geo.get("headOvalKey") != hk:
+                geo.setdefault("headRule", geo["head"])
+                try:
+                    ho = headByOval(geo, pa, PIN_SIDE["side"])
+                    geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
+                except Exception as e:
+                    traceback.print_exc()
+                    geo["head"] = dict(geo["headRule"], how=geo["headRule"].get("how", "") + f" (oval failed: {e})")
+                geo["headOvalKey"] = hk
             regA, _ = regions(geo, pa["sector"], 0, 0)
             outer = ((pb["outN"], pb["outE"], pb["outW"], pb["outS"]) if pb["outerMethod"] == OUTER_METHODS[0] else None)
             _, regB = regions(geo, pb["sector"], pb["from"], pb["to"], outer)       # CHANGES 260
@@ -2992,6 +3082,7 @@ def main():
                 return
             if recompute or self.res is None:
                 self.compute()
+                self.setBorders(geo)                    # CHANGES 301: the head is found in compute()
             crop = geo["crop"]
             orig = crop.copy()
             if self.outlinesBox.isChecked():
@@ -3080,6 +3171,7 @@ def main():
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
                      f"{sum(not s['found'] for s in geo['outline']['segs'])} of {len(geo['outline']['segs'])}",
                      f"head end: {geo['head'].get('how', '-')}",          # CHANGES 268 (a)
+                     f"head by the rules (before CHANGES 301): {(geo.get('headRule') or {}).get('how', '-')}",
                      outlineLine(geo.get("outlineCheck")),                 # CHANGES 271
                      fitLine(geo.get("outlineFit")),                       # CHANGES 277
                      f"inner edge: {geo.get('innerNote', '-')}"]
