@@ -7565,3 +7565,15 @@ Step should show its masks and the text list them. `Study_SplitPin_Steps_NoColou
   FluorescentBlue window); the text gives points, YOLO boxes, the count left after each filter and every kept mask
   (source, px, IoU, stability). Skipped steps now say why ("method edges" / "MobileSAM + YOLO off").
 - Compiled; the head rules re-run on the 28 saved geometries.
+
+## 290. Study_SplitPin_Steps_NoColour: a row of MobileSAM + YOLO values (2026-12-01)
+
+Uddi (09:19): a row in the control panel to change the YOLO and SAM settings. `Study_SplitPin_Steps_NoColour.py` (both
+dry-run folders): two rows under region B (`samRow`), defaults = the FluorescentBlue window's (`UD["A"]`), always
+changeable (not locked); a change re-runs the steps when "MobileSAM + YOLO" is ticked; A1 now takes its values from
+these boxes (was `UD["A"]` directly).
+- MobileSAM: mode (points / YOLO boxes / both), grid px, pred_iou_thresh, stability_score_thresh, min_mask_region_area,
+  box NMS on / box_nms_thresh, mask min px / max px / max share of region.
+- YOLO: conf, iou (NMS), max_det, retina_masks, min overlap px with region A; the picture given to both: R grey +
+  bilateral first, d, sigmaColor, sigmaSpace.
+- Checked: window built offscreen; the 19 values read back equal to `UD["A"]`; none locked. Compiled.

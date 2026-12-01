@@ -1857,7 +1857,7 @@ def main():
             row.addStretch(1)
             tl.addLayout(row)
             self.p = {"A": {}, "B": {}}
-            self.widgets = {"A": {}, "B": {}}
+            self.widgets = {"A": {}, "B": {}, "S": {}}     # S: MobileSAM / YOLO values (CHANGES 290)
             # CHANGES 239: both regions in one grid, a row per channel (were two boxes side by side, squeezed)
             regionsBox = QGroupBox("Regions")
             rg = QGridLayout(regionsBox)
@@ -1867,6 +1867,7 @@ def main():
             preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
             self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284 (rows 0 - 1 since 287)
             self.regionBoxNoColour(rg, 2, "B", "B  plate washer / seal")
+            self.samRow(rg, 3)                              # CHANGES 290: MobileSAM + YOLO values
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
@@ -2270,6 +2271,68 @@ def main():
                 r2.addStretch(1)
                 g.addWidget(rw2, row + 1, 0, 1, -1)
 
+        def samRow(self, g, row):
+            """CHANGES 290: the MobileSAM + YOLO values (defaults = the FluorescentBlue window's, UD["A"]), two rows;
+            used when "MobileSAM + YOLO" is ticked; always changeable (not locked)."""
+            w, u = self.widgets["S"], UD["A"]
+
+            def add(lay, key, wdg, sig):
+                sig.connect(lambda *_: self.redraw(recompute=True) if self.samBox.isChecked() else None)
+                w[key] = wdg
+                self.unlocked.add(wdg)
+                lay.addWidget(readable(wdg) if not isinstance(wdg, QCheckBox) else wdg)
+
+            def spin(lay, label, key, lo, hi, step, dec):
+                lay.addWidget(QLabel(label))
+                sp = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    sp.setDecimals(dec)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(u[key])
+                add(lay, key, sp, sp.valueChanged)
+
+            def check(lay, label, key):
+                c = QCheckBox(label)
+                c.setChecked(bool(u[key]))
+                add(lay, key, c, c.stateChanged)
+
+            rows = []
+            for k in range(2):
+                rw = QWidget()
+                rl = QHBoxLayout(rw)
+                rl.setContentsMargins(0, 0, 0, 0)
+                rows.append((rw, rl))
+            r1, r2 = rows[0][1], rows[1][1]
+            r1.addWidget(QLabel("<b>MobileSAM + YOLO</b>   mode"))
+            mode = QComboBox()
+            mode.addItems(SAM_MODES)
+            mode.setCurrentText(u["samMode"])
+            add(r1, "samMode", mode, mode.currentIndexChanged)
+            spin(r1, "grid px", "samGrid", 1, 30, 1, 0)
+            spin(r1, "pred_iou_thresh", "samIou", 0.0, 1.0, 0.05, 2)
+            spin(r1, "stability_score_thresh", "samStab", 0.0, 1.0, 0.05, 2)
+            spin(r1, "min_mask_region_area", "samMinRegion", 0, 5000, 5, 0)
+            check(r1, "box NMS", "samUseNms")
+            spin(r1, "box_nms_thresh", "samBoxNms", 0.05, 1.0, 0.05, 2)
+            spin(r1, "mask min px", "samMinA", 1, 5000, 5, 0)
+            spin(r1, "max px", "samMaxA", 1, 20000, 5, 0)
+            spin(r1, "max share of region", "samShare", 0.05, 1.0, 0.05, 2)
+            r1.addStretch(1)
+            r2.addWidget(QLabel("      YOLO conf"))
+            spin(r2, "", "samConf", 0.01, 0.9, 0.01, 2)
+            spin(r2, "iou (NMS)", "yoloIou", 0.05, 1.0, 0.05, 2)
+            spin(r2, "max_det", "yoloMaxDet", 1, 5000, 50, 0)
+            check(r2, "retina_masks", "yoloRetina")
+            spin(r2, "min overlap px", "yoloOverlap", 1, 20000, 10, 0)
+            check(r2, "   R grey + bilateral first", "samRGrey")
+            spin(r2, "d", "samPreD", 1, 31, 2, 0)
+            spin(r2, "sigmaColor", "samPreSc", 1.0, 300.0, 5.0, 1)
+            spin(r2, "sigmaSpace", "samPreSs", 1.0, 300.0, 5.0, 1)
+            r2.addStretch(1)
+            g.addWidget(rows[0][0], row, 0, 1, -1)
+            g.addWidget(rows[1][0], row + 1, 0, 1, -1)
+
         def params(self, tag):
             p = {}
             for k, wdg in self.widgets[tag].items():
@@ -2424,7 +2487,7 @@ def main():
                 if self.models is None:
                     samRes = ([], {})
                 else:
-                    u = UD["A"]
+                    u = self.params("S")                # CHANGES 290: the window's MobileSAM / YOLO row (was UD["A"])
                     cfg = dict(mode=u["samMode"], grid=int(u["samGrid"]), yoloConf=u["samConf"], yoloIou=u["yoloIou"],
                                yoloMaxDet=int(u["yoloMaxDet"]), yoloRetina=u["yoloRetina"], iouMin=u["samIou"], stabMin=u["samStab"],
                                minRegion=int(u["samMinRegion"]), minArea=int(u["samMinA"]), maxArea=int(u["samMaxA"]),
