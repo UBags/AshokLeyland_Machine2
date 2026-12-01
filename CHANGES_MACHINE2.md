@@ -7660,3 +7660,19 @@ leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture.
   pictures): the washer's lower-surface patches mostly gone, but the legs are not segmented at either value - region A
   shows the dark seams along the legs' edges and the washer's dark outer rim; a leg lying along the ring keeps only a
   broken seam at 60 %. In 11 pictures region A lies on the head's end (head chosen wrong), so it holds no legs.
+
+## 296. NoColour study: shallow black at region A's outer edge removed after the Otsu (2026-12-01)
+
+- New step A "grim" in the GUI pipeline, between the Otsu and the dot removal: black that touches region A's outer
+  edge (the scallop outline) and does not reach `gRimDepth` px towards the inner edge is not a leg and is removed
+  (shown red in its picture). Two modes (`gRimMode`): "per ray" (default, `removeShallowOuterRuns`) - along every ray
+  from the outer edge to the inner edge's centre (4 rays a degree), the black run starting at the outer edge is removed
+  when shorter than the depth; "per blob" (`removeShallowOuterBlobs`) - a whole 8-connected black blob touching the
+  outer edge is removed when its deepest pixel is less than the depth from the outline. Depth 0 = off; default 5.
+- Why per ray: per blob fails where the washer's dark outer rim joins a leg's seam (most pictures with the legs at the
+  bottom) - the joined blob is deep, so the rim stays at every depth.
+- Run (sandbox, morphology hole finder, Otsu 60 %): 64 of the 75 pictures with a washer (11 left out: region A on the
+  head's end). Region A is about 12 px deep from the outline (12.0 - 18.2). Per ray, black removed in all 64: depth 3
+  6,108 px, 4 9,370, 5 11,314, 6 12,108, 8 12,434, 10 12,653 - the rim is 4 - 5 px thick; at 3 - 4 parts of it stay,
+  from 6 - 8 seams of legs lying along the ring start to go (pictures 60, 64). Depth 5: the rim gone in all 64, the
+  legs' seams kept. Left: a dark band along the inner edge in 5 pictures (not at the outer edge, so not this step's).
