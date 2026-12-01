@@ -133,10 +133,12 @@ UD = {
 }
 # ---- CHANGES 284: this window's steps and defaults (the FluorescentBlue ones above stay defined, unused here)
 STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
-STEPS = {"A": ("region", "sam", "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",      # CHANGES 287: edges
+STEPS = {"A": ("region", "spre1", "sunsharp", "spre2", "sam",                                 # CHANGES 292: before SAM
+               "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",                          # CHANGES 287: edges
                "close", "open", "bilateral", "otsu", "mask"),                                 # CHANGES 284: intensity
          "B": ("region", "bilateral", "mask")}
-STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", unwrap="unwrapped onto a horizontal strip, grey",
+STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", spre1="for SAM: bilateral in the mask",
+                   sunsharp="for SAM: unsharp in the mask", spre2="for SAM: bilateral in the mask", unwrap="unwrapped onto a horizontal strip, grey",
                    close="close in the mask", open="open in the mask", bilateral="bilateral in the mask",
                    otsu="Otsu, dark = 1", mask="mask",
                    ebil="bilateral in the mask", edges="edges", enhance="edges enhanced", eclose="close in the mask",
@@ -155,7 +157,9 @@ ODD_SIZES = tuple(range(1, 32, 2))
 # CHANGES 291 (Uddi 09:29, his screenshots): this window's MobileSAM + YOLO defaults
 SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion=25, samUseNms=True, samBoxNms=0.90,
               samMinA=15, samMaxA=700, samShare=0.70, samConf=0.05, yoloIou=0.90, yoloMaxDet=1000, yoloRetina=False,
-              yoloOverlap=1)                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
+              yoloOverlap=1,
+              # CHANGES 292 (Uddi 11:01): the picture MobileSAM / YOLO get - a copy of region A: bilateral, unsharp, bilateral
+              pre1D=5, pre1Sc=75.0, pre1Ss=25.0, usSigma=1.0, usAmount=1.0, pre2D=5, pre2Sc=75.0, pre2Ss=75.0)                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
                 method=A_METHODS[0], eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
@@ -1320,6 +1324,7 @@ def runA(geo, region, p, samRes=None):
     res = dict(tag="A", region=region, px=int(region.sum()))
     if samRes is not None:
         res["samMasks"], res["samInfo"] = samRes
+        res["samPre"] = p.get("samPre")                 # CHANGES 292
     if not region.any():
         res["mask3"] = np.zeros_like(region)
         return res
@@ -1394,9 +1399,50 @@ def stripPicture(grey, smask, red=None):
     return cv2.resize(out, None, fx=STRIP_SCALE, fy=STRIP_SCALE, interpolation=cv2.INTER_NEAREST)
 
 
+def maskedBilateralColour(img, mask, d, sigmaColor, sigmaSpace):
+    """CHANGES 292: colour bilateral in which every neighbour is taken from inside the mask only (weight 0 outside); the
+    range weight from the Euclidean BGR distance; OpenCV's circular window of diameter d. Outside the mask unchanged."""
+    rad = max(int(d) // 2, 0)
+    if rad == 0 or not mask.any():
+        return img.copy()
+    f = img.astype(np.float64)
+    h, w = mask.shape
+    fp = np.pad(f, ((rad, rad), (rad, rad), (0, 0)), mode="edge")
+    mp = np.pad(mask, rad, constant_values=False)
+    num, den = np.zeros_like(f), np.zeros((h, w))
+    for dy in range(-rad, rad + 1):
+        for dx in range(-rad, rad + 1):
+            if dx * dx + dy * dy > rad * rad:
+                continue
+            nb = fp[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            nm = mp[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            wgt = (np.exp(-(dx * dx + dy * dy) / (2.0 * sigmaSpace ** 2))
+                   * np.exp(-((nb - f) ** 2).sum(axis=2) / (2.0 * sigmaColor ** 2)) * nm)
+            num += wgt[..., None] * nb
+            den += wgt
+    out = img.copy()
+    ok = mask & (den > 0)
+    out[ok] = np.clip(np.round(num[ok] / den[ok][:, None]), 0, 255).astype(img.dtype)
+    return out
+
+
+def maskedUnsharpColour(img, mask, sigma, amount):
+    """CHANGES 292: unsharp mask (picture + amount x (picture - its Gaussian blur, sigma)) with the blur taken over the
+    mask's pixels only (normalised: blur(picture x mask) / blur(mask)). Outside the mask unchanged."""
+    m = mask.astype(np.float32)
+    den = cv2.GaussianBlur(m, (0, 0), float(sigma))
+    out = img.copy()
+    for c in range(img.shape[2]):
+        f = img[..., c].astype(np.float32)
+        blur = cv2.GaussianBlur(f * m, (0, 0), float(sigma)) / np.maximum(den, 1e-6)
+        sh = np.clip(f + float(amount) * (f - blur), 0, 255).astype(img.dtype)
+        out[..., c][mask] = sh[mask]
+    return out
+
+
 def stepSkipped(tag, key, p):
-    """CHANGES 284, 287: the MobileSAM step when off; in region A the steps of the method not chosen."""
-    if key == "sam":
+    """CHANGES 284, 287, 292: the MobileSAM steps when off; in region A the steps of the method not chosen."""
+    if key in ("sam", "spre1", "sunsharp", "spre2"):
         return not p.get("sam")
     if tag == "A":
         edges = p.get("method", A_METHODS[0]) == "edges"
@@ -1411,8 +1457,19 @@ def stepPicture(crop, res, key, p):
     """CHANGES 284: region A's strip steps on the strip, the rest on the crop."""
     if key == "region":
         return fill(crop, res["region"], REGION_COLOUR, 0.25)
-    if key == "sam":
-        return drawSamMasks(crop, res["region"], res.get("samMasks") or [])
+    if key in ("spre1", "sunsharp", "spre2"):              # CHANGES 292: the copy for SAM, on the picture
+        pre = (res.get("samPre") or {}).get(key)
+        if pre is None:
+            return crop.copy()
+        out = crop.copy()
+        out[res["region"]] = pre[res["region"]]
+        return out
+    if key == "sam":                                    # CHANGES 292: on the picture SAM was given
+        base = crop.copy()
+        pre = (res.get("samPre") or {}).get("spre2")
+        if pre is not None:
+            base[res["region"]] = pre[res["region"]]
+        return drawSamMasks(base, res["region"], res.get("samMasks") or [])
     if res.get("tag") == "A" and key in STRIP_KEYS:
         if "strip" not in res:
             return crop.copy()
@@ -1450,6 +1507,17 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: skipped (" + ("MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
+        elif key in ("spre1", "sunsharp", "spre2"):     # CHANGES 292
+            u = p.get("samPreValues") or {}
+            if key == "spre1":
+                lines.append(f"{head}: d {int(u.get('pre1D', 5))}, sigmaColor {u.get('pre1Sc', 75.0):g}, sigmaSpace {u.get('pre1Ss', 25.0):g}, "
+                             f"neighbours from region A only (colour)")
+            elif key == "sunsharp":
+                lines.append(f"{head}: picture + {u.get('usAmount', 1.0):g} x (picture - Gaussian blur sigma {u.get('usSigma', 1.0):g} over "
+                             f"region A's pixels only)")
+            else:
+                lines.append(f"{head}: d {int(u.get('pre2D', 5))}, sigmaColor {u.get('pre2Sc', 75.0):g}, sigmaSpace {u.get('pre2Ss', 75.0):g}, "
+                             f"neighbours from region A only (colour); MobileSAM / YOLO get this picture")
         elif key == "sam":
             inf, ms = res.get("samInfo") or {}, res.get("samMasks") or []
             if not inf:
@@ -1462,7 +1530,7 @@ def stepLines(tag, res, upto, p):
                     after.append(f"{lab} {n}")
                 lines.append(f"{head}: {inf.get('points', 0)} points, {inf.get('boxes', 0)} YOLO boxes on region A"
                              + (f" (of {inf['yoloAll']})" if "yoloAll" in inf else "") + f"; masks {inf.get('raw', 0)} -> "
-                             + " -> ".join(after) + f"; kept {inf.get('kept', 0)}, their union ANDed into A12"
+                             + " -> ".join(after) + f"; kept {inf.get('kept', 0)}, their union ANDed into A{STEPS['A'].index('mask')}"
                              + (f"; {inf['note']}" if inf.get("note") else ""))
                 for i, d_ in enumerate(ms):
                     lines.append(f"   mask {i + 1}: {d_['source']}, {d_['area']} px, IoU {d_['iou']:.2f}, stability {d_['stab']:.2f}")
@@ -2284,7 +2352,7 @@ def main():
                 add(lay, key, c, c.stateChanged)
 
             rows = []
-            for k in range(2):
+            for k in range(3):                          # CHANGES 292: a third row - the picture given to SAM
                 rw = QWidget()
                 rl = QHBoxLayout(rw)
                 rl.setContentsMargins(0, 0, 0, 0)
@@ -2312,8 +2380,20 @@ def main():
             check(r2, "retina_masks", "yoloRetina")
             spin(r2, "min overlap px", "yoloOverlap", 1, 20000, 10, 0)
             r2.addStretch(1)
+            r3 = rows[2][1]
+            r3.addWidget(QLabel("      picture for SAM (region A only): bilateral d"))
+            spin(r3, "", "pre1D", 1, 25, 2, 0)
+            spin(r3, "sigmaColor", "pre1Sc", 1.0, 300.0, 5.0, 1)
+            spin(r3, "sigmaSpace", "pre1Ss", 1.0, 300.0, 5.0, 1)
+            spin(r3, "   unsharp sigma", "usSigma", 0.3, 10.0, 0.1, 1)
+            spin(r3, "amount", "usAmount", 0.0, 5.0, 0.1, 1)
+            spin(r3, "   bilateral d", "pre2D", 1, 25, 2, 0)
+            spin(r3, "sigmaColor", "pre2Sc", 1.0, 300.0, 5.0, 1)
+            spin(r3, "sigmaSpace", "pre2Ss", 1.0, 300.0, 5.0, 1)
+            r3.addStretch(1)
             g.addWidget(rows[0][0], row, 0, 1, -1)
             g.addWidget(rows[1][0], row + 1, 0, 1, -1)
+            g.addWidget(rows[2][0], row + 2, 0, 1, -1)
 
         def params(self, tag):
             p = {}
@@ -2475,8 +2555,14 @@ def main():
                                minRegion=int(u["samMinRegion"]), minArea=int(u["samMinA"]), maxArea=int(u["samMaxA"]),
                                maxShare=u["samShare"], boxNms=u["samBoxNms"], useNms=u["samUseNms"], yoloOverlap=int(u["yoloOverlap"]))
                     try:
-                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(cfg.items()))
-                        samRes = samMasks(geo["crop"], regA, self.models[0], S.yoloModel() if cfg["mode"] != SAM_MODES[0] else None,
+                        # CHANGES 292: a copy of region A - bilateral, unsharp, bilateral (each from region A's pixels only)
+                        pre1 = maskedBilateralColour(geo["crop"], regA, int(u["pre1D"]), float(u["pre1Sc"]), float(u["pre1Ss"]))
+                        pre2 = maskedUnsharpColour(pre1, regA, float(u["usSigma"]), float(u["usAmount"]))
+                        pre3 = maskedBilateralColour(pre2, regA, int(u["pre2D"]), float(u["pre2Sc"]), float(u["pre2Ss"]))
+                        pa["samPre"] = dict(spre1=pre1, sunsharp=pre2, spre2=pre3)
+                        pa["samPreValues"] = u
+                        key = (geo["name"], pa["sector"], round(geo["rInnerUsed"], 2), tuple(np.round(geo["innerCentre"], 2))) + tuple(sorted(u.items()))
+                        samRes = samMasks(pre3, regA, self.models[0], S.yoloModel() if cfg["mode"] != SAM_MODES[0] else None,
                                           cfg, key, centre=geo["cc"])
                     except Exception as e:
                         traceback.print_exc()

@@ -7590,3 +7590,19 @@ here - remove the code and the choice. `Study_SplitPin_Steps_NoColour.py` (both 
   boxes (and those of the unused FluorescentBlue region box kept in the file), its text. MobileSAM and YOLO get the
   colour crop. The FluorescentBlue window is unchanged.
 - Checked: window built offscreen, the row reads back equal to `SAM_NC`; no "rGrey" / "R grey" left in the file.
+
+## 292. Study_SplitPin_Steps_NoColour: the picture given to MobileSAM + YOLO - bilateral, unsharp, bilateral (2026-12-01)
+
+Uddi (11:01): in the MobileSAM + YOLO step, a copy of region A: bilateral 5 / 75 / 25 with inputs strictly from the
+region, shown on the zoomed picture; then an unsharp, shown; then bilateral 5 / 75 / 75, shown; then the SAM masks,
+shown. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders):
+- New steps before A4 (MobileSAM masks), only when "MobileSAM + YOLO" is ticked: A1 bilateral (`maskedBilateralColour`:
+  colour, range weight from the BGR distance, a neighbour outside region A has weight 0), A2 unsharp
+  (`maskedUnsharpColour`: picture + amount x (picture - Gaussian blur), the blur over region A's pixels only -
+  blur(picture x mask) / blur(mask); sigma 1.0, amount 1.0 - Uddi gave no values), A3 bilateral 5 / 75 / 75. Each shown in
+  the top-right panel: region A replaced by that picture on the zoomed crop. MobileSAM and YOLO get A3's picture; A4
+  draws the masks on it. Values on a third row of the MobileSAM + YOLO block (in the cache key). Text: each step's
+  values; A4 as before (counts after each filter, every mask).
+- Checked (sandbox): with the pixels outside region A inverted, A3's picture inside region A identical; outside it
+  unchanged. MobileSAM (CPU, points, grid 4) on A3's picture of 20261130163854252: 10 masks kept (56 - 595 px). Window
+  built offscreen: the S row equal to `SAM_NC`, region A's steps region, A1 - A4, then the edge / intensity steps, mask.
