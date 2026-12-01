@@ -7728,3 +7728,16 @@ Uddi 16:06: far fewer choices; the steps fixed.
 - Checked (sandbox, morphology hole finder): picture 0 222 px outer + 18 px inner removed, 14: 96 + 176, 18: 146 + 187;
   the leg seams kept; part of the inner band of 14 and 18 is more than 5 px deep and stays at depth 5. Window driven
   offscreen: defaults 55 % / 5 px, A6 196 + 117 px removed. Step A's own fixes left for later (Uddi).
+
+## 300. NoColour study: "Load next Picture and Run all"; head end by the phase 1 seams explored (2026-12-01)
+
+- New button "Load next Picture and Run all": the next picture of the list, every step once it is loaded (last picture:
+  "last picture" in the status line). Checked offscreen with two pictures.
+- Explored (not built), Uddi 17:05: the head's end from region A's pipeline (bilateral, contrast norm, unsharp, Otsu,
+  dots, edges) and region B's plain Otsu + Sobel magnitude, both regions placed at each end of the legs axis; 75
+  pictures with a washer (sandbox, morphology hole finder), truth = the current end, flipped for the 11 seen wrong.
+  Head end has more: seams 56 / 75, largest seam blob 60 / 75; region B Otsu share 34 / 75, Sobel mean 37 / 75, strong
+  edges 36 / 75 (no signal); enclosed pockets in the seams 0 everywhere. Alone, no feature beats the current rule
+  (64 / 75). As a fallback only where the current rule is weak (not the loop's eye, not "only this end projects" with
+  the side found - 32 pictures), the end with the larger seam blob: 72 / 75 (wrong 17, 19, 27 (tie)) - on the same
+  pictures it was found on. 7 of the 11 wrong had "side not clear - LH taken".

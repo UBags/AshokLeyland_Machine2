@@ -2159,6 +2159,9 @@ def main():
             self.nextButton.clicked.connect(lambda: self.goto(self.step + 1, +1))
             back.clicked.connect(lambda: self.goto(self.step - 1, -1))
             runAll.clicked.connect(lambda: self.goto(len(self.sequence()) - 1))
+            self.nextRunAll = QPushButton("Load next Picture and Run all")   # CHANGES 300
+            self.nextRunAll.clicked.connect(self.loadNextRunAll)
+            self.runAllAfterLoad = False
             reset.clicked.connect(lambda: self.goto(0))
             self.outlinesBox = QCheckBox("Outlines on original")
             self.outlinesBox.setChecked(True)
@@ -2181,7 +2184,7 @@ def main():
             # CHANGES 298: the MobileSAM box and "Allow changing defaults" gone (Step B is a continuation; the values fixed)
             self.allowChange = QCheckBox()
             self.unlocked = set()
-            for wdg in (fb, self.pictureBox, prev, nxt, QLabel("Model"), self.model, QLabel("Side"), self.side, self.nextButton, back, runAll, reset,
+            for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side, self.nextButton, back, runAll, reset,
                         self.folderButton, QLabel("gap s"), self.folderGap,
                         self.outlinesBox, self.finalZoom, self.polarBox, self.stepLabel):
                 row.addWidget(wdg)
@@ -2784,13 +2787,26 @@ def main():
             self.procTime = None
             self.status.setText(f"{geo['name']} ({geo['label'] or '-'}) {geo['note']}")
             if not self.folderRun:
-                self.goto(0)
+                if self.runAllAfterLoad:                # CHANGES 300: "Load next Picture and Run all"
+                    self.runAllAfterLoad = False
+                    self.goto(len(self.sequence()) - 1)
+                else:
+                    self.goto(0)
                 return
             self.goto(len(self.sequence()) - 1)         # CHANGES 262: Process folder - straight to the full mask
             self.folderTimes.append((geo["name"], self.procTime, geo.get("note", "")))
             self.status.setText(f"Process folder: {len(self.folderTimes)} of {self.pictureBox.count()} - {geo['name']}"
                                 + (f" {self.procTime:.2f} s" if self.procTime is not None else f" {geo.get('note', '')}"))
             QTimer.singleShot(int(self.folderGap.value() * 1000), self.folderNext)
+
+        def loadNextRunAll(self):
+            """CHANGES 300: the next picture of the list, then every step (as Run all) once it is loaded."""
+            i = self.pictureBox.currentIndex()
+            if self.busy or i + 1 >= self.pictureBox.count():
+                self.status.setText("last picture" if i + 1 >= self.pictureBox.count() else "still loading")
+                return
+            self.runAllAfterLoad = True
+            self.pictureBox.setCurrentIndex(i + 1)         # starts the load; onLoaded runs every step
 
         def processFolder(self):
             """CHANGES 262: the pictures of the list one after the other, each to its last step, folderGap s apart;
