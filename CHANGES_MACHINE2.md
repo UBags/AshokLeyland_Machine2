@@ -7789,3 +7789,9 @@ when its last step is shown (no washer: at load).
   163613277, 163614347 - no split pin in them). Red in region X: 0 pictures - the red masks exist only in regions A and
   B, and B ends at the plate washer's outer edge, i.e. at A; so legs standing straight out past A (e.g. 163529535) are
   OK. Open: how region X should see such legs (Uddi to decide).
+
+## 304. NoColour study: point A on the scallop outline (2026-12-01)
+
+Uddi 18:56: point A is where the line from the head oval's centre C through the washer's centre leaves the split pin
+washer's scallop outline on the far side (CHANGES 303 took the plate washer's outer edge). `assessOK`: from the washer
+centre outward along C -> centre, the first point outside the outline polygon. Not run (Uddi: no test needed).

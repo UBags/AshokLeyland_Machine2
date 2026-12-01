@@ -1342,7 +1342,8 @@ def headByOval(geo, pa, side="auto"):
 
 
 # ---- CHANGES 303 (Uddi 18:30): OK / NOT OK. C = the head oval's centre; A = where the line from C through the washer's
-# centre meets the plate washer's outer edge (region B's outer profile) on the far side; region X = the fan beyond A,
+# centre meets the split pin washer's scallop outline on the far side (CHANGES 304, Uddi 18:56; was the plate washer's
+# outer edge); region X = the fan beyond A,
 # within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
 # OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
 FAN_DEG = 85.0
@@ -1366,13 +1367,11 @@ def assessOK(geo, red):
         out["reasons"].append("head oval at the washer's centre")
         return out
     d /= np.hypot(*d)
-    ic = geo.get("innerCentre", geo["centroid"])
-    rIn = geo.get("rInnerUsed", geo["rInner"])
+    poly = np.round(geo["outline"]["pts"]).astype(np.float32).reshape(-1, 1, 2)
     A = None
-    for t in np.arange(0.0, 400.0, 0.25):              # along C -> washer centre -> beyond, to the plate washer's outer edge
+    for t in np.arange(np.hypot(wx - cx, wy - cy), 400.0, 0.25):   # CHANGES 304: from the washer centre on, to the scallop outline
         px, py = cx + t * d[0], cy + t * d[1]
-        if t > np.hypot(wx - cx, wy - cy) and np.hypot(px - ic[0], py - ic[1]) >= float(
-                outerProfileRadius(np.arctan2(py - ic[1], px - ic[0]), rIn, OUTER_N, OUTER_E, OUTER_W, OUTER_S)):
+        if cv2.pointPolygonTest(poly, (float(px), float(py)), False) < 0:
             A = (float(px), float(py))
             break
     if A is None:
