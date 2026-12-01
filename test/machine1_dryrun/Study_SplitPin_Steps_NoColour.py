@@ -135,20 +135,33 @@ UD = {
 STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
 STEPS = {"A": ("region", "spre1", "sunsharp", "spre2", "sam",                                 # CHANGES 292: before SAM
                "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",                          # CHANGES 287: edges
-               "close", "open", "bilateral", "otsu", "mask"),                                 # CHANGES 284: intensity
+               "close", "open", "bilateral", "otsu",                                            # CHANGES 284: intensity
+               "gbil", "gcontrast", "gunsharp", "gotsu", "gdots",                               # CHANGES 293: GUI pipeline
+               "mask"),
          "B": ("region", "bilateral", "mask")}
 STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", spre1="for SAM: bilateral in the mask",
                    sunsharp="for SAM: unsharp in the mask", spre2="for SAM: bilateral in the mask", unwrap="unwrapped onto a horizontal strip, grey",
                    close="close in the mask", open="open in the mask", bilateral="bilateral in the mask",
                    otsu="Otsu, dark = 1", mask="mask",
                    ebil="bilateral in the mask", edges="edges", enhance="edges enhanced", eclose="close in the mask",
-                   eotsu="Otsu, bright = 1")
+                   eotsu="Otsu, bright = 1",
+                   gbil="bilateral (ImageNormalisationWithMask)", gcontrast="contrast normalisation",
+                   gunsharp="unsharp masking", gotsu="Otsu local block", gdots="black dots removed (hit-miss)")
 # CHANGES 287 (Uddi 01:54): region A by edges - bilateral 5 / 75 / 25, edges, the edges enhanced (stretched so the
 # 99th percentile of the region's edge values = 255), close; Otsu, bright = 1. A shiny leg on the shiny washer differs
 # little in brightness but has edges along both its sides. "intensity" = CHANGES 284's steps (close, open, bilateral,
 # Otsu dark = 1). Edges: "Sobel magnitude" (all directions), "Sobel along the angle" (only the change along the strip:
 # edges across the ring - a leg crossing it - not the ring's own inner / outer edges, which run along the strip), Canny.
-A_METHODS = ("edges", "intensity")
+A_METHODS = ("edges", "intensity", "GUI pipeline")    # GUI pipeline: CHANGES 293
+# CHANGES 293 (Uddi 12:42): the pipeline he built in utils/ImageProcessingGUI.py on region A, the same functions of
+# utils/ImageNormalisationWithMask.py with his values, run as the GUI runs them - on the whole picture (RGB, 1280 x 720)
+# with region A as the mask, so the Otsu blocks are the GUI's (block_width 0 = picture width / 12 = 107 px):
+#   bilateral_filter_masked(d 5, sigmaColor 50, sigmaSpace 75), pixContrastNorm_masked(sx 10, sy 10, mindiff 30),
+#   pixUnsharpMaskingGray_masked(halfwidth 5, fract 5.0), otsu_threshold_local_block_masked(block_height 50, block_width 0);
+# then black dots removed with a hit-miss transform (leptonica pixHMT, `removeDotsHMT`).
+GUI_DEFAULTS = dict(gD=5, gSc=50.0, gSs=75.0, gSx=10, gSy=10, gMindiff=30, gHalfwidth=5, gFract=5.0, gBlockH=50, gBlockW=0,
+                    gDotMax=3, gPolarity="dark = 1")
+GUI_POLARITIES = ("dark = 1", "bright = 1")
 EDGE_TYPES = ("Sobel magnitude", "Sobel along the angle", "Canny")
 EDGE_PCT = 99.0
 STRIP_KEYS = {"unwrap", "close", "open", "bilateral", "otsu", "ebil", "edges", "enhance", "eclose", "eotsu"}   # shown on the strip
@@ -161,7 +174,7 @@ SAM_NC = dict(samMode="both", samGrid=2, samIou=0.05, samStab=0.25, samMinRegion
               # CHANGES 292 (Uddi 11:01): the picture MobileSAM / YOLO get - a copy of region A: bilateral, unsharp, bilateral
               pre1D=5, pre1Sc=75.0, pre1Ss=25.0, usSigma=1.0, usAmount=1.0, pre2D=5, pre2Sc=75.0, pre2Ss=75.0)                                  # CHANGES 285: the kernel drop-downs (1 .. 31, odd)
 NC = {"A": dict(sector=75, closeL=7, closeH=3, openL=5, openH=5, d=3, sc=25.0, ss=25.0, pct=100.0,
-                method=A_METHODS[0], eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
+                **GUI_DEFAULTS, method=A_METHODS[0], eD=5, eSc=75.0, eSs=25.0, edgeType=EDGE_TYPES[1], eCloseL=7, eCloseH=3),   # along the angle: CHANGES 287 run
       "B": dict(sector=82, frm=0, to=29, outerMethod=None, outN=None, outE=None, outW=None, outS=None,
                 d=3, sc=50.0, ss=25.0, pct=100.0)}
 UI_DEFAULTS = dict(bridge=False, bridgeMode="closest points", bridgeLength=19, bridgeWidth=5, join=False, joinKernel=5,
@@ -1318,6 +1331,62 @@ def maskedBilateral(grey, mask, d, sigmaColor, sigmaSpace):
     return out
 
 
+def hmt(binary, hits, misses):
+    """CHANGES 293: leptonica's pixHMT(pixd, pixs, sel) - the hit-miss transform: a pixel is set when every hit of the Sel
+    (placed on it) is on a foreground pixel and every miss on a background pixel = erosion of the foreground by the
+    hits AND erosion of the background by the misses. hits / misses: same-sized 0 / 1 arrays, origin at the centre."""
+    fg = binary.astype(np.uint8)
+    k_hit = hits.astype(np.uint8)
+    k_miss = misses.astype(np.uint8)
+    a = cv2.erode(fg, k_hit, borderType=cv2.BORDER_CONSTANT, borderValue=0) if k_hit.any() else np.ones_like(fg)
+    b = cv2.erode(1 - fg, k_miss, borderType=cv2.BORDER_CONSTANT, borderValue=1) if k_miss.any() else np.ones_like(fg)
+    return (a & b).astype(bool)
+
+
+def removeDotsHMT(binary, maxSize):
+    """CHANGES 293: salt-and-pepper removal on a binary picture with hit-miss transforms (leptonica's pixHMT idea): for
+    each odd size k = 1, 3, ... <= maxSize a Sel of (k + 2) x (k + 2) - one hit at the centre, misses on the border ring,
+    don't-care inside - finds the foreground dots that fit inside a k x k square with background all round; those dots
+    (the foreground within the k x k square round each hit) are removed. Returns (cleaned, removed)."""
+    fg = binary.astype(bool)
+    removed = np.zeros_like(fg)
+    for k in range(1, int(maxSize) + 1, 2):
+        n = k + 2
+        hits = np.zeros((n, n), np.uint8)
+        hits[n // 2, n // 2] = 1
+        misses = np.zeros((n, n), np.uint8)
+        misses[0, :] = misses[-1, :] = misses[:, 0] = misses[:, -1] = 1
+        centres = hmt(fg & ~removed, hits, misses)
+        if centres.any():
+            removed |= fg & (cv2.dilate(centres.astype(np.uint8), np.ones((k, k), np.uint8)) > 0)
+    return fg & ~removed, removed
+
+
+def runGuiPipeline(geo, region, p):
+    """CHANGES 293: region A by Uddi's ImageProcessingGUI pipeline (whole picture, region A as the mask). -> dict of the
+    steps' pictures (crop-sized) and the binary result in the crop."""
+    from utils.ImageNormalisationWithMask import (bilateral_filter_masked as bil, pixContrastNorm_masked,
+                                                  pixUnsharpMaskingGray_masked, otsu_threshold_local_block_masked)
+    im, x0, y0 = geo["im"], geo["x0"], geo["y0"]
+    h, w = region.shape
+    full = np.zeros(im.shape[:2], bool)
+    full[y0:y0 + h, x0:x0 + w] = region
+    rgb = cv2.cvtColor(im, cv2.COLOR_BGR2RGB)                         # the GUI works on RGB pictures
+    s1 = bil(rgb, full, d=int(p["gD"]), sigmaColor=float(p["gSc"]), sigmaSpace=float(p["gSs"]))
+    s2 = pixContrastNorm_masked(s1, full, sx=int(p["gSx"]), sy=int(p["gSy"]), mindiff=int(p["gMindiff"]))
+    s3 = pixUnsharpMaskingGray_masked(s2, full, halfwidth=int(p["gHalfwidth"]), fract=float(p["gFract"]))
+    s4 = otsu_threshold_local_block_masked(s3, full, block_height=int(p["gBlockH"]), block_width=int(p["gBlockW"]))
+    cut = lambda a: a[y0:y0 + h, x0:x0 + w]
+    otsuBin = cut(s4) > 127
+    black = region & ~otsuBin                                        # the black pixels of the Otsu picture in region A
+    cleaned, removed = removeDotsHMT(black, int(p["gDotMax"]))
+    mask = cleaned if p.get("gPolarity", GUI_POLARITIES[0]) == GUI_POLARITIES[0] else region & ~cleaned
+    bw = int(p["gBlockW"]) if int(p["gBlockW"]) > 0 else max(3, int(round(im.shape[1] / 12.0)))
+    bw += 1 - bw % 2
+    return dict(gbil=cut(s1), gcontrast=cut(s2), gunsharp=cut(s3), gotsu=otsuBin, gblack=black, gremoved=removed,
+                gcleaned=cleaned, gmask=mask & region, gBlockWUsed=bw, gBlockHUsed=int(p["gBlockH"]) + 1 - int(p["gBlockH"]) % 2)
+
+
 def runA(geo, region, p, samRes=None):
     """CHANGES 284: region A - unwrap, grey, masked close, masked open, masked bilateral, Otsu (dark = 1), wrap back."""
     crop, cc = geo["crop"], geo["cc"]
@@ -1327,6 +1396,18 @@ def runA(geo, region, p, samRes=None):
         res["samPre"] = p.get("samPre")                 # CHANGES 292
     if not region.any():
         res["mask3"] = np.zeros_like(region)
+        return res
+    if p.get("method") == "GUI pipeline":              # CHANGES 293
+        res.update(runGuiPipeline(geo, region, p))
+        final = res["gmask"]
+        res["maskBack"] = final
+        if samRes is not None and samRes[1] and samRes[0]:
+            union = np.zeros_like(region)
+            for d_ in samRes[0]:
+                union |= d_["mask"]
+            res["samUnion"] = union
+            final = final & union
+        res["mask3"] = final
         return res
     ys, xs = np.nonzero(region)
     dd = np.hypot(xs - cc[0], ys - cc[1])
@@ -1445,11 +1526,15 @@ def stepSkipped(tag, key, p):
     if key in ("sam", "spre1", "sunsharp", "spre2"):
         return not p.get("sam")
     if tag == "A":
-        edges = p.get("method", A_METHODS[0]) == "edges"
+        m = p.get("method", A_METHODS[0])
         if key in ("ebil", "edges", "enhance", "eclose", "eotsu"):
-            return not edges
+            return m != "edges"
         if key in ("close", "open", "bilateral", "otsu"):
-            return edges
+            return m != "intensity"
+        if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots"):
+            return m != "GUI pipeline"
+        if key == "unwrap":
+            return m == "GUI pipeline"
     return False
 
 
@@ -1457,6 +1542,16 @@ def stepPicture(crop, res, key, p):
     """CHANGES 284: region A's strip steps on the strip, the rest on the crop."""
     if key == "region":
         return fill(crop, res["region"], REGION_COLOUR, 0.25)
+    if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots"):     # CHANGES 293: on the zoomed picture
+        if "gmask" not in res:
+            return crop.copy()
+        if key == "gotsu":                              # the Otsu picture: white / black inside region A
+            bw = np.where(res["gotsu"], 255, 0).astype(np.uint8)
+            return greyInRegion(crop, bw, res["region"])
+        if key == "gdots":                              # black after the clean-up, the removed dots red
+            bw = np.where(res["region"] & ~res["gcleaned"], 255, 0).astype(np.uint8)
+            return fill(greyInRegion(crop, bw, res["region"]), res["gremoved"], MASK3_COLOUR, 0.9)
+        return greyInRegion(crop, res[key], res["region"])
     if key in ("spre1", "sunsharp", "spre2"):              # CHANGES 292: the copy for SAM, on the picture
         pre = (res.get("samPre") or {}).get(key)
         if pre is None:
@@ -1507,6 +1602,25 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: skipped (" + ("MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
+        elif key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots"):   # CHANGES 293
+            if "gmask" not in res:
+                continue
+            if key == "gbil":
+                lines.append(f"{head}: bilateral_filter_masked(d {int(p['gD'])}, sigmaColor {p['gSc']:g}, sigmaSpace {p['gSs']:g}) on the "
+                             f"whole picture (RGB), region A as the mask (outside filled with the region's mean, as that function does)")
+            elif key == "gcontrast":
+                lines.append(f"{head}: pixContrastNorm_masked(sx {int(p['gSx'])}, sy {int(p['gSy'])}, mindiff {int(p['gMindiff'])})")
+            elif key == "gunsharp":
+                lines.append(f"{head}: pixUnsharpMaskingGray_masked(halfwidth {int(p['gHalfwidth'])}, fract {p['gFract']:g})")
+            elif key == "gotsu":
+                lines.append(f"{head}: otsu_threshold_local_block_masked(block_height {int(p['gBlockH'])}, block_width {int(p['gBlockW'])}) - "
+                             f"blocks {res['gBlockHUsed']} x {res['gBlockWUsed']} px of the whole picture; region A: "
+                             f"{int(res['gotsu'][res['region']].sum())} px white, {int(res['gblack'].sum())} px black")
+            else:
+                lines.append(f"{head}: hit-miss Sels (k + 2) x (k + 2), hit at the centre, misses on the border, k = 1 .. "
+                             f"{int(p['gDotMax'])} (odd): {int(res['gremoved'].sum())} px of black dots removed "
+                             f"(shown red); black {int(res['gblack'].sum())} -> {int(res['gcleaned'].sum())} px; mask = {p.get('gPolarity')}: "
+                             f"{int(res['gmask'].sum())} px")
         elif key in ("spre1", "sunsharp", "spre2"):     # CHANGES 292
             u = p.get("samPreValues") or {}
             if key == "spre1":
@@ -1534,7 +1648,10 @@ def stepLines(tag, res, upto, p):
                              + (f"; {inf['note']}" if inf.get("note") else ""))
                 for i, d_ in enumerate(ms):
                     lines.append(f"   mask {i + 1}: {d_['source']}, {d_['area']} px, IoU {d_['iou']:.2f}, stability {d_['stab']:.2f}")
-        elif "U" not in res and tag == "A":
+        elif tag == "A" and key == "mask" and "gmask" in res:     # CHANGES 293
+            lines.append(f"{head}: {int(res['maskBack'].sum())} px" +
+                         (f"; AND MobileSAM union {int(res['samUnion'].sum())} px -> {int(res['mask3'].sum())} px" if "samUnion" in res else ""))
+        elif "U" not in res and tag == "A" and "gmask" not in res:
             lines.append(f"{head}: region empty")
         elif tag == "A" and key == "unwrap":
             U = res["U"]
@@ -1926,8 +2043,8 @@ def main():
             marker = S.arg("--marker", "blue").lower()      # this copy: blue by default
             preset = MARKER_PRESETS.get(marker, MARKER_PRESETS["red"])
             self.regionBoxNoColour(rg, 0, "A", "A  split pin washer")       # CHANGES 284 (rows 0 - 1 since 287)
-            self.regionBoxNoColour(rg, 2, "B", "B  plate washer / seal")
-            self.samRow(rg, 3)                              # CHANGES 290: MobileSAM + YOLO values
+            self.regionBoxNoColour(rg, 3, "B", "B  plate washer / seal")
+            self.samRow(rg, 4)                              # CHANGES 290: MobileSAM + YOLO values
             rg.setColumnStretch(rg.columnCount(), 1)
             boxes = QVBoxLayout()
             boxes.addWidget(regionsBox)
@@ -2324,6 +2441,23 @@ def main():
                 r2.addWidget(QLabel("(Otsu % and the intensity method's values: the row above)"))
                 r2.addStretch(1)
                 g.addWidget(rw2, row + 1, 0, 1, -1)
+                rw3 = QWidget()                         # CHANGES 293: the GUI pipeline's values
+                r3 = QHBoxLayout(rw3)
+                r3.setContentsMargins(0, 0, 0, 0)
+                r3.addWidget(QLabel("      GUI pipeline: bilateral d"))
+                for lab, key, lo, hi, st, dec in (("", "gD", 1, 25, 2, 0), ("sigmaColor", "gSc", 1, 300, 5, 1), ("sigmaSpace", "gSs", 1, 300, 5, 1),
+                                                  ("   contrast sx", "gSx", 2, 100, 1, 0), ("sy", "gSy", 2, 100, 1, 0),
+                                                  ("mindiff", "gMindiff", 1, 255, 5, 0), ("   unsharp halfwidth", "gHalfwidth", 1, 50, 1, 0),
+                                                  ("fract", "gFract", 0.0, 20.0, 0.5, 1), ("   Otsu block height", "gBlockH", 3, 400, 2, 0),
+                                                  ("width (0 = picture / 12)", "gBlockW", 0, 1280, 2, 0),
+                                                  ("   dots up to", "gDotMax", 1, 31, 2, 0)):
+                    if lab:
+                        r3.addWidget(QLabel(lab))
+                    r3.addWidget(spin(key, lo, hi, d[key], st, dec))
+                r3.addWidget(QLabel("px   mask"))
+                r3.addWidget(combo("gPolarity", GUI_POLARITIES, d["gPolarity"], True))
+                r3.addStretch(1)
+                g.addWidget(rw3, row + 2, 0, 1, -1)
 
         def samRow(self, g, row):
             """CHANGES 290, 291: the MobileSAM + YOLO values (defaults SAM_NC), two rows;

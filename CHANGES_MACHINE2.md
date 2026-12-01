@@ -7606,3 +7606,30 @@ shown. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders):
 - Checked (sandbox): with the pixels outside region A inverted, A3's picture inside region A identical; outside it
   unchanged. MobileSAM (CPU, points, grid 4) on A3's picture of 20261130163854252: 10 masks kept (56 - 595 px). Window
   built offscreen: the S row equal to `SAM_NC`, region A's steps region, A1 - A4, then the edge / intensity steps, mask.
+
+## 293. Study_SplitPin_Steps_NoColour: region A by Uddi's ImageProcessingGUI pipeline; hit-miss dot removal (2026-12-01)
+
+Uddi (12:42): he ran, in `utils/ImageProcessingGUI.py` on the first phase's mask, 2. Bilateral d 5 / sigmaColor 50 /
+sigmaSpace 75, 3. Contrast Normalization sx 10 / sy 10 / mindiff 30, 4. Unsharp Masking halfwidth 5 / fract 5.0, 5. Otsu
+Local Block block_height 50 / block_width 0; apply the same pipeline to that mask; then a salt-and-pepper tool on
+leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture. `Study_SplitPin_Steps_NoColour.py`
+(both dry-run folders):
+
+- Traced: the GUI calls, from `utils/ImageNormalisationWithMask.py`, `bilateral_filter_masked` (RGB -> grey; the
+  outside of the mask filled with the mask's mean, then cv2.bilateralFilter), `pixContrastNorm_masked` (tile mean /
+  std over sx x sy tiles of the mask's pixels, Gaussian-smoothed, bilinear; (v - mean) / max(std, mindiff) x 64 + 128),
+  `pixUnsharpMaskingGray_masked` (Gaussian sigma = halfwidth / 2 over the picture with the outside filled with the
+  mean; v + fract x (v - blur)), `otsu_threshold_local_block_masked` (Otsu per block from the mask's pixels; block_width
+  0 = picture width / 12, odd; heights made odd; 255 at or above the block's threshold). The GUI loads pictures as RGB and
+  works on the whole picture with the mask.
+- Region A method "GUI pipeline" (new; "edges" stays the default): those four functions, called as the GUI calls them,
+  on the whole picture (RGB, 1280 x 720) with region A as the mask - so the Otsu blocks are the GUI's (51 x 107 px of
+  the picture); steps A15 - A19, each shown on the zoomed picture; values on a third row under region A.
+- `hmt(binary, hits, misses)` = pixHMT: erosion of the foreground by the hits AND erosion of the background by the
+  misses. `removeDotsHMT(binary, maxSize)`: for k = 1, 3, ... <= maxSize a (k + 2) x (k + 2) Sel - hit at the centre,
+  misses on the border ring - finds the dots that fit in a k x k square with background all round; they are removed.
+  A19 applies it to the black pixels of the Otsu picture in region A ("dots up to" 3 px; removed dots shown red).
+  Region A's mask = the black pixels left (choice "dark = 1", or "bright = 1").
+- Checked: synthetic - 1 px, 2 x 2 and 3 x 3 dots removed (14 px), a 4 x 4 square and a 3 px wide bar kept. Four
+  unpainted pictures (sandbox, Side RH): the legs come out black, and so do the region's dark inner band and the scallop
+  valleys at its outer edge; 0 - 3 px of black dots removed per picture (few isolated dots at this scale).
