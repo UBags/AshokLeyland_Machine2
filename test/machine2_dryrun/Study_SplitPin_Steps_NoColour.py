@@ -136,7 +136,7 @@ STEPS_BLUE, STEP_TITLES_BLUE = STEPS, STEP_TITLES
 STEPS = {"A": ("region", "spre1", "sunsharp", "spre2", "sam",                                 # CHANGES 292: before SAM
                "unwrap", "ebil", "edges", "enhance", "eclose", "eotsu",                          # CHANGES 287: edges
                "close", "open", "bilateral", "otsu",                                            # CHANGES 284: intensity
-               "gbil", "gcontrast", "gunsharp", "gotsu", "grim", "gdots",                       # CHANGES 293, 296: GUI pipeline
+               "gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim",                       # CHANGES 293, 296, 297: GUI pipeline
                "mask"),
          "B": ("region", "bilateral", "mask")}
 STEP_TITLES = dict(region="region", sam="MobileSAM + YOLO masks", spre1="for SAM: bilateral in the mask",
@@ -1419,15 +1419,62 @@ def runGuiPipeline(geo, region, p):
     cut = lambda a: a[y0:y0 + h, x0:x0 + w]
     otsuBin = cut(s4) > 127
     black = region & ~otsuBin                                        # the black pixels of the Otsu picture in region A
+    cleaned, removed = removeDotsHMT(black, int(p["gDotMax"]))       # CHANGES 297: dots first, then the outer edge
     rimFn = removeShallowOuterBlobs if p.get("gRimMode", RIM_MODES[0]) == "per blob" else removeShallowOuterRuns
-    afterRim, rimRemoved = rimFn(black, region, geo, float(p.get("gRimDepth", 0)))   # CHANGES 296
-    cleaned, removed = removeDotsHMT(afterRim, int(p["gDotMax"]))
-    mask = cleaned if p.get("gPolarity", GUI_POLARITIES[0]) == GUI_POLARITIES[0] else region & ~cleaned
+    afterRim, rimRemoved = rimFn(cleaned, region, geo, float(p.get("gRimDepth", 0)))   # CHANGES 296
+    mask = afterRim if p.get("gPolarity", GUI_POLARITIES[0]) == GUI_POLARITIES[0] else region & ~afterRim
     bw = int(p["gBlockW"]) if int(p["gBlockW"]) > 0 else max(3, int(round(im.shape[1] / 12.0)))
     bw += 1 - bw % 2
     return dict(gbil=cut(s1), gcontrast=cut(s2), gunsharp=cut(s3), gotsu=otsuBin, gblack=black, gremoved=removed,
                 grimRemoved=rimRemoved, grim=afterRim,
                 gcleaned=cleaned, gmask=mask & region, gBlockWUsed=bw, gBlockHUsed=int(p["gBlockH"]) + 1 - int(p["gBlockH"]) % 2)
+
+
+# ---- CHANGES 297 (Uddi 15:28): two ways from the GUI pipeline's black (the dark seams beside the legs) to the legs
+LEG_GAP = 8          # (A) widest bright gap between two seams that is filled (px; one strip column = 1 px of arc)
+
+
+def legsBySeamFill(black, region, geo, sector, maxGap=LEG_GAP):
+    """CHANGES 297, option (A): region A unwrapped onto the strip (angle x, radius y); the black dilated 3 x 1 along the
+    angle; then every white run inside the region that has black at both ends and is at most maxGap px long is filled -
+    along the rows (a leg crossing the ring: its two seams left and right of it) and along the columns (a leg lying
+    along the ring: its seams above and below it). -> (dilated, legs) in the crop, both clipped to region A."""
+    cc = geo["cc"]
+    ys, xs = np.nonzero(region)
+    dd = np.hypot(xs - cc[0], ys - cc[1])
+    U = unwrapMaps(cc, geo["axis"], sector, float(dd.min()), float(dd.max()))
+    sm = cv2.remap(region.astype(np.uint8), U["mx"], U["my"], cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0) > 0
+    sb = cv2.remap(black.astype(np.uint8), U["mx"], U["my"], cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0) > 0
+    sd = (cv2.dilate(sb.astype(np.uint8), np.ones((1, 3), np.uint8)) > 0) & sm
+    fillS = np.zeros_like(sd)
+
+    def fillLines(B, M, F):
+        for i in range(B.shape[0]):
+            b, m = B[i], M[i]
+            idx = np.nonzero(b)[0]
+            for a, c in zip(idx[:-1], idx[1:]):
+                if 1 < c - a <= maxGap + 1 and m[a + 1:c].all():
+                    F[i, a + 1:c] = True
+    fillLines(sd, sm, fillS)
+    fillT = np.zeros_like(sd.T)
+    fillLines(sd.T, sm.T, fillT)
+    legsS = sd | fillS | fillT.T
+    return wrapBack(sd, U, region.shape) & region, wrapBack(legsS, U, region.shape) & region
+
+
+SAMIN_BIL = (3, 50.0, 50.0)   # (C): bilateral of the average picture before MobileSAM (Uddi 15:28)
+
+
+def samInputFromSeams(geo, region, black, bil=SAMIN_BIL):
+    """CHANGES 297, option (C): the picture for MobileSAM (+ YOLO) - inside region A the average of the grey crop and the
+    seam picture (black = 0, the rest 255), then a bilateral (bil) with neighbours from region A only; outside region A
+    the grey crop. -> (average, filtered) grey, and the filtered one as 3-channel BGR for samMasks."""
+    grey = cv2.cvtColor(geo["crop"], cv2.COLOR_BGR2GRAY)
+    seam = np.where(black, 0, 255).astype(np.float32)
+    avg = grey.copy()
+    avg[region] = np.round((grey[region].astype(np.float32) + seam[region]) / 2.0).astype(np.uint8)
+    filt = maskedBilateral(avg, region, int(bil[0]), float(bil[1]), float(bil[2]))
+    return avg, filt, cv2.cvtColor(filt, cv2.COLOR_GRAY2BGR)
 
 
 def runA(geo, region, p, samRes=None):
@@ -1574,7 +1621,7 @@ def stepSkipped(tag, key, p):
             return m != "edges"
         if key in ("close", "open", "bilateral", "otsu"):
             return m != "intensity"
-        if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "grim", "gdots"):
+        if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim"):
             return m != "GUI pipeline"
         if key == "unwrap":
             return m == "GUI pipeline"
@@ -1585,7 +1632,7 @@ def stepPicture(crop, res, key, p):
     """CHANGES 284: region A's strip steps on the strip, the rest on the crop."""
     if key == "region":
         return fill(crop, res["region"], REGION_COLOUR, 0.25)
-    if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "grim", "gdots"):     # CHANGES 293: on the zoomed picture
+    if key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim"):     # CHANGES 293: on the zoomed picture
         if "gmask" not in res:
             return crop.copy()
         if key == "gotsu":                              # the Otsu picture: white / black inside region A
@@ -1648,7 +1695,7 @@ def stepLines(tag, res, upto, p):
             lines.append(f"{head}: skipped (" + ("MobileSAM + YOLO off" if key == "sam" else f"method {p.get('method', A_METHODS[0])}") + ")")
         elif key == "region":
             lines.append(f"{head}: {res['px']} px")
-        elif key in ("gbil", "gcontrast", "gunsharp", "gotsu", "grim", "gdots"):   # CHANGES 293
+        elif key in ("gbil", "gcontrast", "gunsharp", "gotsu", "gdots", "grim"):   # CHANGES 293
             if "gmask" not in res:
                 continue
             if key == "gbil":
@@ -1665,12 +1712,12 @@ def stepLines(tag, res, upto, p):
             elif key == "grim":                         # CHANGES 296
                 lines.append(f"{head}: black touching the outer edge and less than {float(p.get('gRimDepth', 0)):g} px deep "
                              f"from it ({p.get('gRimMode', RIM_MODES[0])}; 0 = off): {int(res['grimRemoved'].sum())} px removed (shown red); black "
-                             f"{int(res['gblack'].sum())} -> {int(res['grim'].sum())} px")
+                             f"{int(res['gcleaned'].sum())} -> {int(res['grim'].sum())} px; mask = {p.get('gPolarity')}: "
+                             f"{int(res['gmask'].sum())} px")
             else:
                 lines.append(f"{head}: hit-miss Sels (k + 2) x (k + 2), hit at the centre, misses on the border, k = 1 .. "
                              f"{int(p['gDotMax'])} (odd): {int(res['gremoved'].sum())} px of black dots removed "
-                             f"(shown red); black {int(res['grim'].sum())} -> {int(res['gcleaned'].sum())} px; mask = {p.get('gPolarity')}: "
-                             f"{int(res['gmask'].sum())} px")
+                             f"(shown red); black {int(res['gblack'].sum())} -> {int(res['gcleaned'].sum())} px")
         elif key in ("spre1", "sunsharp", "spre2"):     # CHANGES 292
             u = p.get("samPreValues") or {}
             if key == "spre1":

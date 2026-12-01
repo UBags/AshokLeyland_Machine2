@@ -7676,3 +7676,19 @@ leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture.
   6,108 px, 4 9,370, 5 11,314, 6 12,108, 8 12,434, 10 12,653 - the rim is 4 - 5 px thick; at 3 - 4 parts of it stay,
   from 6 - 8 seams of legs lying along the ring start to go (pictures 60, 64). Depth 5: the rim gone in all 64, the
   legs' seams kept. Left: a dark band along the inner edge in 5 pictures (not at the outer edge, so not this step's).
+
+## 297. NoColour study: dots before the outer edge; legs from the seams by fill (A) and by MobileSAM (C) (2026-12-01)
+
+- GUI pipeline order as Uddi set it: Otsu, black dots removed, then the shallow black at the outer edge (CHANGES 296
+  had them the other way round).
+- `legsBySeamFill` (option A): region A unwrapped; the black (the seams beside the legs) dilated 3 x 1 along the angle;
+  white runs inside the region with black at both ends and at most `LEG_GAP` (8) px long filled along the rows (legs
+  crossing the ring) and the columns (legs lying along it); wrapped back.
+- `samInputFromSeams` (option C): inside region A the average of the grey crop and the seam picture (black 0, else
+  255), bilateral 3 / 50 / 50 with neighbours from region A only; given to `samMasks`.
+- Neither is in the window's steps yet (functions only).
+- Run (sandbox, morphology hole finder, Otsu 60 %, depth 5): 20 random pictures of the 64 with region A opposite the
+  head. (A), 0.01 s: covers the legs in all 20, but 12 times too wide (the two legs and the washer between them filled
+  into one band, or a smear along the bottom), 2 times (14, 18) a large false arc from the dark band along the inner
+  edge; clean in 6. (C), MobileSAM points only (no YOLO weights here), 60 - 116 s a picture on the CPU: the masks tile
+  the washer into pieces bounded by the seams; a leg gets a mask of its own only now and then - not usable as it is.
