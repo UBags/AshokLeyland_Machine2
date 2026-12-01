@@ -312,8 +312,8 @@ On the Machine 2 PC with the new exe:
    0.3 - 0.5 s each on the laptop is expected). `vision.siemens.hubholes.centre.source=hubcheck` goes back.
 9. (CHANGES 183; switched off in 184, `refine.checks=none` - nothing to verify) Split pin only: its holes refined - the split pin log line says `refined (moved .. px; unrefined (..)
    r ..)`; the DOST circle radius should come in one mode (no r ~148 / ~149 split), the refine adds a few tenths of a
-   second on the GPU. Then `DryRun_SplitPin_Check_UI.py --auto` on the laptop prints `SPLITPIN OFFSET <model>` - that
-   value goes into `vision.siemens.<model>.splitpinandwasher.hub.offset` (DOSTPLUS with `--model DOSTPLUS` on DOSTPLUS pictures).
+   second on the GPU. (The `SPLITPIN OFFSET <model>` line of `DryRun_SplitPin_Check_UI.py --auto` is gone since CHANGES
+   307; the offset `vision.siemens.<model>.splitpinandwasher.hub.offset` comes from `DryRun_Hub_Holes_SAM.py`, step 2.)
    `vision.siemens.hubholes.refine.checks=` (empty) goes back.
 7. To go back: `vision.siemens.hubholes.method=morphology` (with the offsets of CHANGES 152, 153, 163:
    cap 0.2,-0.1 / -0.6,-5.3; bung 4.9,-13.7 / 4.2,-16.0; split pin 1.8,1.6).
@@ -374,7 +374,7 @@ way and a `[Configuration]` line names the missing keys.
 | 10 Cap seating: seated brass / silver OK; tilted and pushed-aside silver NOT OK; seating lines; check time; hub-centre distance lines (CHANGES 143) | | | | |
 | 11 Frontend languages: dist check; the four languages on screen and in a dialog; restart keeps the choice; DB row and log English; native-speaker review (CHANGES 156) | 2026-11-19 | | Dialogs: passed | Reported by Uddi: the dialogs come out correctly in the Indic scripts; the rest not reported yet |
 | 12 Exit: drained line; with PostgreSQL down the record in FailedRecords; no `[Configuration]` lines (CHANGES 157) | | | | |
-| 13 Split pin and washer: dry-run window; turned legs OK, straight / half-bent / standing leg NOT OK, no washer NOT OK; log lines of a shift (CHANGES 162) | | | | |
+| 13 Split pin and washer (CHANGES 307, unpainted legs): laptop `--auto` on the 30 Nov pictures every picture as the study; legs bent round OK, a leg out over the plate washer NOT OK, no washer / pin NOT OK; the Machine Settings switch ("(OFF)", remark in the DB row, ON after a restart); log lines of a shift | | | | |
 | 14 Hub holes by YOLO + MobileSAM: laptop dry run PASS and its offsets put in the properties; repeatability; seating / split pin lines with (sam); check times (CHANGES 164) | 2026-11-19 | | Laptop: found on every good picture, other model never; offsets set (CHANGES 165) | Reported by Uddi: `--wrong-model` 161 compared, 7 not found (6 bad bungs, 1 NOT OK split pin); `--seed hubcheck` 10/10. Re-run after 165: every good picture found, the other model never; DOST centres still in two modes -> per-hole refinement (CHANGES 166). CHANGES 166 refinement superseded: Uddi found the thin-annulus finder slow and wrong (2026-11-20) -> new finder (CHANGES 169); laptop run of 2026-11-20 with it (Uddi): 163 pictures, 0.5 - 0.7 s each (3 - 4 s when not found), every good picture found, the other model never; cutoffs and offsets set (CHANGES 170). Plant not yet |
 | 15 Start-up: backup in the background, its time; any wait before the DB server; launcher polling every 2 s (CHANGES 174) | | | | |
 | 16 Model files: present line at start; missing -> message 5 s, exit, nothing started (CHANGES 175) | | | | |
