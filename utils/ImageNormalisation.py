@@ -620,6 +620,107 @@ def pixLinearMapToTargetColor(
 # DEMONSTRATION
 # =============================================================================
 
+# =============================================================================
+# HIT-MISS TRANSFORM (leptonica pixHMT) AND SALT-AND-PEPPER REMOVAL (CHANGES 294)
+# =============================================================================
+
+def hmt(binary: np.ndarray, hits: np.ndarray, misses: np.ndarray, origin=None) -> np.ndarray:
+    """
+    Hit-miss transform, as leptonica's pixHMT(pixd, pixs, sel).
+
+    A pixel is set when, with the Sel's origin placed on it, every hit lies on a foreground pixel and every miss on a
+    background pixel = (foreground eroded by the hits) AND (background eroded by the misses). Pixels outside the
+    picture count as background.
+
+    Args:
+        binary: foreground = True / non-zero.
+        hits, misses: same-sized 0 / 1 arrays (the Sel).
+        origin: (row, col) of the Sel's origin; default the centre (h // 2, w // 2).
+
+    Returns:
+        Boolean array of the positions where the Sel matches.
+    """
+    fg = (np.asarray(binary) > 0).astype(np.uint8)
+    h, w = hits.shape
+    oy, ox = origin if origin is not None else (h // 2, w // 2)
+    k_hit = (np.asarray(hits) > 0).astype(np.uint8)
+    k_miss = (np.asarray(misses) > 0).astype(np.uint8)
+    a = (cv2.erode(fg, k_hit, anchor=(ox, oy), borderType=cv2.BORDER_CONSTANT, borderValue=0)
+         if k_hit.any() else np.ones_like(fg))
+    b = (cv2.erode(1 - fg, k_miss, anchor=(ox, oy), borderType=cv2.BORDER_CONSTANT, borderValue=1)
+         if k_miss.any() else np.ones_like(fg))
+    return (a & b).astype(bool)
+
+
+def parseHMTPattern(pattern: str):
+    """
+    A Sel from a text pattern: rows separated by '|'; 'X' / 'x' = hit (foreground, and removed by removePatternHMT),
+    'O' / 'o' = miss (background); any other character (e.g. '.', '-', ' ') = don't care. Rows of unequal length are
+    padded with don't-care on the right. The origin is the centre (rows // 2, cols // 2).
+    Example: "ooo|oxo|ooo" = an isolated pixel; "oooo|oxxo|oooo" = a 1 x 2 pair.
+
+    Returns:
+        (hits, misses, origin)
+    """
+    rows = [r for r in str(pattern).strip().split("|")]
+    if not rows or not any(rows):
+        raise ValueError("empty pattern")
+    w = max(len(r) for r in rows)
+    hits = np.zeros((len(rows), w), np.uint8)
+    misses = np.zeros((len(rows), w), np.uint8)
+    for i, r in enumerate(rows):
+        for j, ch in enumerate(r):
+            if ch in "Xx":
+                hits[i, j] = 1
+            elif ch in "Oo":
+                misses[i, j] = 1
+    if not hits.any():
+        raise ValueError("the pattern has no 'X' (nothing to remove)")
+    return hits, misses, (len(rows) // 2, w // 2)
+
+
+def removePatternHMT(binary: np.ndarray, pattern: str):
+    """
+    Remove every occurrence of a pattern (see parseHMTPattern) from a binary picture: the hit-miss transform finds
+    where the pattern matches; the 'X' pixels of each match are cleared.
+
+    Returns:
+        (cleaned, removed) boolean arrays.
+    """
+    fg = np.asarray(binary) > 0
+    hits, misses, (oy, ox) = parseHMTPattern(pattern)
+    centres = hmt(fg, hits, misses, (oy, ox)).astype(np.uint8)
+    h, w = hits.shape
+    # each match's X pixels: the anchor map dilated by the X layout (flipped, so the X's land where the pattern put them)
+    removed = (cv2.dilate(centres, hits[::-1, ::-1], anchor=(w - 1 - ox, h - 1 - oy),
+                          borderType=cv2.BORDER_CONSTANT, borderValue=0) > 0) & fg
+    return fg & ~removed, removed
+
+
+def removeDotsHMT(binary: np.ndarray, maxSize: int = 3):
+    """
+    Salt-and-pepper removal with hit-miss transforms (leptonica's pixHMT idea): for each odd size k = 1, 3, ... <=
+    maxSize, a (k + 2) x (k + 2) Sel - one hit at the centre, misses on the border ring, don't-care inside - finds the
+    foreground dots that fit inside a k x k square with background all round; those dots (the foreground inside the
+    k x k square round each match) are cleared. Bigger blobs and anything touching other foreground are kept.
+
+    Returns:
+        (cleaned, removed) boolean arrays.
+    """
+    fg = np.asarray(binary) > 0
+    removed = np.zeros_like(fg)
+    for k in range(1, int(maxSize) + 1, 2):
+        n = k + 2
+        hits = np.zeros((n, n), np.uint8)
+        hits[n // 2, n // 2] = 1
+        misses = np.zeros((n, n), np.uint8)
+        misses[0, :] = misses[-1, :] = misses[:, 0] = misses[:, -1] = 1
+        centres = hmt(fg & ~removed, hits, misses)
+        if centres.any():
+            removed |= fg & (cv2.dilate(centres.astype(np.uint8), np.ones((k, k), np.uint8)) > 0)
+    return fg & ~removed, removed
+
+
 if __name__ == "__main__":
     import matplotlib.pyplot as plt
 

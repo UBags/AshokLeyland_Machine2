@@ -7633,3 +7633,20 @@ leptonica's pixHMT(); and use it to remove the black dots from the Otsu picture.
 - Checked: synthetic - 1 px, 2 x 2 and 3 x 3 dots removed (14 px), a 4 x 4 square and a 3 px wide bar kept. Four
   unpainted pictures (sandbox, Side RH): the legs come out black, and so do the region's dark inner band and the scallop
   valleys at its outer edge; 0 - 3 px of black dots removed per picture (few isolated dots at this scale).
+
+## 294. Hit-miss transform in the utils; pattern removal and Otsu % in ImageProcessingGUI (2026-12-01)
+
+- `utils/ImageNormalisation.py` and `utils/ImageNormalisationWithMask.py`: `hmt(binary, hits, misses, origin)`
+  (leptonica pixHMT: foreground eroded by the hits AND background eroded by the misses), `parseHMTPattern(pattern)`,
+  `removePatternHMT(binary, pattern)` and `removeDotsHMT(binary, maxSize)` (moved from
+  `Study_SplitPin_Steps_NoColour.py`, which now imports them). Pattern: rows split by `|`; `X/x` = hit, the pixels
+  removed; `O/o` = miss; anything else = don't care; origin at the centre. The masked module also has
+  `removeDotsHMT_masked` / `removePatternHMT_masked` (0 / 255 picture, `dots` = black or white as the foreground,
+  outside the mask unchanged).
+- `otsu_threshold_local_block(_masked)`: `otsu_pct` (default 100) - each block's threshold = that % of its Otsu value.
+- `utils/ImageProcessingGUI.py`: "33. Otsu Local Block" has an "Otsu %" drop-down (50 - 150, step 5; typed values
+  accepted), stored in the pipeline (`otsu_pct`; older pipelines replay at 100). New "36. Remove Pattern (HMT)":
+  pattern box (default `ooo|oxo|ooo`, a few presets) and black / white; a pipeline step `REMOVE_PATTERN_HMT`, replayed.
+- Checked: synthetic - `ooo|oxo|ooo` removes the 1 px dot, `oooo|oxxo|oooo` the 1 x 2 pair, the 5 x 5 pattern the
+  3 x 3 square; `removeDotsHMT(…, 3)` removes all three (12 px); Otsu 80 % gives more white than 100 %. Files compile;
+  the GUI window was not opened here.

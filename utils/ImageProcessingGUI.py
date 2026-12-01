@@ -76,6 +76,10 @@ from ImageNormalisationWithMask import (
     otsu_threshold_local_block_masked,
     find_flipover_row,
     relative_gamma_masked,
+
+    # CHANGES 294: hit-miss transform pattern / dot removal
+    removePatternHMT_masked,
+    removeDotsHMT_masked,
 )
 
 
@@ -220,6 +224,7 @@ class ProcessingType(Enum):
     OTSU_LOCAL_BLOCK = "Otsu Local Block"
     FIND_FLIPOVER = "Find Flipover Row"
     RELATIVE_GAMMA = "Relative Gamma"
+    REMOVE_PATTERN_HMT = "Remove Pattern (HMT)"          # CHANGES 294
 
 
 @dataclass
@@ -447,6 +452,9 @@ class ImageProcessingGUI:
 
         # 35: Relative Gamma
         self._create_relative_gamma_controls(proc_frame)
+
+        # 36: Remove pattern by hit-miss transform (CHANGES 294)
+        self._create_remove_pattern_controls(proc_frame)
 
     def _create_annular_controls(self, parent):
         """Create annular mask controls."""
@@ -1069,7 +1077,13 @@ class ImageProcessingGUI:
         self.otsu_block_w_var = tk.StringVar(value="0")
         ttk.Entry(params, textvariable=self.otsu_block_w_var, width=8).grid(row=0, column=3, padx=2)
 
-        ttk.Label(frame, text="Block W = 0 → auto (image width / 12)").pack(pady=1)
+        # CHANGES 294: each block's threshold as a % of its Otsu value
+        ttk.Label(params, text="Otsu %:", width=12).grid(row=1, column=0, sticky=tk.W)
+        self.otsu_block_pct_var = tk.StringVar(value="100")
+        ttk.Combobox(params, textvariable=self.otsu_block_pct_var,
+                     values=[str(i) for i in range(50, 151, 5)], width=8).grid(row=1, column=1, padx=2)
+
+        ttk.Label(frame, text="Block W = 0 → auto (image width / 12); threshold = Otsu % of each block's Otsu").pack(pady=1)
         ttk.Button(frame, text="Apply Otsu Block", command=self._apply_otsu_local_block).pack(pady=2)
 
     def _create_find_flipover_controls(self, parent):
@@ -1150,6 +1164,47 @@ class ImageProcessingGUI:
         ttk.Label(frame, text="H=0 or W=0 → global mode (single percentile for whole mask)").pack(pady=1)
         ttk.Button(frame, text="Apply Relative Gamma", command=self._apply_relative_gamma).pack(pady=2)
 
+
+    def _create_remove_pattern_controls(self, parent):
+        """CHANGES 294: remove every occurrence of a pattern with the hit-miss transform (leptonica pixHMT)."""
+        frame = ttk.LabelFrame(parent, text="36. Remove Pattern (HMT)", padding="3")
+        frame.pack(fill=tk.X, pady=2)
+
+        params = ttk.Frame(frame)
+        params.pack(fill=tk.X)
+
+        ttk.Label(params, text="Pattern:", width=12).grid(row=0, column=0, sticky=tk.W)
+        self.hmt_pattern_var = tk.StringVar(value="ooo|oxo|ooo")
+        ttk.Combobox(params, textvariable=self.hmt_pattern_var, width=28,
+                     values=["ooo|oxo|ooo", "oooo|oxxo|oooo", "ooo|oxo|oxo|ooo", "oooo|oxxo|oxxo|oooo",
+                             "ooooo|oxxxo|oxxxo|oxxxo|ooooo"]).grid(row=0, column=1, columnspan=3, padx=2, sticky=tk.W)
+
+        ttk.Label(params, text="Remove:", width=12).grid(row=1, column=0, sticky=tk.W)
+        self.hmt_colour_var = tk.StringVar(value="black")
+        ttk.Combobox(params, textvariable=self.hmt_colour_var, values=["black", "white"],
+                     width=8, state="readonly").grid(row=1, column=1, padx=2, sticky=tk.W)
+
+        ttk.Label(frame, text="Rows split by '|';  X/x = pixel to remove (the chosen colour),  "
+                              "O/o = must be the other colour,  anything else = don't care").pack(pady=1)
+        ttk.Button(frame, text="Apply Remove Pattern", command=self._apply_remove_pattern).pack(pady=2)
+
+    def _apply_remove_pattern(self):
+        """CHANGES 294: apply the hit-miss pattern removal to the current (binary) image inside the mask."""
+        if self.current_image is None or self.current_mask is None:
+            messagebox.showwarning("Warning", "Load image and create mask first.")
+            return
+        try:
+            pattern = self.hmt_pattern_var.get().strip()
+            colour = self.hmt_colour_var.get()
+            result = removePatternHMT_masked(self.current_image, self.current_mask, pattern=pattern, dots=colour)
+            if result.ndim == 2:
+                result = cv2.cvtColor(result, cv2.COLOR_GRAY2RGB)
+            params = {'pattern': pattern, 'colour': colour}
+            self._add_to_pipeline(ProcessingType.REMOVE_PATTERN_HMT, params, result)
+            self._update_display()
+            self.status_var.set(f"Remove pattern (HMT): {pattern} ({colour})")
+        except Exception as e:
+            messagebox.showerror("Error", f"Remove pattern failed: {str(e)}")
 
     def _create_history_controls(self, parent):
         """Create pipeline and history controls."""
@@ -1502,7 +1557,8 @@ class ImageProcessingGUI:
                     self.current_image,
                     self.current_mask,
                     block_height=params['block_height'],
-                    block_width=params['block_width']
+                    block_width=params['block_width'],
+                    otsu_pct=params.get('otsu_pct', 100.0)        # CHANGES 294 (older pipelines: 100)
                 )
 
             elif ptype == ProcessingType.FIND_FLIPOVER:
@@ -1534,6 +1590,12 @@ class ImageProcessingGUI:
                     kernel_height=params['kernel_height'],
                     kernel_width=params['kernel_width'],
                     kernel_type=params['kernel_type'],
+                )
+
+            elif ptype == ProcessingType.REMOVE_PATTERN_HMT:     # CHANGES 294
+                result = removePatternHMT_masked(
+                    self.current_image, self.current_mask,
+                    pattern=str(params['pattern']), dots=str(params.get('colour', 'black'))
                 )
 
             else:
@@ -2395,19 +2457,20 @@ class ImageProcessingGUI:
         try:
             block_h = int(self.otsu_block_h_var.get())
             block_w = int(self.otsu_block_w_var.get())
+            otsu_pct = float(self.otsu_block_pct_var.get())          # CHANGES 294
 
             result = otsu_threshold_local_block_masked(
                 self.current_image, self.current_mask,
-                block_height=block_h, block_width=block_w
+                block_height=block_h, block_width=block_w, otsu_pct=otsu_pct
             )
 
             if result.ndim == 2:
                 result = cv2.cvtColor(result, cv2.COLOR_GRAY2RGB)
 
-            params = {'block_height': block_h, 'block_width': block_w}
+            params = {'block_height': block_h, 'block_width': block_w, 'otsu_pct': otsu_pct}
             self._add_to_pipeline(ProcessingType.OTSU_LOCAL_BLOCK, params, result)
             self._update_display()
-            self.status_var.set(f"Otsu local block: H={block_h}, W={block_w}")
+            self.status_var.set(f"Otsu local block: H={block_h}, W={block_w}, Otsu {otsu_pct:g} %")
         except Exception as e:
             messagebox.showerror("Error", f"Otsu local block failed: {str(e)}")
 

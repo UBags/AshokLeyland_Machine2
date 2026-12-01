@@ -1331,36 +1331,8 @@ def maskedBilateral(grey, mask, d, sigmaColor, sigmaSpace):
     return out
 
 
-def hmt(binary, hits, misses):
-    """CHANGES 293: leptonica's pixHMT(pixd, pixs, sel) - the hit-miss transform: a pixel is set when every hit of the Sel
-    (placed on it) is on a foreground pixel and every miss on a background pixel = erosion of the foreground by the
-    hits AND erosion of the background by the misses. hits / misses: same-sized 0 / 1 arrays, origin at the centre."""
-    fg = binary.astype(np.uint8)
-    k_hit = hits.astype(np.uint8)
-    k_miss = misses.astype(np.uint8)
-    a = cv2.erode(fg, k_hit, borderType=cv2.BORDER_CONSTANT, borderValue=0) if k_hit.any() else np.ones_like(fg)
-    b = cv2.erode(1 - fg, k_miss, borderType=cv2.BORDER_CONSTANT, borderValue=1) if k_miss.any() else np.ones_like(fg)
-    return (a & b).astype(bool)
-
-
-def removeDotsHMT(binary, maxSize):
-    """CHANGES 293: salt-and-pepper removal on a binary picture with hit-miss transforms (leptonica's pixHMT idea): for
-    each odd size k = 1, 3, ... <= maxSize a Sel of (k + 2) x (k + 2) - one hit at the centre, misses on the border ring,
-    don't-care inside - finds the foreground dots that fit inside a k x k square with background all round; those dots
-    (the foreground within the k x k square round each hit) are removed. Returns (cleaned, removed)."""
-    fg = binary.astype(bool)
-    removed = np.zeros_like(fg)
-    for k in range(1, int(maxSize) + 1, 2):
-        n = k + 2
-        hits = np.zeros((n, n), np.uint8)
-        hits[n // 2, n // 2] = 1
-        misses = np.zeros((n, n), np.uint8)
-        misses[0, :] = misses[-1, :] = misses[:, 0] = misses[:, -1] = 1
-        centres = hmt(fg & ~removed, hits, misses)
-        if centres.any():
-            removed |= fg & (cv2.dilate(centres.astype(np.uint8), np.ones((k, k), np.uint8)) > 0)
-    return fg & ~removed, removed
-
+# hmt / removeDotsHMT live in utils.ImageNormalisationWithMask since CHANGES 294
+from utils.ImageNormalisationWithMask import hmt, removeDotsHMT  # noqa: E402
 
 def runGuiPipeline(geo, region, p):
     """CHANGES 293: region A by Uddi's ImageProcessingGUI pipeline (whole picture, region A as the mask). -> dict of the
