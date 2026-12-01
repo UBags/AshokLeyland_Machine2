@@ -149,7 +149,7 @@ STEP_TITLES = dict(region="region", sam="Step B: MobileSAM + YOLO masks",
                    ebil="bilateral in the mask", edges="edges", enhance="edges enhanced", eclose="close in the mask",
                    eotsu="Otsu, bright = 1",
                    gbil="bilateral (ImageNormalisationWithMask)", gcontrast="contrast normalisation",
-                   gunsharp="unsharp masking", gotsu="Otsu local block", grim="shallow black at the outer edge removed", gdots="black dots removed (hit-miss)")
+                   gunsharp="unsharp masking", gotsu="Otsu local block", grim="shallow black at the outer and inner edges removed", gdots="black dots removed (hit-miss)")
 # CHANGES 287 (Uddi 01:54): region A by edges - bilateral 5 / 75 / 25, edges, the edges enhanced (stretched so the
 # 99th percentile of the region's edge values = 255), close; Otsu, bright = 1. A shiny leg on the shiny washer differs
 # little in brightness but has edges along both its sides. "intensity" = CHANGES 284's steps (close, open, bilateral,
@@ -162,8 +162,9 @@ A_METHODS = ("edges", "intensity", "GUI pipeline")    # GUI pipeline: CHANGES 29
 #   bilateral_filter_masked(d 5, sigmaColor 50, sigmaSpace 75), pixContrastNorm_masked(sx 10, sy 10, mindiff 30),
 #   pixUnsharpMaskingGray_masked(halfwidth 5, fract 5.0), otsu_threshold_local_block_masked(block_height 50, block_width 0);
 # then black dots removed with a hit-miss transform (leptonica pixHMT, `removeDotsHMT`).
-GUI_DEFAULTS = dict(gD=5, gSc=50.0, gSs=75.0, gSx=10, gSy=10, gMindiff=30, gHalfwidth=5, gFract=5.0, gBlockH=50, gBlockW=0,
-                    gOtsuPct=60, gRimDepth=5, gRimMode="per ray", gDotMax=3, gPolarity="dark = 1")
+GUI_DEFAULTS = dict(gD=5, gSc=50.0, gSs=75.0, gSx=10, gSy=10, gMindiff=40,   # CHANGES 299: mindiff 40
+                    gHalfwidth=5, gFract=5.0, gBlockH=50, gBlockW=0,
+                    gOtsuPct=55, gRimDepth=5, gRimMode="per ray", gDotMax=3, gPolarity="dark = 1")
 GUI_POLARITIES = ("dark = 1", "bright = 1")
 EDGE_TYPES = ("Sobel magnitude", "Sobel along the angle", "Canny")
 EDGE_PCT = 99.0
@@ -1366,11 +1367,16 @@ def removeShallowOuterBlobs(black, region, geo, minDepth):
 RIM_RAY_PER_DEG = 4          # CHANGES 296: rays a degree for removeShallowOuterRuns (0.25 deg = 0.4 px at r 90)
 
 
-def removeShallowOuterRuns(black, region, geo, minDepth):
+EDGE_START_PX = 2      # CHANGES 299: a black run "touches" the edge when it starts at most this many px inside it
+
+
+def removeShallowOuterRuns(black, region, geo, minDepth, edge="outer", startPx=EDGE_START_PX):
     """CHANGES 296: per ray instead of per blob - along every ray from region A's outer edge towards the inner edge's
     centre, the black run starting at the outer edge (its first pixel within 1 px of the edge) is removed when it is
     shorter than minDepth px. A leg crossing the washer gives long runs, the dark rim at the outer edge short ones -
-    also where the rim and a leg's seam are one blob. minDepth 0 = off. -> (kept, removed)."""
+    also where the rim and a leg's seam are one blob. minDepth 0 = off. -> (kept, removed).
+    CHANGES 299: edge "outer" (from the scallop outline inward) or "inner" (from the inner edge outward); the run may
+    start up to startPx px from the edge (the dark band need not begin on the region's last pixel)."""
     black = black.astype(bool)
     removed = np.zeros_like(black)
     if minDepth <= 0 or not black.any():
@@ -1384,17 +1390,23 @@ def removeShallowOuterRuns(black, region, geo, minDepth):
     P_reg = cv2.warpPolar(region.astype(np.uint8), (rMax, rows), ic, rMax, flags) > 0
     P_blk = cv2.warpPolar(black.astype(np.uint8), (rMax, rows), ic, rMax, flags) > 0
     P_rem = np.zeros_like(P_blk)
+    step = -1 if edge == "outer" else 1                 # walking direction from the edge into the region
     for k in np.nonzero(P_reg.any(axis=1))[0]:
         cols = np.nonzero(P_reg[k])[0]
-        outer = int(cols.max())
-        r = outer if P_blk[k, outer] else (outer - 1 if outer > 0 and P_blk[k, outer - 1] else -1)
+        e = int(cols.max()) if edge == "outer" else int(cols.min())
+        r = -1
+        for o in range(int(startPx) + 1):               # the first black pixel within startPx of the edge
+            c = e + step * o
+            if 0 <= c < rMax and P_reg[k, c] and P_blk[k, c]:
+                r = c
+                break
         if r < 0:
             continue
         end = r
-        while end - 1 >= 0 and P_reg[k, end - 1] and P_blk[k, end - 1]:
-            end -= 1
-        if r - end + 1 < float(minDepth):
-            P_rem[k, end:r + 1] = True
+        while 0 <= end + step < rMax and P_reg[k, end + step] and P_blk[k, end + step]:
+            end += step
+        if abs(end - r) + 1 < float(minDepth):
+            P_rem[k, min(r, end):max(r, end) + 1] = True
     back = cv2.warpPolar(P_rem.astype(np.uint8), (w, h), ic, rMax, flags | cv2.WARP_INVERSE_MAP) > 0
     removed = black & back
     return black & ~removed, removed
@@ -1426,12 +1438,17 @@ def runGuiPipeline(geo, region, p):
     black = region & ~otsuBin                                        # the black pixels of the Otsu picture in region A
     cleaned, removed = removeDotsHMT(black, int(p["gDotMax"]))       # CHANGES 297: dots first, then the outer edge
     rimFn = removeShallowOuterBlobs if p.get("gRimMode", RIM_MODES[0]) == "per blob" else removeShallowOuterRuns
-    afterRim, rimRemoved = rimFn(cleaned, region, geo, float(p.get("gRimDepth", 0)))   # CHANGES 296
+    afterOut, outRemoved = rimFn(cleaned, region, geo, float(p.get("gRimDepth", 0)))   # CHANGES 296
+    if rimFn is removeShallowOuterRuns:                 # CHANGES 299: the same at the inner edge (per ray)
+        afterRim, inRemoved = removeShallowOuterRuns(afterOut, region, geo, float(p.get("gRimDepth", 0)), edge="inner")
+    else:
+        afterRim, inRemoved = afterOut, np.zeros_like(afterOut)
+    rimRemoved = outRemoved | inRemoved
     mask = afterRim if p.get("gPolarity", GUI_POLARITIES[0]) == GUI_POLARITIES[0] else region & ~afterRim
     bw = int(p["gBlockW"]) if int(p["gBlockW"]) > 0 else max(3, int(round(im.shape[1] / 12.0)))
     bw += 1 - bw % 2
     return dict(gbil=cut(s1), gcontrast=cut(s2), gunsharp=cut(s3), gotsu=otsuBin, gblack=black, gremoved=removed,
-                grimRemoved=rimRemoved, grim=afterRim,
+                grimRemoved=rimRemoved, grim=afterRim, grimOut=outRemoved, grimIn=inRemoved,
                 gcleaned=cleaned, gmask=mask & region, gBlockWUsed=bw, gBlockHUsed=int(p["gBlockH"]) + 1 - int(p["gBlockH"]) % 2)
 
 
@@ -1750,8 +1767,10 @@ def stepLines(tag, res, upto, p):
                              f"blocks {res['gBlockHUsed']} x {res['gBlockWUsed']} px of the whole picture; region A: "
                              f"{int(res['gotsu'][res['region']].sum())} px white, {int(res['gblack'].sum())} px black")
             elif key == "grim":                         # CHANGES 296
-                lines.append(f"{head}: black touching the outer edge and less than {float(p.get('gRimDepth', 0)):g} px deep "
-                             f"from it ({p.get('gRimMode', RIM_MODES[0])}; 0 = off): {int(res['grimRemoved'].sum())} px removed (shown red); black "
+                lines.append(f"{head}: black starting within {EDGE_START_PX} px of the outer / inner edge and less than "
+                             f"{float(p.get('gRimDepth', 0)):g} px deep ({p.get('gRimMode', RIM_MODES[0])}; 0 = off): "
+                             f"{int(res['grimOut'].sum())} px at the outer edge + {int(res['grimIn'].sum())} px at the inner edge "
+                             f"removed (shown red); black "
                              f"{int(res['gcleaned'].sum())} -> {int(res['grim'].sum())} px; mask = {p.get('gPolarity')}: "
                              f"{int(res['gmask'].sum())} px")
             else:
@@ -2603,10 +2622,10 @@ def main():
                 rl.addStretch(1)
                 g.addWidget(rw, row, 0, 1, -1)
 
-            def pct(tag, key, value):
+            def pct(tag, key, value, lo=10, hi=300, step=5):
                 sp = QSpinBox()
-                sp.setRange(10, 300)
-                sp.setSingleStep(5)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
                 sp.setValue(int(value))
                 sp.valueChanged.connect(lambda _: self.redraw(recompute=True))
                 self.widgets[tag][key] = sp
@@ -2615,8 +2634,8 @@ def main():
             line(0, f"<b>Phase 1 - split pin washer (A, {2 * a['sector']} deg)</b>:  bilateral {a['gD']} / {a['gSc']:g} / {a['gSs']:g}"
                     f"  ->  contrast norm {a['gSx']} / {a['gSy']} / {a['gMindiff']}  ->  unsharp {a['gHalfwidth']} / {a['gFract']:g}"
                     f"  ->  Otsu local block {a['gBlockH']} x picture / 12  at", pct("A", "gOtsuPct", a["gOtsuPct"]),
-                 f"% of Otsu  ->  black dots up to {a['gDotMax']} px removed  ->  black at the outer edge less than "
-                 f"{a['gRimDepth']:g} px deep removed  ->  black = seams")
+                 f"% of Otsu  ->  black dots up to {a['gDotMax']} px removed  ->  black at the outer and inner edges less than",
+                 pct("A", "gRimDepth", a["gRimDepth"], 0, 15, 1), "px deep removed  ->  black = seams")
             self.contA = QRadioButton("Step A - legs from the seams (3 x 1 dilate along the angle, gaps up to %d px filled)" % LEG_GAP)
             self.contB = QRadioButton("Step B - MobileSAM + YOLO on (grey + seams) / 2, bilateral %d / %g / %g" % SAMIN_BIL)
             self.contA.setChecked(True)

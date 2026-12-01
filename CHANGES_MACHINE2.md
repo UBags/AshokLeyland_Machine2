@@ -7713,3 +7713,18 @@ Uddi 16:06: far fewer choices; the steps fixed.
 - Checked: the window driven offscreen on one picture (Python 3.13, PySide6): defaults 60 / 120 / 60 / 60 / 5, the 15
   steps, Next passes over the continuation not chosen; Step A 406 px, Step B (MobileSAM points only, no YOLO weights
   here) 4 masks, 668 px; the join shown as the last step.
+
+## 299. NoColour study: contrast 10 / 10 / 40, Otsu 55 %, shallow black removed at the inner edge too, depth shown (2026-12-01)
+
+- Phase 1 defaults from the sweeps of 2026-12-01 (Step A, 20 pictures, judged by eye): contrast norm mindiff 40 (was
+  30; 5 x 5 tiles add patches, 15 x 15 no better than 10 x 10, unsharp 6.0 adds patches, 3.0 / 4.0 lose legs; Otsu
+  40 - 50 % lose leg pieces, 65 - 70 % add patches), Otsu 55 % (was 60).
+- Uddi: the removal at the edges "not working at all". Checked: it ran (picture 0: 210 of 322 black px removed at the
+  outer edge), but (a) nothing was removed at the inner edge - that was never built - and (b) a run counted only when
+  it started on the region's very last pixel. Now `removeShallowOuterRuns(..., edge="outer" | "inner",
+  startPx=EDGE_START_PX)`: the same per-ray rule from the inner edge outward, and a run may start up to 2 px from the
+  edge. The depth (`gRimDepth`, default 5, 0 - 15) is shown in phase 1's row and applies to both edges. Step A6 lists
+  the pixels removed at each edge.
+- Checked (sandbox, morphology hole finder): picture 0 222 px outer + 18 px inner removed, 14: 96 + 176, 18: 146 + 187;
+  the leg seams kept; part of the inner band of 14 and 18 is more than 5 px deep and stays at depth 5. Window driven
+  offscreen: defaults 55 % / 5 px, A6 196 + 117 px removed. Step A's own fixes left for later (Uddi).
