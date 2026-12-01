@@ -7577,3 +7577,16 @@ these boxes (was `UD["A"]` directly).
 - YOLO: conf, iou (NMS), max_det, retina_masks, min overlap px with region A; the picture given to both: R grey +
   bilateral first, d, sigmaColor, sigmaSpace.
 - Checked: window built offscreen; the 19 values read back equal to `UD["A"]`; none locked. Compiled.
+
+## 291. Study_SplitPin_Steps_NoColour: Uddi's MobileSAM + YOLO defaults; R grey + bilateral removed (2026-12-01)
+
+Uddi (09:29, two screenshots of the row): (a) those values as the defaults; (b) the R grey + bilateral is not wanted
+here - remove the code and the choice. `Study_SplitPin_Steps_NoColour.py` (both dry-run folders):
+- (a) `SAM_NC`: mode both, grid 2, pred_iou_thresh 0.05, stability_score_thresh 0.25, min_mask_region_area 25, box NMS
+  on at 0.90, mask 15 - 700 px and at most 0.70 of the region; YOLO conf 0.05, iou 0.90, max_det 1000, retina_masks off,
+  min overlap 1 px. The row's boxes start at these (were the FluorescentBlue window's `UD["A"]`).
+- (b) Removed from this file: the R-as-grey + bilateral step in `samMasks` (CHANGES 265 - it came along when this
+  window was copied from the FluorescentBlue one, where Uddi had asked for it), its keys in `SAM_CFG` / `UD`, its four
+  boxes (and those of the unused FluorescentBlue region box kept in the file), its text. MobileSAM and YOLO get the
+  colour crop. The FluorescentBlue window is unchanged.
+- Checked: window built offscreen, the row reads back equal to `SAM_NC`; no "rGrey" / "R grey" left in the file.
