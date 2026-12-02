@@ -2062,9 +2062,11 @@ def headV2(geo, pa):
 # outer edge); region X = the fan beyond A,
 # within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
 # OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
+# CHANGES 329 (Uddi, 2026-12-02 19:15): up to OK_MAX_RED_IN_X px of red allowed in region X (0 until now); OK_MIN_RED 75 (100)
 FAN_DEG = 85.0
 A_PAST_PX = 2.0          # CHANGES 305 (Uddi 19:01): point A this many px past the scallop outline, into the plate washer
-OK_MIN_RED = 100
+OK_MIN_RED = 75
+OK_MAX_RED_IN_X = 5
 
 
 def assessOK(geo, red):
@@ -2100,8 +2102,8 @@ def assessOK(geo, red):
     X = (vx * d[0] + vy * d[1]) >= np.hypot(vx, vy) * np.cos(np.radians(FAN_DEG))
     inX, outX = int((red & X).sum()), int((red & ~X).sum())
     out.update(C=(float(cx), float(cy)), A=A, X=X, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])))
-    if inX > 0:
-        out["reasons"].append(f"{inX} px of red in region X")
+    if inX > OK_MAX_RED_IN_X:
+        out["reasons"].append(f"{inX} px of red in region X (> {OK_MAX_RED_IN_X})")
     if outX < OK_MIN_RED:
         out["reasons"].append(f"only {outX} px of red outside region X (< {OK_MIN_RED})")
     out["ok"] = not out["reasons"]
@@ -4054,7 +4056,7 @@ def main():
                 a = self.assess                         # CHANGES 303
                 lines.append(f"ASSESSMENT: {'OK' if a['ok'] else 'NOT OK'}" + (f" - {'; '.join(a['reasons'])}" if a["reasons"] else "")
                              + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X fan +- {FAN_DEG:g} deg: "
-                                f"red {a['inX']} px in it, {a['outX']} px outside (OK needs 0 and >= {OK_MIN_RED})" if a.get("A") else ""))
+                                f"red {a['inX']} px in it, {a['outX']} px outside (OK needs <= {OK_MAX_RED_IN_X} and >= {OK_MIN_RED})" if a.get("A") else ""))
                 lines.append(self.timeLine)
                 if tagNow == "P" and self.post is not None:       # CHANGES 257
                     po = self.post

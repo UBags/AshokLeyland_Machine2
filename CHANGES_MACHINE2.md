@@ -8218,3 +8218,8 @@ only one re-entering); 163858467 -> 228 deg (the only one re-entering, r 16.0 px
 11 wrong all come from (3), on LH pictures with the head SW (no region re-enters there): a small compact blob at the legs'
 splayed tips (NE, 270 - 340 deg, 41 - 50 px) has an outer-profile radius of 2.9 - 8.9 px, smaller than the head's top's
 (7.8 - 9.6 px).
+
+## 329. Split pin study v2: OK / NOT OK limits (2026-12-02)
+
+Uddi, 19:15: in `assessOK`, region X may hold up to 5 px of red (`OK_MAX_RED_IN_X = 5`; any red was NOT OK), and at least
+75 px of red must lie outside it (`OK_MIN_RED` 75, was 100). Study v2 only (both folders); v1, v3 and production unchanged.
