@@ -18,7 +18,10 @@ picture at a time with the check's own marked picture.
                     washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
                     identical, and the verdict the study's with region X allowed SPLITPIN_X_RED_MAX px. Exit code 0
                     when every picture agrees; 1 otherwise.
-  --side LH|RH|auto  the hub's side (default: from the model's QR code below, as production: LHS -> LH).
+  --side LH|RH|auto  the hub's side (default auto, as the study: the pictures carry no QR code. Before 2026-12-02 the
+                    default was the side of the sample QR code below - LH for both models - so RH pictures were checked
+                    as LH: no head, NOT OK). Production takes it from the component's QR code (LHS -> LH, RHS -> RH);
+                    with LH / RH the production entry point is run too, with a sample QR code of that side.
 
 Settings: vision.<vendor>.splitpinandwasher.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
 allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in production; --holes morphology = the
@@ -95,10 +98,19 @@ SIDE = {"value": sys.argv[sys.argv.index("--side") + 1] if "--side" in sys.argv 
 
 
 def currentSide() -> str:
-    if SIDE["value"]:
-        v = SIDE["value"].strip().upper()
-        return v if v in ("LH", "RH") else "auto"
-    return CheckSplitPinAndWasher.sideFromQRCode(currentQR())[1]
+    """--side LH / RH; anything else or nothing: auto (the pictures carry no QR code; CHANGES 310)."""
+    v = (SIDE["value"] or "auto").strip().upper()
+    return v if v in ("LH", "RH") else "auto"
+
+
+def qrCodeForSide(side: str) -> str:
+    """A sample QR code of the model and this side (the RHS part numbers of qrcode.partmapping: 400102 for 400112);
+    None for auto - a QR code always names a side."""
+    if side == "LH":
+        return currentQR()
+    if side == "RH":
+        return currentQR().replace("$400112", "$400102", 1).replace("KNULH", "KNURH", 1)
+    return None
 
 
 def washerCentre(result):
@@ -128,10 +140,12 @@ def runCheck(path: pathlib.Path):
     holes = _recorder.take() if _recorder is not None else []
     if holes and marked is not None:
         marked = _recorder.draw(marked, holes)
-    # the production entry point too (its log line), on the same picture; the side from the QR code
+    # the production entry point too (its log line), on the same picture, with a QR code of the side used (LH / RH)
     _messages.clear()
-    if SIDE["value"] is None:
-        _, ok = CheckSplitPinAndWasher.checkSplitPinAndWasher(image.copy(), {}, currentQR())
+    qr = qrCodeForSide(currentSide())
+    if qr is not None:
+        assert CheckSplitPinAndWasher.sideFromQRCode(qr) == (currentModel(), currentSide()), f"sample QR code {qr}"
+        _, ok = CheckSplitPinAndWasher.checkSplitPinAndWasher(image.copy(), {}, qr)
         assert bool(ok) == bool(result["ok"]), "checkSplitPinAndWasher and measure disagree"
     values = "; ".join(f"{k} {v}" for k, v in result["values"].items())
     if holes:
@@ -229,7 +243,7 @@ def compare(path: pathlib.Path, result: dict) -> list:
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model), side {currentSide()}", flush=True)
+    print(f"Model: {currentModel()} (--model), side {currentSide()} (--side; default auto)", flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
@@ -303,7 +317,7 @@ def window():
             self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
             self.stopButton.pack(side="left", padx=4)
             C = CheckSplitPinAndWasher
-            ttk.Label(root, text=(f"side {currentSide()} (--side; default from the QR code), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
+            ttk.Label(root, text=(f"side {currentSide()} (--side; default auto), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
                                   f"{tuple(C.HUB_OFFSET_DOSTPLUS)}; OK: washer and head found, at most {CheckModule.SPLITPIN_X_RED_MAX} red px "
                                   f"in region X and at least {CheckModule.OK_MIN_RED} outside it")).pack(fill="x", padx=6)
             self.canvas = tk.Label(root, background="black", width=VIEW_W, height=VIEW_H); self.canvas.pack(padx=6)

@@ -7889,3 +7889,17 @@ NOT_OK\, c in the folder itself)`; the "19 Nov labels" note only for the default
 "No pictures", FAIL (as before). No product code changed.
 Tested (sandbox, `--holes morphology`): the argument parser on 6 orders; a folder with 2 + 1 pictures in the
 sub-folders and 2 of its own, given before `--auto`: 5 checked, every picture as the study.
+
+## 310. DryRun_SplitPin_Check_UI: side auto by default (2026-12-02)
+
+Both dry-run folders, test only. Without `--side` the dry run took the side from its sample QR code, which is LH for
+both models (`...KNULH`). Uddi's run of 2026-12-02 on the 110 unpainted pictures ("Latest Images with No Marker")
+gave all NOT OK where the study's window (Side "auto") finds about 40 OK: every picture checked as LH, so for RH parts
+the head is looked for on the wrong side ("no split pin head"). `--auto` still said PASS because the study was run
+with the same side. Now: no `--side` = auto, as the study (the pictures carry no QR code); `--side LH` / `RH` force it
+and also run the production entry point with a sample QR code of that side (`qrCodeForSide`: RH = the RHS part number
+400102 of `qrcode.partmapping`, checked with `sideFromQRCode`). Production unchanged: the side from the component's
+QR code (LHS -> LH, RHS -> RH), as agreed for 307.
+Tested (sandbox, `--holes morphology`, 5 of the 19 Nov LH pictures): default auto and LH 1 OK / 4 NOT OK, RH 5 NOT OK,
+every picture as the study each time; the RH entry point for DOST and DOSTPLUS. Not run here: Uddi's 110 pictures
+(not in the repo).
