@@ -8065,3 +8065,35 @@ blobs with C1 red / C2 blue, 7 - 9 C, the lines, L1 / L2, O1 and the masks, 10 O
 14 - 15 the ovals, 16 the eyes and the rule, 17 the head thick green), the values in the text; then the legs as in v1;
 after H16 the first picture keeps the head's oval thick green. Run here: the window stepped through H1 - H16 and the
 result (fixed hub centre) - no error. Not run: Uddi's full sets.
+
+## 319. Split pin study v3: the head's top outside the washer first (2026-12-02)
+
+Uddi, 2026-12-02 14:28: drop step 3's bilateral and see. Run (sandbox, fixed hub centre, 43 failing LH + 17 LH NE): Otsu
+changes 3.8 % of the washer mask (median, max 5 %), the closed black 76 px (max 251), C1 / C2 move 3.2 deg (median; > 5 deg
+in 26 of 60, max 53) - and the head found is the same on every picture (step 16's eye is measured on the raw picture in
+M1 / M2; step 3 only places C1 / C2). v2 got `HEAD2_USE_BILATERAL` (True; not changed).
+Uddi, 16:14: a new plan, the head's top first. Part 1: circle round C at the scallops' mean radius + 25 px; Otsu in the
+band between the scallops and it (max(78, 1.2 x Otsu)); of the white regions only one is curved, the others largely
+linear - discard them; the curved one likely re-enters the scallop profile (touches it in 2 places), else the clearly
+curved one; only it white, morph_open 11 x 11 elliptical; C1 = its centroid; sector S +- 20 deg round C - C1; F1 = the
+inverse. Part 2: v2's washer steps; inside S keep the black, remove the black along the inner and the scallop edge, the
+rest white; close 9 x 9 elliptical = F2; F1 on F2, close 3 x 3 elliptical; an oval on the outer profile = the head.
+Read as (said in the reply): "morph_open" on the black, his convention for close (the white loop grows and fills its
+eye; a plain OpenCV open 11 x 11 would erase a 4 - 6 px wire); S = the angular sector at all radii.
+Measured on the pictures for step 4: the head's top - 2 contacts with the scallops in 31 of 43 failing and 17 of 17 NE,
+elongation ~3 / ~1.7, 4 - 8 / 12 - 16 px out; the legs - 0 or 1 contact, elongation 5 - 19, 17 - 30 px out; curvature as
+the pixels' spread off their principal line did not separate (blobs beside the legs score high). Rule: linear =
+elongation (sqrt of the PCA eigenvalue ratio) >= 4.5, discarded; the one re-entering region; else the one spanning most
+along the edge for how far it sticks out. With "at most 3 regions, the largest" the head was left out twice (smaller than
+three leg pieces): all regions >= 15 px are considered - part 1 then picked the head's top in 65 of 65 (43 failing,
+17 NE, 5 RH).
+The edges in part 2, tried on 3 pictures: strip 2 px + pieces >= 50 % within 4 px removed - everything on the washer
+went, the oval only round the loop's top; strip 1 px + >= 80 % within 3 px - the loop's outline on the washer kept, the
+oval spans the whole loop on the SW heads, but on an NE head it takes in the pin's shank below the loop. Default: strip 1,
+80 %, 3 px (`HEAD3_EDGE_*`).
+`Study_SplitPin_Steps_NoColour_v3.py` (both folders) = v2 with `headSearchV3` / `headV3`; no head region -> v1's head
+search; the head end handed to the legs = the nearest of v1's 4 axis ends (legs as v1). Next shows H1 - H16 in the first
+picture (band, Otsu, the regions coloured linear / curved / the head with its contacts, the filled head, C1 and S, F1, the
+washer mask, the filters, Otsu, the black in S, the edges' removal, F2, F1 on F2, the oval thick green). Run here: the
+window through H1 - H16 and the result on a failing picture (head at 117 deg; still NOT OK, 85 px of red in region X).
+Not run: Uddi's full sets.
