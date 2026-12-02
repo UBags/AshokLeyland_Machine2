@@ -8396,3 +8396,17 @@ Run here (sandbox, hub holes by `--holes morphology` - no YOLO weights; MobileSA
   NOT OK on all 3, the study identical.
 - `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines.
 
+
+## 342. camera/ONVIFCam.py and video/non_PTZ_Hikvision.py deleted (2026-12-03)
+
+Uddi, 03:13: ONVIFCam and non_PTZ_Hikvision are not used anywhere - delete them. Checked: neither is reachable from
+MainProgram / OtherServices (the code graph's 92 modules). `camera/ONVIFCam.py` held no code at all - all 1,374 lines
+were comments - so every `ONVIFCam` its importers name was undefined already (pylint E0602). `video/non_PTZ_Hikvision.py`:
+imported by nothing; 54 undefined names (`urllib`, `Client`, `printBlue`, ...) and imports of `old.*` modules that are
+not in the repo. Also deleted: `video/runNuitka.bat` / `.sh`, whose only active line built non_PTZ_Hikvision.
+Left as they were (not asked): the files that still say `from camera.ONVIFCam import *` - `camera/CameraRecorderServer.py`,
+`PhotoCamera.py`, `VideoCamera.py`, `processors/image/GenericImageProcessor.py` and `test/RecordVideo.py`,
+`RecordVideoWithFrames.py`, `RecordVideoWithPictures.py`, `TestVideoAndPictureCamera.py`; none reachable; they now stop
+at that import instead of at the first use of `ONVIFCam`. CODE_GRAPH (src and built): ONVIFCam out of the list of
+unreachable camera modules. Run: the code graph still 92 reachable modules; smoke import OK 64 / FAIL 26 as before (the
+26 = packages not installed in the sandbox).
