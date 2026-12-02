@@ -8151,3 +8151,24 @@ outline and at or outside today's inner circle (`innerCentre`, `rInnerUsed`), an
 measured from it; H7 draws today's inner circle (yellow). `brightTopEdge` stays in the file (used only by the unused
 eye method of 318). Run here (the failing picture of 319): washer mask 3,514 px (was 2,732), black in S 131, after the
 fill 223, after the edges 120, F2 182, the head's blob 307, oval centre (103.4, 153.9), semi-axes 8.2 x 11.3.
+
+## 325. Split pin study v2: part 1 - dots removed, small holes filled, limits on the head's top (2026-12-02)
+
+Uddi, 17:42 (RH picture 192.168.250.64_01_20261130163858467: the plate washer's bright rim along the band's outer circle
+was taken as the head's top - 448 px, no contact with the scallops, 177 px along the edge - when no region re-entered):
+(1) limits on (a) the bounding box's longer side, (b) the nearest point from C, (c) anything else that removes such
+mistakes; (2) removeDotsHMT on the Otsu output (1 and 2 px salts); (3) then a 3 x 3 elliptical "open" to fill small
+black holes (read on the black, his convention: the white is closed).
+Part 1 now: Otsu -> `removeDotsHMT(white, 3)` (utils/ImageNormalisationWithMask: dots fitting 1 x 1 and 3 x 3 cleared; a
+2 px salt needs 3) -> close 3 x 3 elliptical of the white -> the regions. The head's top on 63 pictures (sandbox, fixed
+hub centre): box 13 - 24 px, nearest point 0.6 - 13.6 px inside the outermost scallop radius, area 43 - 155 px, 4 - 16 px
+past the scallops, 17 - 30 deg round C, none on the band's outer circle; the other 410 regions up to 87 px, 18.8 px
+outside, 315 px, 30 px, 91 deg, 80 %. Set first as fixed px; Uddi's RH picture (washer rS ~58 px, not ~45) then had its
+head's top (box 38 px, 262 px, 20 px out) outside them and a 15 px speck chosen - so the size limits are relative to rS
+(the scallops' mean radius): box <= 0.80 rS, nearest from C <= the outermost scallop radius + 0.07 rS, area 0.015 - 0.12
+rS^2, <= 0.45 rS past the scallops; span <= 45 deg; <= 10 % of the pixels within 2 px of the band's outer circle. A
+region outside any limit is not a candidate (orange in H5; the text lists the limits it fails).
+The 3 x 3 close lifted two LH heads' elongation to 4.5 / 4.6 (linear at 4.5): `HEAD3_LINEAR_ELONG` 5.0 (4.5 - 6.0 tried:
+5.0 is the lowest with all right). Run here: the head's top right on 65 of 65 (43 failing, 17 NE, 5 RH) and on Uddi's RH
+picture (region at 229 deg, re-enters; head end 244.5; the rim arc and the speck outside the limits). H steps: H3 the
+dots removed (red), H4 the 3 x 3 close; the others one later (19 in all).
