@@ -11,7 +11,6 @@ from processors.image.ImageDisplayer import *
 from logutils.SlaveLoggers import *
 from utils.RedisUtils import *
 from processors.GenericQueueProcessor import *
-from camera.ONVIFCam import *
 from video.ImageProcessingFunctions import *
 from processors.GenericQueueProcessor import *
 from video.AssessmentResults import *

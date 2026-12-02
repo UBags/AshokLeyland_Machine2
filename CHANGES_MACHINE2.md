@@ -8447,3 +8447,18 @@ callers outside `archive/`:
 Run: Configuration compiles and imports, the five getters gone, camera IP / port read; `DryRun_Tuning_Keys` 247 / 247
 and `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; smoke import OK 64 / FAIL 26 as before; ruff
 (syntax, undefined names) all passed.
+
+## 345. The minimum picture / video-frame delays out; GenericImageProcessor without the ONVIFCam import (2026-12-03)
+
+Uddi, 03:25: remove `getMinimumDelayBetweenPicturesInMS` and `getMinimumDelayBetweenVideoframesInMS` and their
+properties (kept in 344); in `processors/image/GenericImageProcessor.py` keep the class, remove the `camera.ONVIFCam`
+import if it is not used there.
+- `Configuration.py`: the two getters and their keys (`minimum.delay.between.pictures.ms`,
+  `minimum.delay.between.videoframes.ms`) removed - no caller anywhere since the initial import. The live properties
+  files never had them; `minimum.delay.between.videoframes.ms=80` removed from
+  `ApplicationConfiguration - Production - 29-01-2026.example.properties` (the only properties file naming either).
+- `GenericImageProcessor.py`: `from camera.ONVIFCam import *` removed - it imported nothing (`camera/ONVIFCam.py` was
+  comments only, deleted in 342); the class unchanged. No file outside `archive/` imports `camera.ONVIFCam` any more.
+Run: both files compile; Configuration imports, the two getters gone, the neighbouring `getSleepTimeForMonitoringTakePicQ`
+reads 0.02; `DryRun_Tuning_Keys` 247 / 247 and `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; smoke
+import OK 64 / FAIL 26 as before; ruff all passed; pylint: no undefined name in GenericImageProcessor.

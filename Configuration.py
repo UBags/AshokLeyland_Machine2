@@ -1068,28 +1068,10 @@ class CosThetaConfigurator():
 
     # ***********************************
 
-    MINIMUM_DELAY_BETWEEN_PICTURES_KEY = 'minimum.delay.between.pictures.ms'
-    MINIMUM_DELAY_BETWEEN_VIDEO_FRAMES_KEY = 'minimum.delay.between.videoframes.ms'
     SLEEP_TIME_FOR_MONITORING_TAKEPICQ_KEY = 'sleeptime.monitor.takepic'
     MAX_ALLOWED_MULTIPLE_FOR_PIC_DELAY_KEY = 'max.allowed.multiple.for.pic.delay'
     MAX_ALLOWED_TIME_TAKING_PICTURE_KEY = 'max.allowed.time.for.taking.picture'
     CUTOFF_TIME_THAT_TRIGGERS_CAMERA_CONNECTION_RENEWAL = 'cutoff.time.that.triggers.camera.connection.renewal'
-
-    @classmethod
-    def getMinimumDelayBetweenPicturesInMS(cls) -> int:
-        try:
-            return int(CosThetaConfigurator.getValue(key=CosThetaConfigurator.MINIMUM_DELAY_BETWEEN_PICTURES_KEY,
-                                                     default="175"))
-        except Exception:
-            return 175
-
-    @classmethod
-    def getMinimumDelayBetweenVideoframesInMS(cls) -> int:
-        try:
-            return int(CosThetaConfigurator.getValue(key=CosThetaConfigurator.MINIMUM_DELAY_BETWEEN_VIDEO_FRAMES_KEY,
-                                                     default="80"))
-        except Exception:
-            return 80
 
     @classmethod
     def getSleepTimeForMonitoringTakePicQ(cls) -> float:
