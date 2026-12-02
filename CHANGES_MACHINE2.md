@@ -8111,3 +8111,13 @@ oval centre (103.2, 154.5), semi-axes 7.5 x 12.5 (was 7.9 x 11.5).
 
 Uddi, 16:42: F2's close 25 x 25 (was 15 x 15), F1 on F2 closed 9 x 9 (was 5 x 5), both elliptical. Run here (the failing
 picture of 319): F2 205 px (192), the joined blob 308 px (292), oval centre (103.4, 154.6), semi-axes 7.5 x 12.8.
+
+## 322. Split pin study v2: v3's head search replaces v2's (2026-12-02)
+
+Uddi, 16:47: the head search of v3 (CHANGES 319 - 321: the head's top outside the washer, then its part on the washer in
+sector S, closes 25 x 25 / 9 x 9, the edges as in 319) as the replacement of v2's. `Study_SplitPin_Steps_NoColour_v2.py`
+(both folders) = v3 apart from its name and docstring; the window's head = `headV3`, H1 - H16 v3's. v2's eye method
+(CHANGES 318, `headEndsV2` / `headV2`) stays in the file, not used. v3 kept. Uddi's question of 16:44 (fewer black
+pixels removed at the edges) was answered by a run (5 pictures: the oval moves <= 1.4 px on a semi-axis, its centre
+< 0.6 px); the edge values are unchanged (strip 1 px, >= 80 % within 3 px). Run here: v2's window through H1 - H16 and the
+result on the failing picture of 319 - the same oval as v3 (103.4, 154.6, 7.5 x 12.8).
