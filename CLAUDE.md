@@ -160,7 +160,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
   remark "Split pin and washer check OFF (not run)" in the DB row. The old properties switch and the blue-marker check
   are gone. Known (accepted): region X guards only about +- 25 deg round the legs' axis; the head finder was tuned on RH
-  hubs only.
+  hubs only. **No default head (CHANGES 341, Uddi 2026-12-03):** no candidate at all over the plate washer (no curved
+  white region in the band within the limits), the head's outline under 5 points, or the head search failing -> no head,
+  NOT OK ("no split pin head"); only candidates that none of rules 1 - 3e keeps still go to the earlier head search
+  (the oval / rules head at one of the 4 LH / RH axis ends). Production and study v2 alike.
   **Study v2 (CHANGES 315, Uddi 2026-12-02):** `Study_SplitPin_Steps_NoColour_v2.py` = v1 with a new head search
   (`headV2`, CHANGES 318: his steps 1 - 17 of 2026-12-02 13:53, shown as H1 - H16 in the first picture; the head =
   the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Since CHANGES 322

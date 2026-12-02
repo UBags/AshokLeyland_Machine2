@@ -8364,3 +8364,35 @@ Uddi pushed the laptop's three files (eacad69, after running `SyncSplitPinProper
 Now: all three = the example files' text with the five real passwords (from the build copies); live = Machine2;
 Machine1 differs only in `plc.vendor`. 1521 keys each. `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both
 machines; `DryRun_Tuning_Keys` 247 / 247. CLAUDE.md §4: the three in git, the examples with `CHANGE_ME`.
+
+## 341. Split pin head: no candidate over the plate washer -> NOT OK, no default head (2026-12-03)
+
+Uddi, 02:11: when no candidate is identified over the plate washer, do not choose a default split pin head - mark the
+picture NOT OK. Before: whenever part 1 of the head search (`_headSearchV3` / `headSearchV3`) returned no head, or
+failed, `_headV3` / `headV3` returned the earlier head search (`_headFromOvalOrRules`: the oval at the 4 ends, else the
+decisive rules head) - a head at one of the 4 LH / RH axis ends, and the check went on to the legs and region X.
+Uddi's choices (02:16): (a) no candidate at all (no curved white region in the band within the limits) -> NOT OK;
+(b) candidates, but none re-enters the scallops and none passes rules 3a - 3c -> the earlier head search as before;
+the search failing (exception) and part 2's "head's outline has fewer than 5 points" -> NOT OK as well.
+
+Now: those part-1 results carry `fallback=False`; `_headV3` / `headV3` then return `_noHead` / `noHead` - the rules
+head's dict with `found=False`, `oval=None` (its end kept only for the legs' axis, so regions A / B and the masks are
+still built for the picture and the log) - and `_assess` / `assessOK` say "no split pin head": NOT OK. The same for an
+exception out of `_headV3` itself (measure(), the study window's compute, `DryRun_SplitPin_Check_UI.studyRun`: before,
+the rules head). Picture: no head oval drawn. Log: `head (v3): <why> - no head (NOT OK) - not found`.
+`DryRun_SplitPin_Check_UI`: two missing head ovals compare as equal (before, None vs None counted as a difference - the
+case never came up). Files: `camera/CheckSplitPinAndWasher.py`, `Study_SplitPin_Steps_NoColour_v2.py` and
+`DryRun_SplitPin_Check_UI.py` in both dry-run folders. Reference commit 76760e3 (a7f202f + this logic, values
+hard-coded) in `baseline_per_file` of both manifests.
+
+Run here (sandbox, hub holes by `--holes morphology` - no YOLO weights; MobileSAM from ChaoningZhang/MobileSAM):
+- `DryRun_SplitPin_Check_UI.py --auto`, the 79 pictures: Machine 2 PASS, NOT OK 25 / OK 54 (as before the change),
+  mean 1.75 s; Machine 1 PASS, NOT OK 22 / OK 57. Every one of the 79 has a part-1 head, so neither branch is reached
+  on these pictures and no verdict changes.
+- Forced on a real OK picture (part 1's result replaced): (a) -> NOT OK "no split pin head"; (b) -> OK with the
+  earlier head (unchanged); fewer than 5 points -> NOT OK; exception in part 1 -> NOT OK; exception out of
+  `_headV3` -> NOT OK.
+- Real case (a) (`head.top.region.min` raised so that no region is left) on 3 pictures through `--auto`: production
+  NOT OK on all 3, the study identical.
+- `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines.
+
