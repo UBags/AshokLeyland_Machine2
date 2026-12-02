@@ -8462,3 +8462,32 @@ import if it is not used there.
 Run: both files compile; Configuration imports, the two getters gone, the neighbouring `getSleepTimeForMonitoringTakePicQ`
 reads 0.02; `DryRun_Tuning_Keys` 247 / 247 and `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; smoke
 import OK 64 / FAIL 26 as before; ruff all passed; pylint: no undefined name in GenericImageProcessor.
+
+## 346. Simple errors in four old frontend widgets fixed (2026-12-03)
+
+Uddi, 03:38: what are the errors in `costhetaio/allenbradley/IOServer_ModbusTCP.py` and the old `frontend/widgets/`
+`CosThetaGeltecResultsContainer`, `CosThetaIconLabel`, `CosThetaNMessageContainer`, `CosThetaOutcomeContainer`,
+`CosTheta_TwoOutcomesContainer` (pylint -E on the laptop); correct the simple ones. None of these files is reachable from
+MainProgram (the live frontend uses `frontend/newwidgets/`).
+Fixed:
+- `CosThetaNMessageContainer.setCurrentState`: `self.updateState(self, newState, args)` passed `self` twice (every call
+  raised TypeError) -> `self.updateState(newState, args)`.
+- `CosThetaOutcomeContainer.getResult(self, result)`: an unused required argument, while `setText` calls `getResult()` (a
+  TypeError on every `setText`) -> `getResult(self)`, as in `newwidgets/CosThetaOutcomeContainer`; the same signature in
+  `CosThetaOutcomeContainerWithOKNotokTotal` and `CosTheta_TwoOutcomesContainer` (no caller, same latent fault).
+- `CosThetaOutcomeContainer.setBackgroundAndResult`: with no picture `pixmap` was undefined (NameError) -> the image and
+  result are set only when there is a picture, as in `newwidgets/CosThetaOutcomeContainer`.
+- `getResultImage` / `getImage` overloads in `CosThetaOutcomeContainer` / `CosTheta_TwoOutcomesContainer` (pylint E0102):
+  not an error - `@multimethod` overloads dispatched by argument types; `# pylint: disable=function-redefined` added
+  beside the existing `# noqa: F811`.
+Not simple, left as they are:
+- `IOServer_ModbusTCP.py`: besides pylint's 4 lines (`MachineState()` on an IntEnum - meant `MachineStateMachine()`;
+  pymodbus 3.9 takes `count` by keyword only), 11 of the 14 `MachineState` members its tag map names no longer exist
+  (`TAKE_PICTURE_FOR_CHECKING_BEARING`, `READ_TIGHTENING_TORQUE_3`, `READ_ROTATION_TORQUE_1..3`,
+  `PRESS_COMPLETED_SUCCESSFULLY`, ...), so the class fails as soon as it is built; making it work means rewriting it for
+  the 28-state cycle. `runNuitka.bat` already keeps it out of the exe.
+- `CosThetaGeltecResultsContainer.py`: imports four count functions from `persistence.GetTodaysCountsFromDB`, a module this
+  repo never had (Geltec project), and calls `getDatabaseName(mode)` (now without arguments).
+- `CosThetaIconLabel.py`: no code error - `qtawesome` is not installed (not in requirements.txt).
+Run: the files compile; pylint -E on the four fixed files: none of the errors above left (sandbox only lacks
+`pythonlangutil`); ruff (F811, syntax, undefined names) all passed.

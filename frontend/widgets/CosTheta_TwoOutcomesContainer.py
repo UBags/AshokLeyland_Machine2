@@ -132,14 +132,14 @@ class CosTheta_TwoOutcomesContainer(QWidget):
         return getPixmapImage(result_image)
 
     @multimethod
-    def getImage(self, result : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getImage(self, result : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         # CosTheta_TwoOutcomesContainer.logger.debug(f"Creating blue startingImage with value {result}")
         result = str(result)
         result_image = createBlueImage(result, imageDimensions=(self.width, self.labelHeight))
         return getPixmapImage(result_image)
 
     @multimethod
-    def getImage(self, result : str, width : float, height : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getImage(self, result : str, width : float, height : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         if result.upper() == 'OK':
             # CosTheta_TwoOutcomesContainer.logger.debug(f"Creating OK result startingImage")
             result_image = createGreenImage(result, imageDimensions=(width, height))
@@ -152,7 +152,7 @@ class CosTheta_TwoOutcomesContainer(QWidget):
         return getPixmapImage(result_image)
 
     @multimethod
-    def getImage(self, result : int, width : float, height : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getImage(self, result : int, width : float, height : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         # CosTheta_TwoOutcomesContainer.logger.debug(f"Creating blue startingImage with {result}")
         result = str(result)
         result_image = createBlueImage(result, imageDimensions=(width, height))
@@ -167,7 +167,7 @@ class CosTheta_TwoOutcomesContainer(QWidget):
     def getCurrentPixmapLower(self):
         return self.currentPixmapLower
 
-    def getResult(self, result):
+    def getResult(self):
         return self.result_label.text()
 
     def setUpperStatus(self, status):

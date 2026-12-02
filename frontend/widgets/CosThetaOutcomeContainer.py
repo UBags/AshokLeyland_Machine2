@@ -129,14 +129,14 @@ class CosThetaOutcomeContainer(QWidget):
         return getPixmapImage(result_image)
 
     @multimethod
-    def getResultImage(self, result : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getResultImage(self, result : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         # CosThetaOutcomeContainer.logger.debug(f"Creating blue startingImage with value {result}")
         result = str(result)
         result_image = createBlueImage(result, imageDimensions=(self.width, self.labelHeight))
         return getPixmapImage(result_image)
 
     @multimethod
-    def getResultImage(self, result : str, width : float, height : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getResultImage(self, result : str, width : float, height : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         if result.upper() == 'OK':
             # CosThetaOutcomeContainer.logger.debug(f"Creating OK result startingImage")
             result_image = createGreenImage(result, imageDimensions=(width, height))
@@ -149,7 +149,7 @@ class CosThetaOutcomeContainer(QWidget):
         return getPixmapImage(result_image)
 
     @multimethod
-    def getResultImage(self, result : int, width : float, height : float):  # noqa: F811 - a multimethod overload (dispatched by argument types), not a duplicate
+    def getResultImage(self, result : int, width : float, height : float):  # noqa: F811  # pylint: disable=function-redefined - a multimethod overload (dispatched by argument types), not a duplicate
         # CosThetaOutcomeContainer.logger.debug(f"Creating blue startingImage with {result}")
         result = str(result)
         result_image = createBlueImage(result, imageDimensions=(width, height))
@@ -161,7 +161,7 @@ class CosThetaOutcomeContainer(QWidget):
     def getCurrentPixmap(self):
         return self.currentPixmap
 
-    def getResult(self, result):
+    def getResult(self):
         return self.result_label.text()
 
     def setResult(self, result : Union[str, bool]):
@@ -260,7 +260,7 @@ class CosThetaOutcomeContainer(QWidget):
             height = self.imageHeight
             qPixmap = convertNDArrayToPixmap(ndarrayimage)
             pixmap = qPixmap.scaled(width, height, aspectMode = Qt.AspectRatioMode.IgnoreAspectRatio, mode = Qt.TransformationMode.SmoothTransformation)
-        self.setImageAndResult(pixmap, result)
+            self.setImageAndResult(pixmap, result)
 
     def getImageWidth(self):
         return self.imageWidth

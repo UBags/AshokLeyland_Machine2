@@ -84,7 +84,7 @@ class CosTheta_N_MessageContainer(QWidget):
         self.update()
 
     def setCurrentState(self, newState : int, args=()):
-        self.updateState(self, newState, args)
+        self.updateState(newState, args)
 
     def getCurrentState(self) -> int:
         return self._currentState

@@ -129,7 +129,7 @@ class CosThetaOutcomeContainerWithOKNotokTotal(QWidget):
     def getCurrentPixmap(self):
         return self.currentPixmap
 
-    def getResult(self, result):
+    def getResult(self):
         return self.result_label.text()
 
     def setResult(self, result):
