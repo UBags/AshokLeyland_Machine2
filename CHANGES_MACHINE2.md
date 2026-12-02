@@ -8349,3 +8349,18 @@ frontend passwords and the two camera passwords, the real files the real ones. S
 keeps only `ApplicationConfiguration*.properties.bak`; the sandbox's own copies are not committed (they are example
 copies and would overwrite the laptop's on a pull). Step 2: Uddi adds and pushes the laptop's three files - the only
 real copies. Step 3: compared with the examples and brought in step (next change).
+
+## 340. The three properties files in step with the examples (2026-12-03)
+
+Uddi pushed the laptop's three files (eacad69, after running `SyncSplitPinProperties.py`). Compared key by key:
+- `ApplicationConfiguration.properties` (live) = `ApplicationConfiguration.Machine2.example.properties` exactly -
+  including `CHANGE_ME` for the three frontend passwords (abort, Machine Settings, bypass) and the two camera passwords:
+  the laptop's live file had been copied from the example.
+- `.Machine1.properties` / `.Machine2.properties` (the build copies `runNuitka.bat` puts into the exe): the real
+  passwords, but **16 keys missing** - `vision.<vendor>.dostplus.bung.method` and the 7 `dostplus.bung.hubcentre.*`
+  limits of CHANGES 220, for both vendors. An exe built from them ran the DOSTPLUS bung check the old way (`method`
+  missing -> code default `fixed`, logged once). Apart from that and the comments (older wording; the split pin
+  sections at the end of the file, where the sync script had appended them) the same keys and values as the examples.
+Now: all three = the example files' text with the five real passwords (from the build copies); live = Machine2;
+Machine1 differs only in `plc.vendor`. 1521 keys each. `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both
+machines; `DryRun_Tuning_Keys` 247 / 247. CLAUDE.md §4: the three in git, the examples with `CHANGE_ME`.

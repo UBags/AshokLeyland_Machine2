@@ -1,6 +1,7 @@
 """
 SyncSplitPinProperties - brings the split pin and washer section of the local (not in git) properties files in step
-with the example file (CHANGES 338).
+with the example file (CHANGES 338; the three files are in git since CHANGES 339 / 340, so this is only needed
+for a copy made before that).
 
 The live ApplicationConfiguration.properties and the build copies ApplicationConfiguration.Machine1.properties /
 .Machine2.properties are not in git, so a change of the split pin keys (CHANGES 337: 32 new head.top.* / head.outline.*

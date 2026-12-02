@@ -63,7 +63,9 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - One live file, `ApplicationConfiguration.properties`, read by `Configuration.py` (`CosThetaConfigurator`); some
   keys apply live. `ApplicationConfiguration.Machine1.properties` / `.Machine2.properties` are the build copies
   (`runNuitka.bat <vendor>` copies one in). **Keep the three in step**: Machine1 and Machine2 differ only in
-  `plc.vendor`; the live file equals Machine2.
+  `plc.vendor`; the live file equals Machine2. Since CHANGES 339 / 340 all three are in git (with the real passwords);
+  the `*.example.properties` files are the same with `CHANGE_ME` for the three frontend and two camera passwords -
+  change both sets together.
 - **Vision key names (CHANGES 213, Uddi 2026-11-27 - zero ambiguity, one name per value):** machine first, then the model
   where the value belongs to one model: `vision.<vendor>.<check>...` (both models use it) or
   `vision.<vendor>.<dost|dostplus>.<check>...` (`vendor` = `siemens` / `allenbradley`). The silver cap is DOST's, the
