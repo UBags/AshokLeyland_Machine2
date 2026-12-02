@@ -8032,3 +8032,36 @@ of 17. The 5 wrong: one undecided picture (eyes 16 / 14 px) where v1's oval betw
 (the reason v1 failed on these pictures); four of one burst (16:06:10 - 16:06:12) with the legs folded flat over the
 washer, where the two black blobs of (b) are not the pin (the washer edge's shadow beside the loop at 90 deg, a dark
 spot on a scallop at 260 deg). Left for Uddi's review of the H steps.
+
+## 318. Split pin study v2: the head search as Uddi's steps 1 - 17 (2026-12-02)
+
+Uddi, 2026-12-02 13:53: the head search of 315 - 317 was not his method; he set it out as 17 steps (profile; white copy
+with the washer; background / contrast normalisation, bilateral, global Otsu only in the washer mask; a 7 x 7 close; 2
+or 3 large blobs, the two closest = the legs, joined; C1, C2, B1, B2; C; masks M1 / M2 between the scallops, L1 / L2 at
++- 75 deg and circle O1; Otsu in each at max(78, 1.2 x Otsu); inverse, close 7 x 7; X1 / X2 = the inverses on B1 / B2,
+close 3 x 3; an oval on each; rules for which oval is the head; the head thick green on the zoomed picture), every step
+to be seen in the first picture. His answers (2026-12-02): small specks removed in a step just before the 7 x 7 close;
+O1 = the scallop profile's innermost point + 25 px; "close" = on the black (the black grows and merges); step 16 always
+decides (step 5 only joins the two leg blobs).
+Found on the way: with the washer mask's inner edge at today's inner circle (on the castellated nut's dark rim) Otsu
+makes the rim black all round and the close joins it into one ring (1,200 - 1,800 px) that swallows the head and leg
+blobs (picture sent to Uddi). His root cause and fix: the profile's inner boundary must be the edge between the
+washer's bright top and the grey taper towards the nut. `brightTopEdge`: on each ray (1 deg) from today's inner circle
+outwards, inside the scallop profile less 2 px, the radius of the largest rise in grey (Gaussian 3 x 3); a circle fitted,
+points more than 2 px off it dropped (pin crossings), 3 rounds. Pictures here: today's inner circle r 30.4 - 36.9, the
+bright top's edge r 35.0 - 40.2, 51 - 91 % of the rays kept; the ring is gone. Used only for the head search's mask (the
+legs keep today's inner edge, so they stay v1's).
+Step 16, from the two sides' measures on 65 pictures (44 failing LH SW-head, 17 LH NE-head, 5 RH; sandbox, fixed hub
+centre): the oval's size misled - the head side's black blob is often a crescent along the washer edge, whose oval is
+huge (major 100 - 2,900 px), while the legs' looks plausible ("the only plausible oval" wrong 18 of 27). The eye - the
+dark hole that the bright pin of step 10 and the washer enclose, in the side's mask - decides 52 of 65, 51 right. Rule:
+the head = the side with the larger eye, >= 5 px and >= 1.5 x the other's; else undecided -> v1's head search between
+the two ends (his earlier choice). Eye-decided: failing 30 right / 0 wrong / 13 undecided; LH NE 17 / 0 / 0; RH 4 / 1 / 0.
+Seen on a failing picture: the two closest blobs of step 5 can be the head's blob and a scallop seam beside it (joined
+as "the legs"); the eye still picks that side, but the oval of step 14 is then fitted to that whole profile and sits
+a little off the loop.
+Window: Next shows H1 - H16 in the first picture (step 1 profile with the new inner edge in magenta, 2 - 3b, 4, 5 - 6 the
+blobs with C1 red / C2 blue, 7 - 9 C, the lines, L1 / L2, O1 and the masks, 10 Otsu1 / 2, 11 the inverses, 12 - 13 X1 / X2,
+14 - 15 the ovals, 16 the eyes and the rule, 17 the head thick green), the values in the text; then the legs as in v1;
+after H16 the first picture keeps the head's oval thick green. Run here: the window stepped through H1 - H16 and the
+result (fixed hub centre) - no error. Not run: Uddi's full sets.

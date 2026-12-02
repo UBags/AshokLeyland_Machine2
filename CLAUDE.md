@@ -159,8 +159,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   are gone. Known (accepted): region X guards only about +- 25 deg round the legs' axis; the head finder was tuned on RH
   hubs only.
   **Study v2 (CHANGES 315, Uddi 2026-12-02):** `Study_SplitPin_Steps_NoColour_v2.py` = v1 with a new head search
-  (`headV2`: his filters in the washer, the two ends' blobs, the bright pin on the plate washer, the head = the end whose
-  loop encloses the larger eye; undecided -> v1's search between those two ends). Under test by Uddi; production and
+  (`headV2`, CHANGES 318: his steps 1 - 17 of 2026-12-02 13:53, shown as H1 - H16 in the first picture; the head =
+  the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Under test by Uddi; production and
   `DryRun_SplitPin_Check_UI.py` still follow v1.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
