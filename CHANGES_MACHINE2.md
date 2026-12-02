@@ -8248,3 +8248,11 @@ the fitted outline polygon), not geo["cc"] (the nut's / hub holes' centre); A = 
 far side, + 2 px. The ASSESSMENT line gives that centre. Checked: with no split pin washer (no outline, no 12-scallop
 pattern, or no inner edge) geometry() returns no crop and the window shows NOT OK at once - no head search, no legs, no
 assessment. Study v2 only.
+
+## 333. Split pin study v2: rule (3a) - all radii under 10 px, the largest wins (2026-12-02)
+
+Uddi, 21:12 (LH picture 192.168.250.64_01_20261128160528843: rule (3) took a leg's piece at 340 deg, 6.0 - 6.3 px, over
+the head's piece at 117 deg, 7.1 - 8.0 px): when no region re-enters and every candidate's outer-profile radius above
+6.0 px is under 10.0 px (`HEAD3_RCURV_ALL_SMALL`), the largest wins; otherwise the smallest above 6.0 px (rule 3).
+Run here: the 65 LH pictures right on 65 (63 before; rule 3a decides 10, rule 3 12); 160528843 -> 116 deg (7.1 against
+6.3); 160237749 117 deg (10.1 px, rule 3); RH 164005782 262, 164854979 62, 163858467 228 deg (rule 1, unchanged).

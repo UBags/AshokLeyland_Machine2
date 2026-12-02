@@ -1366,6 +1366,7 @@ HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurab
 # farthest from C; its radius of curvature = the radius of the circle fitted to those points (least squares). edgesBend
 # (327) is no longer used for the choice.
 HEAD3_RCURV_MIN = 6.0           # CHANGES 330 (Uddi, 19:40): rule (3) - only radii above this (px; the head's top: 6.9 - 20.3)
+HEAD3_RCURV_ALL_SMALL = 10.0    # CHANGES 333 (Uddi, 21:12): rule (3a) - all radii above HEAD3_RCURV_MIN under this -> the largest wins
 HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
@@ -1765,10 +1766,13 @@ def headSearchV3(geo):
         head, why = reent[0], "the only region re-entering the scallop profile"
     elif reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]:                 # (2) / (3)
         pool = reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]             # CHANGES 330: (3) above 6.0 px
-        head = min(pool, key=lambda x: x["rCurv"])
-        why = ((f"{len(reent)} regions re-enter: " if reent else f"none re-enters: above {HEAD3_RCURV_MIN:g} px, ")
-               + f"the smallest radius of curvature of the outer profile, {head['rCurv']:.1f} px"
-               + (f" (next {sorted(x['rCurv'] for x in pool)[1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
+        allSmall = not reent and all(x["rCurv"] < HEAD3_RCURV_ALL_SMALL for x in pool)  # CHANGES 333: (3a)
+        head = (max if allSmall else min)(pool, key=lambda x: x["rCurv"])
+        why = ((f"{len(reent)} regions re-enter: the smallest" if reent else
+                f"none re-enters: above {HEAD3_RCURV_MIN:g} px, "
+                + (f"all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "the smallest"))
+               + f" radius of curvature of the outer profile, {head['rCurv']:.1f} px"
+               + (f" (next {sorted(x['rCurv'] for x in pool)[-2 if allSmall else 1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
     else:
         return dict(ok=False, why=("no curved white region in the band within the limits" if not curved else
                                    f"none re-enters and no outer-profile radius above {HEAD3_RCURV_MIN:g} px"), steps=st)
@@ -1831,7 +1835,7 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
                 h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
                 h3=("step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red); "
-                    "the head: re-entering first, then the smallest radius of curvature of the outer profile (magenta, its circle pink)"),
+                    "the head: re-entering first, then the smallest outer-profile radius above 6 px (all under 10 px: the largest) (magenta, its circle pink)"),
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
                 h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
