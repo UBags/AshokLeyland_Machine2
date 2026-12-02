@@ -8097,3 +8097,12 @@ picture (band, Otsu, the regions coloured linear / curved / the head with its co
 washer mask, the filters, Otsu, the black in S, the edges' removal, F2, F1 on F2, the oval thick green). Run here: the
 window through H1 - H16 and the result on a failing picture (head at 117 deg; still NOT OK, 85 px of red in region X).
 Not run: Uddi's full sets.
+
+## 320. Split pin study v3: part 2's closes 15 x 15 and 5 x 5 (2026-12-02)
+
+Uddi, 2026-12-02 16:35, part 2 restated: (1) v2's washer steps; (2) the black inside S kept; (3) the black along the inner
+and the scallop edge removed; (4) the rest white; (5) close 15 x 15 elliptical = F2 (was 9 x 9); (6) F1 on F2, close
+5 x 5 elliptical over the whole image to close the gap between the two blobs (was 3 x 3); (7) an oval on the outer
+profile = the head. `HEAD3_CLOSE` 15, `HEAD3_CLOSE_FINAL` 5; the edges as in 319 (strip 1 px, pieces >= 80 % within 3 px).
+Run here (the failing picture of 319): F2 146 -> 192 px, the joined blob 226 -> 292 px, one solid blob over the loop;
+oval centre (103.2, 154.5), semi-axes 7.5 x 12.5 (was 7.9 x 11.5).
