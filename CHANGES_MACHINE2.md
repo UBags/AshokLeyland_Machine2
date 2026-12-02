@@ -8013,3 +8013,22 @@ pixels and the pin coming off the washer, H8 each end's profile, H9 the oval on 
 areas and angles, band Otsu and threshold, oval, eyes, the decision) and the head's result.
 Run here (fixed hub centre): the window stepped through H1 - H10, A0 and the result on a failing picture - no error;
 head at 116.7, legs' axis 296.7; that picture still NOT OK (69 px of red in region X; C = (109.8, 153.0)).
+
+## 317. Split pin study v2: phase 1 of the legs checked against v1; the head's axis end (2026-12-02)
+
+Uddi, 2026-12-02: has phase 1 of the legs been checked thoroughly against v1?
+Phase 1 (region A, `runA`) reads only the crop, the washer centre and outline, the inner edge and `geo["axis"]` (region
+A, the unwrapping); no head field otherwise. Compared (sandbox, fixed hub centre) on 16 pictures (failing LH, LH head
+north-east, RH), v1's and v2's geometry, region A and all 21 outputs of `runA` (masks, strips, values) with the same
+head end: identical on all 16. So what differs in the legs is only the head end v2 hands them (315: the measured angle,
+~10 deg off the axis - fixed in 316).
+Found doing it: 316's snap of the head end to the nearest of the 4 axis ends was wrong where the head's blob sits about
+midway between the axes (89 - 90 deg: 25.5 deg from RH 64.5, 26.7 from LH 116.7) - the RH axis taken on LH pictures.
+Now: the nearest axis end when the head's blob is at least `HEAD2_AXIS_CLEAR` (5) deg nearer one end; else the axis
+that fits both ends best (the head's blob to one end, the legs' blob to the other). Using both ends always was tried:
+it fixed one picture and broke one LH-NE picture whose second blob is not the legs.
+Head end over the pictures (fixed hub centre): failing 44 - right 34, wrong 5, not found 4, no washer 1; LH head NE 17
+of 17. The 5 wrong: one undecided picture (eyes 16 / 14 px) where v1's oval between the two ends picks the legs' end
+(the reason v1 failed on these pictures); four of one burst (16:06:10 - 16:06:12) with the legs folded flat over the
+washer, where the two black blobs of (b) are not the pin (the washer edge's shadow beside the loop at 90 deg, a dark
+spot on a scallop at 260 deg). Left for Uddi's review of the H steps.

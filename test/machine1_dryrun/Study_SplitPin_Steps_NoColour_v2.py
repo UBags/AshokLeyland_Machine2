@@ -1321,6 +1321,7 @@ HEAD2_SECTOR = 150              # deg in all, round each end's blob
 HEAD2_BAND_PX = 15              # px past the scallop outline (20 reached the plate washer's bright outer rim)
 HEAD2_OTSU_MIN, HEAD2_OTSU_FACTOR = 78, 1.2
 HEAD2_EYE_MIN, HEAD2_EYE_RATIO = 5, 1.5
+HEAD2_AXIS_CLEAR = 5            # deg: the head's blob clearly nearer one axis end (else the legs' blob decides too; 317)
 _OV_TH = np.linspace(0, 2 * np.pi, 64, endpoint=False)
 _OV_Q = (((_OV_TH + np.pi / 4) % (2 * np.pi)) // (np.pi / 2)).astype(int)    # 0 / 2: the rounded ends, 1 / 3: the sides
 _OV_EYE = _OV_TH[::5]
@@ -1608,14 +1609,22 @@ def headV2(geo, pa):
         return dict(v1, how=f"head (v2): {r['why']} - v1's head search: {v1.get('how', '')}")
     if r["head"] is not None:
         h = r["ends"][r["head"]]
-        # the head end = the nearest of v1's 4 axis ends (LH 116.7 / 296.7, RH 64.5 / 244.5): the legs' axis (end + 180),
-        # their regions A / B and everything after them exactly as v1 builds them; the measured angle is only reported
+        legs = r["ends"][1 - r["head"]]
+        # the head end = one of v1's 4 axis ends (LH 116.7 / 296.7, RH 64.5 / 244.5), so the legs' axis (end + 180), their
+        # regions A / B and everything after them are exactly as v1 builds them; the measured angles only reported.
+        # CHANGES 317: the nearest axis end to the head's blob; when the blob sits about midway between the two axes
+        # (within HEAD2_AXIS_CLEAR deg - 89 / 90 deg seen: 25.5 deg from RH 64.5, 26.7 from LH 116.7), the axis that fits
+        # both ends best (the head's blob to one end, the legs' blob to the other)
         axisEnds = {round((PIN_AXES[sd] + q) % 360, 1): sd for sd in PIN_AXES for q in (0, 180)}
-        end = min(axisEnds, key=lambda e: _angDiff(e, h["angle"]))
+        byHead = sorted(axisEnds, key=lambda e: _angDiff(e, h["angle"]))
+        if _angDiff(byHead[1], h["angle"]) - _angDiff(byHead[0], h["angle"]) >= HEAD2_AXIS_CLEAR:
+            end = byHead[0]
+        else:
+            end = min(byHead[:2], key=lambda e: _angDiff(e, h["angle"]) + _angDiff((e + 180) % 360, legs["angle"]))
         return dict(found=True, end=end, side=axisEnds[end], score=float(h["eye"]), margin=0.0, oval=h["oval"],
                     mask=h["profile"], area=int(h["profile"].sum()), perEnd=v1.get("perEnd"),
-                    how=(f"head (v2) at the {axisEnds[end]} axis end {end:.0f} deg (the head's blob at {h['angle']:.0f} deg) by "
-                         f"the loop's eye: {r['note']}"))
+                    how=(f"head (v2) at the {axisEnds[end]} axis end {end:.0f} deg (the head's blob at {h['angle']:.0f} deg, the "
+                         f"legs' at {legs['angle']:.0f}) by the loop's eye: {r['note']}"))
     # undecided: v1's oval scores / decisive rules, only at the 4 axis ends nearest the two ends found
     per = v1.get("perEnd") or {}
     near = [min(per, key=lambda e: _angDiff(e, x["angle"])) for x in r["ends"]] if per else []
