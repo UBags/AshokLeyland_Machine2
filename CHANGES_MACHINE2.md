@@ -8172,3 +8172,19 @@ The 3 x 3 close lifted two LH heads' elongation to 4.5 / 4.6 (linear at 4.5): `H
 5.0 is the lowest with all right). Run here: the head's top right on 65 of 65 (43 failing, 17 NE, 5 RH) and on Uddi's RH
 picture (region at 229 deg, re-enters; head end 244.5; the rim arc and the speck outside the limits). H steps: H3 the
 dots removed (red), H4 the 3 x 3 close; the others one later (19 in all).
+
+## 326. Split pin study v2: part 1 - a broken head's top joined (2026-12-02)
+
+Uddi, 18:04 (RH picture 192.168.250.64_01_20261130164005782: once the rim arc was outside the limits, a leg stub was
+taken over the head's top, shown curved): which rule does it; perhaps a 9 x 9 elliptical open to join a head broken in the
+middle. Found (sandbox, hub centre by hand): the head's loop is broken in two, each half touches the scallops once, so no
+region re-enters and the choice falls to "the most along the edge for how far it sticks out" - head piece 1.17, a leg stub
+1.18 (48 px, elongation 2.1: only a short piece of the leg crosses the band, so it is not "linear").
+A 9 x 9 elliptical open on the black (close of the white) on all of the white: that picture right (the halves join, 115 px,
+re-enters) but 9 of 65 broken - the joined NE heads (eye filled) a pixel over the limits (21 px out > 20, area 249 > 245,
+49 deg > 45, box 46 > 36), and on RH picture 163858467 the head joined the leg crossing beside it (616 px, no head).
+Now: the join only for the pieces that may be the head's top - the regions after the 3 x 3 close that are not linear,
+whose nearest point is not too far out and that are not on the band's outer circle; the others (legs, rim) are measured
+apart and never joined. The limits for the joined shape: box <= 1.2 rS (rims > 2.5 rS), area <= 0.16 rS^2, <= 0.55 rS
+past the scallops, span <= 55 deg (the rest as 325). Run here: the head's top right on 65 of 65 and on both RH pictures
+(164005782: 262 deg, re-enters once joined; 163858467: 228 deg). H5 shows the join (the H steps after it one later, 20 in all).

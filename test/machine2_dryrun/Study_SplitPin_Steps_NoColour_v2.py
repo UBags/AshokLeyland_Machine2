@@ -1328,14 +1328,16 @@ HEAD3_TOUCH_PX, HEAD3_TOUCH_GAP_DEG = 2.0, 6     # step 4: touching the scallop 
 # 4 - 16 px past the scallops, 17 - 30 deg, none of it on the band's outer circle)
 HEAD3_DOTS_MAX = 3              # removeDotsHMT maxSize: dots fitting 1 x 1 and 3 x 3 (a 2 px salt needs 3)
 HEAD3_HOLES = 3                 # elliptical close of the white
+HEAD3_JOIN = 9                  # CHANGES 326: then a 9 x 9 elliptical "open on the black" (close of the white) - joins a head's
+                                # top broken in the middle, so it re-enters the scallop profile
 # the size limits are relative to the washer's size, rS = the scallop profile's mean radius (rS ~45 px on the LH pictures,
 # ~58 on an RH picture of 30 Nov whose head's top - box 38 px, 262 px - failed fixed limits set on the LH ones)
-HEAD3_BBOX_MAX = 0.80           # (a) x rS: the bounding box's longer side (head's top: <= 0.53 LH, 0.66 RH)
+HEAD3_BBOX_MAX = 1.20           # (a) x rS: the bounding box's longer side (joined head's top: up to ~1.0; the rim arcs > 2.5)
 HEAD3_NEAR_C = 0.07             # (b) x rS: the nearest point from C <= the outermost scallop radius + this
-HEAD3_AREA_MAX = 0.12           # x rS^2 (head's top: <= 0.077 LH, 0.078 RH)
+HEAD3_AREA_MAX = 0.16           # x rS^2 (the joined head's top: up to ~0.125; 0.12 until CHANGES 326)
 HEAD3_AREA_MIN = 0.015          # x rS^2 (head's top: >= 0.021 LH) - specks
-HEAD3_REACH_MAX = 0.45          # x rS: past the scallop profile (head's top: <= 0.35 LH, 0.34 RH)
-HEAD3_ANGSPAN_MAX = 45          # deg round C
+HEAD3_REACH_MAX = 0.55          # x rS: past the scallop profile (the joined head's top: up to ~0.46; 0.45 until CHANGES 326)
+HEAD3_ANGSPAN_MAX = 55          # deg round C (the joined head's top: up to 49; 45 until CHANGES 326)
 HEAD3_OUTER_SHARE_MAX = 0.10    # share of its pixels within 2 px of the band's outer circle (the plate washer's rim)
 HEAD3_OPEN = 11                 # step 5: elliptical kernel ("open" on the black)
 HEAD3_SECTOR_DEG = 20           # step 7
@@ -1614,46 +1616,62 @@ def headSearchV3(geo):
     thr = max(HEAD2_OTSU_MIN, t * HEAD2_OTSU_FACTOR)
     white0 = band & (grey >= thr)
     white1, _ = removeDotsHMT(white0, HEAD3_DOTS_MAX)                                         # CHANGES 325
-    white = (cv2.morphologyEx(white1.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_HOLES)) > 0) & band
-    st.update(R=R, band=band, bandOtsu=float(t), bandThr=float(thr), white0=white0, white1=white1, white=white)
+    white2 = (cv2.morphologyEx(white1.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_HOLES)) > 0) & band
     dist = cv2.distanceTransform((1 - inside).astype(np.uint8), cv2.DIST_L2, 3)               # from the scallop profile
-    n, lab, cs_, _ = cv2.connectedComponentsWithStats(white.astype(np.uint8), 8)
-    regs = []
-    for q in range(1, n):                                                                     # 4.
-        if cs_[q, cv2.CC_STAT_AREA] < HEAD3_MIN_REGION:
-            continue
-        m = lab == q
-        ys, xs = np.nonzero(m)
-        P = np.c_[xs, ys].astype(float)
-        P -= P.mean(0)
-        ev = np.maximum(np.linalg.eigvalsh(np.cov(P.T)), 1e-6)
-        elong = float(np.sqrt(ev[1] / ev[0]))
-        ang = float(np.degrees(np.arctan2(ys.mean() - cc[1], xs.mean() - cc[0])) % 360)
-        tang = np.sort(a[m & (dist <= HEAD3_TOUCH_PX)])
-        contacts = 0
-        if len(tang):
-            gaps = np.diff(np.r_[tang, tang[0] + 360])
-            contacts = max(1, int((gaps >= HEAD3_TOUCH_GAP_DEG).sum()))
-        rel = (a[m] - ang + 180) % 360 - 180
-        span = float((rel.max() - rel.min()) * np.pi / 180 * d[m].mean())
-        reach = float(dist[m].max())
-        bbox = int(max(cs_[q, cv2.CC_STAT_WIDTH], cs_[q, cv2.CC_STAT_HEIGHT]))
-        nearC = float(d[m].min())
-        angSpan = float(rel.max() - rel.min())
-        outer = float((d[m] >= R - 2).mean())
-        rS = float(np.mean(fr))
-        lim = dict(box=HEAD3_BBOX_MAX * rS, near=float(np.max(fr)) + HEAD3_NEAR_C * rS, aMax=HEAD3_AREA_MAX * rS * rS,
-                   aMin=HEAD3_AREA_MIN * rS * rS, reach=HEAD3_REACH_MAX * rS)
-        fails = [f for f, bad in (("box %d px > %.0f" % (bbox, lim["box"]), bbox > lim["box"]),
-                                  ("nearest %.1f px from C > %.1f" % (nearC, lim["near"]), nearC > lim["near"]),
-                                  ("area %d > %.0f" % (int(m.sum()), lim["aMax"]), int(m.sum()) > lim["aMax"]),
-                                  ("area %d < %.0f" % (int(m.sum()), lim["aMin"]), int(m.sum()) < lim["aMin"]),
-                                  ("%.0f px out > %.0f" % (reach, lim["reach"]), reach > lim["reach"]),
-                                  ("%.0f deg > %d" % (angSpan, HEAD3_ANGSPAN_MAX), angSpan > HEAD3_ANGSPAN_MAX),
-                                  ("%.0f %% on the outer circle" % (100 * outer), outer > HEAD3_OUTER_SHARE_MAX)) if bad]
-        regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
-                         arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
-                         angSpan=angSpan, outer=outer, fails=fails))
+
+    def measure(img):
+        n, lab, cs_, _ = cv2.connectedComponentsWithStats(img.astype(np.uint8), 8)
+        regs = []
+        for q in range(1, n):                                                                     # 4.
+            if cs_[q, cv2.CC_STAT_AREA] < HEAD3_MIN_REGION:
+                continue
+            m = lab == q
+            ys, xs = np.nonzero(m)
+            P = np.c_[xs, ys].astype(float)
+            P -= P.mean(0)
+            ev = np.maximum(np.linalg.eigvalsh(np.cov(P.T)), 1e-6)
+            elong = float(np.sqrt(ev[1] / ev[0]))
+            ang = float(np.degrees(np.arctan2(ys.mean() - cc[1], xs.mean() - cc[0])) % 360)
+            tang = np.sort(a[m & (dist <= HEAD3_TOUCH_PX)])
+            contacts = 0
+            if len(tang):
+                gaps = np.diff(np.r_[tang, tang[0] + 360])
+                contacts = max(1, int((gaps >= HEAD3_TOUCH_GAP_DEG).sum()))
+            rel = (a[m] - ang + 180) % 360 - 180
+            span = float((rel.max() - rel.min()) * np.pi / 180 * d[m].mean())
+            reach = float(dist[m].max())
+            bbox = int(max(cs_[q, cv2.CC_STAT_WIDTH], cs_[q, cv2.CC_STAT_HEIGHT]))
+            nearC = float(d[m].min())
+            angSpan = float(rel.max() - rel.min())
+            outer = float((d[m] >= R - 2).mean())
+            rS = float(np.mean(fr))
+            lim = dict(box=HEAD3_BBOX_MAX * rS, near=float(np.max(fr)) + HEAD3_NEAR_C * rS, aMax=HEAD3_AREA_MAX * rS * rS,
+                       aMin=HEAD3_AREA_MIN * rS * rS, reach=HEAD3_REACH_MAX * rS)
+            fails = [f for f, bad in (("box %d px > %.0f" % (bbox, lim["box"]), bbox > lim["box"]),
+                                      ("nearest %.1f px from C > %.1f" % (nearC, lim["near"]), nearC > lim["near"]),
+                                      ("area %d > %.0f" % (int(m.sum()), lim["aMax"]), int(m.sum()) > lim["aMax"]),
+                                      ("area %d < %.0f" % (int(m.sum()), lim["aMin"]), int(m.sum()) < lim["aMin"]),
+                                      ("%.0f px out > %.0f" % (reach, lim["reach"]), reach > lim["reach"]),
+                                      ("%.0f deg > %d" % (angSpan, HEAD3_ANGSPAN_MAX), angSpan > HEAD3_ANGSPAN_MAX),
+                                      ("%.0f %% on the outer circle" % (100 * outer), outer > HEAD3_OUTER_SHARE_MAX)) if bad]
+            regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
+                             arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
+                             angSpan=angSpan, outer=outer, fails=fails))
+        return regs
+
+    # CHANGES 326: the 9 x 9 join only for the pieces that may be the head's top - not the linear ones (the legs), not those
+    # whose nearest point is too far out or that lie on the band's outer circle (the plate washer's rim); joining all the
+    # white merged a head with the leg crossing beside it (RH picture 163858467)
+    regs2 = measure(white2)
+    joinable = np.zeros_like(white2)
+    for x in regs2:
+        if not x["linear"] and not any(f.startswith("nearest") or f.endswith("on the outer circle") for f in x["fails"]):
+            joinable |= x["mask"]
+    others = [x for x in regs2 if not (x["mask"] & joinable).any()]
+    joined = ((cv2.morphologyEx(joinable.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_JOIN)) > 0) & band) if HEAD3_JOIN else joinable
+    regs = measure(joined) + others
+    white = joined | white2
+    st.update(white=white, joinable=joinable)
     st["regions"] = regs
     curved = [x for x in regs if not x["linear"] and not x["fails"]]                    # CHANGES 325: the limits
     reent = [x for x in curved if x["contacts"] >= 2]
@@ -1716,11 +1734,12 @@ def headSearchV3(geo):
     return dict(ok=True, why=why, C1=C1, angle=ang, oval=oval, steps=st)
 
 
-H_STEPS = ("h1", "h2", "h2b", "h2c") + tuple(f"h{i}" for i in range(3, 18))
+H_STEPS = ("h1", "h2", "h2b", "h2c", "h2d") + tuple(f"h{i}" for i in range(3, 18))
 H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {HEAD3_BAND_PX} px) and the band",
                 h2="step 3: Otsu in the band (white)",
                 h2b=f"removeDotsHMT (maxSize {HEAD3_DOTS_MAX}): 1 and 2 px salts removed",
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
+                h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
                 h3="step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red)",
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
@@ -1750,15 +1769,15 @@ def headStepPicture(geo, key):
     cc = geo["cc"]
     W = np.full(crop.shape, 255, np.uint8)
     cen = (int(round(cc[0])), int(round(cc[1])))
-    if key in ("h1", "h2", "h2b", "h2c", "h3"):
+    if key in ("h1", "h2", "h2b", "h2c", "h2d", "h3"):
         out = (crop * (0.6 if key != "h1" else 1.0)).astype(np.uint8)
         cv2.polylines(out, [np.round(geo["outline"]["pts"]).astype(np.int32)], True, (0, 255, 0), 1)
         if "R" in st:
             cv2.circle(out, cen, int(round(st["R"])), (0, 220, 220), 1)
         if key == "h1" and "band" in st:
             out[st["band"]] = (out[st["band"]] * 0.6 + np.array([0, 60, 60])).astype(np.uint8)
-        if key in ("h2", "h2b", "h2c") and "white0" in st:
-            out[st[{"h2": "white0", "h2b": "white1", "h2c": "white"}[key]]] = (255, 255, 255)
+        if key in ("h2", "h2b", "h2c", "h2d") and "white0" in st:
+            out[st[{"h2": "white0", "h2b": "white1", "h2c": "white2", "h2d": "white"}[key]]] = (255, 255, 255)
             if key == "h2b":
                 out[st["white0"] & ~st["white1"]] = (0, 0, 255)          # the dots removed, red
         if key == "h3":
@@ -1834,8 +1853,9 @@ def headStepLines(geo, key):
     elif key == "h2" and "bandThr" in st:
         out.append(f"   Otsu {st['bandOtsu']:.0f} (band only), threshold max({HEAD2_OTSU_MIN}, {HEAD2_OTSU_FACTOR} x Otsu) = {st['bandThr']:.0f}; "
                    f"white {int(st['white'].sum())} px")
-    elif key in ("h2b", "h2c") and "white1" in st:
-        out.append(f"   white {int(st['white0'].sum())} -> after the dots {int(st['white1'].sum())} -> after the close {int(st['white'].sum())} px")
+    elif key in ("h2b", "h2c", "h2d") and "white1" in st:
+        out.append(f"   white {int(st['white0'].sum())} -> after the dots {int(st['white1'].sum())} -> after the 3 x 3 close "
+                   f"{int(st['white2'].sum())} -> after the {HEAD3_JOIN} x {HEAD3_JOIN} join {int(st['white'].sum())} px")
     elif key == "h3":
         for x in st.get("regions", []):
             out.append(f"   region at {x['angle']:3.0f} deg: {x['area']} px, elongation {x['elong']:.1f} "
