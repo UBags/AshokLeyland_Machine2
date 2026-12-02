@@ -1410,18 +1410,22 @@ def headEndsV2(geo):
     ic = geo.get("innerCentre", geo["centroid"])
     di = np.hypot(np.arange(crop.shape[1])[None, :] - ic[0], np.arange(crop.shape[0])[:, None] - ic[1])
     m = (d <= FR - 1) & (di >= geo.get("rInnerUsed", geo["rInner"]) + HEAD2_INNER_MARGIN)
+    steps = dict(mask=m)                                         # every intermediate, for the window's H steps
     if m.sum() < 50:
-        return dict(ok=False, why="no washer area")
-    x = pixBackgroundNorm_masked(grey, m, **HEAD2_BGNORM)                                       # 1.
-    x = pixContrastNorm_masked(x, m, **HEAD2_CONTRAST)
-    x = bil(x, m, **HEAD2_BILATERAL)
-    b = otsu_threshold_global_masked(x, m).copy()
+        return dict(ok=False, why="no washer area", steps=steps)
+    x1 = pixBackgroundNorm_masked(grey, m, **HEAD2_BGNORM)                                      # 1.
+    x2 = pixContrastNorm_masked(x1, m, **HEAD2_CONTRAST)
+    x3 = bil(x2, m, **HEAD2_BILATERAL)
+    b = otsu_threshold_global_masked(x3, m).copy()
     b[~m] = 255                                                                                 # the rest white
+    tOtsu = otsu(x3[m])
     k = np.ones((HEAD2_CLOSE, HEAD2_CLOSE), np.uint8)
     black = cv2.morphologyEx(((b == 0) & m).astype(np.uint8), cv2.MORPH_CLOSE, k) & m.astype(np.uint8)   # a.
     n, lab, st, _ = cv2.connectedComponentsWithStats(black, 8)
+    steps.update(bg=x1, contrast=x2, bilateral=x3, otsu=b, otsuT=tOtsu, closed=black.astype(bool), labels=lab,
+                 areas={int(q): int(st[q, cv2.CC_STAT_AREA]) for q in range(1, n)})
     if n < 2:
-        return dict(ok=False, why="no black blob on the washer")
+        return dict(ok=False, why="no black blob on the washer", steps=steps)
 
     def angleOf(mask):
         ys, xs = np.nonzero(mask)
@@ -1431,8 +1435,9 @@ def headEndsV2(geo):
     first = order[0]
     a1 = angleOf(lab == first)
     second = next((q for q in order[1:] if _angDiff(angleOf(lab == q), a1) >= HEAD2_MIN_SEP), None)
+    steps.update(first=int(first), second=None if second is None else int(second))
     if second is None:
-        return dict(ok=False, why=f"no second blob {HEAD2_MIN_SEP} deg from the first (at {a1:.0f})")
+        return dict(ok=False, why=f"no second blob {HEAD2_MIN_SEP} deg from the first (at {a1:.0f})", steps=steps)
     ends = []
     for q in (first, second):
         blob = lab == q
@@ -1463,14 +1468,131 @@ def headEndsV2(geo):
         if len(cMax) >= 5:                                                                      # e.
             (ex, ey), (w, h), e = cv2.fitEllipse(cMax)
             oval = (float(ex), float(ey), float(w) / 2, float(h) / 2, float(e))
-        ends.append(dict(angle=ang, blob=blob, profile=prof, pin=pin, oval=oval, eye=eye, blobArea=int(blob.sum())))
+        ends.append(dict(angle=ang, blob=blob, profile=prof, pin=pin, oval=oval, eye=eye, blobArea=int(blob.sum()),
+                         band=band, bright=bright, holes=holes, closedPin=inv.astype(bool), bandOtsu=float(t),
+                         thr=float(max(HEAD2_OTSU_MIN, t * HEAD2_OTSU_FACTOR))))
     e0, e1 = ends[0]["eye"], ends[1]["eye"]
     hi = 0 if e0 >= e1 else 1
     big, small = ends[hi]["eye"], ends[1 - hi]["eye"]
     decided = big >= HEAD2_EYE_MIN and big > small and big >= HEAD2_EYE_RATIO * small and ends[hi]["oval"] is not None
     note = (f"two ends at {ends[0]['angle']:.0f} / {ends[1]['angle']:.0f} deg (blobs {ends[0]['blobArea']} / "
             f"{ends[1]['blobArea']} px), eyes {e0} / {e1} px")
-    return dict(ok=True, ends=ends, head=hi if decided else None, note=note)
+    return dict(ok=True, ends=ends, head=hi if decided else None, note=note, steps=steps, eyeHi=hi)
+
+
+H_STEPS = ("h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "h10")
+H_TITLES = dict(h1="1 background normalisation (in the washer mask, the rest white)", h2="1 contrast normalisation",
+                h3="1 bilateral filter", h4="1 global Otsu", h5=f"(a) close {HEAD2_CLOSE} x {HEAD2_CLOSE} of the black",
+                h6="(b) the two ends' blobs", h7="(c) the plate washer band of each end: Otsu, the bright pin",
+                h8="(d) inverted, closed, joined to the blob: each end's profile", h9="(e) the oval on each profile",
+                h10="(f) the eye of each end; the head")
+H_COLOURS = ((0, 0, 255), (255, 0, 0))            # BGR: the first end red, the second blue
+
+
+def headStepPicture(geo, key):
+    """CHANGES 315: the picture of head step key (crop size, BGR)."""
+    crop = geo["crop"]
+    r = geo.get("headV2") or {}
+    st = r.get("steps") or {}
+    m = st.get("mask")
+
+    def grey(img):
+        out = np.full(crop.shape[:2], 255, np.uint8)
+        if img is not None and m is not None:
+            out[m] = img[m]
+        return cv2.cvtColor(out, cv2.COLOR_GRAY2BGR)
+
+    if key in ("h1", "h2", "h3", "h4") or m is None:
+        return grey(st.get({"h1": "bg", "h2": "contrast", "h3": "bilateral", "h4": "otsu"}.get(key, "otsu")))
+    if key == "h5":
+        out = np.full(crop.shape, 255, np.uint8)
+        out[st["closed"]] = 0
+        return out
+    ends = r.get("ends") or []
+    if key == "h6":
+        out = np.full(crop.shape, 255, np.uint8)
+        out[st["closed"]] = (170, 170, 170)                  # the other blobs light grey
+        for q, col in ((st.get("first"), H_COLOURS[0]), (st.get("second"), H_COLOURS[1])):
+            if q is not None:
+                out[st["labels"] == q] = col
+        cx, cy = geo["cc"]
+        for e, col in zip(ends, H_COLOURS):
+            ex, ey = np.cos(np.radians(e["angle"])), np.sin(np.radians(e["angle"]))
+            cv2.line(out, (int(round(cx)), int(round(cy))), (int(round(cx + 70 * ex)), int(round(cy + 70 * ey))), col, 1)
+        return out
+    out = (crop * 0.45).astype(np.uint8)
+    for e, col in zip(ends, H_COLOURS):
+        if key == "h7":
+            for c in cv2.findContours(e["band"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+                cv2.polylines(out, [c], True, (0, 220, 220), 1)                  # the band, yellow
+            out[e["bright"]] = (200, 200, 200)                                   # bright in the band, grey
+            out[e["pin"]] = col                                                  # the pin coming off the washer
+        elif key == "h8":
+            out[e["profile"]] = col
+            out[e["blob"]] = tuple(int(v * 0.6) for v in col)                    # the washer part darker
+        elif key == "h9":
+            for c in cv2.findContours(e["profile"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+                cv2.polylines(out, [c], True, col, 1)
+            if e["oval"] is not None:
+                cx, cy, a, b, ang = e["oval"]
+                cv2.ellipse(out, ((cx, cy), (2 * a, 2 * b), ang), (0, 255, 0), 1, cv2.LINE_AA)
+        elif key == "h10":
+            out[e["pin"]] = col
+            out[e["holes"]] = (255, 0, 255)                                      # the eye(s), magenta
+    if key == "h10" and r.get("head") is not None:
+        h = ends[r["head"]]
+        for c in cv2.findContours(h["profile"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+            cv2.polylines(out, [c], True, (0, 255, 0), 1)                         # the head, green
+    return out
+
+
+def headStepLines(geo, key):
+    """CHANGES 315: the text of head step key."""
+    r = geo.get("headV2") or {}
+    st = r.get("steps") or {}
+    out = [f"head step {H_TITLES[key]}"]
+    if not st:
+        return out + [f"   {r.get('why', 'not run')}"]
+    if key == "h1":
+        out.append(f"   washer mask: scallop outline - 1 px to the inner edge + {HEAD2_INNER_MARGIN} px, {int(st['mask'].sum())} px; "
+                   f"background normalisation {HEAD2_BGNORM}")
+    elif key == "h2":
+        out.append(f"   contrast normalisation {HEAD2_CONTRAST}")
+    elif key == "h3":
+        out.append(f"   bilateral {HEAD2_BILATERAL}")
+    elif key == "h4" and "otsuT" in st:
+        out.append(f"   Otsu threshold {st['otsuT']:.0f} (from the washer mask's pixels); black {int(((st['otsu'] == 0) & st['mask']).sum())} px")
+    elif key == "h5" and "areas" in st:
+        ar = sorted(st["areas"].values(), reverse=True)
+        out.append(f"   {len(ar)} black blobs after the close; largest {ar[:8]}")
+    elif key == "h6":
+        if st.get("second") is None:
+            out.append(f"   {r.get('why', '')}")
+        for i, e in enumerate(r.get("ends") or []):
+            out.append(f"   end {i + 1} ({'red' if i == 0 else 'blue'}): blob {e['blobArea']} px at {e['angle']:.0f} deg")
+    elif key in ("h7", "h8", "h9", "h10"):
+        for i, e in enumerate(r.get("ends") or []):
+            tag = f"   end {i + 1} ({'red' if i == 0 else 'blue'}, {e['angle']:.0f} deg)"
+            if key == "h7":
+                out.append(f"{tag}: band {int(e['band'].sum())} px ({HEAD2_SECTOR} deg, {HEAD2_BAND_PX} px past the outline); "
+                           f"Otsu {e['bandOtsu']:.0f}, threshold max({HEAD2_OTSU_MIN}, {HEAD2_OTSU_FACTOR} x Otsu) = {e['thr']:.0f}; "
+                           f"bright {int(e['bright'].sum())} px, of it coming off the washer {int(e['pin'].sum())} px")
+            elif key == "h8":
+                out.append(f"{tag}: closed {int(e['closedPin'].sum())} px; profile (with the blob) {int(e['profile'].sum())} px")
+            elif key == "h9":
+                o = e["oval"]
+                out.append(f"{tag}: " + (f"oval centre ({o[0]:.1f}, {o[1]:.1f}), semi-axes {o[2]:.1f} x {o[3]:.1f}, {o[4]:.0f} deg"
+                                         if o else "no oval (contour < 5 points)"))
+            else:
+                out.append(f"{tag}: eye {e['eye']} px")
+        if key == "h10":
+            if r.get("head") is not None:
+                out.append(f"   head = end {r['head'] + 1}: eye >= {HEAD2_EYE_MIN} px and >= {HEAD2_EYE_RATIO} x the other's")
+            else:
+                out.append(f"   undecided (needs an eye >= {HEAD2_EYE_MIN} px and >= {HEAD2_EYE_RATIO} x the other's) - v1's head search "
+                           f"between the two ends")
+    out.append(f"   result: {geo['head'].get('how', '-')}")
+    return out
 
 
 def headV2(geo, pa):
@@ -1486,11 +1608,14 @@ def headV2(geo, pa):
         return dict(v1, how=f"head (v2): {r['why']} - v1's head search: {v1.get('how', '')}")
     if r["head"] is not None:
         h = r["ends"][r["head"]]
-        cx, cy = h["oval"][:2]
-        end = float(np.degrees(np.arctan2(cy - geo["cc"][1], cx - geo["cc"][0])) % 360)
-        return dict(found=True, end=end, side="-", score=float(h["eye"]), margin=0.0, oval=h["oval"], mask=h["profile"],
-                    area=int(h["profile"].sum()), perEnd=v1.get("perEnd"),
-                    how=f"head (v2) at {end:.0f} deg by the loop's eye: {r['note']}")
+        # the head end = the nearest of v1's 4 axis ends (LH 116.7 / 296.7, RH 64.5 / 244.5): the legs' axis (end + 180),
+        # their regions A / B and everything after them exactly as v1 builds them; the measured angle is only reported
+        axisEnds = {round((PIN_AXES[sd] + q) % 360, 1): sd for sd in PIN_AXES for q in (0, 180)}
+        end = min(axisEnds, key=lambda e: _angDiff(e, h["angle"]))
+        return dict(found=True, end=end, side=axisEnds[end], score=float(h["eye"]), margin=0.0, oval=h["oval"],
+                    mask=h["profile"], area=int(h["profile"].sum()), perEnd=v1.get("perEnd"),
+                    how=(f"head (v2) at the {axisEnds[end]} axis end {end:.0f} deg (the head's blob at {h['angle']:.0f} deg) by "
+                         f"the loop's eye: {r['note']}"))
     # undecided: v1's oval scores / decisive rules, only at the 4 axis ends nearest the two ends found
     per = v1.get("perEnd") or {}
     near = [min(per, key=lambda e: _angDiff(e, x["angle"])) for x in r["ends"]] if per else []
@@ -3326,7 +3451,8 @@ def main():
 
         def sequence(self):
             """[(region, step key)] for A, then B, then ("R", "result") - CHANGES 241."""
-            seq = [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")]
+            seq = ([("H", k) for k in H_STEPS]                                 # CHANGES 315: the head steps first
+                   + [("A", k) for k in STEPS["A"]] + [("B", k) for k in STEPS["B"]] + [("R", "result")])
             if self.postBox.isChecked():                # CHANGES 257: the two steps after the result
                 seq += [("P", "binary"), ("P", "components"), ("P", "overlay")]
             return seq
@@ -3384,13 +3510,17 @@ def main():
             self.pics[0].show_(outlinePlot(geo) if self.polarBox.isChecked() else view(orig, geo))   # CHANGES 277
             seq = self.sequence()
             tagNow, keyNow = seq[self.step]
-            nA, nB = len(STEPS["A"]), len(STEPS["B"])
-            sA = self.step if tagNow == "A" else nA - 1          # index in STEPS["A"] shown / reached
-            sB = self.step - nA if tagNow == "B" else (nB - 1 if tagNow in ("R", "P") else -1)
+            nH, nA, nB = len(H_STEPS), len(STEPS["A"]), len(STEPS["B"])
+            sA = self.step - nH if tagNow == "A" else (nA - 1 if tagNow in ("B", "R", "P") else -1)   # CHANGES 315: H first
+            sB = self.step - nH - nA if tagNow == "B" else (nB - 1 if tagNow in ("R", "P") else -1)
             atResult = tagNow in ("R", "P")
-            picA = stepPicture(crop, self.res["A"], STEPS["A"][sA], self.res["pa"])         # CHANGES 284: the strip unzoomed
-            self.pics[1].show_(picA if STEPS["A"][sA] in STRIP_KEYS and "strip" in self.res["A"] else view(picA, geo))
-            self.pics[2].show_(view(stepPicture(crop, self.res["B"], STEPS["B"][sB], self.res["pb"]) if sB >= 0 else crop, geo))
+            if tagNow == "H":                           # CHANGES 315: the head step in the second picture
+                self.pics[1].show_(view(headStepPicture(geo, keyNow), geo))
+                self.pics[2].show_(view(crop, geo))
+            else:
+                picA = stepPicture(crop, self.res["A"], STEPS["A"][sA], self.res["pa"])     # CHANGES 284: the strip unzoomed
+                self.pics[1].show_(picA if STEPS["A"][sA] in STRIP_KEYS and "strip" in self.res["A"] else view(picA, geo))
+                self.pics[2].show_(view(stepPicture(crop, self.res["B"], STEPS["B"][sB], self.res["pb"]) if sB >= 0 else crop, geo))
             tRes0 = time.perf_counter()
             if atResult:
                 mA, mB = self.res["A"]["mask3"], self.res["B"]["mask3"]
@@ -3466,7 +3596,8 @@ def main():
                 self.resultCaption.setText(f"Result (load {geo.get('tLoad', 0.0):.2f} s; Run all for the processing time)")
             name = (f"join A and B (open {self.joinK()} x {self.joinK()})" if tagNow == "R" else {"binary": "P1 bright masks, opened, closed", "components": "P2 connected components",
                                                      "overlay": "P3 kept masks on the original"}[keyNow]
-                    if atResult else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}")
+                    if atResult else (f"H{H_STEPS.index(keyNow) + 1} head: {H_TITLES[keyNow]}" if tagNow == "H"
+                                      else f"{tagNow}{sA if tagNow == 'A' else sB} {STEP_TITLES[keyNow]}"))
             self.stepLabel.setText(f"Step: {name}")
             lines = [f"{geo['name']} ({geo['label'] or '-'})  head {'at %.0f deg' % geo['head']['end'] if geo['head']['found'] else 'not found'},"
                      f" legs axis {geo['axis']:.0f} deg; scallops placed from neighbours "
@@ -3476,8 +3607,11 @@ def main():
                      outlineLine(geo.get("outlineCheck")),                 # CHANGES 271
                      fitLine(geo.get("outlineFit")),                       # CHANGES 277
                      f"inner edge: {geo.get('innerNote', '-')}"]
-            lines += stepLines("A", self.res["A"], sA, self.res["pa"])
-            lines += stepLines("B", self.res["B"], sB, self.res["pb"])
+            if tagNow == "H":                           # CHANGES 315
+                lines += headStepLines(geo, keyNow)
+            else:
+                lines += stepLines("A", self.res["A"], sA, self.res["pa"])
+                lines += stepLines("B", self.res["B"], sB, self.res["pb"])
             if atResult:
                 if self.bridgeInfo is not None:
                     mode, info, px = self.bridgeInfo

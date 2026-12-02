@@ -7994,3 +7994,22 @@ Run here: v2's head function on 5 pictures and its window on 2 (fixed hub centre
 prototype. Seen on the first failing picture: head found (107 deg) but NOT OK, 69 px of red in region X - point C is
 now the centre of the oval on the whole head profile, and these legs are blue-marked; not judged here. Not run: Uddi's
 full sets (he tests both zips).
+
+## 316. Split pin study v2: every head step in Next; the legs as in v1 (2026-12-02)
+
+Uddi, 2026-12-02: (a) every step of finding the head in the window's Next steps, so he can point at what goes wrong;
+(b) the legs differed from v1 - make them exactly v1's.
+(b) Found: the legs' axis is head end + 180 deg, and the legs' regions A / B and their unwrapping are built round it.
+v1's head end is always one of the 4 axis ends (LH 116.7 / 296.7, RH 64.5 / 244.5); 315 put v2's at the measured angle
+of the head oval's centre (e.g. 107 deg), turning the legs' regions ~10 deg. Now v2's head end = the nearest of the 4
+axis ends (the measured angle only in the text), so the axis and everything after it are v1's. A diff of v1 and v2
+shows no other difference outside the head search and the window's H steps. Point C of the verdict is still v2's head
+oval (fitted to the head's profile); v1's C is its own loop oval.
+(a) The window's sequence starts with H1 - H10 (then A, B, result as before): H1 background normalisation, H2 contrast
+normalisation, H3 bilateral, H4 global Otsu (each in the washer mask, the rest white), H5 the 7 x 7 close, H6 the two
+ends' blobs (red / blue, other blobs grey, their directions), H7 each end's plate washer band (yellow) with the bright
+pixels and the pin coming off the washer, H8 each end's profile, H9 the oval on each profile, H10 each end's eye
+(magenta) and the head (green). The second picture shows the step, the text its values (mask size, thresholds, blob
+areas and angles, band Otsu and threshold, oval, eyes, the decision) and the head's result.
+Run here (fixed hub centre): the window stepped through H1 - H10, A0 and the result on a failing picture - no error;
+head at 116.7, legs' axis 296.7; that picture still NOT OK (69 px of red in region X; C = (109.8, 153.0)).
