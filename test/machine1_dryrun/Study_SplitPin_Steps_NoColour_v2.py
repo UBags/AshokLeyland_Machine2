@@ -1365,6 +1365,7 @@ HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurab
 # one whose outer profile has the smaller radius of curvature. The outer profile = per 1 px of arc round C, the region's pixel
 # farthest from C; its radius of curvature = the radius of the circle fitted to those points (least squares). edgesBend
 # (327) is no longer used for the choice.
+HEAD3_RCURV_MIN = 6.0           # CHANGES 330 (Uddi, 19:40): rule (3) - only radii above this (px; the head's top: 6.9 - 20.3)
 HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
@@ -1762,14 +1763,15 @@ def headSearchV3(geo):
     reent = [x for x in curved if x["contacts"] >= 2]
     if len(reent) == 1:                                                                 # CHANGES 328 (1)
         head, why = reent[0], "the only region re-entering the scallop profile"
-    elif reent or curved:                                                               # (2) / (3)
-        pool = reent or curved
+    elif reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]:                 # (2) / (3)
+        pool = reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]             # CHANGES 330: (3) above 6.0 px
         head = min(pool, key=lambda x: x["rCurv"])
-        why = ((f"{len(reent)} regions re-enter: " if reent else "none re-enters: ")
+        why = ((f"{len(reent)} regions re-enter: " if reent else f"none re-enters: above {HEAD3_RCURV_MIN:g} px, ")
                + f"the smallest radius of curvature of the outer profile, {head['rCurv']:.1f} px"
                + (f" (next {sorted(x['rCurv'] for x in pool)[1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
     else:
-        return dict(ok=False, why="no curved white region in the band within the limits", steps=st)
+        return dict(ok=False, why=("no curved white region in the band within the limits" if not curved else
+                                   f"none re-enters and no outer-profile radius above {HEAD3_RCURV_MIN:g} px"), steps=st)
     head["chosen"] = True
     img = np.zeros((h, w), np.uint8)
     img[head["mask"]] = 255                                                                   # 5.

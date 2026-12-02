@@ -8223,3 +8223,13 @@ splayed tips (NE, 270 - 340 deg, 41 - 50 px) has an outer-profile radius of 2.9 
 
 Uddi, 19:15: in `assessOK`, region X may hold up to 5 px of red (`OK_MAX_RED_IN_X = 5`; any red was NOT OK), and at least
 75 px of red must lie outside it (`OK_MIN_RED` 75, was 100). Study v2 only (both folders); v1, v3 and production unchanged.
+
+## 330. Split pin study v2: rule (3) - the smallest radius above 6.0 px (2026-12-02)
+
+Uddi, 19:40 (LH picture 192.168.250.64_01_20261128160237749: rule (3) took a short leg stub - 50 px, outer-profile radius
+4.1 px from ~7 profile points - over the head's piece at 117 deg, 8.5 px): when no region re-enters, the smallest
+outer-profile radius ABOVE 6.0 px wins (`HEAD3_RCURV_MIN`; the head's top on 65 + 3 pictures: 6.9 - 20.3 px, median
+9 - 11). None above it -> no head here (v1's head search). Rules (1) and (2) unchanged. Run here: that picture right
+(116 deg, 9.0 px; the stub at 4.0 px left out); the 65 LH pictures right on 61 (54 before); the 3 RH pictures unchanged
+(rule 1). The 4 still wrong (head SW, no region re-enters): the legs' splayed tip at NE has a radius between 6 px and the
+head's - 8.9 vs 9.3, 8.5 vs 9.0, 6.3 vs 7.1, 6.3 vs 9.3.
