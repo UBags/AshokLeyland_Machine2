@@ -7946,3 +7946,22 @@ must be identical. Production (side from the QR code) is not run there until the
 Run (sandbox, `--holes morphology`, the 79 blue-marked LH pictures of 19 Nov): identical on all 79, 75 NOT OK / 4 OK,
 1.64 s mean (CPU); the study's window started offscreen and run to the end on two pictures (the 4-end rules line shown,
 Side = label). Not run here: Uddi's 110 unpainted pictures.
+
+## 314. Split pin study: the rules head when the oval finds none (2026-12-02)
+
+Uddi, 2026-12-02: with 312 the RHS pictures ("Latest Images with No Marker") are found, but on the LHS pictures ("Latest
+Images with blue highlighter") the head is found in the north-east (296.7 deg) and not in the south-west (116.7 deg).
+Found (sandbox, 4 LHS pictures, the hub centre fixed by hand because the stand-in hole finder fails on these pictures -
+the laptop's YOLO finder does not): at the SW end the loop lies mostly ON the split pin washer, where the oval's wire
+map holds only the seams beside the wire, so the bright loop on the bright washer leaves little to fit; at NE it
+stands over the dark seal and is fitted (pic 3: 0.88, 0.62 above the next end). SW: the oval preferred the legs' end
+(0.38 / 0.44 vs 0.25 / 0.12 at 117) with a margin under 0.20 - not found - while the rules head found the loop at 117
+(the loop's eye 59 / 57 px; one picture "only this end projects"). On the NE picture the rules' "smaller projection"
+pointed at the legs and the oval corrected it.
+Study (`Study_SplitPin_Steps_NoColour.py`, both folders): `headFromOvalOrRules` - the oval's head when it is found (as
+before); else the rules head if it came from a decisive rule (`HEAD_RULES_FALLBACK` = the loop's eye, only this end
+projects), with the oval search's best oval at that end as the head oval (point C); "the smaller projection" and "the
+larger bright blob" never decide. `findHeadBlue` now returns its rule (`rule`). The head text says when the rules head
+was taken. Not yet in `DryRun_SplitPin_Check_UI.py` (production's `_headByOval` does not return its per-end ovals):
+its `--auto` differs from the study where the fallback applies, until the port. Production unchanged.
+Not run (Uddi tests both zips on the laptop).

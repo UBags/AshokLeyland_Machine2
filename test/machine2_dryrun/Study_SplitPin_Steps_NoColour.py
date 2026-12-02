@@ -465,7 +465,7 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     legs = best["e1"] if best["end"] == best["e0"] else best["e0"]
     per = ", ".join(f"{e:.0f} ({v['side']}): eye {v['eye']} px, pin past the outline {v['out']} px" for e, v in perEnd.items())
     axes = "; ".join(f"{x['side']} axis: {x['rule']} at {x['end']:.0f} ({x['strength']})" for x in perAxis)
-    out = dict(side=best["side"], perEnd=perEnd, end=best["end"], area=best["area"], mask=best["mask"],
+    out = dict(side=best["side"], perEnd=perEnd, end=best["end"], area=best["area"], mask=best["mask"], rule=best["key"],
                found=best["key"] != "blob" or best["area"] >= LP.HEAD_AREA_MIN,
                how=f"4 ends - {axes}. Taken: {best['side']} axis, {best['rule']}: head at {best['end']:.0f}, legs at "
                    f"{legs:.0f} ({per})")
@@ -1281,6 +1281,14 @@ HEAD_OVAL_DEG, HEAD_OVAL_DEG_STEP = 24, 2
 HEAD_OVAL_R = (-12, 25)
 HEAD_PLATE_PX = 32
 HEAD_OVAL_MARGIN = 0.20
+# CHANGES 314 (Uddi, 2026-12-02: LH heads in the south-west not found, north-east found): at the SW end of the LH axis
+# the loop lies mostly ON the split pin washer, where the wire map holds only the seams beside the wire - the bright
+# loop on the bright washer leaves little to fit an oval to (at NE it stands over the dark seal and is fitted well).
+# The rules head sees it there (the loop's eye, or only this end projecting). So when the oval search finds no head
+# (margin < HEAD_OVAL_MARGIN), the rules head is taken if it came from one of HEAD_RULES_FALLBACK - the decisive rules;
+# "the smaller projection" and "the larger bright blob" never decide (on an NE picture the smaller projection pointed
+# at the legs, and the oval put it right). Its oval (point C) = the oval search's best oval at that end.
+HEAD_RULES_FALLBACK = ("eye", "only")
 _OV_TH = np.linspace(0, 2 * np.pi, 64, endpoint=False)
 _OV_Q = (((_OV_TH + np.pi / 4) % (2 * np.pi)) // (np.pi / 2)).astype(int)    # 0 / 2: the rounded ends, 1 / 3: the sides
 _OV_EYE = _OV_TH[::5]
@@ -1340,6 +1348,19 @@ def headByOval(geo, pa, side="auto"):
                      f"{per[best]['score']:.2f} (quarters {per[best]['quarters']}, eye {per[best]['eye']}), "
                      f"{margin:.2f} above the next end - " + ("found" if found else f"not found (margin < {HEAD_OVAL_MARGIN})")
                      + f"; all ends: {txt}"))
+
+
+def headFromOvalOrRules(ho, rules):
+    """CHANGES 314: the oval's head when it found one; else the rules head when it came from a decisive rule
+    (HEAD_RULES_FALLBACK), with the oval search's best oval at that end; else the oval's (not found)."""
+    if ho.get("found") or not (rules or {}).get("found") or rules.get("rule") not in HEAD_RULES_FALLBACK:
+        return ho
+    per = (ho.get("perEnd") or {}).get(rules["end"])
+    if per is None:
+        return ho
+    return dict(ho, found=True, end=rules["end"], side=per["side"], score=per["score"], oval=per["oval"],
+                how=(f"rules head at {rules['end']:.0f} deg ({rules['rule']}; CHANGES 314: the oval search found none - "
+                     f"{ho.get('how', '')})"))
 
 
 # ---- CHANGES 303 (Uddi 18:30): OK / NOT OK. C = the head oval's centre; A = where the line from C through the washer's
@@ -3083,7 +3104,7 @@ def main():
             if geo.get("headOvalKey") != hk:
                 geo.setdefault("headRule", geo["head"])
                 try:
-                    ho = headByOval(geo, pa, PIN_SIDE["side"])
+                    ho = headFromOvalOrRules(headByOval(geo, pa, PIN_SIDE["side"]), geo["headRule"])   # CHANGES 314
                     geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
                 except Exception as e:
                     traceback.print_exc()
