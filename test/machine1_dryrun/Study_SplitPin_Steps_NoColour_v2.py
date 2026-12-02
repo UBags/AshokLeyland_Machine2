@@ -1802,9 +1802,11 @@ def headSearchV3(geo):
                 + (f"(3d) all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "(3e) the smallest"))
                + f" radius of curvature of the outer profile, {head['rCurv']:.1f} px"
                + (f" (next {sorted(x['rCurv'] for x in pool)[-2 if allSmall else 1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
-    else:
-        return dict(ok=False, why=("no curved white region in the band within the limits" if not curved else
-                                   "none re-enters and no candidate passes rules 3a - 3c (axis aligned, axis ratio, radius)"), steps=st)
+    elif not curved:                                           # (a) no candidate at all: NOT OK, no fallback head
+        return dict(ok=False, fallback=False, why="no curved white region in the band within the limits", steps=st)
+    else:                                                      # (b) candidates, none kept: v1's head search
+        return dict(ok=False, why="none re-enters and no candidate passes rules 3a - 3c (axis aligned, axis ratio, radius)",
+                    steps=st)
     head["chosen"] = True
     img = np.zeros((h, w), np.uint8)
     img[head["mask"]] = 255                                                                   # 5.
@@ -1851,7 +1853,7 @@ def headSearchV3(geo):
     cMax = max(cs, key=cv2.contourArea)
     st.update(kept=kept, clean=clean, F2=F2, both=both, blob=blob)
     if len(cMax) < 5:
-        return dict(ok=False, why="the head's outline has fewer than 5 points", steps=st)
+        return dict(ok=False, fallback=False, why="the head's outline has fewer than 5 points", steps=st)
     (ex, ey), (ow, oh), oe = cv2.fitEllipse(cMax)
     oval = (float(ex), float(ey), float(ow) / 2, float(oh) / 2, float(oe))
     return dict(ok=True, why=why, C1=C1, angle=ang, oval=oval, steps=st)
@@ -2026,15 +2028,24 @@ def headStepLines(geo, key):
     return out
 
 
+def noHead(geo, how):
+    """CHANGES 341: no split pin head - found=False, no oval -> assessOK says "no split pin head" (NOT OK). The rules
+    head's end is kept only so that the legs' regions can still be built for the picture."""
+    return dict(geo["headRule"], found=False, oval=None, score=0.0, margin=0.0, how=how)
+
+
 def headV3(geo, pa):
-    """CHANGES 319: the head by headSearchV3; no head region -> v1's head search."""
+    """CHANGES 319: the head by headSearchV3; candidates but none kept -> v1's head search. CHANGES 341: no candidate
+    at all, the head's outline under 5 points or the search failing -> no head (NOT OK), never a default head."""
     v1 = headFromOvalOrRules(headByOval(geo, pa, PIN_SIDE["side"]), geo["headRule"])
     try:
         r = headSearchV3(geo)
     except Exception as e:
         traceback.print_exc()
-        r = dict(ok=False, why=f"failed: {e}")
+        r = dict(ok=False, fallback=False, why=f"failed: {e}")
     geo["headV3"] = r
+    if not r["ok"] and not r.get("fallback", True):
+        return noHead(geo, f"head (v3): {r['why']} - no head (NOT OK)")
     if not r["ok"]:
         return dict(v1, how=f"head (v3): {r['why']} - v1's head search: {v1.get('how', '')}")
     axisEnds = {round((PIN_AXES[sd] + q) % 360, 1): sd for sd in PIN_AXES for q in (0, 180)}
@@ -3846,7 +3857,7 @@ def main():
                     geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
                 except Exception as e:
                     traceback.print_exc()
-                    geo["head"] = dict(geo["headRule"], how=geo["headRule"].get("how", "") + f" (oval failed: {e})")
+                    geo["head"] = noHead(geo, geo["headRule"].get("how", "") + f" (head search failed: {e}) - no head (NOT OK)")
                 geo["headOvalKey"] = hk
             regA, _ = regions(geo, pa["sector"], 0, 0)
             outer = ((pb["outN"], pb["outE"], pb["outW"], pb["outS"]) if pb["outerMethod"] == OUTER_METHODS[0] else None)

@@ -174,7 +174,7 @@ def studyRun(path: pathlib.Path, model: str) -> dict:
         ho = N.headV3(geo, pa)                                     # compute(): the head search of study v2
         geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
     except Exception as e:
-        geo["head"] = dict(geo["headRule"], how=geo["headRule"].get("how", "") + f" (oval failed: {e})")
+        geo["head"] = N.noHead(geo, geo["headRule"].get("how", "") + f" (head search failed: {e}) - no head (NOT OK)")
     regA, _ = N.regions(geo, pa["sector"], 0, 0)
     _, regB = N.regions(geo, pb["sector"], pb["from"], pb["to"], (pb["outN"], pb["outE"], pb["outW"], pb["outS"]))
     resA = N.runA(geo, regA, pa, None, samFn=None)
@@ -195,7 +195,8 @@ def compare(path: pathlib.Path, result: dict) -> list:
     if g.get("outline") is None:
         return [f"production: no washer ({result['reason']}), study found one"]
     out = []
-    same = lambda a, b: a is not None and b is not None and np.array_equal(np.asarray(a), np.asarray(b))
+    same = lambda a, b: (a is None and b is None) or \
+        (a is not None and b is not None and np.array_equal(np.asarray(a), np.asarray(b)))   # both None: no head oval (341)
     for what, a, b in (("crop origin", (g["x0"], g["y0"]), (sg["x0"], sg["y0"])), ("centre", g["cc"], sg["cc"]),
                        ("outline", g["outline"]["pts"], sg["outline"]["pts"]),
                        ("inner edge", (g["rInnerUsed"], *g["innerCentre"]), (sg["rInnerUsed"], *sg["innerCentre"])),
