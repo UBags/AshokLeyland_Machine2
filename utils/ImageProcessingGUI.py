@@ -37,8 +37,11 @@ from typing import List, Tuple, Optional
 from dataclasses import dataclass
 from enum import Enum
 
-# Import image processing functions
-from ImageNormalisationWithMask import (
+# Import image processing functions (the project root on sys.path, so that this also runs as
+# "python utils/ImageProcessingGUI.py"; the package path as everywhere else in the project, CHANGES 347)
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from utils.ImageNormalisationWithMask import (
     # Mask creation
     create_annular_mask,
     rgb2gray,
@@ -1454,7 +1457,7 @@ class ImageProcessingGUI:
 
             elif ptype == ProcessingType.HOMOMORPHIC_BUTTERWORTH:
                 result = butterworth_homomorphic_filter_masked(self.current_image, self.current_mask,
-                    d0=params['d0'], gamma_l=params['gamma_l'], gamma_h=params['gamma_h'], n=params['n'])
+                    d0=params['d0'], gamma_l=params['gamma_l'], gamma_h=params['gamma_h'], order=params['n'])
 
             elif ptype == ProcessingType.HOMOMORPHIC_ROBUST:
                 result = homomorphic_filter_robust_masked(self.current_image, self.current_mask,
@@ -2053,7 +2056,7 @@ class ImageProcessingGUI:
             gamma_l = float(self.homo_butter_gl_var.get())
             gamma_h = float(self.homo_butter_gh_var.get())
             n = float(self.homo_butter_n_var.get())
-            result = butterworth_homomorphic_filter_masked(self.current_image, self.current_mask, d0=d0, gamma_l=gamma_l, gamma_h=gamma_h, n=n)
+            result = butterworth_homomorphic_filter_masked(self.current_image, self.current_mask, d0=d0, gamma_l=gamma_l, gamma_h=gamma_h, order=n)
             if result.ndim == 2:
                 result = cv2.cvtColor(result, cv2.COLOR_GRAY2RGB)
             params = {'d0': d0, 'gamma_l': gamma_l, 'gamma_h': gamma_h, 'n': n}

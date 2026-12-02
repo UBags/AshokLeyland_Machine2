@@ -8491,3 +8491,29 @@ Not simple, left as they are:
 - `CosThetaIconLabel.py`: no code error - `qtawesome` is not installed (not in requirements.txt).
 Run: the files compile; pylint -E on the four fixed files: none of the errors above left (sandbox only lacks
 `pythonlangutil`); ruff (F811, syntax, undefined names) all passed.
+
+## 347. CosThetaGeltecResultsContainer deleted; simple errors in processors/image and ImageProcessingGUI fixed (2026-12-03)
+
+Uddi, 03:42: remove `frontend/widgets/CosThetaGeltecResultsContainer.py`; what are the errors in `mail/SendMail.py`,
+`processors/image/Bytes2ImageAndScaler.py`, `GenericImageProcessor.py`, `utils/ImageProcessingGUI.py` - correct the
+simple ones. None of these is reachable from MainProgram.
+- `CosThetaGeltecResultsContainer.py` deleted: imported by nothing (git grep); it needed `persistence.GetTodaysCountsFromDB`,
+  which this repo never had.
+- `Bytes2ImageAndScaler.py` / `GenericImageProcessor.py` (pylint E0102 "class already defined"): each star-imported the
+  other - an import cycle that brought each module's own class back in under its name. Neither uses anything from the
+  other (`WebcamInputStream` imports both directly); both imports removed. pylint finds no undefined name after it.
+- `ImageProcessingGUI.py`: `from ImageNormalisationWithMask import (...)` worked only with `utils/` itself on the path ->
+  `from utils.ImageNormalisationWithMask import (...)` as everywhere else in the project, with the project root put on
+  `sys.path` first so that `python utils/ImageProcessingGUI.py` still runs. With the module now found, pylint showed two
+  more: `butterworth_homomorphic_filter_masked(..., n=...)` - the parameter is `order`; both calls fixed (`order=`).
+Not simple, left as they are:
+- `GenericImageProcessor.processItem`: `appendToResults(result, cameraId=...)`, but `video/AssessmentResults.appendToResults`
+  takes `(result, image)` - an older per-camera API; and it appends `False` after every result. The intended data is not
+  clear from the code.
+- `Bytes2ImageAndScaler.py` (and `WebcamInputStream`, through `ImageDisplayer`) also fail at import, which pylint does not
+  report: their default arguments call `CosThetaConfigurator.getDisplayerTargetResizeRatio()` / `getTargetWidth()` /
+  `getTargetHeight()`, which `Configuration.py` no longer has.
+- `mail/SendMail.py`: no code error - `google-auth-oauthlib` and `google-api-python-client` (used by
+  `sendMailThroughGmail`) are not installed and not in requirements.txt.
+Run: the files compile; pylint -E on the five files: only the `appendToResults` lines left; ruff all passed; the code
+graph unchanged (none of these files is in it).

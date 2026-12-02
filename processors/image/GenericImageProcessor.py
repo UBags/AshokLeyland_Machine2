@@ -5,7 +5,6 @@ import types
 import numpy as np
 from types import *
 
-from processors.image.Bytes2ImageAndScaler import *
 from processors.image.ImageWriter import *
 from processors.image.ImageDisplayer import *
 from logutils.SlaveLoggers import *

@@ -2,7 +2,6 @@ import numpy as np
 
 from processors.image.ImageDisplayer import *
 from processors.image.ImageWriter import *
-from processors.image.GenericImageProcessor import *
 from logutils.SlaveLoggers import *
 
 import warnings
