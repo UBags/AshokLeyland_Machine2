@@ -7903,3 +7903,26 @@ QR code (LHS -> LH, RHS -> RH), as agreed for 307.
 Tested (sandbox, `--holes morphology`, 5 of the 19 Nov LH pictures): default auto and LH 1 OK / 4 NOT OK, RH 5 NOT OK,
 every picture as the study each time; the RH entry point for DOST and DOSTPLUS. Not run here: Uddi's 110 pictures
 (not in the repo).
+
+## 311. Split pin: side-free head search, in the dry run first (2026-12-02)
+
+Uddi, 2026-12-02: the split pin check must not depend on LH / RH - look at the 2 head positions of LH and the 2 of RH,
+all 4, and put the legs opposite the head. In the dry run first (`DryRun_SplitPin_Check_UI.py`, both folders); into
+`checkSplitPinAndWasher()` after his test.
+Found: with no side the head oval (`_headByOval`) already scores the 4 ends, and the legs already lie opposite the head
+(axis = head end + 180; regions A / B / X from it). The one side-dependent step left was the rules head
+(`_headByRules`; its head gives the rough legs that refine the outline, and is the fallback head): with no side it chose
+an axis from the pin pixels near each axis and took LH when unclear. Uddi chose (question of 2026-12-02) the head rules on
+all 4 ends, the strongest rule winning, no LH default.
+Dry run: `headByRulesFourEnds` - per axis the study's pair rules (the loop's eye; only this end projects; the smaller
+projection; the larger bright blob), then the axis with the strongest rule (that order; within a rule the larger
+eye / projection / blob); found as before (a blob rule needs `headrule.area.min`). `measureFourEnds` = production's
+`measure` with that rules head and side "auto" (oval on 4 ends). The window shows it; `--auto` first checks production
+(side auto) against the study as before (must be identical), then runs the side-free check and lists every picture
+whose verdict or head end differs from side auto. `--side` dropped (a stale one is ignored with a line). Production
+code unchanged (it still takes the side from the QR code).
+Run (sandbox, `--holes morphology`, the 79 blue-marked LH pictures of 19 Nov): production = study on all 79; side-free
+75 NOT OK / 4 OK, 0 pictures differing from side auto in verdict or final head end (the oval decides the same); in the
+158 rules-head calls, auto took "side not clear - LH" 24 times and "RH found" 18 times - in those 18 the 4-end rule chose
+the LH axis (the loop's eye / one end projecting; the parts are LH). Check time 1.69 s mean (CPU). Not run here: Uddi's
+110 unpainted pictures (not in the repo).
