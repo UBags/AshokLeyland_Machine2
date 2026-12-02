@@ -251,18 +251,22 @@ On the Machine 2 PC, with the new exe:
 4. Any `[Configuration] ...` line in the log at start-up names a properties key that is missing or has a value of the
    wrong type: correct the properties file.
 
-## 13. Split pin and washer check (CHANGES 307; before: 162, 173)
+## 13. Split pin and washer check (CHANGES 307, 337; before: 162, 173)
 
-The check of unpainted legs (`Study_SplitPin_Steps_NoColour`'s - now `_v1` - process and values, `vision.siemens.splitpinandwasher.*`),
+The check of unpainted legs (since CHANGES 337 `Study_SplitPin_Steps_NoColour_v2`'s process and values - no side, the head search of v2 - `vision.siemens.splitpinandwasher.*`),
 on the first picture only. On / off: Machine Settings -> "Split Pin and Washer Check" (applies at once, the password
 asked again; ON at every start; not stored). The old properties key `skip.splitpin.and.washer.check` is gone.
+Properties (CHANGES 337): the live `ApplicationConfiguration.properties` takes the split pin section of
+`ApplicationConfiguration.Machine2.example.properties` - 32 new keys (`head.top.*`, `head.outline.*`), `red.min` renamed
+`region.x.red.outside.min` (75), the 6 `headrule.side.*` / `headrule.paint.s.min` / `.v.min` keys gone. A missing key
+falls back to the same value in the code and is named once in the log (`[Configuration] ...`).
 
 1. On the laptop: `python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py <folder of unpainted pictures> --auto`
    (the study's pictures of 30 Nov): every picture `STUDY identical`, `RESULT: PASS` - the production check gives what
    the study window's Run all gives; the window (without `--auto`) shows the picture the frontend gets: washer outline
    dark green, head oval dark blue, legs red, line C - A and region X's edges. `DryRun_SplitPin_Switch.py`: `RESULT: PASS`.
 2. On the machine: both legs bent round onto the washer -> OK; a leg left straight out over the plate washer -> NOT OK;
-   no washer / no pin -> NOT OK. One log line per check: `CheckSplitPinAndWasher: OK|NOT OK in <s> (<model> <LH|RH>) -
+   no washer / no pin -> NOT OK. One log line per check: `CheckSplitPinAndWasher: OK|NOT OK in <s> (<model>, QR side <LH|RH|auto>) -
    holes ...; outline ...; inner ...; head ...; masks A / B / joined; regionX red <n> px in region X, <m> outside`.
 3. The switch: Machine Settings -> untick "Split Pin and Washer Check" -> password -> the split pin tile's title reads
    "Split Pin & Washer (OFF)"; the next component's split pin step is OK at once (log `check skipped (switched off in

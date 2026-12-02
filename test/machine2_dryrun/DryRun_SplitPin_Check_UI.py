@@ -1,6 +1,6 @@
 """
 DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAndWasher, state 20; CHANGES 307:
-unpainted legs, the steps and values of Study_SplitPin_Steps_NoColour_v1) on pictures, with this machine's settings, one
+unpainted legs; since CHANGES 337 the steps and values of Study_SplitPin_Steps_NoColour_v2) on pictures, with this machine's settings, one
 picture at a time with the check's own marked picture.
 
   1. Starts with the folder given on the command line, else this folder's splitpin_images/ (sub-folders OK/ and
@@ -12,16 +12,14 @@ picture at a time with the check's own marked picture.
   3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
      legs red, line C - A and region X's edges; verdict, check time, reason and values in the list and the terminal.
 
-  --auto            no window: every picture through the side-free check (CHANGES 311: production's measure with the
-                    rules head at the best of the 4 ends - both ends of the LH and the RH axis - and the head oval at
-                    the best of the 4 ends, the legs opposite the head) AND through the study's own functions
-                    (Study_SplitPin_Steps_NoColour_v1, side-free since CHANGES 312: geometry, the inner edge, headByOval,
-                    regions, runA (Step A), runB, joinMasks, assessOK - its window's "Run all" with its defaults); the
-                    washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
-                    identical, and the verdict the study's with region X allowed SPLITPIN_X_RED_MAX px. Exit code 0
-                    when every picture agrees; 1 otherwise. The window shows the side-free check too. Production
-                    itself (side from the QR code) is not run here until the side-free head is ported to it.
-                    --side is no longer used.
+  --auto            no window: every picture through the production check (CheckSplitPinAndWasher.measure - no side,
+                    the head at the 4 ends, the legs opposite it) AND through the study's own functions
+                    (Study_SplitPin_Steps_NoColour_v2: geometry, the inner edge, headV3 - the head search of
+                    CHANGES 319 - 336 with v1's head search as its fallback -, regions, runA (Step A), runB,
+                    joinMasks, assessOK - its window's "Run all" with its defaults); the washer outline, inner edge,
+                    head (end, found, oval), legs' axis, regions A / B, masks A / B, the joined red, the region X
+                    counts and the verdict must be identical. Exit code 0 when every picture agrees; 1 otherwise.
+                    --side is not used (the check has no side).
 
 Settings: vision.<vendor>.splitpinandwasher.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
 allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in production; --holes morphology = the
@@ -94,69 +92,8 @@ def picturesIn(folder: pathlib.Path):
 
 _recorder = None  # HubHolesRecorder, installed in __main__: the hub's holes ringed on the picture, HUBHOLES line
 if "--side" in sys.argv:
-    print("--side is not used any more (CHANGES 311): the head is looked for at all 4 ends, the legs opposite it",
+    print("--side is not used: the check has no side - the head is looked for at all 4 ends, the legs opposite it",
           flush=True)
-
-
-# ------------------------------------------------------------------ the side-free head (CHANGES 311, to be tested)
-# Uddi, 2026-12-02: the check must not depend on LH / RH. The oval head search (_headByOval) already scores the 4 ends
-# (both ends of the LH axis and of the RH axis) when it is given no side, and the legs are already opposite the head
-# (axis = head end + 180). Only the rules head (_headByRules: its head gives the rough legs that refine the outline,
-# and it is the fallback head) chose an axis from the pin pixels near each axis and took LH when that was not clear.
-# headByRulesFourEnds applies the head rules to the two ends of each axis and takes the strongest rule of the two axes
-# (the loop's eye, then only one end projects, then the smaller projection, then the larger bright blob; within a
-# rule, the larger eye / projection / blob). No LH default, no side evidence step.
-RULE_RANK = {"the loop's eye": 0, "only this end projects": 1, "the smaller projection": 2, "the larger bright blob": 3}
-
-
-def headByRulesFourEnds(crop, cc, fr, side=None) -> dict:
-    """_headByRules on all 4 ends: dict(found, end, side, oval=None, how). side is not used."""
-    import numpy as np
-    M, C = CheckModule, CheckSplitPinAndWasher
-    hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
-    bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
-    _, _, d, a = M._polar(crop.shape, cc)
-    FR = fr[np.clip(a.astype(int), 0, M.NB - 1)]
-    rg = bl[..., 2] - bl[..., 1]
-    metal = (hsv[..., 2] >= M.RULE_HEAD_V_MIN) & (hsv[..., 1] <= M.RULE_HEAD_S_MAX) & (rg < M.RULE_PAINT_RG)
-    cand = (d >= FR + M.RULE_HEAD_BAND[0]) & (d <= FR + M.RULE_HEAD_BAND[1]) & metal
-    perAxis = []
-    for name, ax in C._axes().items():
-        e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
-        info = {}
-        for e in (e0, e1):
-            sec = M._rel(a, e) <= M.RULE_HEAD_TOL
-            n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
-            k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
-            info[e] = dict(head=int(st[k, cv2.CC_STAT_AREA]) if k else 0)
-            info[e].update(C._loopFeatures(crop, cc, fr, e))
-        eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
-        outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
-        if info[eyeHi]["eye"] >= M.LOOP_EYE_MIN and info[eyeLo]["eye"] < M.LOOP_EYE_OTHER:
-            head, rule, strength = eyeHi, "the loop's eye", info[eyeHi]["eye"]
-        elif info[outHi]["out"] >= M.LOOP_OUT_MIN and info[outLo]["out"] <= M.LOOP_OUT_NONE:
-            head, rule, strength = outHi, "only this end projects", info[outHi]["out"]
-        elif info[outLo]["out"] >= M.LOOP_OUT_MIN:
-            head, rule, strength = outLo, "the smaller projection", info[outLo]["out"]
-        else:
-            head = e0 if info[e0]["head"] >= info[e1]["head"] else e1
-            rule, strength = "the larger bright blob", info[head]["head"]
-        perAxis.append(dict(axisName=name, end=head, rule=rule, strength=strength, blob=info[head]["head"]))
-    best = min(perAxis, key=lambda x: (RULE_RANK[x["rule"]], -x["strength"], -x["blob"]))
-    found = best["rule"] != "the larger bright blob" or best["blob"] >= M.RULE_HEAD_AREA_MIN
-    both = ", ".join(f"{x['axisName']} axis: {x['rule']} at {x['end']:.0f} ({x['strength']})" for x in perAxis)
-    return dict(found=found, end=best["end"], side=best["axisName"], oval=None,
-                how=f"4 ends ({both}); {best['rule']}: head at {best['end']:.0f}")
-
-
-def measureFourEnds(image, model):
-    """The check with no side: headByRulesFourEnds for the rules head, _headByOval on its 4 ends (side "auto")."""
-    original = CheckSplitPinAndWasher.__dict__["_headByRules"]
-    CheckSplitPinAndWasher._headByRules = staticmethod(headByRulesFourEnds)
-    try:
-        return CheckSplitPinAndWasher.measure(image, model, "auto")
-    finally:
-        CheckSplitPinAndWasher._headByRules = original
 
 
 def washerCentre(result):
@@ -170,9 +107,8 @@ def washerCentre(result):
 LAST = {}     # the last production result (for the zoom and the comparison)
 
 
-def runCheck(path: pathlib.Path, fourEnds: bool = True):
-    """(verdict, marked picture or None, seconds, reason, values) on one file: fourEnds True = the side-free check
-    (measureFourEnds, CHANGES 311); False = production's measure with side "auto" (as the study)."""
+def runCheck(path: pathlib.Path):
+    """(verdict, marked picture or None, seconds, reason, values) on one file: production's measure (no side)."""
     image = cv2.imread(str(path))
     if image is None:
         return "UNREADABLE", None, 0.0, "the file could not be read as a picture", ""
@@ -180,8 +116,7 @@ def runCheck(path: pathlib.Path, fourEnds: bool = True):
     if _recorder is not None:
         _recorder.clear()
     started = time.perf_counter()
-    result = (measureFourEnds(image, currentModel()) if fourEnds
-              else CheckSplitPinAndWasher.measure(image, currentModel(), "auto"))
+    result = CheckSplitPinAndWasher.measure(image, currentModel())
     marked = CheckSplitPinAndWasher.markedPicture(result)
     elapsed = time.perf_counter() - started
     LAST.clear(); LAST.update(result=result, image=image)
@@ -205,9 +140,9 @@ _STUDY = {}
 
 
 def study():
-    """Study_SplitPin_Steps_NoColour_v1 imported once, with the MobileSAM model the production check uses."""
+    """Study_SplitPin_Steps_NoColour_v2 imported once, with the MobileSAM model the production check uses."""
     if not _STUDY:
-        import Study_SplitPin_Steps_NoColour_v1 as N
+        import Study_SplitPin_Steps_NoColour_v2 as N
         pred, src = N.S.samPredictor()
         CheckSplitPinAndWasher.samModelProvider = lambda: pred.model        # the same weights on both sides
         from camera.FindHubHoles import FindHubHoles
@@ -215,11 +150,10 @@ def study():
     return _STUDY
 
 
-def studyRun(path: pathlib.Path, model: str, side: str) -> dict:
+def studyRun(path: pathlib.Path, model: str) -> dict:
     """The study window's Run all with its defaults (Window.compute and redraw at the result), headless."""
     st = study()
     N = st["N"]
-    N.PIN_SIDE["side"] = side
     geo = N.geometry(path, "", model, st["models"])
     if geo.get("crop") is None:
         return dict(geo=geo, washer=False)
@@ -237,7 +171,7 @@ def studyRun(path: pathlib.Path, model: str, side: str) -> dict:
             geo["rInnerUsed"], geo["innerCentre"] = float(rp["rMax"] - ds[k]), (rp["cx"], rp["cy"])
     geo.setdefault("headRule", geo["head"])
     try:
-        ho = N.headByOval(geo, pa, side)
+        ho = N.headV3(geo, pa)                                     # compute(): the head search of study v2
         geo["head"], geo["axis"] = ho, (ho["end"] + 180) % 360
     except Exception as e:
         geo["head"] = dict(geo["headRule"], how=geo["headRule"].get("how", "") + f" (oval failed: {e})")
@@ -254,7 +188,7 @@ def compare(path: pathlib.Path, result: dict) -> list:
     """Differences between the production result and the study's on the same picture (empty = identical)."""
     import numpy as np
     from camera import CheckSplitPinAndWasher as M
-    s = studyRun(path, currentModel(), "auto")
+    s = studyRun(path, currentModel())
     g, sg = result["geo"], s["geo"]
     if not s["washer"]:
         return [] if g.get("outline") is None else [f"study: no washer ({sg.get('note')}), production found one"]
@@ -284,8 +218,8 @@ def compare(path: pathlib.Path, result: dict) -> list:
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model); side: none - the side-free check (4 ends, CHANGES 311) against the "
-          f"study (side-free since CHANGES 312)", flush=True)
+    print(f"Model: {currentModel()} (--model); no side - production's check against Study_SplitPin_Steps_NoColour_v2",
+          flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
@@ -293,7 +227,7 @@ def auto(folder: pathlib.Path) -> int:
           f"{sum(e == 'NOT OK' for _, e in items)} in NOT_OK\\, {sum(e == '' for _, e in items)} in the folder itself)",
           flush=True)
     study()
-    print(f"Study_SplitPin_Steps_NoColour_v1: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
+    print(f"Study_SplitPin_Steps_NoColour_v2: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
     counts, differ, labelled, matched, times = {}, [], 0, 0, []
     for path, expected in items:
         verdict, _, elapsed, reason, values = runCheck(path)
@@ -359,7 +293,7 @@ def window():
             self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
             self.stopButton.pack(side="left", padx=4)
             C = CheckSplitPinAndWasher
-            ttk.Label(root, text=(f"side-free check: head at the best of 4 ends, legs opposite it (CHANGES 311), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
+            ttk.Label(root, text=(f"production check (no side: head at the 4 ends, legs opposite it), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
                                   f"{tuple(C.HUB_OFFSET_DOSTPLUS)}; OK: washer and head found, at most {CheckModule.SPLITPIN_X_RED_MAX} red px "
                                   f"in region X and at least {CheckModule.OK_MIN_RED} outside it")).pack(fill="x", padx=6)
             self.canvas = tk.Label(root, background="black", width=VIEW_W, height=VIEW_H); self.canvas.pack(padx=6)

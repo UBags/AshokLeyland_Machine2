@@ -8286,3 +8286,44 @@ rule 3 decides: 2.86 - 3.98, the others 1.63 - 5.09). Rule 3 now: (3a) an axis w
 centre, (3b) touching once -> axis ratio 2.25 - 4.25, (3c) outer-profile radius above 6.0 px, (3d) all of those under
 10.0 px -> the largest, (3e) else the smallest (`rule3Keeps`). H6 lists each region's axis ratio. Run here: the 65 LH
 pictures right on 65; RH 164005782 262, 164854979 62 deg (rule 1); 160237749 117, 160528843 116 deg.
+
+## 337. Split pin and washer check = Study_SplitPin_Steps_NoColour_v2 (2026-12-03)
+
+Uddi, 01:09: change checkSplitPinAndWasher() to be exactly the study v2 code; the properties of the current version
+removed and replaced with this implementation's parameters, for both vendors; nothing left for him to do.
+- **`camera/CheckSplitPinAndWasher.py`** = the default path of study v2 as of CHANGES 336, function by function:
+  - no side: `_headByRules(crop, cc, fr)` applies the head rules at the two ends of both axes and takes the strongest
+    (study's findHeadBlue since 312); `_headByOval(geo)` scores the 4 ends; `measure(image, model)` (no side argument;
+    the QR code's side only goes to the log line);
+  - `_headFromOvalOrRules` (study 314), and the head search of v2: `_headSearchV3` (part 1 the head's top over the plate
+    washer - band rS + 30 px, Otsu max(78, 1.2 x), dots, 3 x 3 close, 9 x 9 join of the joinable pieces, limits, rules
+    1 - 3e with `_rule3Keeps` / `_outerProfileCurvature`; part 2 its outline over the split pin washer - `_bilateralInMask`,
+    contrast / background norm, Otsu, sector S, edge strip, specks, closes 25 / 9 - and the oval), `_headV3` (the head's end =
+    the nearest of the 4 axis ends; no head region -> the earlier oval search, else the decisive rules head);
+  - the verdict: line C -> the fitted scallop outline's centroid (was cc), at most 5 red px in region X, at least 75
+    outside (was 100).
+  The study's step pictures and texts are not ported (window only). Reference commit a7f202f (values hard-coded);
+  `baseline_per_file` in both manifests points at it.
+- **Properties** (`vision.<vendor>.splitpinandwasher.*`, both vendors, the three example files): 32 new keys
+  `head.top.*` (band.px 30, otsu.min 78, otsu.factor 1.2, dots.max 3, holes.close 3, join.close 9, region.min 15,
+  linear.elong 5.0, touch.px 2.0, touch.gap.deg 6, box.max 1.2, near.c 0.07, area.max 0.16, area.min 0.015,
+  reach.max 0.55, angspan.max 55, outer.share.max 0.1, axis.tol 20.0, axis.ratio 2.25,4.25, rcurv.min 6.0,
+  rcurv.all.small 10.0, profile.min 5, fill.close 11, sector 20) and `head.outline.*` (bilateral 5,50.0,75.0, contrast
+  5,5,45, bgnorm 10,10,50,20,200,2,2, fill.close 7, edge.strip 3, speck 10, close 25, close.final 9); `red.min=100`
+  replaced by `region.x.red.outside.min=75` (a new name, so a live file still holding 100 cannot override the new
+  value); the 6 keys of the side evidence step removed (`headrule.paint.s.min`, `.paint.v.min`, `headrule.side.tol`,
+  `.side.band`, `.side.min`, `.side.ratio`). 136 keys per vendor (110 - 6 + 32). `Configuration.py` holds no split pin
+  vision key (they are read through VisionConfig), so it is unchanged. The live `ApplicationConfiguration*.properties`
+  are local (not in git): until they take the new section, the code uses the same values and names each missing key once
+  in the log.
+- **`DryRun_SplitPin_Check_UI.py`** (both folders): runs production's own check (the side-free shim of CHANGES 311,
+  `headByRulesFourEnds` / `measureFourEnds`, removed - production does that now) and `--auto` compares it with
+  `Study_SplitPin_Steps_NoColour_v2` (its compute: headV3 with headRule).
+- **Docs:** CLAUDE.md, both READMEs, HLD (state 20), plant-pc-verification §13.
+- **Run (sandbox, CPU, hub centre fixed per picture - no YOLO weights here):** `DryRun_SplitPin_Check_UI.py --auto` on 36
+  pictures (15 LH head SW, 9 LH head NE - in the folder twice, so 45 runs -, 12 RH incl. 163858467, 164005782, 164854979,
+  162352816): 45 / 45 `STUDY identical` (outline, inner edge, head end / found / oval, axis, regions, masks, red, region X
+  counts, verdict); 19 OK, 26 NOT OK; check time mean 1.79 s, median 1.78 s, max 2.44 s. With the v2 head search forced to find nothing on both
+  sides (the fallback path): 45 / 45 identical. `checkSplitPinAndWasher()` on 3 pictures: verdict and log line as
+  measure's. `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines (CheckSplitPinAndWasher.py identical
+  to a7f202f with the defaults); `DryRun_Tuning_Keys` 247 / 247; `DryRun_Import_Boundaries` PASS.

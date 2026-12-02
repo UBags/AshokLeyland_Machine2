@@ -147,9 +147,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   request / acknowledge "v2" was dropped on 2026-11-15).
 - Torque OK / NOT OK is the PLC's decision; the PC only records the values.
 - **Split pin + washer check (CHANGES 307, Uddi 2026-12-01):** `camera/CheckSplitPinAndWasher.py` = the default path of
-  `Study_SplitPin_Steps_NoColour.py` (CHANGES 306; renamed `_v1` in CHANGES 315), function by function, with the same values (`vision.<vendor>.
-  splitpinandwasher.*`, 110 keys; reference commit for the verifier); unpainted legs. Differences from the study, agreed:
-  side LH / RH from the QR code (study: Side auto), region X may hold up to `region.x.red.max` (5) red px, one picture
+  `Study_SplitPin_Steps_NoColour_v2.py` since CHANGES 337 (Uddi 2026-12-03; was v1's as of 306), function by function,
+  with the same values (`vision.<vendor>.splitpinandwasher.*`, 136 keys - `head.top.*` / `head.outline.*` for v2's head
+  search; reference commit a7f202f for the verifier); unpainted legs; no side (the QR code gives the model, its side is
+  only logged). Agreed: region X may hold up to `region.x.red.max` (5) red px, `region.x.red.outside.min` (75), one picture
   (its own branch in `assessPictures`, not the 2-of-3 vote). Picture: washer outline dark green 2 px, head oval dark blue
   2 px, legs red, line C - A and region X's edges. `DryRun_SplitPin_Check_UI.py --auto` compares production with the
   study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
@@ -160,12 +161,13 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   hubs only.
   **Study v2 (CHANGES 315, Uddi 2026-12-02):** `Study_SplitPin_Steps_NoColour_v2.py` = v1 with a new head search
   (`headV2`, CHANGES 318: his steps 1 - 17 of 2026-12-02 13:53, shown as H1 - H16 in the first picture; the head =
-  the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Under test by Uddi; production and
-  `DryRun_SplitPin_Check_UI.py` still follow v1.
+  the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Since CHANGES 322
+  its head search is v3's, refined by Uddi through CHANGES 336 (rules 1 - 3e); since CHANGES 337 production and
+  `DryRun_SplitPin_Check_UI.py` follow v2.
   **Study v3 (CHANGES 319):** `Study_SplitPin_Steps_NoColour_v3.py` = v2 with Uddi's head search of 16:14 (the head's top
   outside the washer first - the curved white region re-entering the scallops - then its part on the washer in a
   +- 20 deg sector, an oval on the joined profile). Since CHANGES 322 v2's head search is this one (v2 = v3 apart
-  from the name). Under test.
+  from the name); not updated since (v2 holds CHANGES 323 - 336).
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
