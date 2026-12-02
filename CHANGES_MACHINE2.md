@@ -8188,3 +8188,18 @@ whose nearest point is not too far out and that are not on the band's outer circ
 apart and never joined. The limits for the joined shape: box <= 1.2 rS (rims > 2.5 rS), area <= 0.16 rS^2, <= 0.55 rS
 past the scallops, span <= 55 deg (the rest as 325). Run here: the head's top right on 65 of 65 and on both RH pictures
 (164005782: 262 deg, re-enters once joined; 163858467: 228 deg). H5 shows the join (the H steps after it one later, 20 in all).
+
+## 327. Split pin study v2: part 1 - the head's top = the most curved candidate (2026-12-02)
+
+Uddi, 18:14: when one region is more curved than another, that must be tried as the first rule; take the 2 longest edges
+of the blob and check their curvilinearity for the best-guess choice. Now `edgesBend(m)`: the region's outline (smoothed,
++- 2 points) is cut into edges at its two farthest-apart points and at its sharp corners (turn >= 60 deg over n/16 points);
+its 2 longest edges are taken; each edge's bend = sagitta / chord (0 straight, ~0.5 a half circle); the region's curvature
+= the mean of the two. Among the candidates (not linear, within the limits) the head's top = the largest curvature
+(`HEAD3_CURV_FIRST = True`, before re-entry). H6 draws the candidates' 2 longest edges magenta and lists the bends.
+Run here (sandbox, hub centre by hand): both RH pictures right (164005782: 262 deg, 0.42 against 0.24 for the leg stub;
+163858467: 228 deg, 0.33). But the 65 LH pictures: right on 41 (65 before) - on 24 of the 43 with the head SW, the legs'
+splayed tips at NE (a compact blob, elongation 1.3 - 2.4) bend as much or more (0.19 - 0.34) than the head's top (0.15 -
+0.20: one edge ~0.25, the edge along the scallops ~0.07). Switches left in for Uddi's test: `HEAD3_CURV_FIRST = False`
+keeps "exactly one re-entering region" first and uses the curvature only in place of span / reach (53 of 65);
+`HEAD3_CURV_SAME = True` counts a region as curved only when its 2 edges bulge the same way (43 of 65 curvature first).

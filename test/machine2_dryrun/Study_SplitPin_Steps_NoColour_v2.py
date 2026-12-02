@@ -1352,6 +1352,16 @@ HEAD3_FILL = 7                                                   # (8) close on 
 HEAD3_CLOSE = 25                # part 2 (5): F2's close (elliptical, on the black; 9 until 320, 15 until 321)
 HEAD3_CLOSE_FINAL = 9           # part 2 (6): F1 on F2, over the whole image (elliptical; 3 until 320, 5 until 321)
 HEAD3_GREEN_PX = 3
+# CHANGES 327 (Uddi, 2026-12-02 18:14): the head's top = the MOST CURVED candidate, as the first rule ("when something is
+# more curved than another, attempt that first"). Curvature: the region's outline is cut into edges at its two farthest-apart
+# points and at its sharp corners; its 2 longest edges are taken; each edge's bend = sagitta / chord (the farthest point of the
+# smoothed edge from the straight line joining its ends, over that line's length: 0 straight, ~0.5 a half circle); the
+# region's curvature = the mean bend of its 2 longest edges
+HEAD3_CURV_SMOOTH = 2           # outline points averaged on either side before the edges are cut (pixel steps)
+HEAD3_CORNER_DEG = 60           # turn (deg) over n/16 points (>= 3) at which an outline point is a sharp corner
+HEAD3_CURV_FIRST = True
+HEAD3_CURV_SAME = False
+HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurable bend (0)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
 HEAD2_CONTRAST = dict(sx=5, sy=5, mindiff=45)
@@ -1597,6 +1607,49 @@ def bilateralInMask(grey, mask, d, sigmaColor, sigmaSpace):
     return out
 
 
+def edgesBend(m):
+    """CHANGES 327: the curvature of region m = the mean bend (sagitta / chord) of the 2 longest edges of its outline.
+    Returns (curvature, [(edge points (k x 2, float), bend), ...] for the 2 longest edges)."""
+    cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not cs:
+        return 0.0, []
+    c = max(cs, key=len)[:, 0, :].astype(float)
+    n = len(c)
+    if n < 8:
+        return 0.0, []
+    k = HEAD3_CURV_SMOOTH
+    c = np.mean([np.roll(c, sh, 0) for sh in range(-k, k + 1)], axis=0)            # smoothed (circular)
+    D = np.hypot(c[:, None, 0] - c[None, :, 0], c[:, None, 1] - c[None, :, 1])
+    i, j = np.unravel_index(int(D.argmax()), D.shape)                               # the two farthest-apart points
+    s = max(3, n // 16)
+    v1, v2 = c - np.roll(c, s, 0), np.roll(c, -s, 0) - c
+    turn = np.degrees(np.abs((np.arctan2(v2[:, 1], v2[:, 0]) - np.arctan2(v1[:, 1], v1[:, 0]) + np.pi) % (2 * np.pi) - np.pi))
+    cuts = [int(i), int(j)]
+    for q in np.argsort(-turn):                                                    # sharp corners, strongest first
+        if turn[q] < HEAD3_CORNER_DEG:
+            break
+        if all(min(abs(q - x), n - abs(q - x)) > s for x in cuts):
+            cuts.append(int(q))
+    cuts = sorted(cuts)
+    edges = []
+    for u, v in zip(cuts, cuts[1:] + [cuts[0] + n]):
+        e = c[np.arange(u, v + 1) % n]
+        p0, p1 = e[0], e[-1]
+        chord = float(np.hypot(*(p1 - p0)))
+        bend, sag = 0.0, np.zeros(2)
+        if chord >= HEAD3_EDGE_MIN:
+            t = (p1 - p0) / chord
+            off = (e[:, 0] - p0[0]) * t[1] - (e[:, 1] - p0[1]) * t[0]
+            q = int(np.abs(off).argmax())
+            bend, sag = float(abs(off[q]) / chord), e[q] - (p0 + p1) / 2       # sag: the way the edge bulges
+        edges.append((e, bend, sag))
+    edges = sorted(edges, key=lambda x: -len(x[0]))[:2]
+    if len(edges) < 2:
+        return 0.0, [(e, b) for e, b, _ in edges], False
+    same = float(np.dot(edges[0][2], edges[1][2])) > 0                             # both bulge the same way: a curved band
+    return (float(np.mean([b for _, b, _ in edges])) if same or not HEAD3_CURV_SAME else 0.0), [(e, b) for e, b, _ in edges], same
+
+
 def headSearchV3(geo):
     """CHANGES 319: Uddi's plan of 2026-12-02 16:14. dict(ok, why, C1, angle, oval, steps)."""
     from utils.ImageNormalisationWithMask import (pixBackgroundNorm_masked, pixContrastNorm_masked,
@@ -1657,6 +1710,7 @@ def headSearchV3(geo):
             regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
                              arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
                              angSpan=angSpan, outer=outer, fails=fails))
+            regs[-1]["curv"], regs[-1]["edges"], regs[-1]["sameWay"] = edgesBend(m)                     # CHANGES 327
         return regs
 
     # CHANGES 326: the 9 x 9 join only for the pieces that may be the head's top - not the linear ones (the legs), not those
@@ -1675,11 +1729,13 @@ def headSearchV3(geo):
     st["regions"] = regs
     curved = [x for x in regs if not x["linear"] and not x["fails"]]                    # CHANGES 325: the limits
     reent = [x for x in curved if x["contacts"] >= 2]
-    if len(reent) == 1:
+    if HEAD3_CURV_FIRST and curved or len(reent) > 1 or (curved and not reent):         # CHANGES 327: the most curved
+        pool = reent if (not HEAD3_CURV_FIRST and reent) else curved
+        head = max(pool, key=lambda x: x["curv"])
+        why = (f"the most curved: mean bend of its 2 longest edges {head['curv']:.2f}"
+               + (f" (next {sorted(x['curv'] for x in pool)[-2]:.2f})" if len(pool) > 1 else " (the only candidate)"))
+    elif reent:
         head, why = reent[0], "re-enters the scallop profile"
-    elif reent or curved:
-        head = max(reent or curved, key=lambda x: x["arc"])
-        why = "re-enters; the most along the edge" if reent else "the most along the edge for how far it sticks out"
     else:
         return dict(ok=False, why="no curved white region in the band within the limits", steps=st)
     head["chosen"] = True
@@ -1740,7 +1796,8 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h2b=f"removeDotsHMT (maxSize {HEAD3_DOTS_MAX}): 1 and 2 px salts removed",
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
                 h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
-                h3="step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red)",
+                h3=("step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red); "
+                    "the head = the most curved (its 2 longest edges magenta)"),
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
                 h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
@@ -1788,6 +1845,10 @@ def headStepPicture(geo, key):
             for x in st.get("regions", []):
                 if d is not None:
                     out[x["mask"] & (d <= HEAD3_TOUCH_PX)] = (0, 0, 255)
+            for x in st.get("regions", []):                              # CHANGES 327: the 2 longest edges of the candidates
+                if not x["linear"] and not x.get("fails"):
+                    for e, _ in x.get("edges", []):
+                        cv2.polylines(out, [np.round(e).astype(np.int32)], False, (255, 0, 255), 1)
         return out
     if key == "h4":
         out = np.zeros(crop.shape, np.uint8)
@@ -1860,7 +1921,8 @@ def headStepLines(geo, key):
         for x in st.get("regions", []):
             out.append(f"   region at {x['angle']:3.0f} deg: {x['area']} px, elongation {x['elong']:.1f} "
                        f"({'linear' if x['linear'] else 'curved'}), contacts {x['contacts']}, box {x['bbox']} px, nearest from C "
-                       f"{x['nearC']:.1f} px, {x['angSpan']:.0f} deg, along the edge {x['span']:.0f} px, sticks out {x['reach']:.0f} px"
+                       f"{x['nearC']:.1f} px, {x['angSpan']:.0f} deg, along the edge {x['span']:.0f} px, sticks out {x['reach']:.0f} px, "
+                       f"bend of its 2 longest edges {' / '.join(f'{b:.2f}' for _, b in x.get('edges', []))} (mean {x.get('curv', 0):.2f})"
                        + (f"; outside the limits: {', '.join(x['fails'])}" if x["fails"] else "")
                        + ("  <- the head" if x.get("chosen") else ""))
         out.append(f"   {st.get('why', r.get('why', ''))}")
