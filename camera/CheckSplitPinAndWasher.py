@@ -2,11 +2,11 @@
 CheckSplitPinAndWasher - state 20: the split pin's legs must be bent round onto the split pin washer (CHANGES 307).
 
 Unpainted legs: shiny metal on the shiny split pin washer. The steps and every default value are those of the study
-window test/machine2_dryrun/Study_SplitPin_Steps_NoColour.py as of CHANGES 306 (Uddi, 2026-12-01), run as its
-"Run all" runs them with the window's defaults; only two things differ: the hub's side (LH / RH) comes from the QR
-code (the study: Side "auto"), and region X may hold up to SPLITPIN_X_RED_MAX (5) red px (the study: none). The
-values are vision.<vendor>.splitpinandwasher.* keys (vision.<vendor>.<dost|dostplus>.splitpinandwasher.* for the
-values of one model).
+window test/machine2_dryrun/Study_SplitPin_Steps_NoColour_v2.py as of CHANGES 336 (Uddi, 2026-12-03), run as its
+"Run all" runs them with the window's defaults (CHANGES 337). No side: the head is looked for at the 4 ends - both ends
+of the LH axis and of the RH axis - and the legs lie opposite it; the QR code gives the model only (its side goes to the
+log). The values are vision.<vendor>.splitpinandwasher.* keys (vision.<vendor>.<dost|dostplus>.splitpinandwasher.* for
+the values of one model).
 
 All coordinates of steps 2 - 9 are in a 2 CROP_HALF x 2 CROP_HALF crop round the expected washer centre.
 
@@ -20,18 +20,37 @@ All coordinates of steps 2 - 9 are in a 2 CROP_HALF x 2 CROP_HALF crop round the
  3. The washer's inner edge (_legs_length.ring): Otsu inside the outline, two circular closings (4), the circle round
     the outline's centroid where the light share jumps most. Not found -> NOT OK.
  4. The pin head by the earlier rules (the loop's eye / only this end projects / the smaller projection / the larger
-    bright blob) gives the legs' axis for the rough legs (R - G paint) that mark the scallops a leg hides.
+    bright blob) at the two ends of each axis, the axis with the strongest rule taken (that order; within a rule the
+    larger eye / projection / blob), gives the legs' axis for the rough legs (R - G paint) that mark the scallops a
+    leg hides.
  5. The outline scallop by scallop (each of the 12 shifted along its normal for the best bright-inside contrast),
     badly defined stretches replaced by a 360 deg fit (windows of 90 deg every 15 deg), then the final fitted curve
     (harmonics 1, 2, 12, 24, 36, 48). Its 12-fold amplitude below 0.7 px -> no split pin washer -> NOT OK.
  6. The inner edge used: the longest bright run on circles at the outermost outline radius minus 12 .. 16 px; at the
     largest drop (>= 0.10) between neighbouring circles; else step 3's edge.
  7. The head by its oval loop over the two washers: the wire map = phase 1's seams over the whole split pin washer
-    (dilated 3 x 3) OR plain Otsu's bright on the plate washer (up to 32 px past the outline); at both ends of the
-    side's pin axis an oval ring (semi-axes 8 x 6 .. 11 x 8) slid round the outline (-12 .. +25 px, +- 24 deg); score =
-    the least covered quarter minus its eye's coverage; head found when it beats the other end by 0.20. Legs' axis =
-    the head's end + 180 deg. Region A = +- 75 deg round it between the inner edge and the outline; region B = +- 82 deg
+    (dilated 3 x 3) OR plain Otsu's bright on the plate washer (up to 32 px past the outline); at the 4 ends (both
+    axes) an oval ring (semi-axes 8 x 6 .. 11 x 8) slid round the outline (-12 .. +25 px, +- 24 deg); score = the
+    least covered quarter minus its eye's coverage; head found when it beats the next best end by 0.20 (used when
+    step 7a finds no head). Legs' axis = the head's end + 180 deg. Region A = +- 75 deg round it between the inner edge and the outline; region B = +- 82 deg
     from the outline to the inner edge's circle + 25 (N) / 28 (E, W) / 31 (S) px.
+7a. The head search of study v2 (headSearchV3 / headV3). Part 1, the head's top over the plate washer: the band past the
+    scallops out to their mean radius rS + 30 px; white = grey >= max(78, 1.2 x Otsu in the band); dots up to 3 px
+    removed, a 3 x 3 elliptical close; regions of >= 15 px measured; a 9 x 9 elliptical close joins only the pieces
+    that may be the head's top (not linear, not too far out, not on the band's outer circle). A candidate is not
+    linear (elongation < 5.0) and within the limits (box <= 1.2 rS, nearest point <= outermost scallop radius +
+    0.07 rS, area 0.015 - 0.16 rS^2, <= 0.55 rS past the scallops, <= 55 deg, <= 10 % on the outer circle).
+    (1) exactly one candidate re-enters the scallop profile (2 contacts or more) -> it; (2) several -> the smallest
+    outer-profile radius of curvature; (3) none: (3a) an axis of the ellipse on its perimeter within 20 deg of the line
+    to the washer's centre (the fitted outline's centroid), (3b) touching once -> major / minor axis 2.25 - 4.25,
+    (3c) outer-profile radius above 6.0 px; (3d) all of those under 10.0 px -> the largest, (3e) else the smallest;
+    none left -> no head here. The chosen region filled (11 x 11 close) = F1, C1 its centroid, sector S = +- 20 deg
+    round C -> C1. Part 2, over the split pin washer (inside the outline, outside the inner edge's circle): bilateral
+    5 / 50 / 75 (neighbours from the mask only), contrast norm 5 / 5 / 45, background norm 10 / 10 / 50 / 20 / 200 /
+    2 / 2, Otsu in the mask -> black; within S; 7 x 7 close; 3 px along both edges cleared, pieces < 10 px dropped; 25 x
+    25 close = F2; F1 | F2 closed 9 x 9; the blob touching F1 -> fitEllipse = the head's oval. The head's end = the
+    nearest of the 4 axis ends to C1. No head region -> step 7's oval head (else the rules head of step 4 when it came
+    from the loop's eye or a single projecting end).
  8. Phase 1 (region A; whole picture, region A as the mask): bilateral 5 / 50 / 75, contrast norm 10 / 10 / 40,
     unsharp 5 / 5.0, Otsu local blocks 50 x picture / 12 at 55 %, black = the seams beside the legs; black dots up to
     3 px removed (hit-miss); black runs starting within 2 px of the outer or the inner edge and less than 5 px deep
@@ -40,9 +59,9 @@ All coordinates of steps 2 - 9 are in a 2 CROP_HALF x 2 CROP_HALF crop round the
  9. Phase 2 (region B): grey, bilateral 3 / 50 / 25 (neighbours from region B only), bright above max(78, 120 % of
     Otsu); bright runs starting within 2 px of either edge and less than 5 px deep removed = region B's mask.
 10. Red = A | B joined (a white copy, the masks black, opened 5 x 5). C = the head oval's centre; point A = 2 px past
-    the outline where the line from C through the washer centre leaves it; region X = the fan beyond point A within
-    85 deg of C -> A. OK = washer + head found, at most SPLITPIN_X_RED_MAX px of red in region X and at least 100 px
-    of red outside it.
+    the outline where the line from C through the fitted scallop outline's centroid leaves it; region X = the fan
+    beyond point A within 85 deg of C -> A. OK = washer + head found, at most SPLITPIN_X_RED_MAX (5) px of red in
+    region X and at least OK_MIN_RED (75) px of red outside it.
 
 The picture returned (1280 x 720, outlines only, no text): the washer's final outline dark green 2 px, the head's oval
 dark blue 2 px, the legs (red) filled as in the study, line C - A and region X's two edges (2 px; edges green OK / red
@@ -64,10 +83,9 @@ from logutils.SlaveLoggers import logBoth
 from logutils.Logger import MessageType
 from utils.QRCodeHelper import getModel_LHSRHS_AndTonnage
 from camera.FindHubHoles import FindHubHoles
-from camera.VisionConfig import vFloat, vInt, vList, vPoints, vTuple
 from utils.ImageNormalisationWithMask import (bilateral_filter_masked, pixContrastNorm_masked,
                                               pixUnsharpMaskingGray_masked, otsu_threshold_local_block_masked,
-                                              removeDotsHMT)
+                                              removeDotsHMT, pixBackgroundNorm_masked, otsu_threshold_global_masked)
 
 import warnings
 warnings.filterwarnings('ignore', '.*h264.*', )
@@ -78,122 +96,155 @@ NB = 360
 T = np.deg2rad(np.arange(NB) + 0.5)
 
 # ---- 2. washer by MobileSAM (Study_Washer_SAM.analyse)
-CROP_HALF = vInt("vision.splitpinandwasher.crop.half", 120)                             # crop 240 x 240 round the centre
-WASHER_RADIUS_DOST = vFloat("vision.dost.splitpinandwasher.washer.radius", 46.0)
-WASHER_RADIUS_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.washer.radius", 44.6)
-NUT_RADIUS_DOST = vFloat("vision.dost.splitpinandwasher.nut.radius", 28.0)
-NUT_RADIUS_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.nut.radius", 30.0)
-SAM_BRIGHT_V_MIN = vInt("vision.splitpinandwasher.washer.prompt.bright.v.min", 130)     # bright prompt points
-SAM_BRIGHT_S_MAX = vInt("vision.splitpinandwasher.washer.prompt.bright.s.max", 110)
-SAM_BOX_MARGIN = vInt("vision.splitpinandwasher.washer.prompt.box.margin", 6)           # box = washer R + this
-SAM_SEAL_OFFSET = vInt("vision.splitpinandwasher.washer.prompt.seal.offset", 14)        # seal negatives at R + this
-SAM_MASK_AREA_MIN = vInt("vision.splitpinandwasher.washer.mask.area.min", 100)
-SAM_LEAK_MARGIN = vInt("vision.splitpinandwasher.washer.mask.leak.margin", 10)          # beyond R + this = leak
-SAM_LEAK_MAX = vFloat("vision.splitpinandwasher.washer.mask.leak.max", 0.05)
-SAM_NUT_INSET = vInt("vision.splitpinandwasher.washer.mask.nut.inset", 4)               # nut covered: d < Rn - this
-SAM_DISC_NUT_COVER = vFloat("vision.splitpinandwasher.washer.mask.disc.nut.cover", 0.5)
-SAM_SCORE_WEIGHT = vFloat("vision.splitpinandwasher.washer.mask.score.weight", 0.1)
-WASHER_MASK_OPEN = vInt("vision.splitpinandwasher.washer.mask.open", 2)
-PROFILE_INNER_FACTOR = vFloat("vision.splitpinandwasher.profile.inner.factor", 0.7)     # radii from this x Rn
-PROFILE_OUTER_MARGIN = vInt("vision.splitpinandwasher.profile.outer.margin", 12)        # .. to R + this
-PROFILE_HARMONICS = vList("vision.splitpinandwasher.profile.harmonics", [1, 2, 12, 24])
+CROP_HALF = 120                             # crop 240 x 240 round the centre
+WASHER_RADIUS_DOST = 46.0
+WASHER_RADIUS_DOSTPLUS = 44.6
+NUT_RADIUS_DOST = 28.0
+NUT_RADIUS_DOSTPLUS = 30.0
+SAM_BRIGHT_V_MIN = 130     # bright prompt points
+SAM_BRIGHT_S_MAX = 110
+SAM_BOX_MARGIN = 6           # box = washer R + this
+SAM_SEAL_OFFSET = 14        # seal negatives at R + this
+SAM_MASK_AREA_MIN = 100
+SAM_LEAK_MARGIN = 10          # beyond R + this = leak
+SAM_LEAK_MAX = 0.05
+SAM_NUT_INSET = 4               # nut covered: d < Rn - this
+SAM_DISC_NUT_COVER = 0.5
+SAM_SCORE_WEIGHT = 0.1
+WASHER_MASK_OPEN = 2
+PROFILE_INNER_FACTOR = 0.7     # radii from this x Rn
+PROFILE_OUTER_MARGIN = 12        # .. to R + this
+PROFILE_HARMONICS = [1, 2, 12, 24]
 # ---- 3. inner edge (_legs_length.ring)
-RING_WIDTH_FROM_TIPS = vFloat("vision.splitpinandwasher.ring.width.from.tips", 19.0)
-RING_WIDTH_FROM_VALLEYS = vFloat("vision.splitpinandwasher.ring.width.from.valleys", 11.0)
-RING_CLOSE_KERNEL = vInt("vision.splitpinandwasher.ring.close.kernel", 4)
-RING_CLOSE_KERNEL_2 = vInt("vision.splitpinandwasher.ring.close.kernel2", 4)
-RING_SEARCH = vFloat("vision.splitpinandwasher.ring.search", 4.0)
-RING_STEP = vFloat("vision.splitpinandwasher.ring.step", 0.5)
+RING_WIDTH_FROM_TIPS = 19.0
+RING_WIDTH_FROM_VALLEYS = 11.0
+RING_CLOSE_KERNEL = 4
+RING_CLOSE_KERNEL_2 = 4
+RING_SEARCH = 4.0
+RING_STEP = 0.5
 # ---- 4. head by the rules (findHeadBlue) and the rough legs (_legs_profile.roughLegs)
-PIN_AXIS_LH = vFloat("vision.splitpinandwasher.pin.axis.lh", 116.7)                     # image angles, y down; + 180
-PIN_AXIS_RH = vFloat("vision.splitpinandwasher.pin.axis.rh", 64.5)
-RULE_HEAD_V_MIN = vInt("vision.splitpinandwasher.headrule.v.min", 120)
-RULE_HEAD_S_MAX = vInt("vision.splitpinandwasher.headrule.s.max", 100)
-RULE_PAINT_RG = vInt("vision.splitpinandwasher.headrule.paint.rg", 10)                  # R - G from which = paint
-RULE_HEAD_BAND = vTuple("vision.splitpinandwasher.headrule.band", (4, 30))              # px past the outline
-RULE_HEAD_TOL = vInt("vision.splitpinandwasher.headrule.tol", 12)                       # deg round each end
-RULE_HEAD_AREA_MIN = vInt("vision.splitpinandwasher.headrule.area.min", 15)
-RULE_PAINT_S_MIN = vInt("vision.splitpinandwasher.headrule.paint.s.min", 80)
-RULE_PAINT_V_MIN = vInt("vision.splitpinandwasher.headrule.paint.v.min", 50)
-RULE_SIDE_TOL = vInt("vision.splitpinandwasher.headrule.side.tol", 12)                  # side "auto" (no side in the QR code)
-RULE_SIDE_BAND = vTuple("vision.splitpinandwasher.headrule.side.band", (3, 20))
-RULE_SIDE_MIN = vInt("vision.splitpinandwasher.headrule.side.min", 10)
-RULE_SIDE_RATIO = vFloat("vision.splitpinandwasher.headrule.side.ratio", 2.0)
-LOOP_TOL = vInt("vision.splitpinandwasher.headrule.loop.tol", 20)
-LOOP_IN = vInt("vision.splitpinandwasher.headrule.loop.in", 8)
-LOOP_OUT = vInt("vision.splitpinandwasher.headrule.loop.out", 25)
-LOOP_V_MIN = vInt("vision.splitpinandwasher.headrule.loop.v.min", 110)
-LOOP_S_MAX = vInt("vision.splitpinandwasher.headrule.loop.s.max", 110)
-LOOP_EYE_MIN = vInt("vision.splitpinandwasher.headrule.loop.eye.min", 25)
-LOOP_EYE_OTHER = vInt("vision.splitpinandwasher.headrule.loop.eye.other", 10)
-LOOP_OUT_MIN = vInt("vision.splitpinandwasher.headrule.loop.out.min", 15)
-LOOP_OUT_NONE = vInt("vision.splitpinandwasher.headrule.loop.out.none", 5)
-LOOP_EYE_AREA = vTuple("vision.splitpinandwasher.headrule.loop.eye.area", (8, 150))
-LOOP_EYE_ELONG = vFloat("vision.splitpinandwasher.headrule.loop.eye.elong", 3.0)
-ROUGH_SECTOR = vInt("vision.splitpinandwasher.rough.sector", 80)
-ROUGH_REACH = vInt("vision.splitpinandwasher.rough.reach", 45)
-ROUGH_AREA_MIN = vInt("vision.splitpinandwasher.rough.area.min", 25)
+PIN_AXIS_LH = 116.7                     # image angles, y down; + 180
+PIN_AXIS_RH = 64.5
+RULE_HEAD_V_MIN = 120
+RULE_HEAD_S_MAX = 100
+RULE_PAINT_RG = 10                  # R - G from which = paint
+RULE_HEAD_BAND = (4, 30)              # px past the outline
+RULE_HEAD_TOL = 12                       # deg round each end
+RULE_HEAD_AREA_MIN = 15
+# (CHANGES 337: the side evidence step and its 6 values - headrule.paint.s.min / .v.min, headrule.side.tol / .band /
+# .min / .ratio - are gone: the head rules are applied at the 4 ends)
+LOOP_TOL = 20
+LOOP_IN = 8
+LOOP_OUT = 25
+LOOP_V_MIN = 110
+LOOP_S_MAX = 110
+LOOP_EYE_MIN = 25
+LOOP_EYE_OTHER = 10
+LOOP_OUT_MIN = 15
+LOOP_OUT_NONE = 5
+LOOP_EYE_AREA = (8, 150)
+LOOP_EYE_ELONG = 3.0
+ROUGH_SECTOR = 80
+ROUGH_REACH = 45
+ROUGH_AREA_MIN = 25
 # ---- 5. outline: scallops, window check, final fit
-SCALLOP_SHIFT = vFloat("vision.splitpinandwasher.scallop.shift", 15.0)
-SCALLOP_STEP = vFloat("vision.splitpinandwasher.scallop.step", 0.5)
-SCALLOP_GAP = vFloat("vision.splitpinandwasher.scallop.gap", 2.0)
-SCALLOP_CONTRAST_MIN = vInt("vision.splitpinandwasher.scallop.contrast.min", 25)
-SCALLOP_GOOD_SHARE = vFloat("vision.splitpinandwasher.scallop.good.share", 0.75)
-SCALLOP_OBSCURED_SHARE = vFloat("vision.splitpinandwasher.scallop.obscured.share", 0.25)
-SCALLOP_BLEND = vInt("vision.splitpinandwasher.scallop.blend", 6)
-SCALLOP_CORNER_SEARCH = vInt("vision.splitpinandwasher.scallop.corner.search", 8)
-OUTLINE_HARMONICS = vList("vision.splitpinandwasher.outline.check.harmonics", [1, 2, 12, 24, 36])
-OUTLINE_WIN = vInt("vision.splitpinandwasher.outline.check.window", 90)
-OUTLINE_STEP = vInt("vision.splitpinandwasher.outline.check.step", 15)
-OUTLINE_RES = vFloat("vision.splitpinandwasher.outline.check.residual", 3.0)
-OUTLINE_SHARE = vFloat("vision.splitpinandwasher.outline.check.share", 0.20)
-OUTLINE_MEAN = vFloat("vision.splitpinandwasher.outline.check.mean", 2.0)
-OUTLINE_PAD = vInt("vision.splitpinandwasher.outline.check.pad", 1)
-OUTLINE_GROW = vFloat("vision.splitpinandwasher.outline.check.grow", 1.0)
-OUTLINE_ROUNDS = vInt("vision.splitpinandwasher.outline.check.rounds", 3)
-OUTLINE_FINAL_HARMONICS = vList("vision.splitpinandwasher.outline.final.harmonics", [1, 2, 12, 24, 36, 48])
-WASHER_SCALLOP_MIN = vFloat("vision.splitpinandwasher.washer.scallop.min", 0.7)          # 12-fold amplitude, px
+SCALLOP_SHIFT = 15.0
+SCALLOP_STEP = 0.5
+SCALLOP_GAP = 2.0
+SCALLOP_CONTRAST_MIN = 25
+SCALLOP_GOOD_SHARE = 0.75
+SCALLOP_OBSCURED_SHARE = 0.25
+SCALLOP_BLEND = 6
+SCALLOP_CORNER_SEARCH = 8
+OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
+OUTLINE_WIN = 90
+OUTLINE_STEP = 15
+OUTLINE_RES = 3.0
+OUTLINE_SHARE = 0.20
+OUTLINE_MEAN = 2.0
+OUTLINE_PAD = 1
+OUTLINE_GROW = 1.0
+OUTLINE_ROUNDS = 3
+OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+WASHER_SCALLOP_MIN = 0.7          # 12-fold amplitude, px
 # ---- 6. inner edge used (longest bright run)
-INNER_RUN_FROM = vInt("vision.splitpinandwasher.inner.run.from", 12)
-INNER_RUN_TO = vInt("vision.splitpinandwasher.inner.run.to", 16)
-INNER_RUN_MIN_DROP = vFloat("vision.splitpinandwasher.inner.run.min.drop", 0.10)
-INNER_RUN_MAX_D = vInt("vision.splitpinandwasher.inner.run.max.d", 30)
+INNER_RUN_FROM = 12
+INNER_RUN_TO = 16
+INNER_RUN_MIN_DROP = 0.10
+INNER_RUN_MAX_D = 30
 # ---- 7. head by its oval loop; regions A and B
-HEAD_OVAL_SIZES = vPoints("vision.splitpinandwasher.head.oval.sizes", [(8.0, 6.0), (9.0, 6.5), (10.0, 7.0), (11.0, 8.0)])
-HEAD_OVAL_DEG = vInt("vision.splitpinandwasher.head.oval.deg", 24)
-HEAD_OVAL_DEG_STEP = vInt("vision.splitpinandwasher.head.oval.deg.step", 2)
-HEAD_OVAL_R = vTuple("vision.splitpinandwasher.head.oval.radius", (-12, 25))            # px from the outline
-HEAD_OVAL_EYE = vFloat("vision.splitpinandwasher.head.oval.eye", 0.35)                  # eye = this x the oval
-HEAD_PLATE_PX = vInt("vision.splitpinandwasher.head.plate.px", 32)
-HEAD_WIRE_DILATE = vInt("vision.splitpinandwasher.head.wire.dilate", 3)
-HEAD_OVAL_MARGIN = vFloat("vision.splitpinandwasher.head.oval.margin", 0.20)
-SECTOR_A = vInt("vision.splitpinandwasher.region.a.sector", 75)
-SECTOR_B = vInt("vision.splitpinandwasher.region.b.sector", 82)
-REGION_B_FROM = vInt("vision.splitpinandwasher.region.b.from", 0)                       # px past the outline
-REGION_B_OUTER = vTuple("vision.splitpinandwasher.region.b.outer", (25, 28, 28, 31))    # N, E, W, S past the inner edge
+HEAD_OVAL_SIZES = [(8.0, 6.0), (9.0, 6.5), (10.0, 7.0), (11.0, 8.0)]
+HEAD_OVAL_DEG = 24
+HEAD_OVAL_DEG_STEP = 2
+HEAD_OVAL_R = (-12, 25)            # px from the outline
+HEAD_OVAL_EYE = 0.35                  # eye = this x the oval
+HEAD_PLATE_PX = 32
+HEAD_WIRE_DILATE = 3
+HEAD_OVAL_MARGIN = 0.20
+HEAD_RULES_FALLBACK = ("eye", "only")       # the oval found no head: the rules head when it came from one of these rules
+# ---- 7a. the head search of study v2 (headSearchV3, CHANGES 319 - 336): part 1 = the head's top over the plate washer
+# (rS = the scallop profile's mean radius; the limits marked "x rS" are multiples of it)
+HEAD_TOP_BAND_PX = 30                # band: past the scallops, d <= rS + this
+HEAD_TOP_OTSU_MIN = 78              # white: grey >= max(this, factor x Otsu)
+HEAD_TOP_OTSU_FACTOR = 1.2
+HEAD_TOP_DOTS_MAX = 3               # removeDotsHMT maxSize
+HEAD_TOP_HOLES = 3               # elliptical close of the white
+HEAD_TOP_JOIN = 9                 # joinable pieces only (0 = none)
+HEAD_TOP_REGION_MIN = 15          # px: smaller pieces are no region
+HEAD_TOP_LINEAR_ELONG = 5.0   # sqrt PCA eigenvalue ratio: linear
+HEAD_TOP_TOUCH_PX = 2.0           # touching the scallop profile
+HEAD_TOP_TOUCH_GAP_DEG = 6     # separate contacts
+HEAD_TOP_BOX_MAX = 1.20            # x rS: bounding box's longer side
+HEAD_TOP_NEAR_C = 0.07              # x rS: nearest point <= outermost + this
+HEAD_TOP_AREA_MAX = 0.16          # x rS^2
+HEAD_TOP_AREA_MIN = 0.015         # x rS^2
+HEAD_TOP_REACH_MAX = 0.55        # x rS: past the scallop profile
+HEAD_TOP_ANGSPAN_MAX = 55        # deg round C
+HEAD_TOP_OUTER_SHARE_MAX = 0.10   # on the band's outer circle
+HEAD_TOP_AXIS_TOL = 20.0          # rule 3a: an ellipse axis within this
+HEAD_TOP_AXIS_RATIO = (2.25, 4.25)   # rule 3b (touching once)
+HEAD_TOP_RCURV_MIN = 6.0         # rule 3c: outer-profile radius above
+HEAD_TOP_RCURV_ALL_SMALL = 10.0   # rule 3d: all under -> largest
+HEAD_TOP_PROFILE_MIN = 5         # outer-profile points for a circle fit
+HEAD_TOP_FILL = 11                # the head's top filled (elliptical close)
+HEAD_TOP_SECTOR = 20                  # sector S: +- this round C -> C1
+# part 2 = the head's outline over the split pin washer (between the inner edge and the scallop outline, sector S) -> oval
+HEAD_OUTLINE_BILATERAL = (5, 50.0, 75.0)   # d, sigmaColor, sigmaSpace
+HEAD_OUTLINE_CONTRAST = (5, 5, 45)          # sx, sy, mindiff
+HEAD_OUTLINE_BGNORM = (10, 10, 50, 20, 200, 2, 2)
+# (sx, sy, thresh, mincount, bgval, smoothx, smoothy)
+HEAD_OUTLINE_FILL = 7          # close (fills white holes)
+HEAD_OUTLINE_EDGE_STRIP = 3    # px cleared along both edges
+HEAD_OUTLINE_SPECK = 10             # px: smaller pieces dropped
+HEAD_OUTLINE_CLOSE = 25             # F2
+HEAD_OUTLINE_CLOSE_FINAL = 9  # F1 | F2
+SECTOR_A = 75
+SECTOR_B = 82
+REGION_B_FROM = 0                       # px past the outline
+REGION_B_OUTER = (25, 28, 28, 31)    # N, E, W, S past the inner edge
 # ---- 8. phase 1 (region A)
-A_BILATERAL = vTuple("vision.splitpinandwasher.phase1.bilateral", (5, 50.0, 75.0))      # d, sigmaColor, sigmaSpace
-A_CONTRAST = vTuple("vision.splitpinandwasher.phase1.contrast", (10, 10, 40))           # sx, sy, mindiff
-A_UNSHARP = vTuple("vision.splitpinandwasher.phase1.unsharp", (5, 5.0))                 # halfwidth, fract
-A_OTSU_BLOCK = vTuple("vision.splitpinandwasher.phase1.otsu.block", (50, 0))            # height, width (0 = picture / 12)
-A_OTSU_PCT = vFloat("vision.splitpinandwasher.phase1.otsu.pct", 55.0)
-A_DOT_MAX = vInt("vision.splitpinandwasher.phase1.dots.max", 3)
-A_EDGE_DEPTH = vInt("vision.splitpinandwasher.phase1.edge.depth", 5)
-EDGE_START_PX = vInt("vision.splitpinandwasher.edge.start", 2)                          # run starts this near an edge
-EDGE_RAYS_PER_DEG = vInt("vision.splitpinandwasher.edge.rays.per.deg", 4)
-LEG_SEAM_DILATE = vInt("vision.splitpinandwasher.legs.seam.dilate", 3)                  # along the angle
-LEG_GAP = vInt("vision.splitpinandwasher.legs.gap", 8)
+A_BILATERAL = (5, 50.0, 75.0)      # d, sigmaColor, sigmaSpace
+A_CONTRAST = (10, 10, 40)           # sx, sy, mindiff
+A_UNSHARP = (5, 5.0)                 # halfwidth, fract
+A_OTSU_BLOCK = (50, 0)            # height, width (0 = picture / 12)
+A_OTSU_PCT = 55.0
+A_DOT_MAX = 3
+A_EDGE_DEPTH = 5
+EDGE_START_PX = 2                          # run starts this near an edge
+EDGE_RAYS_PER_DEG = 4
+LEG_SEAM_DILATE = 3                  # along the angle
+LEG_GAP = 8
 # ---- 9. phase 2 (region B)
-B_BILATERAL = vTuple("vision.splitpinandwasher.phase2.bilateral", (3, 50.0, 25.0))
-B_OTSU_PCT = vFloat("vision.splitpinandwasher.phase2.otsu.pct", 120.0)
-B_MIN_THRESHOLD = vFloat("vision.splitpinandwasher.phase2.threshold.min", 78.0)
-B_EDGE_DEPTH = vInt("vision.splitpinandwasher.phase2.edge.depth", 5)
+B_BILATERAL = (3, 50.0, 25.0)
+B_OTSU_PCT = 120.0
+B_MIN_THRESHOLD = 78.0
+B_EDGE_DEPTH = 5
 # ---- 10. join and verdict
-JOIN_KERNEL = vInt("vision.splitpinandwasher.join.kernel", 5)
-FAN_DEG = vFloat("vision.splitpinandwasher.region.x.fan", 85.0)
-A_PAST_PX = vFloat("vision.splitpinandwasher.region.x.past", 2.0)
-SPLITPIN_X_RED_MAX = vInt("vision.splitpinandwasher.region.x.red.max", 5)
-OK_MIN_RED = vInt("vision.splitpinandwasher.red.min", 100)
+JOIN_KERNEL = 5
+FAN_DEG = 85.0
+A_PAST_PX = 2.0
+SPLITPIN_X_RED_MAX = 5
+OK_MIN_RED = 75            # red px outside region X
 
 # drawing (BGR)
 WASHER_COLOUR = (0, 100, 0)          # dark green
@@ -289,8 +340,8 @@ class CheckSplitPinAndWasher():
 
     logSource = getFullyQualifiedName(__file__)
     # ---- 1. expected washer centre = hub holes + offset (class attributes: the dry runs' --holes morphology sets them)
-    HUB_OFFSET_DOST = vTuple("vision.dost.splitpinandwasher.hub.offset", (0.9, -3.6))      # washer centre - hole circle centre
-    HUB_OFFSET_DOSTPLUS = vTuple("vision.dostplus.splitpinandwasher.hub.offset", (1.9, 2.1))
+    HUB_OFFSET_DOST = (0.9, -3.6)      # washer centre - hole circle centre
+    HUB_OFFSET_DOSTPLUS = (1.9, 2.1)
     samModelProvider = None          # tests: replaces ModelManager's MobileSAM model
     _local = threading.local()
 
@@ -449,8 +500,9 @@ class CheckSplitPinAndWasher():
         return {"LH": PIN_AXIS_LH, "RH": PIN_AXIS_RH}
 
     @staticmethod
-    def _headByRules(crop, cc, fr, side) -> Dict:
-        """The study's findHeadBlue: dict(found, end, side, how)."""
+    def _headByRules(crop, cc, fr) -> Dict:
+        """The study's findHeadBlue (CHANGES 312): the head rules at the two ends of each axis, the axis with the
+        strongest rule taken. dict(found, end, side (the axis taken), oval=None, how)."""
         axes = CheckSplitPinAndWasher._axes()
         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
         bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
@@ -459,42 +511,36 @@ class CheckSplitPinAndWasher():
         rg = bl[..., 2] - bl[..., 1]
         metal = (hsv[..., 2] >= RULE_HEAD_V_MIN) & (hsv[..., 1] <= RULE_HEAD_S_MAX) & (rg < RULE_PAINT_RG)
         cand = (d >= FR + RULE_HEAD_BAND[0]) & (d <= FR + RULE_HEAD_BAND[1]) & metal
-        past = d - FR
-        sideNote = ""
-        if side not in axes:                                # no side from the QR code: as the study's "auto"
-            hsvB = cv2.cvtColor(cv2.GaussianBlur(crop, (5, 5), 0), cv2.COLOR_BGR2HSV)
-            paint = (hsvB[..., 1] >= RULE_PAINT_S_MIN) & (hsvB[..., 2] >= RULE_PAINT_V_MIN)
-            pin = metal | paint
-            bandS = (past >= RULE_SIDE_BAND[0]) & (past <= RULE_SIDE_BAND[1]) & pin
-            ev = {sd: min(int((bandS & (_rel(a, e) <= RULE_SIDE_TOL)).sum()) for e in (x % 360, (x + 180) % 360))
-                  for sd, x in axes.items()}
-            best = max(ev, key=ev.get)
-            other = max(v for sd, v in ev.items() if sd != best)
-            if ev[best] >= RULE_SIDE_MIN and ev[best] >= RULE_SIDE_RATIO * max(other, 1):
-                side, sideNote = best, f"side {best} found; "
+        rank = {"eye": 0, "only": 1, "smaller": 2, "blob": 3}
+        rules = {"eye": "the loop's eye", "only": "only this end projects", "smaller": "the smaller projection",
+                 "blob": "the larger bright blob"}
+        perAxis = []
+        for side, ax in axes.items():
+            e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
+            info = {}
+            for e in (e0, e1):
+                sec = _rel(a, e) <= RULE_HEAD_TOL
+                n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
+                k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
+                info[e] = dict(head=int(st[k, cv2.CC_STAT_AREA]) if k else 0)
+                info[e].update(CheckSplitPinAndWasher._loopFeatures(crop, cc, fr, e))
+            eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
+            outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
+            if info[eyeHi]["eye"] >= LOOP_EYE_MIN and info[eyeLo]["eye"] < LOOP_EYE_OTHER:
+                head, key, strength = eyeHi, "eye", info[eyeHi]["eye"]
+            elif info[outHi]["out"] >= LOOP_OUT_MIN and info[outLo]["out"] <= LOOP_OUT_NONE:
+                head, key, strength = outHi, "only", info[outHi]["out"]
+            elif info[outLo]["out"] >= LOOP_OUT_MIN:
+                head, key, strength = outLo, "smaller", info[outLo]["out"]
             else:
-                side, sideNote = "LH", "side not clear - LH taken; "
-        ax = axes.get(side, axes["LH"])
-        e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
-        info = {}
-        for e in (e0, e1):
-            sec = _rel(a, e) <= RULE_HEAD_TOL
-            n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
-            k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
-            info[e] = dict(head=int(st[k, cv2.CC_STAT_AREA]) if k else 0)
-            info[e].update(CheckSplitPinAndWasher._loopFeatures(crop, cc, fr, e))
-        eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
-        outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
-        if info[eyeHi]["eye"] >= LOOP_EYE_MIN and info[eyeLo]["eye"] < LOOP_EYE_OTHER:
-            head, rule = eyeHi, "the loop's eye"
-        elif info[outHi]["out"] >= LOOP_OUT_MIN and info[outLo]["out"] <= LOOP_OUT_NONE:
-            head, rule = outHi, "only this end projects"
-        elif info[outLo]["out"] >= LOOP_OUT_MIN:
-            head, rule = outLo, "the smaller projection"
-        else:
-            head, rule = (e0 if info[e0]["head"] >= info[e1]["head"] else e1), "the larger bright blob"
-        found = rule != "the larger bright blob" or info[head]["head"] >= RULE_HEAD_AREA_MIN
-        return dict(found=found, end=head, side=side, oval=None, how=f"{sideNote}{side}, {rule}: head at {head:.0f}")
+                head = e0 if info[e0]["head"] >= info[e1]["head"] else e1
+                key, strength = "blob", info[head]["head"]
+            perAxis.append(dict(side=side, end=head, key=key, strength=strength, area=info[head]["head"]))
+        best = min(perAxis, key=lambda x: (rank[x["key"]], -x["strength"], -x["area"]))
+        found = best["key"] != "blob" or best["area"] >= RULE_HEAD_AREA_MIN
+        both = ", ".join(f"{x['side']} axis {rules[x['key']]} at {x['end']:.0f} ({x['strength']})" for x in perAxis)
+        return dict(found=found, end=best["end"], side=best["side"], oval=None, rule=best["key"],
+                    how=f"4 ends ({both}); {rules[best['key']]}: head at {best['end']:.0f}")
 
     @staticmethod
     def _roughLegs(crop, cc, fr, rInner, centroid, legsAxis) -> np.ndarray:
@@ -813,7 +859,7 @@ class CheckSplitPinAndWasher():
 
     # ------------------------------------------------------------------------------------------ 7. head by its oval
     @staticmethod
-    def _headByOval(geo, side) -> Dict:
+    def _headByOval(geo) -> Dict:
         axes = CheckSplitPinAndWasher._axes()
         crop = geo["crop"]
         grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
@@ -827,8 +873,7 @@ class CheckSplitPinAndWasher():
         t = _otsu(grey[plate]) if plate.any() else 255.0
         wire = ((plate & (grey > t)) | (cv2.dilate(seams.astype(np.uint8), np.ones((HEAD_WIRE_DILATE, HEAD_WIRE_DILATE), np.uint8)) > 0)).astype(np.float32)
         fr, cc = geo["outline"]["fr"], geo["cc"]
-        sides = [side] if side in axes else list(axes)
-        ends = [(sd, round((axes[sd] + k) % 360, 1)) for sd in sides for k in (0, 180)]
+        ends = [(sd, round((axes[sd] + k) % 360, 1)) for sd in axes for k in (0, 180)]   # the 4 ends (CHANGES 337)
         per = {}
         for sd, e in ends:
             ex, ey = np.cos(np.radians(e)), np.sin(np.radians(e))
@@ -854,8 +899,244 @@ class CheckSplitPinAndWasher():
         second = max((v["score"] for e, v in per.items() if e != best), default=0.0)
         margin = per[best]["score"] - second
         return dict(found=margin >= HEAD_OVAL_MARGIN, end=best, side=per[best]["side"], score=per[best]["score"],
-                    margin=margin, oval=per[best]["oval"],
+                    margin=margin, oval=per[best]["oval"], perEnd=per,
                     how=f"oval: {per[best]['side']} head at {best:.0f} deg, score {per[best]['score']:.2f}, margin {margin:.2f}")
+
+    @staticmethod
+    def _headFromOvalOrRules(ho, rules) -> Dict:
+        """The study's headFromOvalOrRules (CHANGES 314): the oval's head when it found one; else the rules head when it
+        came from a decisive rule (HEAD_RULES_FALLBACK), with the oval search's best oval at that end; else the oval's."""
+        if ho.get("found") or not (rules or {}).get("found") or rules.get("rule") not in HEAD_RULES_FALLBACK:
+            return ho
+        per = (ho.get("perEnd") or {}).get(rules["end"])
+        if per is None:
+            return ho
+        return dict(ho, found=True, end=rules["end"], side=per["side"], score=per["score"], oval=per["oval"],
+                    how=f"rules head at {rules['end']:.0f} deg ({rules['rule']}; the oval search found none - {ho.get('how', '')})")
+
+    # ------------------------------------------------------------------------------------------ 7a. head search (v2)
+    @staticmethod
+    def _ell(k):
+        return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+
+    @staticmethod
+    def _bilateralInMask(grey, mask, d, sigmaColor, sigmaSpace):
+        """The study's bilateralInMask: OpenCV's bilateral weights (round window d x d), neighbours outside the mask
+        weighted 0; only the mask's pixels are written."""
+        g = grey.astype(np.float32)
+        rad = d // 2
+        pad = np.pad(g, rad, mode="edge")
+        pm = np.pad(mask, rad, mode="constant", constant_values=False)
+        num = np.zeros_like(g)
+        den = np.zeros_like(g)
+        h, w = g.shape
+        for dy in range(-rad, rad + 1):
+            for dx in range(-rad, rad + 1):
+                if dx * dx + dy * dy > rad * rad:
+                    continue
+                nb = pad[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+                nm = pm[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+                wgt = (np.exp(-(dx * dx + dy * dy) / (2 * sigmaSpace ** 2))
+                       * np.exp(-((nb - g) ** 2) / (2 * sigmaColor ** 2)) * nm)
+                num += wgt * nb
+                den += wgt
+        out = grey.copy()
+        out[mask] = np.clip(np.round(num[mask] / np.maximum(den[mask], 1e-6)), 0, 255).astype(grey.dtype)
+        return out
+
+    @staticmethod
+    def _outerProfileCurvature(m, d, a):
+        """The study's outerProfileCurvature: region m's outer profile (per 1 px of arc round C, its pixel farthest from
+        C) and the radius of the circle fitted to it by least squares. -> (radius, points, circle or None)."""
+        ys, xs = np.nonzero(m)
+        dm, am = d[ys, xs], a[ys, xs]
+        ang0 = float(np.degrees(np.arctan2(np.sin(np.radians(am)).mean(), np.cos(np.radians(am)).mean())))
+        rel = np.radians((am - ang0 + 180) % 360 - 180)
+        b = np.round(rel * dm.mean()).astype(int)
+        pts = []
+        for q in np.unique(b):
+            k = np.nonzero(b == q)[0]
+            j = k[int(dm[k].argmax())]
+            pts.append((float(xs[j]), float(ys[j])))
+        P = np.asarray(pts)
+        if len(P) < HEAD_TOP_PROFILE_MIN:
+            return float("inf"), P, None
+        A = np.c_[2 * P[:, 0], 2 * P[:, 1], np.ones(len(P))]
+        sol, *_ = np.linalg.lstsq(A, (P ** 2).sum(1), rcond=None)
+        cx, cy, c0 = sol
+        r2 = c0 + cx * cx + cy * cy
+        if not np.isfinite(r2) or r2 <= 0:
+            return float("inf"), P, None
+        r = float(np.sqrt(r2))
+        return r, P, (float(cx), float(cy), r)
+
+    @staticmethod
+    def _rule3Keeps(x) -> bool:
+        """Rule 3 (no region re-enters): (3a) an ellipse axis within HEAD_TOP_AXIS_TOL of the line to the washer's
+        centre; (3b) touching the scallops once -> major / minor axis within HEAD_TOP_AXIS_RATIO; (3c) outer-profile
+        radius above HEAD_TOP_RCURV_MIN."""
+        lo, hi = HEAD_TOP_AXIS_RATIO
+        ratioOk = x["contacts"] != 1 or (x.get("axisRatio") is not None and lo <= x["axisRatio"] <= hi)
+        return bool(x["aligned"] and ratioOk and x["rCurv"] > HEAD_TOP_RCURV_MIN)
+
+    @staticmethod
+    def _headSearchV3(geo) -> Dict:
+        """The study's headSearchV3: part 1 - the head's top over the plate washer (rules 1 - 3e); part 2 - its outline
+        over the split pin washer; the oval fitted to it. dict(ok, why, C1, angle, oval)."""
+        C = CheckSplitPinAndWasher
+        ell = C._ell
+        crop, cc, fr = geo["crop"], geo["cc"], np.asarray(geo["outline"]["fr"])
+        _mo = cv2.moments(np.asarray(geo["outline"]["pts"], np.float32))         # the split pin washer's centre
+        wx0, wy0 = _mo["m10"] / _mo["m00"], _mo["m01"] / _mo["m00"]               # = the fitted scallop outline's centroid
+        grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+        h, w = grey.shape
+        _, _, d, a = _polar(crop.shape, cc)
+        inside = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+        # ---- part 1
+        R = float(np.mean(fr)) + HEAD_TOP_BAND_PX
+        band = (inside == 0) & (d <= R)
+        t = _otsu(grey[band]) if band.any() else 255.0
+        thr = max(HEAD_TOP_OTSU_MIN, t * HEAD_TOP_OTSU_FACTOR)
+        white0 = band & (grey >= thr)
+        white1, _ = removeDotsHMT(white0, HEAD_TOP_DOTS_MAX)
+        white2 = (cv2.morphologyEx(white1.astype(np.uint8), cv2.MORPH_CLOSE, ell(HEAD_TOP_HOLES)) > 0) & band
+        dist = cv2.distanceTransform((1 - inside).astype(np.uint8), cv2.DIST_L2, 3)            # from the scallop profile
+
+        def measure(img):
+            n, lab, cs_, _ = cv2.connectedComponentsWithStats(img.astype(np.uint8), 8)
+            regs = []
+            for q in range(1, n):
+                if cs_[q, cv2.CC_STAT_AREA] < HEAD_TOP_REGION_MIN:
+                    continue
+                m = lab == q
+                ys, xs = np.nonzero(m)
+                P = np.c_[xs, ys].astype(float)
+                P -= P.mean(0)
+                ev = np.maximum(np.linalg.eigvalsh(np.cov(P.T)), 1e-6)
+                elong = float(np.sqrt(ev[1] / ev[0]))
+                ang = float(np.degrees(np.arctan2(ys.mean() - cc[1], xs.mean() - cc[0])) % 360)
+                tang = np.sort(a[m & (dist <= HEAD_TOP_TOUCH_PX)])
+                contacts = 0
+                if len(tang):
+                    gaps = np.diff(np.r_[tang, tang[0] + 360])
+                    contacts = max(1, int((gaps >= HEAD_TOP_TOUCH_GAP_DEG).sum()))
+                rel = (a[m] - ang + 180) % 360 - 180
+                reach = float(dist[m].max())
+                bbox = int(max(cs_[q, cv2.CC_STAT_WIDTH], cs_[q, cv2.CC_STAT_HEIGHT]))
+                nearC = float(d[m].min())
+                angSpan = float(rel.max() - rel.min())
+                outer = float((d[m] >= R - 2).mean())
+                rS = float(np.mean(fr))
+                lim = dict(box=HEAD_TOP_BOX_MAX * rS, near=float(np.max(fr)) + HEAD_TOP_NEAR_C * rS,
+                           aMax=HEAD_TOP_AREA_MAX * rS * rS, aMin=HEAD_TOP_AREA_MIN * rS * rS, reach=HEAD_TOP_REACH_MAX * rS)
+                axisOff, axisRatio = None, None
+                cs2, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+                per = max(cs2, key=len) if cs2 else None
+                if per is not None and len(per) >= 5:
+                    (ex, ey), (ew, eh), ea = cv2.fitEllipse(per.astype(np.float32))
+                    major = ea + 90 if ew < eh else ea
+                    axisRatio = float(max(ew, eh) / max(min(ew, eh), 1e-6))
+                    toW = float(np.degrees(np.arctan2(wy0 - ey, wx0 - ex)))
+                    axisOff = float(abs((major - toW + 90) % 180 - 90))         # 0 = the major axis along the line
+                aligned = axisOff is not None and min(axisOff, 90 - axisOff) <= HEAD_TOP_AXIS_TOL
+                area = int(m.sum())
+                fails = [f for f, bad in (("box", bbox > lim["box"]), ("nearest", nearC > lim["near"]),
+                                          ("area max", area > lim["aMax"]), ("area min", area < lim["aMin"]),
+                                          ("reach", reach > lim["reach"]), ("span", angSpan > HEAD_TOP_ANGSPAN_MAX),
+                                          ("outer circle", outer > HEAD_TOP_OUTER_SHARE_MAX)) if bad]
+                rCurv, _, _ = C._outerProfileCurvature(m, d, a)
+                regs.append(dict(mask=m, area=area, contacts=contacts, angle=ang, linear=elong >= HEAD_TOP_LINEAR_ELONG,
+                                 fails=fails, aligned=aligned, axisRatio=axisRatio, rCurv=rCurv))
+            return regs
+
+        regs2 = measure(white2)                    # the join only for the pieces that may be the head's top
+        joinable = np.zeros_like(white2)
+        for x in regs2:
+            if not x["linear"] and not any(f in ("nearest", "outer circle") for f in x["fails"]):
+                joinable |= x["mask"]
+        others = [x for x in regs2 if not (x["mask"] & joinable).any()]
+        joined = ((cv2.morphologyEx(joinable.astype(np.uint8), cv2.MORPH_CLOSE, ell(HEAD_TOP_JOIN)) > 0) & band) \
+            if HEAD_TOP_JOIN else joinable
+        regs = measure(joined) + others
+        curved = [x for x in regs if not x["linear"] and not x["fails"]]
+        reent = [x for x in curved if x["contacts"] >= 2]
+        if len(reent) == 1:                                                                  # rule 1
+            head, why = reent[0], "the only region re-entering the scallop profile"
+        elif reent or [x for x in curved if C._rule3Keeps(x)]:                               # rules 2 / 3
+            pool = reent or [x for x in curved if C._rule3Keeps(x)]
+            allSmall = not reent and all(x["rCurv"] < HEAD_TOP_RCURV_ALL_SMALL for x in pool)
+            head = (max if allSmall else min)(pool, key=lambda x: x["rCurv"])
+            why = ((f"{len(reent)} regions re-enter: the smallest" if reent else
+                    "none re-enters: (3a - 3c) " + ("(3d) all small, the largest" if allSmall else "(3e) the smallest"))
+                   + f" outer-profile radius, {head['rCurv']:.1f} px")
+        else:
+            return dict(ok=False, why=("no curved white region in the band within the limits" if not curved else
+                                       "none re-enters and no candidate passes rules 3a - 3c"))
+        img = np.zeros((h, w), np.uint8)
+        img[head["mask"]] = 255
+        filled = cv2.morphologyEx(img, cv2.MORPH_CLOSE, ell(HEAD_TOP_FILL))
+        ys, xs = np.nonzero(filled)
+        C1 = (float(xs.mean()), float(ys.mean()))
+        ang = float(np.degrees(np.arctan2(C1[1] - cc[1], C1[0] - cc[0])) % 360)
+        S = np.abs((a - ang + 180) % 360 - 180) <= HEAD_TOP_SECTOR
+        F1black = filled > 0
+        # ---- part 2: the split pin washer between the inner edge and the scallop outline
+        ic = geo["innerCentre"]
+        top = dict(cx=float(ic[0]), cy=float(ic[1]), r=float(geo["rInnerUsed"]))
+        mask = (inside > 0) & (np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) >= top["r"])
+        whiteW = np.full_like(grey, 255)
+        whiteW[mask] = grey[mask]
+        bd, bsc, bss = HEAD_OUTLINE_BILATERAL
+        x1 = C._bilateralInMask(whiteW, mask, int(bd), float(bsc), float(bss))
+        csx, csy, cmd = HEAD_OUTLINE_CONTRAST
+        x2 = pixContrastNorm_masked(x1, mask, sx=int(csx), sy=int(csy), mindiff=int(cmd))
+        gsx, gsy, gth, gmc, gbg, gmx, gmy = HEAD_OUTLINE_BGNORM
+        x3 = pixBackgroundNorm_masked(x2, mask, sx=int(gsx), sy=int(gsy), thresh=int(gth), mincount=int(gmc),
+                                      bgval=int(gbg), smoothx=int(gmx), smoothy=int(gmy))
+        b = otsu_threshold_global_masked(x3, mask).copy()
+        b[~mask] = 255
+        black = (b == 0) & mask
+        kept = black & S
+        filled7 = (cv2.morphologyEx(kept.astype(np.uint8), cv2.MORPH_CLOSE, ell(HEAD_OUTLINE_FILL)) > 0) & mask & S
+        distOut = cv2.distanceTransform(inside, cv2.DIST_L2, 3)
+        distIn = np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) - top["r"]
+        stripped = filled7 & (distOut > HEAD_OUTLINE_EDGE_STRIP) & (distIn > HEAD_OUTLINE_EDGE_STRIP)
+        n, lab, cs_, _ = cv2.connectedComponentsWithStats(stripped.astype(np.uint8), 8)
+        clean = np.zeros_like(stripped)
+        for q in range(1, n):
+            if cs_[q, cv2.CC_STAT_AREA] >= HEAD_OUTLINE_SPECK:
+                clean |= lab == q
+        F2 = cv2.morphologyEx(clean.astype(np.uint8), cv2.MORPH_CLOSE, ell(HEAD_OUTLINE_CLOSE)) > 0
+        both = cv2.morphologyEx((F2 | F1black).astype(np.uint8), cv2.MORPH_CLOSE, ell(HEAD_OUTLINE_CLOSE_FINAL)) > 0
+        n, lab, _, _ = cv2.connectedComponentsWithStats(both.astype(np.uint8), 8)
+        ids = np.unique(lab[F1black])
+        blob = np.isin(lab, ids[ids > 0])
+        cs = cv2.findContours(blob.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+        cMax = max(cs, key=cv2.contourArea)
+        if len(cMax) < 5:
+            return dict(ok=False, why="the head's outline has fewer than 5 points")
+        (ex, ey), (ow, oh), oe = cv2.fitEllipse(cMax)
+        return dict(ok=True, why=why, C1=C1, angle=ang, oval=(float(ex), float(ey), float(ow) / 2, float(oh) / 2, float(oe)))
+
+    @staticmethod
+    def _headV3(geo) -> Dict:
+        """The study's headV3: the head by _headSearchV3, snapped to the nearest of the 4 axis ends; no head region ->
+        the earlier head search (the oval at the 4 ends, else the decisive rules head)."""
+        C = CheckSplitPinAndWasher
+        v1 = C._headFromOvalOrRules(C._headByOval(geo), geo["headRule"])
+        try:
+            r = C._headSearchV3(geo)
+        except Exception as e:
+            r = dict(ok=False, why=f"failed: {e}")
+        if not r["ok"]:
+            return dict(v1, how=f"head (v3): {r['why']} - earlier head search: {v1.get('how', '')}")
+        axes = C._axes()
+        axisEnds = {round((axes[sd] + q) % 360, 1): sd for sd in axes for q in (0, 180)}
+        end = min(axisEnds, key=lambda e: abs((e - r["angle"] + 180) % 360 - 180))
+        return dict(found=True, end=end, side=axisEnds[end], score=0.0, margin=0.0, oval=r["oval"], mask=None, area=0,
+                    perEnd=v1.get("perEnd"),
+                    how=f"head (v3) at the {axisEnds[end]} axis end {end:.0f} deg (C1 at {r['angle']:.0f} deg; {r['why']})")
 
     # ------------------------------------------------------------------------------------------ 9. phase 2
     @staticmethod
@@ -908,7 +1189,8 @@ class CheckSplitPinAndWasher():
             out["reasons"].append("no split pin head")
             return out
         cx, cy = h["oval"][:2]
-        wx, wy = geo["cc"]
+        mo = cv2.moments(np.asarray(geo["outline"]["pts"], np.float32))      # the fitted scallop outline's centroid
+        wx, wy = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
         d = np.array([wx - cx, wy - cy], float)
         if np.hypot(*d) < 1e-6:
             out["reasons"].append("head oval at the washer's centre")
@@ -939,8 +1221,8 @@ class CheckSplitPinAndWasher():
 
     # ------------------------------------------------------------------------------------------ the whole check
     @staticmethod
-    def measure(anImage: np.ndarray, model: str = DOST, side: str = "auto") -> Dict:
-        """Every step on a BGR picture; side "LH" / "RH" (else as the study's "auto"). dict(ok, reason, values, geo)
+    def measure(anImage: np.ndarray, model: str = DOST) -> Dict:
+        """Every step on a BGR picture (no side: the head at the 4 ends, CHANGES 337). dict(ok, reason, values, geo)
         - geo: im (1280 x 720), x0, y0, crop, cc, outline, rInnerUsed, innerCentre, head, axis, regionA / regionB,
         maskA / maskB, red (crop coordinates), assessment."""
         C = CheckSplitPinAndWasher
@@ -967,7 +1249,7 @@ class CheckSplitPinAndWasher():
         if not R["found"]:
             result["reason"] = f"no split pin washer (inner edge not found: {R['reason']})"
             return result
-        head0 = C._headByRules(crop, cc, w["fo"], side)
+        head0 = C._headByRules(crop, cc, w["fo"])
         rough = C._roughLegs(crop, cc, w["fo"], R["rInner"], R["centroid"], (head0["end"] + 180) % 360) if head0["found"] else None
         outline = C._refineOutline(crop, cc, w["fo"], rough)
         outline, fixed = C._checkOutline(outline, cc)
@@ -1007,12 +1289,13 @@ class CheckSplitPinAndWasher():
         except Exception as e:
             innerHow = f"ring's edge (longest bright run failed: {e})"
         values["inner"] = innerHow
-        geo["head"] = C._headByRules(crop, cc, outline["fr"], side)        # kept if the oval search fails
+        geo["head"] = C._headByRules(crop, cc, outline["fr"])              # kept if the head search fails
+        geo["headRule"] = geo["head"]
         geo["axis"] = (geo["head"]["end"] + 180) % 360
         try:
-            geo["head"] = C._headByOval(geo, side)
+            geo["head"] = C._headV3(geo)                                    # the study's headV3 (study v2)
         except Exception as e:
-            geo["head"] = dict(geo["head"], how=geo["head"]["how"] + f" (oval failed: {e})")
+            geo["head"] = dict(geo["headRule"], how=geo["headRule"]["how"] + f" (oval failed: {e})")
         geo["axis"] = (geo["head"]["end"] + 180) % 360
         values["head"] = geo["head"]["how"] + ("" if geo["head"]["found"] else " - not found")
         regA, _ = C._regions(geo, SECTOR_A, 0)
@@ -1113,14 +1396,14 @@ class CheckSplitPinAndWasher():
             return anImage, False
         model, side = CheckSplitPinAndWasher.sideFromQRCode(componentQRCode)
         started = time.perf_counter()
-        result = CheckSplitPinAndWasher.measure(anImage, model, side)
+        result = CheckSplitPinAndWasher.measure(anImage, model)     # side not used (CHANGES 337), only logged
         marked = CheckSplitPinAndWasher.markedPicture(result)
         elapsed = time.perf_counter() - started
         values = "; ".join(f"{k} {v}" for k, v in result["values"].items())
         if result["ok"]:
-            logBoth('logInfo', _src, f"CheckSplitPinAndWasher: OK in {elapsed:.3f} s ({model} {side}) - {values}",
+            logBoth('logInfo', _src, f"CheckSplitPinAndWasher: OK in {elapsed:.3f} s ({model}, QR side {side}) - {values}",
                     MessageType.SUCCESS)
         else:
-            logBoth('logError', _src, f"CheckSplitPinAndWasher: NOT OK in {elapsed:.3f} s ({model} {side}) - "
+            logBoth('logError', _src, f"CheckSplitPinAndWasher: NOT OK in {elapsed:.3f} s ({model}, QR side {side}) - "
                                       f"{result['reason']}; {values}", MessageType.ISSUE)
         return (marked if marked is not None else anImage), bool(result["ok"])
