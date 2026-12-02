@@ -8203,3 +8203,18 @@ splayed tips at NE (a compact blob, elongation 1.3 - 2.4) bend as much or more (
 0.20: one edge ~0.25, the edge along the scallops ~0.07). Switches left in for Uddi's test: `HEAD3_CURV_FIRST = False`
 keeps "exactly one re-entering region" first and uses the curvature only in place of span / reach (53 of 65);
 `HEAD3_CURV_SAME = True` counts a region as curved only when its 2 edges bulge the same way (43 of 65 curvature first).
+
+## 328. Split pin study v2: part 1 - re-entry first, then the smallest radius of curvature (2026-12-02)
+
+Uddi, 18:56 (RH picture 192.168.250.64_01_20261130164854979: 327 took a leg's end at 210 deg over the head's top at 65
+deg, which re-enters): the choice among the candidates (not linear, within the limits), in this order - (1) re-entering
+regions before the others (exactly one -> it); (2) between re-entering regions, the smaller radius of curvature; (3) when
+none re-enters, the one whose outer profile has the smaller radius of curvature. `outerProfileCurvature(m, d, a)`: the outer
+profile = per 1 px of arc round C, the region's pixel farthest from C; its radius = the circle fitted to those points by
+least squares (fewer than 5 points: infinite). (2) uses the same outer-profile radius. 327's switches removed; `edgesBend`
+kept, unused. H6 draws each candidate's outer profile magenta and its fitted circle pink, and lists the radius.
+Run here (sandbox, hub centre by hand): 164854979 -> 62 deg (the only region re-entering); 164005782 -> 262 deg (the
+only one re-entering); 163858467 -> 228 deg (the only one re-entering, r 16.0 px). The 65 LH pictures: right on 54. The
+11 wrong all come from (3), on LH pictures with the head SW (no region re-enters there): a small compact blob at the legs'
+splayed tips (NE, 270 - 340 deg, 41 - 50 px) has an outer-profile radius of 2.9 - 8.9 px, smaller than the head's top's
+(7.8 - 9.6 px).

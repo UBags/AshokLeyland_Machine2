@@ -1359,9 +1359,13 @@ HEAD3_GREEN_PX = 3
 # region's curvature = the mean bend of its 2 longest edges
 HEAD3_CURV_SMOOTH = 2           # outline points averaged on either side before the edges are cut (pixel steps)
 HEAD3_CORNER_DEG = 60           # turn (deg) over n/16 points (>= 3) at which an outline point is a sharp corner
-HEAD3_CURV_FIRST = True
-HEAD3_CURV_SAME = False
 HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurable bend (0)
+# CHANGES 328 (Uddi, 2026-12-02 18:56): the choice among the candidates, in this order - (1) re-entering regions before the
+# others (exactly one -> it); (2) between re-entering regions, the smaller radius of curvature; (3) when none re-enters, the
+# one whose outer profile has the smaller radius of curvature. The outer profile = per 1 px of arc round C, the region's pixel
+# farthest from C; its radius of curvature = the radius of the circle fitted to those points (least squares). edgesBend
+# (327) is no longer used for the choice.
+HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
 HEAD2_CONTRAST = dict(sx=5, sy=5, mindiff=45)
@@ -1647,7 +1651,34 @@ def edgesBend(m):
     if len(edges) < 2:
         return 0.0, [(e, b) for e, b, _ in edges], False
     same = float(np.dot(edges[0][2], edges[1][2])) > 0                             # both bulge the same way: a curved band
-    return (float(np.mean([b for _, b, _ in edges])) if same or not HEAD3_CURV_SAME else 0.0), [(e, b) for e, b, _ in edges], same
+    return float(np.mean([b for _, b, _ in edges])), [(e, b) for e, b, _ in edges], same
+
+
+def outerProfileCurvature(m, d, a):
+    """CHANGES 328: region m's outer profile (per 1 px of arc round C, its pixel farthest from C; d, a = the distance from C
+    and the angle in deg, per pixel) and its radius of curvature (circle fitted by least squares). Returns (radius, points,
+    circle (cx, cy, r) or None)."""
+    ys, xs = np.nonzero(m)
+    dm, am = d[ys, xs], a[ys, xs]
+    ang0 = float(np.degrees(np.arctan2(np.sin(np.radians(am)).mean(), np.cos(np.radians(am)).mean())))
+    rel = np.radians((am - ang0 + 180) % 360 - 180)
+    b = np.round(rel * dm.mean()).astype(int)                         # 1 px of arc at the region's mean radius
+    pts = []
+    for q in np.unique(b):
+        k = np.nonzero(b == q)[0]
+        j = k[int(dm[k].argmax())]
+        pts.append((float(xs[j]), float(ys[j])))
+    P = np.asarray(pts)
+    if len(P) < HEAD3_PROFILE_MIN:
+        return float("inf"), P, None
+    A = np.c_[2 * P[:, 0], 2 * P[:, 1], np.ones(len(P))]              # x^2 + y^2 = 2 cx x + 2 cy y + c
+    sol, *_ = np.linalg.lstsq(A, (P ** 2).sum(1), rcond=None)
+    cx, cy, c0 = sol
+    r2 = c0 + cx * cx + cy * cy
+    if not np.isfinite(r2) or r2 <= 0:
+        return float("inf"), P, None
+    r = float(np.sqrt(r2))
+    return r, P, (float(cx), float(cy), r)
 
 
 def headSearchV3(geo):
@@ -1710,7 +1741,7 @@ def headSearchV3(geo):
             regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
                              arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
                              angSpan=angSpan, outer=outer, fails=fails))
-            regs[-1]["curv"], regs[-1]["edges"], regs[-1]["sameWay"] = edgesBend(m)                     # CHANGES 327
+            regs[-1]["rCurv"], regs[-1]["profile"], regs[-1]["circle"] = outerProfileCurvature(m, d, a)   # CHANGES 328
         return regs
 
     # CHANGES 326: the 9 x 9 join only for the pieces that may be the head's top - not the linear ones (the legs), not those
@@ -1729,13 +1760,14 @@ def headSearchV3(geo):
     st["regions"] = regs
     curved = [x for x in regs if not x["linear"] and not x["fails"]]                    # CHANGES 325: the limits
     reent = [x for x in curved if x["contacts"] >= 2]
-    if HEAD3_CURV_FIRST and curved or len(reent) > 1 or (curved and not reent):         # CHANGES 327: the most curved
-        pool = reent if (not HEAD3_CURV_FIRST and reent) else curved
-        head = max(pool, key=lambda x: x["curv"])
-        why = (f"the most curved: mean bend of its 2 longest edges {head['curv']:.2f}"
-               + (f" (next {sorted(x['curv'] for x in pool)[-2]:.2f})" if len(pool) > 1 else " (the only candidate)"))
-    elif reent:
-        head, why = reent[0], "re-enters the scallop profile"
+    if len(reent) == 1:                                                                 # CHANGES 328 (1)
+        head, why = reent[0], "the only region re-entering the scallop profile"
+    elif reent or curved:                                                               # (2) / (3)
+        pool = reent or curved
+        head = min(pool, key=lambda x: x["rCurv"])
+        why = ((f"{len(reent)} regions re-enter: " if reent else "none re-enters: ")
+               + f"the smallest radius of curvature of the outer profile, {head['rCurv']:.1f} px"
+               + (f" (next {sorted(x['rCurv'] for x in pool)[1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
     else:
         return dict(ok=False, why="no curved white region in the band within the limits", steps=st)
     head["chosen"] = True
@@ -1797,7 +1829,7 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
                 h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
                 h3=("step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red); "
-                    "the head = the most curved (its 2 longest edges magenta)"),
+                    "the head: re-entering first, then the smallest radius of curvature of the outer profile (magenta, its circle pink)"),
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
                 h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
@@ -1847,8 +1879,12 @@ def headStepPicture(geo, key):
                     out[x["mask"] & (d <= HEAD3_TOUCH_PX)] = (0, 0, 255)
             for x in st.get("regions", []):                              # CHANGES 327: the 2 longest edges of the candidates
                 if not x["linear"] and not x.get("fails"):
-                    for e, _ in x.get("edges", []):
-                        cv2.polylines(out, [np.round(e).astype(np.int32)], False, (255, 0, 255), 1)
+                    if x.get("circle"):                                          # CHANGES 328
+                        ccx, ccy, cr = x["circle"]
+                        if cr < 4 * max(out.shape[:2]):
+                            cv2.circle(out, (int(round(ccx)), int(round(ccy))), int(round(cr)), (203, 192, 255), 1, cv2.LINE_AA)
+                    for px, py in np.round(x.get("profile", np.zeros((0, 2)))).astype(int):
+                        out[py, px] = (255, 0, 255)
         return out
     if key == "h4":
         out = np.zeros(crop.shape, np.uint8)
@@ -1922,7 +1958,7 @@ def headStepLines(geo, key):
             out.append(f"   region at {x['angle']:3.0f} deg: {x['area']} px, elongation {x['elong']:.1f} "
                        f"({'linear' if x['linear'] else 'curved'}), contacts {x['contacts']}, box {x['bbox']} px, nearest from C "
                        f"{x['nearC']:.1f} px, {x['angSpan']:.0f} deg, along the edge {x['span']:.0f} px, sticks out {x['reach']:.0f} px, "
-                       f"bend of its 2 longest edges {' / '.join(f'{b:.2f}' for _, b in x.get('edges', []))} (mean {x.get('curv', 0):.2f})"
+                       f"outer profile radius of curvature {x.get('rCurv', float('inf')):.1f} px"
                        + (f"; outside the limits: {', '.join(x['fails'])}" if x["fails"] else "")
                        + ("  <- the head" if x.get("chosen") else ""))
         out.append(f"   {st.get('why', r.get('why', ''))}")
