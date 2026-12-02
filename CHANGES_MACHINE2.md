@@ -8141,3 +8141,13 @@ pieces <= 3 px thick radially dropped - as A (after the 7 x 7 fill no thin edge 
 H steps now 17 (H8 bilateral, H9 contrast, H10 background, H11 Otsu, H12 S, H13 the 7 x 7 fill, H14 the edges, H15 F2,
 H16 F1 + F2, H17 the oval). Run here (the failing picture of 319): black in S 108 px, after the fill 193, after the edges
 94, F2 127, the head's blob 252, oval centre (102.7, 154.9), semi-axes 7.0 x 11.7. v3 unchanged.
+
+## 324. Split pin study v2: part 2's washer mask on today's inner circle (2026-12-02)
+
+Uddi, 17:17 / 17:19: the pink circle in the washer steps cuts most of the washer mask away - remove it. It was the
+bright top's fitted circle of CHANGES 318 (`brightTopEdge`), used as the washer mask's inner edge in part 2; on the
+pictures here it cut 15 - 30 % (median 20 %) of today's washer mask. Part 2's washer mask is now inside the scallop
+outline and at or outside today's inner circle (`innerCentre`, `rInnerUsed`), and the inner-edge strip of (9) is
+measured from it; H7 draws today's inner circle (yellow). `brightTopEdge` stays in the file (used only by the unused
+eye method of 318). Run here (the failing picture of 319): washer mask 3,514 px (was 2,732), black in S 131, after the
+fill 223, after the edges 120, F2 182, the head's blob 307, oval centre (103.4, 153.9), semi-axes 8.2 x 11.3.

@@ -14,7 +14,7 @@ Part 1 - the top of the head, outside the washer:
      white loop grows and fills its eye; a plain OpenCV open would erase a 4 - 6 px wire);
   6. C1 = the white blob's centroid;  7. S = the sector +- HEAD3_SECTOR_DEG round C - C1;  8. F1 = the inverse.
 Part 2 - the head on the washer (CHANGES 323, Uddi 2026-12-02 17:09):
-  (1) the washer mask: inside the scallop outline and at or outside the bright top's fitted circle; (2) a white copy with
+  (1) the washer mask: inside the scallop outline and at or outside today's inner circle (CHANGES 324); (2) a white copy with
   the mask's original; (3) bilateral d 5, sigmaColor 50, sigmaSpace 75, inputs only from within the mask
   (bilateralInMask); (4) contrast normalisation sx 5 sy 5 mindiff 45; (5) background normalisation sx 10 sy 10 thresh 50
   mincount 20 bgval 200 smooth 2 / 2; (6) global Otsu (mask only); (7) the black inside S kept; (8) close 7 x 7
@@ -1640,8 +1640,10 @@ def headSearchV3(geo):
     S = np.abs((a - ang + 180) % 360 - 180) <= HEAD3_SECTOR_DEG                               # 7.
     F1black = filled > 0                                                                      # 8. F1 = inverse: black here
     st.update(head=head, why=why, filled=filled > 0, C1=C1, angle=ang, S=S, F1=F1black)
-    # ---- part 2 (CHANGES 323, Uddi 2026-12-02 17:09)
-    top = brightTopEdge(geo)
+    # ---- part 2 (CHANGES 323, Uddi 2026-12-02 17:09); the inner edge = today's inner circle (CHANGES 324: the bright top's
+    # fitted circle of 318 removed - Uddi)
+    ic = geo.get("innerCentre", geo["centroid"])
+    top = dict(cx=float(ic[0]), cy=float(ic[1]), r=float(geo.get("rInnerUsed", geo["rInner"])))
     mask = (inside > 0) & (np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) >= top["r"])  # (1)
     whiteW = np.full_like(grey, 255)
     whiteW[mask] = grey[mask]                                                                 # (2)
@@ -1686,7 +1688,7 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h3="step 4: the white regions - linear grey, curved blue, the head green (contacts with the scallops red)",
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
-                h7="part 2 (1) - (2): the washer mask (inner edge at the bright top's edge, magenta), white copy",
+                h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
                 h8=f"(3) bilateral, inputs only from the mask {HEAD3_BILATERAL}", h9=f"(4) contrast normalisation {HEAD3_CONTRAST}",
                 h10=f"(5) background normalisation {HEAD3_BGNORM}", h11="(6) global Otsu (washer mask only)",
                 h12="(7) the black inside S kept (the rest white)",
@@ -1754,7 +1756,7 @@ def headStepPicture(geo, key):
         cv2.polylines(out, [np.round(geo["outline"]["pts"]).astype(np.int32)], True, (0, 255, 0), 1)
         t = st.get("top")
         if t is not None:
-            cv2.circle(out, (int(round(t["cx"])), int(round(t["cy"]))), int(round(t["r"])), (255, 0, 255), 1)
+            cv2.circle(out, (int(round(t["cx"])), int(round(t["cy"]))), int(round(t["r"])), (0, 220, 220), 1)
         return out
     if key in ("h8", "h9", "h10", "h11"):
         img = st.get({"h8": "bilateral", "h9": "contrast", "h10": "bg", "h11": "otsu"}[key])
@@ -1803,7 +1805,7 @@ def headStepLines(geo, key):
         out.append(f"   C1 ({st['C1'][0]:.1f}, {st['C1'][1]:.1f}), {st['angle']:.0f} deg from C ({geo['cc'][0]:.1f}, {geo['cc'][1]:.1f})")
     elif key == "h7" and "top" in st:
         t = st["top"]
-        out.append(f"   inner edge circle r {t['r']:.1f} from {int(t['kept'].sum())} of 360 rays; washer mask {int(st['mask'].sum())} px")
+        out.append(f"   today's inner circle ({t['cx']:.1f}, {t['cy']:.1f}) r {t['r']:.1f}; washer mask {int(st['mask'].sum())} px")
     elif key == "h11" and "otsuT" in st:
         out.append(f"   Otsu threshold {st['otsuT']:.0f}")
     elif key == "h12" and "kept" in st:
