@@ -1315,6 +1315,7 @@ HEAD_RULES_FALLBACK = ("eye", "only")
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
 HEAD2_CONTRAST = dict(sx=5, sy=5, mindiff=45)
 HEAD2_BILATERAL = dict(d=5, sigmaColor=75.0, sigmaSpace=75.0)
+HEAD2_USE_BILATERAL = True       # CHANGES 319: step 3's bilateral filter on / off
 HEAD2_TOP_BLUR, HEAD2_TOP_STEP, HEAD2_TOP_MARGIN, HEAD2_TOP_RESID = 3, 0.5, 2, 2.0   # step 1: the bright top's inner edge
 HEAD2_SPECK_MAX = 10            # step 3b: black pieces of fewer px removed before the close
 HEAD2_CLOSE = 7                 # steps 4, 11: close (on the black)
@@ -1461,7 +1462,7 @@ def headEndsV2(geo):
     white[mask] = grey[mask]                                                                    # 2.
     x1 = pixBackgroundNorm_masked(white, mask, **HEAD2_BGNORM)                                  # 3.
     x2 = pixContrastNorm_masked(x1, mask, **HEAD2_CONTRAST)
-    x3 = bil(x2, mask, **HEAD2_BILATERAL)
+    x3 = bil(x2, mask, **HEAD2_BILATERAL) if HEAD2_USE_BILATERAL else x2
     b = otsu_threshold_global_masked(x3, mask).copy()
     b[~mask] = 255
     black = (b == 0) & mask
