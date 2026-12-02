@@ -8233,3 +8233,10 @@ outer-profile radius ABOVE 6.0 px wins (`HEAD3_RCURV_MIN`; the head's top on 65 
 (116 deg, 9.0 px; the stub at 4.0 px left out); the 65 LH pictures right on 61 (54 before); the 3 RH pictures unchanged
 (rule 1). The 4 still wrong (head SW, no region re-enters): the legs' splayed tip at NE has a radius between 6 px and the
 head's - 8.9 vs 9.3, 8.5 vs 9.0, 6.3 vs 7.1, 6.3 vs 9.3.
+
+## 331. Split pin study v2: part 1's band 30 px past the scallops (2026-12-02)
+
+Uddi, 19:49: the plate washer annulus of part 1 = the scallops' mean radius + 30 px (`HEAD3_BAND_PX`, 25 until now).
+Run here: the 65 LH pictures right on 63 (61 before); 160237749 117 deg (the only candidate left, 10.1 px); RH 164005782
+262 deg, 164854979 62 deg, 163858467 228 deg (each the only region re-entering). The 2 still wrong (head SW): the legs'
+tip at 340 deg, 6.3 px, against the head's top at 7.1 and 9.3 px.

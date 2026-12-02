@@ -1317,7 +1317,7 @@ HEAD_OVAL_MARGIN = 0.20
 # at the legs, and the oval put it right). Its oval (point C) = the oval search's best oval at that end.
 HEAD_RULES_FALLBACK = ("eye", "only")
 # CHANGES 319 (Uddi, 2026-12-02 16:14): the head search of v3 (headSearchV3, headV3)
-HEAD3_BAND_PX = 25              # part 1, step 1: the scallop profile's mean radius + this
+HEAD3_BAND_PX = 30              # part 1, step 1: the scallop profile's mean radius + this (25 until CHANGES 331)
 HEAD3_MIN_REGION = 15           # step 4: white pieces of fewer px are not regions
 HEAD3_LINEAR_ELONG = 5.0        # step 4: sqrt of the PCA eigenvalue ratio at or above which a region is linear (the legs;
                                 # 4.5 until CHANGES 325 - the 3 x 3 close lifts some heads to 4.5 - 4.6)
