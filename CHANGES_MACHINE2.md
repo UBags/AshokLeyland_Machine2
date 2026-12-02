@@ -8121,3 +8121,23 @@ sector S, closes 25 x 25 / 9 x 9, the edges as in 319) as the replacement of v2'
 pixels removed at the edges) was answered by a run (5 pictures: the oval moves <= 1.4 px on a semi-axis, its centre
 < 0.6 px); the edge values are unchanged (strip 1 px, >= 80 % within 3 px). Run here: v2's window through H1 - H16 and the
 result on the failing picture of 319 - the same oval as v3 (103.4, 154.6, 7.5 x 12.8).
+
+## 323. Split pin study v2: part 2 in Uddi's new order (2026-12-02)
+
+Uddi, 17:09 (after my description of part 2 from the code): (1) the washer mask (inside the scallops, at or outside the
+bright top's circle); (2) white copy with the mask's original; (3) bilateral d 5, sigmaColor 50, sigmaSpace 75, inputs
+only from within the mask; (4) contrast normalisation sx 5 sy 5 mindiff 45; (5) background normalisation sx 10 sy 10
+thresh 50 mincount 20 bgval 200 smooth 2 / 2; (6) global Otsu; (7) keep S; (8) close 7 x 7 elliptical (fill white holes);
+(9) aggressive edge clean-up near the scallops and the inner edge; (10) close 25 x 25 elliptical = F2; (11) F1 + F2;
+(12) close 9 x 9 elliptical. Was: background -> contrast -> bilateral (d 5, 75, 75; outside the mask filled with the
+mask's mean) -> Otsu, background sx 5 sy 5 thresh 100, no 7 x 7 fill.
+(3) `bilateralInMask`: OpenCV's weights (round 5 x 5 window, spatial sigma 75, colour sigma 50), neighbours outside the
+mask weighted 0, only the mask written. (8) closes the black within the mask and S. (9): "aggressive" as strip 2 px +
+pieces >= 50 % within 4 px removed every piece (193 of 193 px on the failing picture of 319): the washer band between
+the bright top's circle (r ~35) and the scallops (r ~43 - 47) is 8 - 12 px wide, so nearly every pixel is within 4 px of
+an edge. Compared on 5 pictures (3 failing SW, 2 NE): A strip 2 px - kept ~66 %; B strip 3 px - kept ~48 %; C strip 2 px +
+pieces <= 3 px thick radially dropped - as A (after the 7 x 7 fill no thin edge lines are left). The ovals differ by
+< 1 px on a semi-axis. Taken: B (`HEAD3_EDGE_STRIP` 3, the share rule off - `HEAD3_EDGE_SHARE` None), specks < 10 px.
+H steps now 17 (H8 bilateral, H9 contrast, H10 background, H11 Otsu, H12 S, H13 the 7 x 7 fill, H14 the edges, H15 F2,
+H16 F1 + F2, H17 the oval). Run here (the failing picture of 319): black in S 108 px, after the fill 193, after the edges
+94, F2 127, the head's blob 252, oval centre (102.7, 154.9), semi-axes 7.0 x 11.7. v3 unchanged.

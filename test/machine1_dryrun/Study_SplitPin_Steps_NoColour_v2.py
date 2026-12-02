@@ -13,12 +13,14 @@ Part 1 - the top of the head, outside the washer:
   5. only that region white, "morph_open" 11 x 11 elliptical read on the black (Uddi's convention: the black opens, the
      white loop grows and fills its eye; a plain OpenCV open would erase a 4 - 6 px wire);
   6. C1 = the white blob's centroid;  7. S = the sector +- HEAD3_SECTOR_DEG round C - C1;  8. F1 = the inverse.
-Part 2 - the head on the washer:
-  the washer mask (v2: the inner edge at the bright top's edge), background / contrast normalisation, bilateral, Otsu in
-  it; the black inside S kept, the rest white; the edges: a HEAD3_EDGE_STRIP px strip along the inner and the scallop
-  edge cleared, then black pieces lying HEAD3_EDGE_SHARE or more within HEAD3_EDGE_NEAR px of an edge (the edge shadows)
-  and pieces under HEAD3_SPECK px dropped; close 25 x 25 elliptical (on the black) = F2; F1 on F2, close 9 x 9 elliptical (whole image);
-  an oval on the outer profile of the black blob holding F1's = the head's outer profile (thick green).
+Part 2 - the head on the washer (CHANGES 323, Uddi 2026-12-02 17:09):
+  (1) the washer mask: inside the scallop outline and at or outside the bright top's fitted circle; (2) a white copy with
+  the mask's original; (3) bilateral d 5, sigmaColor 50, sigmaSpace 75, inputs only from within the mask
+  (bilateralInMask); (4) contrast normalisation sx 5 sy 5 mindiff 45; (5) background normalisation sx 10 sy 10 thresh 50
+  mincount 20 bgval 200 smooth 2 / 2; (6) global Otsu (mask only); (7) the black inside S kept; (8) close 7 x 7
+  elliptical on the black (white holes filled), within the mask and S; (9) aggressive edge clean-up - a HEAD3_EDGE_STRIP
+  (3) px strip along the scallop and the inner edge cleared, pieces under HEAD3_SPECK px dropped; (10) close 25 x 25 elliptical = F2; (11) F1 on F2; (12) close 9 x 9
+  elliptical over the whole image; an oval on the outer profile of the black blob holding F1's = the head.
   No head region -> v1's head search. The head end handed to the legs = the nearest of v1's 4 axis ends.
 Prototype (sandbox, fixed hub centre; 43 failing LH SW + 17 LH NE + 5 RH): part 1 picked the head's top in 65 of 65.
 
@@ -1321,8 +1323,14 @@ HEAD3_LINEAR_ELONG = 4.5        # step 4: sqrt of the PCA eigenvalue ratio at or
 HEAD3_TOUCH_PX, HEAD3_TOUCH_GAP_DEG = 2.0, 6     # step 4: touching the scallop profile; separate contacts
 HEAD3_OPEN = 11                 # step 5: elliptical kernel ("open" on the black)
 HEAD3_SECTOR_DEG = 20           # step 7
-HEAD3_EDGE_STRIP, HEAD3_EDGE_NEAR, HEAD3_EDGE_SHARE = 1, 3, 0.8   # part 2: the edges' black removed (variants: CHANGES 319)
+HEAD3_EDGE_STRIP, HEAD3_EDGE_NEAR, HEAD3_EDGE_SHARE = 3, 4, None  # part 2 (9): a 3 px strip along both edges; no share
+# rule (None): the washer band is 8 - 12 px wide, so '>= 50 % within 4 px of an edge' dropped every piece (CHANGES 323)
 HEAD3_SPECK = 10
+# CHANGES 323 (Uddi, 2026-12-02 17:09): part 2's order and values
+HEAD3_BILATERAL = dict(d=5, sigmaColor=50.0, sigmaSpace=75.0)    # (3) inputs only from within the mask
+HEAD3_CONTRAST = dict(sx=5, sy=5, mindiff=45)                    # (4)
+HEAD3_BGNORM = dict(sx=10, sy=10, thresh=50, mincount=20, bgval=200, smoothx=2, smoothy=2)   # (5)
+HEAD3_FILL = 7                                                   # (8) close on the black (fills white holes), elliptical
 HEAD3_CLOSE = 25                # part 2 (5): F2's close (elliptical, on the black; 9 until 320, 15 until 321)
 HEAD3_CLOSE_FINAL = 9           # part 2 (6): F1 on F2, over the whole image (elliptical; 3 until 320, 5 until 321)
 HEAD3_GREEN_PX = 3
@@ -1545,6 +1553,32 @@ def _ell(k):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
 
+def bilateralInMask(grey, mask, d, sigmaColor, sigmaSpace):
+    """CHANGES 323: a bilateral filter whose inputs come only from within the mask - OpenCV's weights (window d x d,
+    spatial exp(-r^2 / 2 sigmaSpace^2), colour exp(-diff^2 / 2 sigmaColor^2)), neighbours outside the mask weighted 0;
+    only the mask's pixels are written."""
+    g = grey.astype(np.float32)
+    rad = d // 2
+    pad = np.pad(g, rad, mode="edge")
+    pm = np.pad(mask, rad, mode="constant", constant_values=False)
+    num = np.zeros_like(g)
+    den = np.zeros_like(g)
+    h, w = g.shape
+    for dy in range(-rad, rad + 1):
+        for dx in range(-rad, rad + 1):
+            if dx * dx + dy * dy > rad * rad:          # OpenCV's window is round
+                continue
+            nb = pad[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            nm = pm[rad + dy:rad + dy + h, rad + dx:rad + dx + w]
+            wgt = (np.exp(-(dx * dx + dy * dy) / (2 * sigmaSpace ** 2))
+                   * np.exp(-((nb - g) ** 2) / (2 * sigmaColor ** 2)) * nm)
+            num += wgt * nb
+            den += wgt
+    out = grey.copy()
+    out[mask] = np.clip(np.round(num[mask] / np.maximum(den[mask], 1e-6)), 0, 255).astype(grey.dtype)
+    return out
+
+
 def headSearchV3(geo):
     """CHANGES 319: Uddi's plan of 2026-12-02 16:14. dict(ok, why, C1, angle, oval, steps)."""
     from utils.ImageNormalisationWithMask import (pixBackgroundNorm_masked, pixContrastNorm_masked,
@@ -1606,31 +1640,33 @@ def headSearchV3(geo):
     S = np.abs((a - ang + 180) % 360 - 180) <= HEAD3_SECTOR_DEG                               # 7.
     F1black = filled > 0                                                                      # 8. F1 = inverse: black here
     st.update(head=head, why=why, filled=filled > 0, C1=C1, angle=ang, S=S, F1=F1black)
-    # ---- part 2: the washer, as v2
+    # ---- part 2 (CHANGES 323, Uddi 2026-12-02 17:09)
     top = brightTopEdge(geo)
-    mask = (inside > 0) & (np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) >= top["r"])
+    mask = (inside > 0) & (np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) >= top["r"])  # (1)
     whiteW = np.full_like(grey, 255)
-    whiteW[mask] = grey[mask]
-    x1 = pixBackgroundNorm_masked(whiteW, mask, **HEAD2_BGNORM)
-    x2 = pixContrastNorm_masked(x1, mask, **HEAD2_CONTRAST)
-    x3 = bil(x2, mask, **HEAD2_BILATERAL) if HEAD2_USE_BILATERAL else x2
-    b = otsu_threshold_global_masked(x3, mask).copy()
+    whiteW[mask] = grey[mask]                                                                 # (2)
+    x1 = bilateralInMask(whiteW, mask, **HEAD3_BILATERAL)                                     # (3)
+    x2 = pixContrastNorm_masked(x1, mask, **HEAD3_CONTRAST)                                   # (4)
+    x3 = pixBackgroundNorm_masked(x2, mask, **HEAD3_BGNORM)                                   # (5)
+    b = otsu_threshold_global_masked(x3, mask).copy()                                         # (6)
     b[~mask] = 255
     black = (b == 0) & mask
-    st.update(top=top, mask=mask, washerWhite=whiteW, bg=x1, contrast=x2, bilateral=x3, otsu=b, otsuT=otsu(x3[mask]))
-    kept = black & S
-    distOut = cv2.distanceTransform(inside, cv2.DIST_L2, 3)
+    st.update(top=top, mask=mask, washerWhite=whiteW, bilateral=x1, contrast=x2, bg=x3, otsu=b, otsuT=otsu(x3[mask]))
+    kept = black & S                                                                          # (7)
+    filled7 = (cv2.morphologyEx(kept.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_FILL)) > 0) & mask & S   # (8)
+    distOut = cv2.distanceTransform(inside, cv2.DIST_L2, 3)                                   # (9)
     distIn = np.hypot(np.arange(w)[None, :] - top["cx"], np.arange(h)[:, None] - top["cy"]) - top["r"]
-    stripped = kept & (distOut > HEAD3_EDGE_STRIP) & (distIn > HEAD3_EDGE_STRIP)
+    stripped = filled7 & (distOut > HEAD3_EDGE_STRIP) & (distIn > HEAD3_EDGE_STRIP)
     near = (distOut <= HEAD3_EDGE_NEAR) | (distIn <= HEAD3_EDGE_NEAR)
     n, lab, cs_, _ = cv2.connectedComponentsWithStats(stripped.astype(np.uint8), 8)
     clean = np.zeros_like(stripped)
     for q in range(1, n):
         m = lab == q
-        if cs_[q, cv2.CC_STAT_AREA] >= HEAD3_SPECK and near[m].mean() < HEAD3_EDGE_SHARE:
+        if cs_[q, cv2.CC_STAT_AREA] >= HEAD3_SPECK and (HEAD3_EDGE_SHARE is None or near[m].mean() < HEAD3_EDGE_SHARE):
             clean |= m
-    F2 = cv2.morphologyEx(clean.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_CLOSE)) > 0       # on the black
-    both = cv2.morphologyEx((F2 | F1black).astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_CLOSE_FINAL)) > 0
+    st.update(filled7=filled7)
+    F2 = cv2.morphologyEx(clean.astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_CLOSE)) > 0       # (10) on the black
+    both = cv2.morphologyEx((F2 | F1black).astype(np.uint8), cv2.MORPH_CLOSE, _ell(HEAD3_CLOSE_FINAL)) > 0   # (11), (12)
     n, lab, _, _ = cv2.connectedComponentsWithStats(both.astype(np.uint8), 8)
     ids = np.unique(lab[F1black])
     blob = np.isin(lab, ids[ids > 0])
@@ -1644,19 +1680,23 @@ def headSearchV3(geo):
     return dict(ok=True, why=why, C1=C1, angle=ang, oval=oval, steps=st)
 
 
-H_STEPS = tuple(f"h{i}" for i in range(1, 17))
+H_STEPS = tuple(f"h{i}" for i in range(1, 18))
 H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {HEAD3_BAND_PX} px) and the band",
                 h2="step 3: Otsu in the band (white)",
                 h3="step 4: the white regions - linear grey, curved blue, the head green (contacts with the scallops red)",
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
-                h7="part 2: the washer mask (inner edge at the bright top's edge, magenta)", h8="background normalisation",
-                h9="contrast normalisation", h10="bilateral filter", h11="global Otsu (washer mask only)",
-                h12="the black inside S kept (the rest white)",
-                h13=f"the edges: strip {HEAD3_EDGE_STRIP} px cleared, pieces >= {HEAD3_EDGE_SHARE:.0%} within {HEAD3_EDGE_NEAR} px of an edge and "
-                    f"under {HEAD3_SPECK} px dropped", h14=f"close {HEAD3_CLOSE} x {HEAD3_CLOSE} elliptical (on the black) = F2",
-                h15=f"F1 on F2, close {HEAD3_CLOSE_FINAL} x {HEAD3_CLOSE_FINAL} elliptical over the whole image (the gap between the two blobs)",
-                h16="the oval on the outer profile = the head (thick green)")
+                h7="part 2 (1) - (2): the washer mask (inner edge at the bright top's edge, magenta), white copy",
+                h8=f"(3) bilateral, inputs only from the mask {HEAD3_BILATERAL}", h9=f"(4) contrast normalisation {HEAD3_CONTRAST}",
+                h10=f"(5) background normalisation {HEAD3_BGNORM}", h11="(6) global Otsu (washer mask only)",
+                h12="(7) the black inside S kept (the rest white)",
+                h13=f"(8) close {HEAD3_FILL} x {HEAD3_FILL} elliptical on the black (white holes filled)",
+                h14=(f"(9) edges: a {HEAD3_EDGE_STRIP} px strip along the scallop and the inner edge cleared"
+                     + (f", pieces >= {HEAD3_EDGE_SHARE:.0%} within {HEAD3_EDGE_NEAR} px of an edge" if HEAD3_EDGE_SHARE else "")
+                     + f", pieces under {HEAD3_SPECK} px dropped"),
+                h15=f"(10) close {HEAD3_CLOSE} x {HEAD3_CLOSE} elliptical (on the black) = F2",
+                h16=f"(11) - (12) F1 on F2, close {HEAD3_CLOSE_FINAL} x {HEAD3_CLOSE_FINAL} elliptical over the whole image",
+                h17="the oval on the outer profile = the head (thick green)")
 
 
 def _drawOval(img, oval, col, px):
@@ -1717,7 +1757,7 @@ def headStepPicture(geo, key):
             cv2.circle(out, (int(round(t["cx"])), int(round(t["cy"]))), int(round(t["r"])), (255, 0, 255), 1)
         return out
     if key in ("h8", "h9", "h10", "h11"):
-        img = st.get({"h8": "bg", "h9": "contrast", "h10": "bilateral", "h11": "otsu"}[key])
+        img = st.get({"h8": "bilateral", "h9": "contrast", "h10": "bg", "h11": "otsu"}[key])
         if img is None:
             return W.copy()
         g = np.full(img.shape, 255, np.uint8)
@@ -1726,15 +1766,17 @@ def headStepPicture(geo, key):
     out = W.copy()
     if key == "h12" and "kept" in st:
         out[st["kept"]] = (0, 0, 0)
-    elif key == "h13" and "clean" in st:
-        out[st["kept"] & ~st["clean"]] = (170, 170, 255)          # removed, light red
+    elif key == "h13" and "filled7" in st:
+        out[st["filled7"]] = (0, 0, 0)
+    elif key == "h14" and "clean" in st:
+        out[st["filled7"] & ~st["clean"]] = (170, 170, 255)       # removed, light red
         out[st["clean"]] = (0, 0, 0)
-    elif key == "h14" and "F2" in st:
+    elif key == "h15" and "F2" in st:
         out[st["F2"]] = (0, 0, 0)
-    elif key == "h15" and "both" in st:
+    elif key == "h16" and "both" in st:
         out[st["both"]] = (110, 110, 110)
         out[st["blob"]] = (0, 0, 0)
-    elif key == "h16":
+    elif key == "h17":
         out = crop.copy()
         if geo["head"].get("found") and geo["head"].get("oval") is not None:
             _drawOval(out, geo["head"]["oval"], (0, 200, 0), HEAD3_GREEN_PX)
@@ -1762,26 +1804,22 @@ def headStepLines(geo, key):
     elif key == "h7" and "top" in st:
         t = st["top"]
         out.append(f"   inner edge circle r {t['r']:.1f} from {int(t['kept'].sum())} of 360 rays; washer mask {int(st['mask'].sum())} px")
-    elif key == "h8":
-        out.append(f"   {HEAD2_BGNORM}")
-    elif key == "h9":
-        out.append(f"   {HEAD2_CONTRAST}")
-    elif key == "h10":
-        out.append(f"   {HEAD2_BILATERAL}" + ("" if HEAD2_USE_BILATERAL else " - OFF (HEAD2_USE_BILATERAL)"))
     elif key == "h11" and "otsuT" in st:
         out.append(f"   Otsu threshold {st['otsuT']:.0f}")
     elif key == "h12" and "kept" in st:
         out.append(f"   black inside S: {int(st['kept'].sum())} px")
-    elif key == "h13" and "clean" in st:
-        out.append(f"   kept {int(st['clean'].sum())} px, removed {int((st['kept'] & ~st['clean']).sum())} px")
-    elif key == "h14" and "F2" in st:
+    elif key == "h13" and "filled7" in st:
+        out.append(f"   black after the fill: {int(st['filled7'].sum())} px")
+    elif key == "h14" and "clean" in st:
+        out.append(f"   kept {int(st['clean'].sum())} px, removed {int((st['filled7'] & ~st['clean']).sum())} px")
+    elif key == "h15" and "F2" in st:
         out.append(f"   F2: {int(st['F2'].sum())} px black")
-    elif key == "h15" and "blob" in st:
+    elif key == "h16" and "blob" in st:
         out.append(f"   the black blob holding F1's: {int(st['blob'].sum())} px")
-    elif key == "h16" and r.get("oval"):
+    elif key == "h17" and r.get("oval"):
         o = r["oval"]
         out.append(f"   oval centre ({o[0]:.1f}, {o[1]:.1f}), semi-axes {o[2]:.1f} x {o[3]:.1f}, {o[4]:.0f} deg")
-    if not r.get("ok", True) and key in ("h3", "h16"):
+    if not r.get("ok", True) and key in ("h3", "h17"):
         out.append(f"   {r.get('why', '')}")
     out.append(f"   result: {geo['head'].get('how', '-')}")
     return out
