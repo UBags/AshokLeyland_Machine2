@@ -7874,3 +7874,18 @@ Now the frontend starts in English for the dry run (the saved language is not ch
 `frontend.abort.password` and F12 `machine.settings.password` from the properties. No product code changed.
 Tested: Hindi saved, passwords `CHANGE_ME`: 172 / 173 on both machines; the one failure, F1 "'Rotation Not Done' fits
 inside the tile", is the headless window here (tile 108 px wide; 214 px on the laptop, where it passed).
+
+## 309. DryRun_SplitPin_Check_UI: the folder in any position, every picture in it (2026-12-02)
+
+Both dry-run folders, test only. The folder was read only right after `--auto`; given elsewhere (`<folder> --auto
+--side RH`, the command in my reply for 307, the order the plant-pc-verification step and the study use) it was
+ignored without a word and the default `splitpin_images` (the 79 blue-marked pictures of 19 Nov) were checked
+instead - Uddi's two laptop runs of 2026-12-02 ("79 pictures" from a folder of 110) were those 79, not his pictures.
+Also, when `OK\` / `NOT_OK\` existed, the folder's own pictures were left out.
+Now: the folder = the first argument that is neither a flag nor a flag's value (`--model`, `--side`, `--holes`,
+`--hub-image`, `--sam`), in any position, as the study's window takes it; the window opens on it too. Every picture
+of `OK\`, `NOT_OK\` and the folder itself is checked; the run first prints `Folder: <path> - N pictures (a in OK\, b in
+NOT_OK\, c in the folder itself)`; the "19 Nov labels" note only for the default folder. A folder that does not exist:
+"No pictures", FAIL (as before). No product code changed.
+Tested (sandbox, `--holes morphology`): the argument parser on 6 orders; a folder with 2 + 1 pictures in the
+sub-folders and 2 of its own, given before `--auto`: 5 checked, every picture as the study.

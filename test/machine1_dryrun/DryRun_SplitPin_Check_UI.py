@@ -3,15 +3,16 @@ DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAnd
 unpainted legs, the steps and values of Study_SplitPin_Steps_NoColour) on pictures, with this machine's settings, one
 picture at a time with the check's own marked picture.
 
-  1. Starts with this folder's splitpin_images/ (sub-folders OK/ and NOT_OK/: an expected verdict from the sub-folder -
-     those of 19 Nov have blue-marked legs, labelled for the marker check of CHANGES 162; shown, not required).
+  1. Starts with the folder given on the command line, else this folder's splitpin_images/ (sub-folders OK/ and
+     NOT_OK/: an expected verdict from the sub-folder, the folder's own pictures without one; those of
+     19 Nov have blue-marked legs, labelled for the marker check of CHANGES 162; shown, not required).
      "Folder..." takes another folder, "Picture..." one picture. Then Start.
   2. "Seconds between pictures", "Only mismatches", Stop as before. "Zoom on the washer" (on at start) shows the region
      round the washer found, enlarged; off, the whole picture.
   3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
      legs red, line C - A and region X's edges; verdict, check time, reason and values in the list and the terminal.
 
-  --auto [folder]   no window: every picture through the production check AND through the study's own functions
+  --auto            no window: every picture through the production check AND through the study's own functions
                     (Study_SplitPin_Steps_NoColour: geometry, the inner edge, headByOval, regions, runA (Step A),
                     runB, joinMasks, assessOK - its window's "Run all" with its defaults and the same side); the
                     washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
@@ -24,7 +25,7 @@ allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in pro
 dark-blob finder with its own offsets (no YOLO weights needed; MobileSAM still is - --sam <mobile_sam.pt> when
 ModelManager cannot load its models). No Redis, PLC or camera needed.
 
-Run from the project root:   python test/machine2_dryrun/DryRun_SplitPin_Check_UI.py   [--auto [folder]] [--model DOST|DOSTPLUS]
+Run from the project root:   python test/machine2_dryrun/DryRun_SplitPin_Check_UI.py   [<folder>] [--auto] [--model DOST|DOSTPLUS]
                                                        [--side LH|RH|auto] [--holes morphology] [--hub-image <hub picture>]
 """
 import os
@@ -70,13 +71,14 @@ CheckModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.
 
 
 def picturesIn(folder: pathlib.Path):
-    """[(path, expected 'OK' / 'NOT OK' / '')] - from OK/ and NOT_OK/ sub-folders if there are any."""
+    """[(path, expected 'OK' / 'NOT OK' / '')]: the pictures in OK/ and NOT_OK/ (expected verdict from the sub-folder)
+    and those in the folder itself (no expected verdict) - all of them (before 2026-12-02 the folder's own pictures were
+    left out when the sub-folders existed)."""
     found = []
     for sub, expected in (("OK", "OK"), ("NOT_OK", "NOT OK")):
         if (folder / sub).is_dir():
             found += [(p, expected) for p in sorted((folder / sub).iterdir()) if p.suffix.lower() in EXTENSIONS]
-    if not found:
-        found = [(p, "") for p in sorted(folder.iterdir()) if p.suffix.lower() in EXTENSIONS]
+    found += [(p, "") for p in sorted(folder.iterdir()) if p.is_file() and p.suffix.lower() in EXTENSIONS]
     try:                                          # the hub picture (--hub-image) is not a split pin picture (CHANGES 179)
         from _hub_holes_option import HUB_PICTURE
         if HUB_PICTURE["path"]:
@@ -231,6 +233,9 @@ def auto(folder: pathlib.Path) -> int:
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
+    print(f"Folder: {folder.resolve()} - {len(items)} pictures ({sum(e == 'OK' for _, e in items)} in OK\\, "
+          f"{sum(e == 'NOT OK' for _, e in items)} in NOT_OK\\, {sum(e == '' for _, e in items)} in the folder itself)",
+          flush=True)
     study()
     print(f"Study_SplitPin_Steps_NoColour: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
     counts, differ, labelled, matched, times = {}, [], 0, 0, []
@@ -250,7 +255,9 @@ def auto(folder: pathlib.Path) -> int:
             differ.append((path.name, diffs))
     print(f"\n{len(items)} pictures: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     if labelled:
-        print(f"  as labelled (the 19 Nov labels were made for blue-marked legs): {matched} of {labelled}")
+        print(f"  as labelled by the OK\\ / NOT_OK\\ sub-folders"
+              + (" (the 19 Nov labels were made for blue-marked legs)" if folder.resolve() == IMAGES.resolve() else "")
+              + f": {matched} of {labelled}")
     if times:
         import numpy as np
         print(f"  check time: mean {np.mean(times):.2f} s, median {np.median(times):.2f} s, max {max(times):.2f} s")
@@ -310,8 +317,9 @@ def window():
             xscroll.pack(side="bottom", fill="x"); scroll.pack(side="right", fill="y")
             self.listbox.pack(side="left", fill="both", expand=True)
             root.protocol("WM_DELETE_WINDOW", self.close)
-            if IMAGES.is_dir():
-                self.useFolder(IMAGES)
+            start = folderFromArgs() or IMAGES
+            if start.is_dir():
+                self.useFolder(start)
 
         def useFolder(self, folder: pathlib.Path):
             self.items = picturesIn(folder); self.outFolder = folder / "splitpin_check_results"
@@ -409,12 +417,23 @@ def window():
     root.mainloop()
 
 
+FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam")
+
+
+def folderFromArgs(argv=None):
+    """The folder: the first argument that is neither a flag nor a flag's value, in any position (as the study's
+    window takes it; before 2026-12-02 only right after --auto, and a folder elsewhere was ignored - the default folder
+    was checked instead). None: no folder given."""
+    argv = sys.argv[1:] if argv is None else argv
+    values = {argv[k + 1] for k, a in enumerate(argv[:-1]) if a in FLAGS_WITH_VALUE}
+    found = next((a for a in argv if not a.startswith("--") and a not in values), None)
+    return pathlib.Path(found) if found else None
+
+
 if __name__ == "__main__":
     from _hub_holes_option import HubHolesRecorder, applyHolesOption
     applyHolesOption()
     _recorder = HubHolesRecorder()
     if "--auto" in sys.argv:
-        i = sys.argv.index("--auto")
-        folder = pathlib.Path(sys.argv[i + 1]) if len(sys.argv) > i + 1 and not sys.argv[i + 1].startswith("--") else IMAGES
-        sys.exit(auto(folder))
+        sys.exit(auto(folderFromArgs() or IMAGES))
     window()
