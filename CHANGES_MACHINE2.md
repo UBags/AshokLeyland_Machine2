@@ -8327,3 +8327,15 @@ removed and replaced with this implementation's parameters, for both vendors; no
   sides (the fallback path): 45 / 45 identical. `checkSplitPinAndWasher()` on 3 pictures: verdict and log line as
   measure's. `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines (CheckSplitPinAndWasher.py identical
   to a7f202f with the defaults); `DryRun_Tuning_Keys` 247 / 247; `DryRun_Import_Boundaries` PASS.
+
+## 338. utils/SyncSplitPinProperties.py - the split pin keys into the local properties files (2026-12-03)
+
+Uddi's laptop run of the verifier after CHANGES 337: 67 problems, all from his live `ApplicationConfiguration.properties`
+(not in git): the 33 new / renamed keys missing for each vendor, the 7 old ones (6 side keys, `red.min`) still there.
+The check file itself was OK (identical to a7f202f). New `utils/SyncSplitPinProperties.py`: in the live file and the two
+build copies, each vendor's split pin section (its comment block and every `vision.<vendor>.[dost.|dostplus.]
+splitpinandwasher.*` key) is rewritten as the example's - a key in both keeps the local value, a new key gets the
+example's value, a key the check no longer reads is dropped; the rest of the file untouched; `<file>.bak` first
+(`.gitignore`: `ApplicationConfiguration*.properties.bak`). Run here on copies of the files as they were before 337 (one
+siemens value changed locally): 33 added / 7 dropped per vendor in each file, the local value kept, a second run "already
+in step", the live file then equal to the example, the verifier ALL EQUIVALENT. plant-pc-verification §13 names it.

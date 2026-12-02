@@ -260,6 +260,8 @@ Properties (CHANGES 337): the live `ApplicationConfiguration.properties` takes t
 `ApplicationConfiguration.Machine2.example.properties` - 32 new keys (`head.top.*`, `head.outline.*`), `red.min` renamed
 `region.x.red.outside.min` (75), the 6 `headrule.side.*` / `headrule.paint.s.min` / `.v.min` keys gone. A missing key
 falls back to the same value in the code and is named once in the log (`[Configuration] ...`).
+On the laptop, `python utils/SyncSplitPinProperties.py` (CHANGES 338) rewrites that section in the three local files
+(values tuned locally kept, new keys added, the old ones dropped; each file first copied to `.bak`).
 
 1. On the laptop: `python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py <folder of unpainted pictures> --auto`
    (the study's pictures of 30 Nov): every picture `STUDY identical`, `RESULT: PASS` - the production check gives what
