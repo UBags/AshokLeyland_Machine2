@@ -8268,3 +8268,12 @@ applied only when no region re-enters: rules (3) / (3a) choose among the candida
 H6 lists each region's axis angle. Run here: the 65 LH pictures right on 65; RH 164005782 262, 164854979 62 deg (rule 1);
 160237749 117, 160528843 116 deg. 162352816 not reproducible here (hub centre by hand: the leg comes out linear,
 elongation 6.8 - 8.5, its ellipse axis 26 - 36 deg off C - C1, i.e. it would be excluded by this check too).
+
+## 335. Split pin study v2: rule (3a) measured against the line to the washer's centre; rules 3a - 3d (2026-12-03)
+
+Uddi, 00:25: when no region re-enters, the ellipse fitted to each candidate's perimeter must have an axis largely parallel
+to the line joining the ellipse's centre to the split pin washer's centre. This is 334's check, now measured exactly so:
+the line runs from the ellipse's centre (was C = cc -> the region's centroid) to the fitted scallop outline's centroid;
+either axis within 20 deg (`HEAD3_AXIS_TOL`). Rule 3 relabelled: (3a) axis aligned, (3b) outer-profile radius above
+6.0 px, (3c) all of those under 10.0 px -> the largest, (3d) else the smallest. Run here: the 65 LH pictures right on 65;
+RH 164005782 262, 164854979 62 deg (rule 1); 160237749 117, 160528843 116 deg.

@@ -1367,9 +1367,9 @@ HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurab
 # (327) is no longer used for the choice.
 HEAD3_RCURV_MIN = 6.0           # CHANGES 330 (Uddi, 19:40): rule (3) - only radii above this (px; the head's top: 6.9 - 20.3)
 HEAD3_RCURV_ALL_SMALL = 10.0    # CHANGES 333 (Uddi, 21:12): rule (3a) - all radii above HEAD3_RCURV_MIN under this -> the largest wins
-HEAD3_AXIS_TOL = 20.0           # CHANGES 334 (Uddi, 22:11): the ellipse on the region's perimeter - its major axis within this
-                                # of C -> C1 (0 deg) or of the edge (90 deg); applied only when no region re-enters (rules 3 / 3a) -
-                                # 9 re-entering heads' tops lie 22 - 43 deg off
+HEAD3_AXIS_TOL = 20.0           # CHANGES 334 / 335 (Uddi): rule (3a) - the ellipse fitted to the region's perimeter has an axis (major
+                                # or minor) within this of the line from its centre to the split pin washer's centre; applied only
+                                # when no region re-enters (9 re-entering heads' tops lie 22 - 43 deg off)
 HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
@@ -1692,6 +1692,8 @@ def headSearchV3(geo):
                                                   bilateral_filter_masked as bil, otsu_threshold_global_masked,
                                                   removeDotsHMT)
     crop, cc, fr = geo["crop"], geo["cc"], np.asarray(geo["outline"]["fr"])
+    _mo = cv2.moments(np.asarray(geo["outline"]["pts"], np.float32))            # CHANGES 335: the split pin washer's centre
+    wx0, wy0 = _mo["m10"] / _mo["m00"], _mo["m01"] / _mo["m00"]                  # = the fitted scallop outline's centroid
     grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     h, w = grey.shape
     _, _, d, a = LP._polar(crop.shape, cc)
@@ -1736,13 +1738,16 @@ def headSearchV3(geo):
             rS = float(np.mean(fr))
             lim = dict(box=HEAD3_BBOX_MAX * rS, near=float(np.max(fr)) + HEAD3_NEAR_C * rS, aMax=HEAD3_AREA_MAX * rS * rS,
                        aMin=HEAD3_AREA_MIN * rS * rS, reach=HEAD3_REACH_MAX * rS)
-            axisOff = None                                                       # CHANGES 334
+            axisOff = None                                                       # CHANGES 334 / 335
             cs2, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
             per = max(cs2, key=len) if cs2 else None
             if per is not None and len(per) >= 5:
-                (_, _), (ew, eh), ea = cv2.fitEllipse(per.astype(np.float32))
+                (ex, ey), (ew, eh), ea = cv2.fitEllipse(per.astype(np.float32))
                 major = ea + 90 if ew < eh else ea                               # the major axis' direction (deg)
-                axisOff = float(abs((major - ang + 90) % 180 - 90))              # 0 = along C -> C1, 90 = along the edge
+                # CHANGES 335: against the line from the oval's centre to the split pin washer's centre (the fitted
+                # scallop outline's centroid); 334 used C (cc) -> the region's centroid
+                toW = float(np.degrees(np.arctan2(wy0 - ey, wx0 - ex)))
+                axisOff = float(abs((major - toW + 90) % 180 - 90))              # 0 = major axis along it, 90 = minor axis
             aligned = axisOff is not None and min(axisOff, 90 - axisOff) <= HEAD3_AXIS_TOL
             fails = [f for f, bad in (("box %d px > %.0f" % (bbox, lim["box"]), bbox > lim["box"]),
                                       ("nearest %.1f px from C > %.1f" % (nearC, lim["near"]), nearC > lim["near"]),
@@ -1780,8 +1785,8 @@ def headSearchV3(geo):
         allSmall = not reent and all(x["rCurv"] < HEAD3_RCURV_ALL_SMALL for x in pool)  # CHANGES 333: (3a)
         head = (max if allSmall else min)(pool, key=lambda x: x["rCurv"])
         why = ((f"{len(reent)} regions re-enter: the smallest" if reent else
-                f"none re-enters: aligned, above {HEAD3_RCURV_MIN:g} px, "
-                + (f"all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "the smallest"))
+                f"none re-enters: (3a) axis aligned, (3b) above {HEAD3_RCURV_MIN:g} px, "
+                + (f"(3c) all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "(3d) the smallest"))
                + f" radius of curvature of the outer profile, {head['rCurv']:.1f} px"
                + (f" (next {sorted(x['rCurv'] for x in pool)[-2 if allSmall else 1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
     else:
@@ -1847,7 +1852,7 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
                 h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
                 h3=("step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red); "
-                    "the head: re-entering first, then (ellipse axis within 20 deg of C - C1 or the edge) the smallest outer-profile radius above 6 px (all under 10 px: the largest) (magenta, its circle pink)"),
+                    "the head: (1) the only re-entering region; (2) several: the smallest outer-profile radius; (3) none: (3a) an ellipse axis within 20 deg of the line to the washer's centre, (3b) radius above 6 px, (3c) all under 10 px: the largest, (3d) else the smallest (magenta, its circle pink)"),
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
                 h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
@@ -1977,7 +1982,7 @@ def headStepLines(geo, key):
                        f"({'linear' if x['linear'] else 'curved'}), contacts {x['contacts']}, box {x['bbox']} px, nearest from C "
                        f"{x['nearC']:.1f} px, {x['angSpan']:.0f} deg, along the edge {x['span']:.0f} px, sticks out {x['reach']:.0f} px, "
                        f"outer profile radius of curvature {x.get('rCurv', float('inf')):.1f} px, ellipse axis "
-                       + ("-" if x.get("axisOff") is None else f"{x['axisOff']:.0f} deg from C - C1")
+                       + ("-" if x.get("axisOff") is None else f"{x['axisOff']:.0f} deg from the line to the washer's centre")
                        + ("" if x.get("aligned") else f" (not within {HEAD3_AXIS_TOL:g} of 0 or 90)")
                        + (f"; outside the limits: {', '.join(x['fails'])}" if x["fails"] else "")
                        + ("  <- the head" if x.get("chosen") else ""))
