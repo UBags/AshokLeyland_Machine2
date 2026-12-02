@@ -12,17 +12,16 @@ picture at a time with the check's own marked picture.
   3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
      legs red, line C - A and region X's edges; verdict, check time, reason and values in the list and the terminal.
 
-  --auto            no window: every picture through the production check AND through the study's own functions
-                    (Study_SplitPin_Steps_NoColour: geometry, the inner edge, headByOval, regions, runA (Step A),
-                    runB, joinMasks, assessOK - its window's "Run all" with its defaults and the same side); the
+  --auto            no window: every picture through the side-free check (CHANGES 311: production's measure with the
+                    rules head at the best of the 4 ends - both ends of the LH and the RH axis - and the head oval at
+                    the best of the 4 ends, the legs opposite the head) AND through the study's own functions
+                    (Study_SplitPin_Steps_NoColour, side-free since CHANGES 312: geometry, the inner edge, headByOval,
+                    regions, runA (Step A), runB, joinMasks, assessOK - its window's "Run all" with its defaults); the
                     washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
                     identical, and the verdict the study's with region X allowed SPLITPIN_X_RED_MAX px. Exit code 0
-                    when every picture agrees; 1 otherwise.
-  The check run here (window, and the second run of --auto) is the side-free one (CHANGES 311, to be tested before it
-  goes into production): the rules head at the best of the 4 ends (both ends of the LH and the RH axis), the head oval
-  at the best of the 4 ends, the legs opposite the head; production (until then) takes the side from the QR code.
-  --auto first checks production with side "auto" against the study (must be identical), then runs the side-free check
-  on each picture and lists the pictures where its verdict or head end differs. --side is no longer used.
+                    when every picture agrees; 1 otherwise. The window shows the side-free check too. Production
+                    itself (side from the QR code) is not run here until the side-free head is ported to it.
+                    --side is no longer used.
 
 Settings: vision.<vendor>.splitpinandwasher.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
 allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in production; --holes morphology = the
@@ -285,8 +284,8 @@ def compare(path: pathlib.Path, result: dict) -> list:
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model); side: none - production (side auto) against the study, then the "
-          f"side-free check (4 ends, CHANGES 311)", flush=True)
+    print(f"Model: {currentModel()} (--model); side: none - the side-free check (4 ends, CHANGES 311) against the "
+          f"study (side-free since CHANGES 312)", flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
@@ -296,9 +295,8 @@ def auto(folder: pathlib.Path) -> int:
     study()
     print(f"Study_SplitPin_Steps_NoColour: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
     counts, differ, labelled, matched, times = {}, [], 0, 0, []
-    four, fourCounts, fourMatched, fourTimes = [], {}, 0, []
     for path, expected in items:
-        verdict, _, elapsed, reason, values = runCheck(path, fourEnds=False)
+        verdict, _, elapsed, reason, values = runCheck(path)
         counts[verdict] = counts.get(verdict, 0) + 1
         times.append(elapsed)
         print(line(path, expected, verdict, elapsed, reason) + f"\n      {values}", flush=True)
@@ -311,18 +309,6 @@ def auto(folder: pathlib.Path) -> int:
         print("      STUDY " + ("identical" if not diffs else "DIFFERS: " + "; ".join(diffs)), flush=True)
         if diffs:
             differ.append((path.name, diffs))
-        autoHead = LAST["result"]["geo"].get("head") if LAST["result"].get("geo") else None
-        v4, _, t4, r4, values4 = runCheck(path, fourEnds=True)
-        fourCounts[v4] = fourCounts.get(v4, 0) + 1
-        fourTimes.append(t4)
-        fourMatched += bool(expected) and expected == v4
-        head4 = LAST["result"]["geo"].get("head") if LAST["result"].get("geo") else None
-        rules4 = next((x for x in values4.split("; ") if x.startswith("head ")), "")
-        print(f"      4 ENDS  {v4:7s} {t4 * 1000:6.1f} ms" + (f"   {r4}" if r4 else "") + f"\n      {values4}", flush=True)
-        endAuto = autoHead["end"] if autoHead else None
-        end4 = head4["end"] if head4 else None
-        if v4 != verdict or endAuto != end4:
-            four.append(f"{path.name}: auto {verdict} (head at {endAuto}), 4 ends {v4} (head at {end4})")
     print(f"\n{len(items)} pictures: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
     if labelled:
         print(f"  as labelled by the OK\\ / NOT_OK\\ sub-folders"
@@ -333,14 +319,6 @@ def auto(folder: pathlib.Path) -> int:
         print(f"  check time: mean {np.mean(times):.2f} s, median {np.median(times):.2f} s, max {max(times):.2f} s")
     for name, diffs in differ:
         print(f"  DIFFERS FROM THE STUDY: {name}: {'; '.join(diffs)}")
-    print(f"\nSide-free check (4 ends, CHANGES 311): " + ", ".join(f"{k} {v}" for k, v in sorted(fourCounts.items()))
-          + (f"; as labelled {fourMatched} of {labelled}" if labelled else ""))
-    if fourTimes:
-        import numpy as np
-        print(f"  check time: mean {np.mean(fourTimes):.2f} s, median {np.median(fourTimes):.2f} s, max {max(fourTimes):.2f} s")
-    print(f"  pictures where it differs from side auto (verdict or head end): {len(four)}")
-    for x in four:
-        print("    " + x)
     print("RESULT:", "PASS (every picture as the study)" if not differ else f"FAIL ({len(differ)} picture(s) differ from the study)")
     return 0 if not differ else 1
 

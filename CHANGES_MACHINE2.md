@@ -7926,3 +7926,23 @@ Run (sandbox, `--holes morphology`, the 79 blue-marked LH pictures of 19 Nov): p
 158 rules-head calls, auto took "side not clear - LH" 24 times and "RH found" 18 times - in those 18 the 4-end rule chose
 the LH axis (the loop's eye / one end projecting; the parts are LH). Check time 1.69 s mean (CPU). Not run here: Uddi's
 110 unpainted pictures (not in the repo).
+
+## 312. Split pin study: side-free head search (2026-12-02)
+
+Uddi, 2026-12-02: the side-free head of 311 into `Study_SplitPin_Steps_NoColour.py` first (both dry-run folders,
+identical); he checks it there, then it goes to production.
+`findHeadBlue`: no side evidence step (CHANGES 281) and no LH default - the head rules (the loop's eye; only this end
+projects; the smaller projection; the larger bright blob, CHANGES 288) on the two ends of each axis (LH 116.7 / 296.7,
+RH 64.5 / 244.5 deg), the axis with the strongest rule taken (that order; within a rule the larger eye / projection /
+blob); its text lists both axes' rules and the one taken; `perEnd` holds the 4 ends. `headByOval` always on the 4 ends
+(`PIN_SIDE` fixed at auto). The window's Side box is a label "none - 4 ends"; `--side` dropped. The old note "trying
+both axes ... dropped" (CHANGES 278) was for blue-marked legs and the paint / reach rules; kept, with a line saying so.
+Risk to watch on the unpainted pictures: legs bent towards the other axis's end can make that axis "only this end
+projects" (rank 1); the true axis wins only with the loop's eye or the same rule with a larger projection. The oval
+(4 ends, margin 0.20 over the next end) decides the final head; the rules head gives the rough legs that refine the
+outline and the fallback head.
+`DryRun_SplitPin_Check_UI.py --auto` now compares its side-free check (`measureFourEnds`, 311) with the side-free study:
+must be identical. Production (side from the QR code) is not run there until the side-free head is ported.
+Run (sandbox, `--holes morphology`, the 79 blue-marked LH pictures of 19 Nov): identical on all 79, 75 NOT OK / 4 OK,
+1.64 s mean (CPU); the study's window started offscreen and run to the end on two pictures (the 4-end rules line shown,
+Side = label). Not run here: Uddi's 110 unpainted pictures.

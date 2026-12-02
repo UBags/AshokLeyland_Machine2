@@ -26,7 +26,7 @@ Result: region A's mask OR region B's mask (red). The bridges, join and the P st
 window, unticked.
 
 Run from the project root (laptop: GPU and the YOLO weights):
-    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour.py [<folder>] [--model DOST] [--side auto|LH|RH] [--holes morphology]
+    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour.py [<folder>] [--model DOST] [--holes morphology]
 """
 import pathlib
 import sys
@@ -342,7 +342,11 @@ def otsu(vals) -> float:
 # legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
 # taken for paint at the other end.
 PIN_AXES = {"LH": 116.7, "RH": 64.5}
-PIN_SIDE = {"side": "auto"}               # set from --side / the window's Side box (CHANGES 281: auto by default)
+PIN_SIDE = {"side": "auto"}               # CHANGES 312: always auto - the head is looked for at the 4 ends, no side
+# CHANGES 312 (Uddi, 2026-12-02): no side any more - findHeadBlue applies its rules at the 4 ends (both axes) and the
+# strongest wins, headByOval scores the 4 ends; the side evidence step below (CHANGES 281) is no longer used. The note
+# above ("trying both axes ... dropped") was for blue-marked legs and the paint / reach rules; the loop rules of
+# CHANGES 288 look for the head's loop, not the paint.
 # CHANGES 281 (Uddi 20:47: an RH picture run as LH put region A on the wrong side): side "auto" - the pin is the axis
 # with pin (bright metal or paint) past the washer outline at BOTH its ends (the head at one, the legs at the other):
 # per axis the smaller of its two ends' counts (+- SIDE_TOL deg, SIDE_BAND px past the outline); the larger wins when it
@@ -399,13 +403,11 @@ def loopFeatures(crop, cc, fr, e) -> dict:
 
 
 def findHeadBlue(crop, cc, fr, side=None) -> dict:
-    """CHANGES 268 (a), 278: the head's end on the side's axis. Blue marker decides when one end has >= HEAD_BLUE_PX and
+    """CHANGES 268 (a), 278, 312: the head's end among the 4 ends of the two axes (side is not used since 312). Blue marker decides when one end has >= HEAD_BLUE_PX and
     >= HEAD_BLUE_RATIO x the other's (legs there); else the end whose bright pin reaches farther past the outline is the
     legs' end; else the larger bright blob past the outline is the head. dict(found, end, area, mask, side, how, perEnd)."""
     import _legs_profile as LP
-    side = side or PIN_SIDE["side"]
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV).astype(int)
-    sideNote = ""
     bl = cv2.GaussianBlur(crop, (5, 5), 0).astype(int)
     _, _, d, a = LP._polar(crop.shape, cc)
     FR = fr[np.clip(a.astype(int), 0, LP.NB - 1)]
@@ -421,53 +423,52 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
     pin = metal | blue                                  # CHANGES 280: painted legs count for the reach too
     band = (d >= FR + HEAD_BLUE_BAND[0]) & (d <= FR + HEAD_BLUE_BAND[1])
     past = d - FR
-    if side not in PIN_AXES:                            # CHANGES 281: auto
-        bandS = (past >= SIDE_BAND[0]) & (past <= SIDE_BAND[1]) & pin
-        ev = {sd: min(int((bandS & (LP._rel(a, e) <= SIDE_TOL)).sum()) for e in (x % 360, (x + 180) % 360))
-              for sd, x in PIN_AXES.items()}
-        best = max(ev, key=ev.get)
-        other = max(v for sd, v in ev.items() if sd != best)
-        if ev[best] >= SIDE_MIN and ev[best] >= SIDE_RATIO * max(other, 1):
-            side = best
-            sideNote = f"side {best} found (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + "); "
+    # CHANGES 312 (Uddi, 2026-12-02): no side. The head rules are applied to the two ends of BOTH axes (LH 116.7 / 296.7,
+    # RH 64.5 / 244.5 deg) and the axis whose rule is strongest is taken: the loop's eye, then only one end projects,
+    # then the smaller projection, then the larger bright blob; within a rule the larger eye / projection / blob. No side
+    # evidence step (CHANGES 281) and no LH default; the window's Side box and --side are gone.
+    rank = {"eye": 0, "only": 1, "smaller": 2, "blob": 3}
+    perAxis, perEnd = [], {}
+    for side, ax in PIN_AXES.items():
+        e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
+        info = {}
+        for e in (e0, e1):
+            sec = LP._rel(a, e) <= LP.HEAD_TOL
+            n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
+            k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
+            # reach: only bright pieces that start at the outline (touch it within HEAD_REACH_START px) - not the hub's
+            # bright rings farther out
+            nR, labR, _, _ = cv2.connectedComponentsWithStats((pin & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
+            touch = np.unique(labR[(labR > 0) & (past <= HEAD_REACH_START)])
+            reachPx = np.isin(labR, touch) & (past >= 0)
+            info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
+                           head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
+                           reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
+            # CHANGES 288 (Uddi 03:12): no marker in this window, so no paint rule (it fired on reflections: 15 of 28
+            # unpainted pictures). The head's rounded loop is looked for at both ends of the axis.
+            info[e].update(loopFeatures(crop, cc, fr, e))
+            perEnd[e] = dict(side=side, eye=info[e]["eye"], out=info[e]["out"], reach=info[e]["reach"], head=info[e]["head"])
+        eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
+        outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
+        if info[eyeHi]["eye"] >= LOOP_EYE_MIN and info[eyeLo]["eye"] < LOOP_EYE_OTHER:
+            head, key, strength, rule = eyeHi, "eye", info[eyeHi]["eye"], "the loop's eye (dark, closed round by the wire)"
+        elif info[outHi]["out"] >= LOOP_OUT_MIN and info[outLo]["out"] <= LOOP_OUT_NONE:
+            head, key, strength, rule = outHi, "only", info[outHi]["out"], "only this end projects past the outline (the legs lie on the washer)"
+        elif info[outLo]["out"] >= LOOP_OUT_MIN:
+            head, key, strength, rule = outLo, "smaller", info[outLo]["out"], "the smaller projection past the outline (the legs are longer than the loop)"
         else:
-            side = "LH"
-            sideNote = f"side not clear (pin at both ends: " + ", ".join(f"{sd} {v} px" for sd, v in ev.items()) + ") - LH taken; "
-    ax = PIN_AXES.get(side, PIN_AXES["LH"])
-    e0, e1 = round(ax % 360, 1), round((ax + 180) % 360, 1)
-    info = {}
-    for e in (e0, e1):
-        sec = LP._rel(a, e) <= LP.HEAD_TOL
-        n, lab, st, _ = cv2.connectedComponentsWithStats((cand & sec).astype(np.uint8), 8)
-        k = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])) if n > 1 else 0
-        # reach: only bright pieces that start at the outline (touch it within HEAD_REACH_START px) - not the hub's bright
-        # rings farther out
-        nR, labR, _, _ = cv2.connectedComponentsWithStats((pin & sec & (past >= -3) & (past <= HEAD_REACH_MAX)).astype(np.uint8), 8)
-        touch = np.unique(labR[(labR > 0) & (past <= HEAD_REACH_START)])
-        reachPx = np.isin(labR, touch) & (past >= 0)
-        info[e] = dict(blue=int((blue & band & (LP._rel(a, e) <= HEAD_BLUE_TOL)).sum()),
-                       head=int(st[k, cv2.CC_STAT_AREA]) if k else 0, mask=(lab == k) if k else None,
-                       reach=float(past[reachPx].max()) if reachPx.any() else 0.0)
-    # CHANGES 288 (Uddi 03:12): no marker in this window, so no paint rule (it fired on reflections: 15 of 28 unpainted
-    # pictures). The head's rounded loop is looked for at both ends of the side's axis.
-    for e in (e0, e1):
-        info[e].update(loopFeatures(crop, cc, fr, e))
-    out = dict(side=side, perEnd={e: dict(eye=v["eye"], out=v["out"], reach=v["reach"], head=v["head"]) for e, v in info.items()})
-    per = ", ".join(f"{e:.0f}: eye {v['eye']} px, pin past the outline {v['out']} px" for e, v in info.items())
-    eyeHi, eyeLo = (e0, e1) if info[e0]["eye"] >= info[e1]["eye"] else (e1, e0)
-    outHi, outLo = (e0, e1) if info[e0]["out"] >= info[e1]["out"] else (e1, e0)
-    if info[eyeHi]["eye"] >= LOOP_EYE_MIN and info[eyeLo]["eye"] < LOOP_EYE_OTHER:
-        head, rule = eyeHi, "the loop's eye (dark, closed round by the wire)"
-    elif info[outHi]["out"] >= LOOP_OUT_MIN and info[outLo]["out"] <= LOOP_OUT_NONE:
-        head, rule = outHi, "only this end projects past the outline (the legs lie on the washer)"
-    elif info[outLo]["out"] >= LOOP_OUT_MIN:
-        head, rule = outLo, "the smaller projection past the outline (the legs are longer than the loop)"
-    else:
-        head, rule = (e0 if info[e0]["head"] >= info[e1]["head"] else e1), "the larger bright blob"
-    legs = e1 if head == e0 else e0
-    out.update(end=head, area=info[head]["head"], mask=info[head]["mask"],
-               found=rule != "the larger bright blob" or info[head]["head"] >= LP.HEAD_AREA_MIN,
-               how=f"{sideNote}{side} axis ({e0:.0f} / {e1:.0f} deg), {rule}: head at {head:.0f}, legs at {legs:.0f} ({per})")
+            head = e0 if info[e0]["head"] >= info[e1]["head"] else e1
+            key, strength, rule = "blob", info[head]["head"], "the larger bright blob"
+        perAxis.append(dict(side=side, e0=e0, e1=e1, end=head, key=key, strength=strength, rule=rule,
+                            area=info[head]["head"], mask=info[head]["mask"]))
+    best = min(perAxis, key=lambda x: (rank[x["key"]], -x["strength"], -x["area"]))
+    legs = best["e1"] if best["end"] == best["e0"] else best["e0"]
+    per = ", ".join(f"{e:.0f} ({v['side']}): eye {v['eye']} px, pin past the outline {v['out']} px" for e, v in perEnd.items())
+    axes = "; ".join(f"{x['side']} axis: {x['rule']} at {x['end']:.0f} ({x['strength']})" for x in perAxis)
+    out = dict(side=best["side"], perEnd=perEnd, end=best["end"], area=best["area"], mask=best["mask"],
+               found=best["key"] != "blob" or best["area"] >= LP.HEAD_AREA_MIN,
+               how=f"4 ends - {axes}. Taken: {best['side']} axis, {best['rule']}: head at {best['end']:.0f}, legs at "
+                   f"{legs:.0f} ({per})")
     return out
 
 
@@ -2347,12 +2348,8 @@ def main():
             self.model.addItems(["DOST", "DOSTPLUS"])
             self.model.setCurrentText(S.arg("--model", "DOST").upper())
             self.model.currentIndexChanged.connect(lambda i: self.load())
-            self.side = QComboBox()                                     # CHANGES 278: the hub's side (pin axis)
-            self.side.addItems(["auto"] + list(PIN_AXES))
-            sd = S.arg("--side", "auto")
-            self.side.setCurrentText(sd.upper() if sd.upper() in PIN_AXES else "auto")
-            PIN_SIDE["side"] = self.side.currentText()
-            self.side.currentIndexChanged.connect(lambda i: (PIN_SIDE.update(side=self.side.currentText()), self.load()))
+            self.side = QLabel("none - 4 ends")                         # CHANGES 312: no side (was the Side box)
+            PIN_SIDE["side"] = "auto"
             self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")
             self.nextButton.clicked.connect(lambda: self.goto(self.step + 1, +1))
             back.clicked.connect(lambda: self.goto(self.step - 1, -1))
