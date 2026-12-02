@@ -27,4 +27,4 @@ What was moved:
 Left in `test/` on purpose (about this machine; decide later): the vision development tools (nut, bunk, hub, top
 bearing, split pin prototype `Test_FindSplitPin.py`), the camera / RTSP / FFmpeg diagnostics, `Test_DBServer_And_Persistence`,
 `Test_LoggingServer`, `Test_CameraServer_Live_Camera`, `InsertSyntheticDataIntoProduction`, the abort / heartbeat
-simulators and the current `RecordVideo*` scripts.
+simulators. (The current `RecordVideo*` scripts were deleted in CHANGES 343.)

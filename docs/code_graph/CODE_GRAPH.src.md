@@ -24,7 +24,7 @@ zooming. The `.mmd` files are the sources.
 - **Live:** 90 of 395 Python modules are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
-  `utils/`, `video/`, `camera/` (`CameraRecorderServer`, `HandDetector`, `VideoCamera`, `PhotoCamera`; `ONVIFCam` deleted in CHANGES 342),
+  `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
   `mail/`, root scripts (`main.py`, `definition.py`, `VerifyIntegrity.py`, `test-*.py`, `verify_installation.py`).
   Not reachable ≠ delete: the dry runs and several kept methods are deliberate (CLAUDE.md §5).
 

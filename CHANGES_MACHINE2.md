@@ -8410,3 +8410,19 @@ Left as they were (not asked): the files that still say `from camera.ONVIFCam im
 at that import instead of at the first use of `ONVIFCam`. CODE_GRAPH (src and built): ONVIFCam out of the list of
 unreachable camera modules. Run: the code graph still 92 reachable modules; smoke import OK 64 / FAIL 26 as before (the
 26 = packages not installed in the sandbox).
+
+## 343. The ONVIFCam recorder and its test scripts deleted (2026-12-03)
+
+Uddi, 03:17: double check whether `camera/CameraRecorderServer.py`, `PhotoCamera.py`, `VideoCamera.py` and
+`test/RecordVideo.py`, `RecordVideoWithFrames.py`, `RecordVideoWithPictures.py`, `TestVideoAndPictureCamera.py` are used;
+if not, delete them. Checked (git grep for each name over every file, the code graph): none reachable from MainProgram /
+OtherServices; the only references are among the seven themselves, three old copies in `archive/test/`
+(`RecordVideoWithFrames-Old.py`, `RecordVideoWithFrames_Old_Parallel.py`, `RecordVideoWithPictures_Old.py` - archive,
+left as they are), this change log, CODE_GRAPH and `archive/README.md`. No .bat / .vbs / spec names them. All seven had
+started with `from camera.ONVIFCam import *` (deleted in 342; comments only even before). Deleted; CODE_GRAPH's list of
+unreachable camera modules and `archive/README.md` ("the current RecordVideo* scripts") updated.
+Left (not asked): `processors/image/GenericImageProcessor.py` still imports `camera.ONVIFCam` (unreachable); the
+recording settings that CHANGES §1 noted as used only by `CameraRecorderServer.py` / `PhotoCamera.py` stay in
+`Configuration.py` and the properties.
+Run: the code graph 92 reachable modules (unchanged); smoke import OK 64 / FAIL 26 as before (packages not installed in
+the sandbox); `DryRun_Import_Boundaries.py` PASS.
