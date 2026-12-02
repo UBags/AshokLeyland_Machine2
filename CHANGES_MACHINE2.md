@@ -8106,3 +8106,8 @@ and the scallop edge removed; (4) the rest white; (5) close 15 x 15 elliptical =
 profile = the head. `HEAD3_CLOSE` 15, `HEAD3_CLOSE_FINAL` 5; the edges as in 319 (strip 1 px, pieces >= 80 % within 3 px).
 Run here (the failing picture of 319): F2 146 -> 192 px, the joined blob 226 -> 292 px, one solid blob over the loop;
 oval centre (103.2, 154.5), semi-axes 7.5 x 12.5 (was 7.9 x 11.5).
+
+## 321. Split pin study v3: part 2's closes 25 x 25 and 9 x 9 (2026-12-02)
+
+Uddi, 16:42: F2's close 25 x 25 (was 15 x 15), F1 on F2 closed 9 x 9 (was 5 x 5), both elliptical. Run here (the failing
+picture of 319): F2 205 px (192), the joined blob 308 px (292), oval centre (103.4, 154.6), semi-axes 7.5 x 12.8.

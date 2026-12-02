@@ -15,7 +15,7 @@ Part 2 - the head on the washer:
   the washer mask (v2: the inner edge at the bright top's edge), background / contrast normalisation, bilateral, Otsu in
   it; the black inside S kept, the rest white; the edges: a HEAD3_EDGE_STRIP px strip along the inner and the scallop
   edge cleared, then black pieces lying HEAD3_EDGE_SHARE or more within HEAD3_EDGE_NEAR px of an edge (the edge shadows)
-  and pieces under HEAD3_SPECK px dropped; close 15 x 15 elliptical (on the black) = F2; F1 on F2, close 5 x 5 elliptical (whole image);
+  and pieces under HEAD3_SPECK px dropped; close 25 x 25 elliptical (on the black) = F2; F1 on F2, close 9 x 9 elliptical (whole image);
   an oval on the outer profile of the black blob holding F1's = the head's outer profile (thick green).
   No head region -> v1's head search. The head end handed to the legs = the nearest of v1's 4 axis ends.
 Prototype (sandbox, fixed hub centre; 43 failing LH SW + 17 LH NE + 5 RH): part 1 picked the head's top in 65 of 65.
@@ -1321,8 +1321,8 @@ HEAD3_OPEN = 11                 # step 5: elliptical kernel ("open" on the black
 HEAD3_SECTOR_DEG = 20           # step 7
 HEAD3_EDGE_STRIP, HEAD3_EDGE_NEAR, HEAD3_EDGE_SHARE = 1, 3, 0.8   # part 2: the edges' black removed (variants: CHANGES 319)
 HEAD3_SPECK = 10
-HEAD3_CLOSE = 15                # part 2 (5): F2's close (elliptical, on the black; 9 until CHANGES 320)
-HEAD3_CLOSE_FINAL = 5           # part 2 (6): F1 on F2, over the whole image (elliptical; 3 until CHANGES 320)
+HEAD3_CLOSE = 25                # part 2 (5): F2's close (elliptical, on the black; 9 until 320, 15 until 321)
+HEAD3_CLOSE_FINAL = 9           # part 2 (6): F1 on F2, over the whole image (elliptical; 3 until 320, 5 until 321)
 HEAD3_GREEN_PX = 3
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
