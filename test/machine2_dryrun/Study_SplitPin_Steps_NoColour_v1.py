@@ -1,5 +1,5 @@
 """
-Study_SplitPin_Steps_NoColour - a copy of Study_SplitPin_Steps_FluorescentBlue for unpainted split pin legs (shiny metal
+Study_SplitPin_Steps_NoColour_v1 (renamed from Study_SplitPin_Steps_NoColour on 2026-12-02, CHANGES 315; the head search of CHANGES 312 / 314 - v2 has the new one) - a copy of Study_SplitPin_Steps_FluorescentBlue for unpainted split pin legs (shiny metal
 legs on the shiny washer; Uddi, 2026-12-01 00:40; CHANGES 284).
 
 The first steps are those of the FluorescentBlue window, unchanged in every detail: the hub's holes, the washer, its
@@ -26,7 +26,7 @@ Result: region A's mask OR region B's mask (red). The bridges, join and the P st
 window, unticked.
 
 Run from the project root (laptop: GPU and the YOLO weights):
-    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour.py [<folder>] [--model DOST] [--holes morphology]
+    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v1.py [<folder>] [--model DOST] [--holes morphology]
 """
 import pathlib
 import sys
@@ -2344,7 +2344,7 @@ def main():
     class Window(QMainWindow):
         def __init__(self, folder):
             super().__init__()
-            self.setWindowTitle("Study_SplitPin_Steps_NoColour - the split pin legs step by step (unpainted legs)")
+            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v1 - the split pin legs step by step (unpainted legs)")
             self.items, self.geo, self.models, self.step, self.busy = [], None, None, -1, False
             self.bridge = Bridge()
             self.bridge.loaded.connect(self.onLoaded)

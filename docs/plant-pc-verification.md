@@ -253,7 +253,7 @@ On the Machine 2 PC, with the new exe:
 
 ## 13. Split pin and washer check (CHANGES 307; before: 162, 173)
 
-The check of unpainted legs (`Study_SplitPin_Steps_NoColour`'s process and values, `vision.siemens.splitpinandwasher.*`),
+The check of unpainted legs (`Study_SplitPin_Steps_NoColour`'s - now `_v1` - process and values, `vision.siemens.splitpinandwasher.*`),
 on the first picture only. On / off: Machine Settings -> "Split Pin and Washer Check" (applies at once, the password
 asked again; ON at every start; not stored). The old properties key `skip.splitpin.and.washer.check` is gone.
 

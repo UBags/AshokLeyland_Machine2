@@ -7965,3 +7965,32 @@ larger bright blob" never decide. `findHeadBlue` now returns its rule (`rule`). 
 was taken. Not yet in `DryRun_SplitPin_Check_UI.py` (production's `_headByOval` does not return its per-end ovals):
 its `--auto` differs from the study where the fallback applies, until the port. Production unchanged.
 Not run (Uddi tests both zips on the laptop).
+
+## 315. Split pin study v2: a new head search (2026-12-02)
+
+Uddi, 2026-12-02 ("Images_incorrectly_processed.zip", 44 LH pictures, head in the south-west, legs blue-marked): the
+head is not found, or wrongly; rework the head search - his filters inside the washer mask (background normalisation
+sx 5 sy 5 thresh 100 mincount 20 bgval 200 smooth 2 2 -> contrast normalisation sx 5 sy 5 mindiff 45 -> bilateral d 5,
+75, 75 -> global Otsu; rest white), a 7 x 7 close, the two large black blobs (head, legs), on each side the pin over
+the plate washer (band from the scallop outline, 150 deg sector, Otsu at max(78, 1.2 x Otsu)), inverted, closed, joined
+to the blob, an oval on the profile, and rules for which end is the head.
+Prototype (sandbox, outside the repo; the hub centre fixed by hand - the stand-in hole finder fails on these pictures;
+the 44 + 17 LH pictures with the head in the north-east + 5 RH pictures): v1 (CHANGES 314) found the head in 1 of 43.
+Departures from his steps, found on the pictures: the washer mask's inner edge 6 px out (the castellated nut's dark rim
+turned black all round and the close joined everything into one ring); the second blob = the largest at least 120 deg
+from the first; the band 15 px past the outline (20 px reached the plate washer's bright outer rim). Read as: "20 px" =
+past the scallop outline, "150 deg" = in all. The two ends were found in 65 of 65. The black blobs are mostly the
+washer edge's shadow where the pin crosses it: the larger blob is the head in only 50 of 65; how far the pin sticks out
+41 of 65. The working rule: the head = the end whose bright part on the plate washer, closed by the washer edge,
+encloses the larger dark eye (the loop's hole), measured before the close of (d), which fills it; decided when >= 5 px
+and >= 1.5 x the other: 57 right, 0 wrong, 8 undecided (44 failing: 36 / 0 / 7; NE controls 17 / 0 / 0; RH 4 / 0 / 1);
+about 25 ms. The oval of (e) did not separate head and legs; it is the head oval (point C) of a decided head.
+Uddi's choices (2026-12-02): undecided -> v1's head search (its oval, then its decisive rules) allowed to choose only
+between the two ends found; the study as it was renamed `Study_SplitPin_Steps_NoColour_v1.py`, the new one
+`Study_SplitPin_Steps_NoColour_v2.py` (both dry-run folders).
+v2 = v1 + `headEndsV2` / `headV2` (values `HEAD2_*`); the window's head is `headV2`; no two ends found -> v1's search
+as it is. `DryRun_SplitPin_Check_UI.py` now imports v1; production, docs and the dry run still follow v1 (the production file's docstring still names the old file: changing it breaks Verify_Vision_Config_Equivalence until the next reference commit).
+Run here: v2's head function on 5 pictures and its window on 2 (fixed hub centre) - it runs; the decisions match the
+prototype. Seen on the first failing picture: head found (107 deg) but NOT OK, 69 px of red in region X - point C is
+now the centre of the oval on the whole head profile, and these legs are blue-marked; not judged here. Not run: Uddi's
+full sets (he tests both zips).

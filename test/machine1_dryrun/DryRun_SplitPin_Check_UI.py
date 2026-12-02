@@ -1,6 +1,6 @@
 """
 DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAndWasher, state 20; CHANGES 307:
-unpainted legs, the steps and values of Study_SplitPin_Steps_NoColour) on pictures, with this machine's settings, one
+unpainted legs, the steps and values of Study_SplitPin_Steps_NoColour_v1) on pictures, with this machine's settings, one
 picture at a time with the check's own marked picture.
 
   1. Starts with the folder given on the command line, else this folder's splitpin_images/ (sub-folders OK/ and
@@ -15,7 +15,7 @@ picture at a time with the check's own marked picture.
   --auto            no window: every picture through the side-free check (CHANGES 311: production's measure with the
                     rules head at the best of the 4 ends - both ends of the LH and the RH axis - and the head oval at
                     the best of the 4 ends, the legs opposite the head) AND through the study's own functions
-                    (Study_SplitPin_Steps_NoColour, side-free since CHANGES 312: geometry, the inner edge, headByOval,
+                    (Study_SplitPin_Steps_NoColour_v1, side-free since CHANGES 312: geometry, the inner edge, headByOval,
                     regions, runA (Step A), runB, joinMasks, assessOK - its window's "Run all" with its defaults); the
                     washer outline, inner edge, head, legs' axis, regions A / B, masks A / B and the joined red must be
                     identical, and the verdict the study's with region X allowed SPLITPIN_X_RED_MAX px. Exit code 0
@@ -205,9 +205,9 @@ _STUDY = {}
 
 
 def study():
-    """Study_SplitPin_Steps_NoColour imported once, with the MobileSAM model the production check uses."""
+    """Study_SplitPin_Steps_NoColour_v1 imported once, with the MobileSAM model the production check uses."""
     if not _STUDY:
-        import Study_SplitPin_Steps_NoColour as N
+        import Study_SplitPin_Steps_NoColour_v1 as N
         pred, src = N.S.samPredictor()
         CheckSplitPinAndWasher.samModelProvider = lambda: pred.model        # the same weights on both sides
         from camera.FindHubHoles import FindHubHoles
@@ -293,7 +293,7 @@ def auto(folder: pathlib.Path) -> int:
           f"{sum(e == 'NOT OK' for _, e in items)} in NOT_OK\\, {sum(e == '' for _, e in items)} in the folder itself)",
           flush=True)
     study()
-    print(f"Study_SplitPin_Steps_NoColour: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
+    print(f"Study_SplitPin_Steps_NoColour_v1: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
     counts, differ, labelled, matched, times = {}, [], 0, 0, []
     for path, expected in items:
         verdict, _, elapsed, reason, values = runCheck(path)
