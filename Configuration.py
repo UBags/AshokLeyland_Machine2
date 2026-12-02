@@ -634,18 +634,6 @@ class CosThetaConfigurator():
 
     # ***********************************
 
-    # Picture Reduction parameters
-    PICTURE_RECORDING_FPS_KEY = "picture.recording.fps"
-
-    @classmethod
-    def getPictureRecordingFPS(cls) -> int:
-        try:
-            return int(CosThetaConfigurator.getValue(key=CosThetaConfigurator.PICTURE_RECORDING_FPS_KEY, default="16"))
-        except Exception:
-            return 16
-
-    # ***********************************
-
     # Application parameters
     APPLICATION_NAME_KEY = 'application.name'
     APPLICATION_MODE_KEY = 'application.mode'
@@ -1082,7 +1070,6 @@ class CosThetaConfigurator():
 
     MINIMUM_DELAY_BETWEEN_PICTURES_KEY = 'minimum.delay.between.pictures.ms'
     MINIMUM_DELAY_BETWEEN_VIDEO_FRAMES_KEY = 'minimum.delay.between.videoframes.ms'
-    CALCULATE_DELAY_BETWEEN_PICTURES_KEY = 'calculate.delay.when.using.pictures'
     SLEEP_TIME_FOR_MONITORING_TAKEPICQ_KEY = 'sleeptime.monitor.takepic'
     MAX_ALLOWED_MULTIPLE_FOR_PIC_DELAY_KEY = 'max.allowed.multiple.for.pic.delay'
     MAX_ALLOWED_TIME_TAKING_PICTURE_KEY = 'max.allowed.time.for.taking.picture'
@@ -1103,18 +1090,6 @@ class CosThetaConfigurator():
                                                      default="80"))
         except Exception:
             return 80
-
-    @classmethod
-    def getCalculateDelayWhenUsingPictures(cls) -> bool:
-        try:
-            value = CosThetaConfigurator.getValue(key=CosThetaConfigurator.CALCULATE_DELAY_BETWEEN_PICTURES_KEY,
-                                                  default="False")
-            if value == "True":
-                return True
-            else:
-                return False
-        except Exception:
-            return False
 
     @classmethod
     def getSleepTimeForMonitoringTakePicQ(cls) -> float:
@@ -1891,39 +1866,6 @@ class CosThetaConfigurator():
 
     # ***********************************
 
-    RECORDING_DURATION_SECS_KEY = "recording.duration.secs"
-    RECORD_VIDEO_KEY = "record.video"
-    RECORD_PICTURES_KEY = "record.pictures"
-
-    @classmethod
-    def getRecordingDuration(cls) -> int:
-        try:
-            return int(CosThetaConfigurator.getValue(
-                key=CosThetaConfigurator.RECORDING_DURATION_SECS_KEY, default="10"))
-        except Exception:
-            return 10
-
-    @classmethod
-    def getRecordVideo(cls) -> bool:
-        try:
-            value = CosThetaConfigurator.getValue(key=CosThetaConfigurator.RECORD_VIDEO_KEY, default='false')
-        except Exception:
-            value = 'false'
-        if value.lower() == 'true':
-            return True
-        return False
-
-    @classmethod
-    def getRecordPictures(cls) -> bool:
-        try:
-            value = CosThetaConfigurator.getValue(key=CosThetaConfigurator.RECORD_PICTURES_KEY, default='true')
-        except Exception:
-            value = 'true'
-        if value.lower() == 'true':
-            return True
-        return False
-
-    # ***********************************
     LEFT_DISC_EXCLUSION_ENTRY_SIDE_POLYGON_KEY = "left.disc.exclusion.polygon.entry.side"
     LEFT_DISC_EXCLUSION_EXIT_SIDE_POLYGON_KEY = "left.disc.exclusion.polygon.exit.side"
     LEFT_DISC_INNER_POLYGONPOINTS_KEY = "left.disc.inner.polygonpoints"

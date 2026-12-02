@@ -8426,3 +8426,24 @@ recording settings that CHANGES §1 noted as used only by `CameraRecorderServer.
 `Configuration.py` and the properties.
 Run: the code graph 92 reachable modules (unchanged); smoke import OK 64 / FAIL 26 as before (packages not installed in
 the sandbox); `DryRun_Import_Boundaries.py` PASS.
+
+## 344. The recording settings out of Configuration.py (2026-12-03)
+
+Uddi, 03:20: remove the video / picture recording settings that only `CameraRecorderServer.py` / `PhotoCamera.py` used
+(both deleted in 343). Traced every configurator getter the deleted files of 342 / 343 called, then each getter's
+callers outside `archive/`:
+- removed from `Configuration.py` (no caller left; 58 lines): `getPictureRecordingFPS` (`picture.recording.fps`),
+  `getCalculateDelayWhenUsingPictures` (`calculate.delay.when.using.pictures`), `getRecordingDuration`
+  (`recording.duration.secs`), `getRecordVideo` (`record.video`), `getRecordPictures` (`record.pictures`) - the getters
+  and their key constants;
+- already gone: the getters for the recording folders, the picture sleep seconds, the video FPS, the WSDL folder and
+  the alternate camera user / password, and every recording key in the three live properties files (removed on
+  2026-10-31, CHANGES §1) - so the properties files needed no change. The dated snapshot
+  `ApplicationConfiguration - Production - 29-01-2026.example.properties` still holds the old keys (a record of the
+  file as it was; not changed);
+- kept: `getCameraIP` / `Port` / `Uid` / `Pwd` (the camera server and the camera reboot read them);
+  `getMinimumDelayBetweenPicturesInMS` / `...VideoframesInMS` - no caller, but never used by the deleted files either
+  (well-defined methods are kept, CLAUDE.md §5).
+Run: Configuration compiles and imports, the five getters gone, camera IP / port read; `DryRun_Tuning_Keys` 247 / 247
+and `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; smoke import OK 64 / FAIL 26 as before; ruff
+(syntax, undefined names) all passed.
