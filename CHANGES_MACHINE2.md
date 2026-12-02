@@ -8277,3 +8277,12 @@ the line runs from the ellipse's centre (was C = cc -> the region's centroid) to
 either axis within 20 deg (`HEAD3_AXIS_TOL`). Rule 3 relabelled: (3a) axis aligned, (3b) outer-profile radius above
 6.0 px, (3c) all of those under 10.0 px -> the largest, (3d) else the smallest. Run here: the 65 LH pictures right on 65;
 RH 164005782 262, 164854979 62 deg (rule 1); 160237749 117, 160528843 116 deg.
+
+## 336. Split pin study v2: rule (3b) - axis ratio 2.25 - 4.25 for candidates touching once (2026-12-03)
+
+Uddi, 00:56: when no region re-enters, a candidate touching the scallops once is not the head if the major / minor axis
+ratio of the ellipse fitted to its perimeter is under 2.25 or over 4.25 (`HEAD3_RATIO_RANGE`; heads' tops on the pictures
+rule 3 decides: 2.86 - 3.98, the others 1.63 - 5.09). Rule 3 now: (3a) an axis within 20 deg of the line to the washer's
+centre, (3b) touching once -> axis ratio 2.25 - 4.25, (3c) outer-profile radius above 6.0 px, (3d) all of those under
+10.0 px -> the largest, (3e) else the smallest (`rule3Keeps`). H6 lists each region's axis ratio. Run here: the 65 LH
+pictures right on 65; RH 164005782 262, 164854979 62 deg (rule 1); 160237749 117, 160528843 116 deg.
