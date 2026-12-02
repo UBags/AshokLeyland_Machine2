@@ -1367,6 +1367,9 @@ HEAD3_EDGE_MIN = 4              # chord (px) under which an edge has no measurab
 # (327) is no longer used for the choice.
 HEAD3_RCURV_MIN = 6.0           # CHANGES 330 (Uddi, 19:40): rule (3) - only radii above this (px; the head's top: 6.9 - 20.3)
 HEAD3_RCURV_ALL_SMALL = 10.0    # CHANGES 333 (Uddi, 21:12): rule (3a) - all radii above HEAD3_RCURV_MIN under this -> the largest wins
+HEAD3_AXIS_TOL = 20.0           # CHANGES 334 (Uddi, 22:11): the ellipse on the region's perimeter - its major axis within this
+                                # of C -> C1 (0 deg) or of the edge (90 deg); applied only when no region re-enters (rules 3 / 3a) -
+                                # 9 re-entering heads' tops lie 22 - 43 deg off
 HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
 # CHANGES 318 (Uddi, 2026-12-02 13:53): the head search of v2 - his steps 1 - 17 (headEndsV2, headV2 below)
 HEAD2_BGNORM = dict(sx=5, sy=5, thresh=100, mincount=20, bgval=200, smoothx=2, smoothy=2)     # step 3 (ImageProcessingGUI)
@@ -1733,6 +1736,14 @@ def headSearchV3(geo):
             rS = float(np.mean(fr))
             lim = dict(box=HEAD3_BBOX_MAX * rS, near=float(np.max(fr)) + HEAD3_NEAR_C * rS, aMax=HEAD3_AREA_MAX * rS * rS,
                        aMin=HEAD3_AREA_MIN * rS * rS, reach=HEAD3_REACH_MAX * rS)
+            axisOff = None                                                       # CHANGES 334
+            cs2, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            per = max(cs2, key=len) if cs2 else None
+            if per is not None and len(per) >= 5:
+                (_, _), (ew, eh), ea = cv2.fitEllipse(per.astype(np.float32))
+                major = ea + 90 if ew < eh else ea                               # the major axis' direction (deg)
+                axisOff = float(abs((major - ang + 90) % 180 - 90))              # 0 = along C -> C1, 90 = along the edge
+            aligned = axisOff is not None and min(axisOff, 90 - axisOff) <= HEAD3_AXIS_TOL
             fails = [f for f, bad in (("box %d px > %.0f" % (bbox, lim["box"]), bbox > lim["box"]),
                                       ("nearest %.1f px from C > %.1f" % (nearC, lim["near"]), nearC > lim["near"]),
                                       ("area %d > %.0f" % (int(m.sum()), lim["aMax"]), int(m.sum()) > lim["aMax"]),
@@ -1742,7 +1753,7 @@ def headSearchV3(geo):
                                       ("%.0f %% on the outer circle" % (100 * outer), outer > HEAD3_OUTER_SHARE_MAX)) if bad]
             regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
                              arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
-                             angSpan=angSpan, outer=outer, fails=fails))
+                             angSpan=angSpan, outer=outer, fails=fails, axisOff=axisOff, aligned=aligned))
             regs[-1]["rCurv"], regs[-1]["profile"], regs[-1]["circle"] = outerProfileCurvature(m, d, a)   # CHANGES 328
         return regs
 
@@ -1764,18 +1775,19 @@ def headSearchV3(geo):
     reent = [x for x in curved if x["contacts"] >= 2]
     if len(reent) == 1:                                                                 # CHANGES 328 (1)
         head, why = reent[0], "the only region re-entering the scallop profile"
-    elif reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]:                 # (2) / (3)
-        pool = reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN]             # CHANGES 330: (3) above 6.0 px
+    elif reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN and x["aligned"]]:   # (2) / (3)
+        pool = reent or [x for x in curved if x["rCurv"] > HEAD3_RCURV_MIN and x["aligned"]]  # 330: above 6.0 px; 334: aligned
         allSmall = not reent and all(x["rCurv"] < HEAD3_RCURV_ALL_SMALL for x in pool)  # CHANGES 333: (3a)
         head = (max if allSmall else min)(pool, key=lambda x: x["rCurv"])
         why = ((f"{len(reent)} regions re-enter: the smallest" if reent else
-                f"none re-enters: above {HEAD3_RCURV_MIN:g} px, "
+                f"none re-enters: aligned, above {HEAD3_RCURV_MIN:g} px, "
                 + (f"all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "the smallest"))
                + f" radius of curvature of the outer profile, {head['rCurv']:.1f} px"
                + (f" (next {sorted(x['rCurv'] for x in pool)[-2 if allSmall else 1]:.1f})" if len(pool) > 1 else " (the only candidate)"))
     else:
         return dict(ok=False, why=("no curved white region in the band within the limits" if not curved else
-                                   f"none re-enters and no outer-profile radius above {HEAD3_RCURV_MIN:g} px"), steps=st)
+                                   f"none re-enters and none above {HEAD3_RCURV_MIN:g} px with its ellipse axis within "
+                                   f"{HEAD3_AXIS_TOL:g} deg of C - C1 or of the edge"), steps=st)
     head["chosen"] = True
     img = np.zeros((h, w), np.uint8)
     img[head["mask"]] = 255                                                                   # 5.
@@ -1835,7 +1847,7 @@ H_TITLES = dict(h1=f"part 1, steps 1 - 2: circle (the scallops' mean radius + {H
                 h2c=f"close {HEAD3_HOLES} x {HEAD3_HOLES} elliptical of the white (small black holes filled)",
                 h2d=f"open {HEAD3_JOIN} x {HEAD3_JOIN} elliptical on the black (close of the white): a broken head's top joined",
                 h3=("step 4: the white regions - linear grey, outside the limits orange, curved blue, the head green (contacts red); "
-                    "the head: re-entering first, then the smallest outer-profile radius above 6 px (all under 10 px: the largest) (magenta, its circle pink)"),
+                    "the head: re-entering first, then (ellipse axis within 20 deg of C - C1 or the edge) the smallest outer-profile radius above 6 px (all under 10 px: the largest) (magenta, its circle pink)"),
                 h4=f"step 5: the head only, open {HEAD3_OPEN} x {HEAD3_OPEN} elliptical (on the black: the loop filled)",
                 h5=f"steps 6 - 7: C1, the line C - C1, sector S (+- {HEAD3_SECTOR_DEG} deg)", h6="step 8: F1 (the inverse)",
                 h7="part 2 (1) - (2): the washer mask (scallop outline green, today's inner circle yellow), white copy",
@@ -1964,7 +1976,9 @@ def headStepLines(geo, key):
             out.append(f"   region at {x['angle']:3.0f} deg: {x['area']} px, elongation {x['elong']:.1f} "
                        f"({'linear' if x['linear'] else 'curved'}), contacts {x['contacts']}, box {x['bbox']} px, nearest from C "
                        f"{x['nearC']:.1f} px, {x['angSpan']:.0f} deg, along the edge {x['span']:.0f} px, sticks out {x['reach']:.0f} px, "
-                       f"outer profile radius of curvature {x.get('rCurv', float('inf')):.1f} px"
+                       f"outer profile radius of curvature {x.get('rCurv', float('inf')):.1f} px, ellipse axis "
+                       + ("-" if x.get("axisOff") is None else f"{x['axisOff']:.0f} deg from C - C1")
+                       + ("" if x.get("aligned") else f" (not within {HEAD3_AXIS_TOL:g} of 0 or 90)")
                        + (f"; outside the limits: {', '.join(x['fails'])}" if x["fails"] else "")
                        + ("  <- the head" if x.get("chosen") else ""))
         out.append(f"   {st.get('why', r.get('why', ''))}")

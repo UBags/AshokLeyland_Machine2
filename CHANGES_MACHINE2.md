@@ -8256,3 +8256,15 @@ the head's piece at 117 deg, 7.1 - 8.0 px): when no region re-enters and every c
 6.0 px is under 10.0 px (`HEAD3_RCURV_ALL_SMALL`), the largest wins; otherwise the smallest above 6.0 px (rule 3).
 Run here: the 65 LH pictures right on 65 (63 before; rule 3a decides 10, rule 3 12); 160528843 -> 116 deg (7.1 against
 6.3); 160237749 117 deg (10.1 px, rule 3); RH 164005782 262, 164854979 62, 163858467 228 deg (rule 1, unchanged).
+
+## 334. Split pin study v2: the ellipse's axis within 20 deg of C - C1 or of the edge (2026-12-02)
+
+Uddi, 21:58 / 22:11 (LH picture 192.168.250.64_01_20261128162352816: rule (3) took a leg at 172 deg, outer-profile radius
+9.4 px, over the head's top at 296 deg, 11.5 px): the ellipse fitted (cv2.fitEllipse) to all the points of the region's
+external perimeter must have its major axis within 20 deg (`HEAD3_AXIS_TOL`) of the line C - C1 (C1 = the region's
+centroid) or of the perpendicular to it (along the edge). Tried first as a limit on every region: 9 re-entering heads'
+tops (6 LH NE, 2 RH, 1 LH SW joined) lie 22 - 43 deg off - 56 of 65 LH right and RH 164005782 lost its head. So it is
+applied only when no region re-enters: rules (3) / (3a) choose among the candidates above 6.0 px whose axis is aligned.
+H6 lists each region's axis angle. Run here: the 65 LH pictures right on 65; RH 164005782 262, 164854979 62 deg (rule 1);
+160237749 117, 160528843 116 deg. 162352816 not reproducible here (hub centre by hand: the leg comes out linear,
+elongation 6.8 - 8.5, its ellipse axis 26 - 36 deg off C - C1, i.e. it would be excluded by this check too).
