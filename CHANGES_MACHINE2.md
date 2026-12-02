@@ -8240,3 +8240,11 @@ Uddi, 19:49: the plate washer annulus of part 1 = the scallops' mean radius + 30
 Run here: the 65 LH pictures right on 63 (61 before); 160237749 117 deg (the only candidate left, 10.1 px); RH 164005782
 262 deg, 164854979 62 deg, 163858467 228 deg (each the only region re-entering). The 2 still wrong (head SW): the legs'
 tip at 340 deg, 6.3 px, against the head's top at 7.1 and 9.3 px.
+
+## 332. Split pin study v2: OK / NOT OK line through the fitted scallop outline's centre (2026-12-02)
+
+Uddi, 20:07: the line C -> A joins the head oval's centre to the centre of the fitted scallop outline (the centroid of
+the fitted outline polygon), not geo["cc"] (the nut's / hub holes' centre); A = where it leaves the scallop outline on the
+far side, + 2 px. The ASSESSMENT line gives that centre. Checked: with no split pin washer (no outline, no 12-scallop
+pattern, or no inner edge) geometry() returns no crop and the window shows NOT OK at once - no head search, no legs, no
+assessment. Study v2 only.

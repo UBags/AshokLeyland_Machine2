@@ -2059,8 +2059,8 @@ def headV2(geo, pa):
                 how=f"head (v2): undecided ({r['note']}); v1 between {near[0]:.0f} / {near[1]:.0f} -> {choice:.0f} ({how})")
 
 
-# ---- CHANGES 303 (Uddi 18:30): OK / NOT OK. C = the head oval's centre; A = where the line from C through the washer's
-# centre meets the split pin washer's scallop outline on the far side (CHANGES 304, Uddi 18:56; was the plate washer's
+# ---- CHANGES 303 (Uddi 18:30): OK / NOT OK. C = the head oval's centre; A = where the line from C through the fitted
+# scallop outline's centre (CHANGES 332; was the washer centre cc) meets the split pin washer's scallop outline on the far side (CHANGES 304, Uddi 18:56; was the plate washer's
 # outer edge); region X = the fan beyond A,
 # within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
 # OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
@@ -2082,7 +2082,11 @@ def assessOK(geo, red):
         out["reasons"].append("no split pin head")
         return out
     cx, cy = h["oval"][:2]
-    wx, wy = geo["cc"]
+    # CHANGES 332 (Uddi, 2026-12-02 20:07): the line C -> the centre of the fitted scallop outline (the polygon's centroid;
+    # was geo["cc"], the nut's / the hub holes' centre)
+    mo = cv2.moments(np.asarray(geo["outline"]["pts"], np.float32))
+    wx, wy = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
+    out["O"] = (float(wx), float(wy))
     d = np.array([wx - cx, wy - cy], float)
     if np.hypot(*d) < 1e-6:
         out["reasons"].append("head oval at the washer's centre")
@@ -4057,7 +4061,7 @@ def main():
                                 lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
                 a = self.assess                         # CHANGES 303
                 lines.append(f"ASSESSMENT: {'OK' if a['ok'] else 'NOT OK'}" + (f" - {'; '.join(a['reasons'])}" if a["reasons"] else "")
-                             + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X fan +- {FAN_DEG:g} deg: "
+                             + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), scallop outline centre ({a['O'][0]:.1f}, {a['O'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X fan +- {FAN_DEG:g} deg: "
                                 f"red {a['inX']} px in it, {a['outX']} px outside (OK needs <= {OK_MAX_RED_IN_X} and >= {OK_MIN_RED})" if a.get("A") else ""))
                 lines.append(self.timeLine)
                 if tagNow == "P" and self.post is not None:       # CHANGES 257
