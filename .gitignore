@@ -67,9 +67,8 @@ Internal/frontend_language.txt
 compilation-report.xml
 models/
 
-# Real configs stay local; commit *.example.properties
-ApplicationConfiguration*.properties
-!ApplicationConfiguration*.example.properties
+# The live ApplicationConfiguration.properties and the build copies .Machine1 / .Machine2.properties are in git since
+# CHANGES 339 (Uddi, 2026-12-03); their backups are not
 ApplicationConfiguration*.properties.bak
 
 # sandbox clone of MobileSAM (weights for the dry runs; not part of the repo)

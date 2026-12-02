@@ -8339,3 +8339,13 @@ example's value, a key the check no longer reads is dropped; the rest of the fil
 (`.gitignore`: `ApplicationConfiguration*.properties.bak`). Run here on copies of the files as they were before 337 (one
 siemens value changed locally): 33 added / 7 dropped per vendor in each file, the local value kept, a second run "already
 in step", the live file then equal to the example, the verifier ALL EQUIVALENT. plant-pc-verification §13 names it.
+
+## 339. The three properties files out of .gitignore (2026-12-03)
+
+Uddi, 01:43: take `ApplicationConfiguration.properties`, `.Machine1.properties` and `.Machine2.properties` out of
+`.gitignore`, compare the laptop's with git and bring them in step. They had been ignored since his commit 3818fe5
+(2026-11-22, "Keep real configs local; commit sanitised examples"): the example files carry `CHANGE_ME` for the three
+frontend passwords and the two camera passwords, the real files the real ones. Step 1 (this commit): `.gitignore`
+keeps only `ApplicationConfiguration*.properties.bak`; the sandbox's own copies are not committed (they are example
+copies and would overwrite the laptop's on a pull). Step 2: Uddi adds and pushes the laptop's three files - the only
+real copies. Step 3: compared with the examples and brought in step (next change).
