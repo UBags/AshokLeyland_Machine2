@@ -26,6 +26,11 @@ w_opp_max < 13.8 and width_p90 < 47.7 and width_max < 49.6 (optionally also isla
 OK - 0 errors on the same 116 pictures (71 OK / 43 NOT OK with values; worst OK / closest NOT OK: offset 5.32 / 8.46,
 score 14.27 / 15.50, w_opp_max 13.5 / 14.0, p90 46.9 / 48.4, width_max 48.8 / 50.5); _cap_annulus.verdictAnd, shown
 for information as an "AND file: ..." line on the terminal.
+Order per picture (CHANGES 359, as production since CHANGES 358): the hub's holes first (FindHubHoles.findHoles) ->
+hub centre H and hole circle R; H + each cap's offset (vision.dost / dostplus .cap.seating.hub.distance.offset.cap) =
+the cap centre; steps 1 - 2 (which cap, R-B, brightness) on circles round it (vision.cap.center when the holes are
+not found); then the annulus round H and R, its values, the verdict. The text box gives the circles' centre and where
+it came from.
 Row 5, verdict (CHANGES 356, Uddi 2026-12-03; this window only, production untouched): "islands check" (default
 off: the islands conditions left out of stage 1 and stage 2), stage-1 width_max limit (45 - 70 in steps of 2.5, default
 65) and width_p90 limit (45 - 60, default 55). The rule in use is logged at Start; changing any of the three re-judges

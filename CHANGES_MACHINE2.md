@@ -8771,3 +8771,17 @@ before) - production's SAM finder not tried here. `DryRun_Cap_Production_Path.py
 OK, the known miss of CHANGES 212). `DryRun_Cap_Hub_Distance.py`: C2 fails with `holes` and with `fixed` alike
 (pre-existing: with the silver annulus method, default since CHANGES 212, the hub-check centre no longer decides);
 the rest PASS. `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines.
+
+## 359. Study_Cap_Annulus_UI: the holes first, steps 1 - 2 on the cap centre from them (2026-12-04)
+
+Uddi, 00:30: the study window is to run in production's order of CHANGES 358. `test/machine*_dryrun/_cap_annulus.py`
+`measure()`: `FindHubHoles.findHoles` first (H, R); `CheckCap.capCentres(holes)` -> silver / brass cap centre = H +
+`vision.dost / dostplus .cap.seating.hub.distance.offset.cap` (production's function and keys); `steps12(img, model,
+silverCentre, brassCentre)` - which cap, R-B and brightness on circles round those centres (`vision.cap.center`, and a
+note, when the holes are not found); then the annulus round H and R as before (prompts 5 px inside the hole circle every
+5 deg, negatives at H and round it; mask, inner ellipse, offset, score, widths, islands from H and R) and the verdict with
+the window's settings. The text box's steps 1-2 line ends "circles at (x, y) from hub holes (...) + the cap's offset" /
+"from vision.cap.center (the hub's holes not found)". Verdicts do not change (they come from the annulus).
+Run (sandbox, `--holes morphology`, MobileSAM): 17-33-07 silver - circles at (644.4, 336.2) from H (644.1, 340.9);
+13 Nov tilted silver - (643.1, 328.4) from H (642.8, 333.1), cap found silver, verdict OK as before; 3 Nov silver and
+16-59-38 brass - the dark-blob finder finds no holes there: circles on vision.cap.center, noted.

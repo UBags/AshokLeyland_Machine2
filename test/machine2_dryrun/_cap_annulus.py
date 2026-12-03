@@ -277,11 +277,13 @@ def pictures(folder) -> list:
     return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
 
 
-def steps12(img: np.ndarray, model: str):
-    """CheckCap steps 1 - 2 with the production helpers: (cap found, right cap, R-B brass, R-B silver, brightness)."""
-    rbBrass = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOSTPLUS))
-    rbSilver = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOST))
-    bright = float(np.mean(img[CheckCap._get_circular_mask(img.shape, CheckCap.SILVER_BRIGHTNESS_RADIUS) > 0]))
+def steps12(img: np.ndarray, model: str, silverCentre=None, brassCentre=None):
+    """CheckCap steps 1 - 2 with the production helpers: (cap found, right cap, R-B brass, R-B silver, brightness).
+    CHANGES 359: the brass circle round brassCentre, the silver R-B and brightness circles round silverCentre (the hub
+    centre from the holes + each cap's offset, CheckCap.capCentres); None = vision.cap.center."""
+    rbBrass = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOSTPLUS, brassCentre))
+    rbSilver = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOST, silverCentre))
+    bright = float(np.mean(img[CheckCap._get_circular_mask(img.shape, CheckCap.SILVER_BRIGHTNESS_RADIUS, silverCentre) > 0]))
     if rbBrass > CheckCap.RB_THRESHOLD_DOSTPLUS:
         found = "DOSTPLUS"
     elif rbSilver < CheckCap.RB_THRESHOLD_DOST and bright >= CheckCap.SILVER_BRIGHTNESS_MIN:
@@ -495,14 +497,19 @@ def measure(img: np.ndarray, model: str, floor: float = 1.0, maskMethod: str = S
     res.update(model=model, mask_method=maskMethod, maskMethod=maskMethod, maskInfo="", masksPicture=None,
                masksInCircle="", hub=None, pts=np.zeros((0, 2)),
                mask=None, ellipse=None, ratiosE=None, lengthsE=None, ratiosM=None, lengthsM=None)
-    found, right, rbB, rbS, bright = steps12(img, model)
+    # CHANGES 359 (as production since CHANGES 358): the holes first -> hub centre H; H + each cap's offset = where the
+    # silver / brass cap sits; steps 1 - 2's circles there (vision.cap.center when the holes are not found)
+    holes = FindHubHoles.findHoles(CapMaskFinder.applyGamma(img, holesGamma), model, None, check="cap")
+    res["holes_found"] = bool(holes.get("found"))
+    silverCentre, brassCentre, centreHow = CheckCap.capCentres(holes)
+    capCentre = brassCentre if model == "DOSTPLUS" else silverCentre
+    res.update(cap_centre=capCentre, cap_centre_how=centreHow)
+    found, right, rbB, rbS, bright = steps12(img, model, silverCentre, brassCentre)
     res.update(cap_found=found or "none", right_cap=right, rb_brass=f"{rbB:.1f}", rb_silver=f"{rbS:.1f}",
                brightness=f"{bright:.1f}")
     notes = [] if right else [f"steps 1-2 NOT OK (cap found {found or 'none'})"]
-    holes = FindHubHoles.findHoles(CapMaskFinder.applyGamma(img, holesGamma), model, None, check="cap")
-    res["holes_found"] = bool(holes.get("found"))
     if not holes.get("found"):
-        notes.append(f"hub holes not found ({holes.get('reason')})")
+        notes.append(f"hub holes not found ({holes.get('reason')}) - steps 1-2 on vision.cap.center")
     else:
         hx, hy, R = float(holes["cx"]), float(holes["cy"]), float(holes["radius"])
         res.update(hub=(hx, hy, R), hub_x=f"{hx:.1f}", hub_y=f"{hy:.1f}", hole_r=f"{R:.1f}")
@@ -686,6 +693,10 @@ def marked(img: np.ndarray, res: dict) -> np.ndarray:
 def detailLines(name: str, res: dict) -> list:
     """The text lines of one picture (values go here, never on the picture)."""
     lines = [f"{name}  {res['model']}  {res['seconds']} s  (gamma: holes {res.get('holes_gamma')}, masks {res.get('mask_gamma')})",
+             f"  steps 1-2: cap found {res['cap_found']}, right cap {res['right_cap']}, R-B brass {res['rb_brass']} / "
+             f"silver {res['rb_silver']}, brightness r25 {res['brightness']}, circles at "
+             f"({res['cap_centre'][0]:.1f}, {res['cap_centre'][1]:.1f}) from {res.get('cap_centre_how')}"
+             if res.get('cap_centre') else
              f"  steps 1-2: cap found {res['cap_found']}, right cap {res['right_cap']}, R-B brass {res['rb_brass']} / "
              f"silver {res['rb_silver']}, brightness r25 {res['brightness']}"]
     if res.get("hub") is not None:
