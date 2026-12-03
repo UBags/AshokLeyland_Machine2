@@ -8581,3 +8581,21 @@ study); NOT OK 40 / OK 39 (was 33 / 46 after 348); against the labels 57 of 79 a
 NOT OK now NOT OK, 1 more labelled OK now NOT OK (`...113431189.jpg`, 8 px of red in region X > 5; with `...113433320.jpg`,
 7 px, 2 such pictures); 20 labelled NOT OK still OK. Check times mean 1.73 s, median 1.73 s, max 2.23 s (sandbox CPU).
 `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines.
+
+## 351. DryRun_SplitPin_Contact_Span: the head's contact with the scallop outline (2026-12-03)
+
+Uddi, 11:04 - 11:19: on `192.168.250.64_01_2026112816242266.jpg` (DOSTPLUS, 28 Nov) the head search's part 1 found no
+head on the laptop: the head's top (region at 292 deg) touches the scallops once (no re-entry, rule 1 out), passes 3a
+(axis 73 deg from the line to the centre) and 3c (radius 12.1 px) but fails 3b (axis ratio 2.10 < 2.25), the region at
+190 deg fails 3a -> the earlier search: the right end (297 deg) but the old ring template's oval (score 0.25). Here (hub
+holes by the dark-blob finder) the same region came out 115 px (laptop 94), ratio 3.16, chosen by (3e). Its contact:
+one, continuous from 276 to 312 deg (36 deg, every 2 deg bin within 1.0 - 1.9 px of the outline, largest gap 1.6 deg) -
+the head's top lies along the washer's edge instead of looping over it; the region at 190 deg touches over 4 deg. Lead:
+a contact-span rule. New script `DryRun_SplitPin_Contact_Span.py` (both folders): per picture, study v2's part-1
+candidates with their contacts (count, each span in deg and length in px, total), the head marked; summary ranges.
+Run here on the 79 pictures (19 Nov, DOST, `--holes morphology`): every head re-enters (2 contacts, rule 1): total span
+1.9 - 29.8 deg (median 11.6), longest single contact 1.6 - 21.5 deg; the other candidates: 14 with 1 contact, 1.7 -
+27.4 deg (two at ~80 deg reach 27.4 deg / 24 px, axis ratio 3.8 - 4.1), 1 with 2. So these pictures hold no
+single-contact head (the case rule 3 decides), and a non-head single contact reaches 27.4 deg - close to this head's
+36 deg. The range needs the 28 Nov pictures (laptop). Lowering 3b's floor to 2.0 (tried here on the 79 pictures): no
+verdict or head changes. Nothing in production changed.
