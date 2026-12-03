@@ -72,7 +72,8 @@ HEADER = (["file", "model", "mask_method", "prompts", "ann_area", "inner_points"
            "width_mean", "width_sd", "width_p90", "w_opp_max", "w_opp_mean", "verdict", "why", "widths", "holes_gamma", "mask_gamma", "yolo_conf", "yolo_iou", "max_det", "multimask", "stability_min", "iou_min", "merge_iou", "stages",
            "masks_in_circle", "cap_found", "right_cap", "rb_brass", "rb_silver", "brightness", "holes_found", "hub_x",
            "hub_y", "hole_r", "sam_score", "mask_area", "ell_cx", "ell_cy", "ell_a", "ell_b", "ell_minus_hub_dx",
-           "ell_minus_hub_dy", "score_ellipse", "score_mask", "max_ratio_ellipse", "max_ratio_mask", "seconds", "note"]
+           "ell_minus_hub_dy", "score_ellipse", "score_mask", "max_ratio_ellipse", "max_ratio_mask", "seconds", "note",
+           "rough_dx", "rough_dy", "face_r", "face_dx", "face_dy", "face_offset", "face_resid"]
           + [f"ell_{d}" for d in DIAMETER_ANGLES] + [f"mask_{d}" for d in DIAMETER_ANGLES])
 
 
@@ -140,18 +141,27 @@ RULE_OK = (("inlier_share", "inlier_share", ">", CapAnnulus.OK_INLIER_SHARE),
 # and set the stage-1 width_max / width_p90 limits; the defaults here are production's, so Study_Cap_Annulus.py and
 # every other caller judge as production unless setRuleLimits is called. Production (camera/CapAnnulus.py) is not
 # touched.
-_rule = dict(islands=True, width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX), width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90))
+_rule = dict(islands=True, width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX), width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90),
+             opposite=float(CapAnnulus.NOT_OK_OPPOSITE), width_min=None, stage2=True)    # CHANGES 360: the last three
 
 
-def setRuleLimits(islands=None, widthMax=None, widthP90=None) -> dict:
-    """Study only: islands conditions on / off (both stages), the stage-1 width_max and width_p90 limits. None leaves a
-    value as it is. Returns the rule now used."""
+def setRuleLimits(islands=None, widthMax=None, widthP90=None, opposite=None, widthMin=None, stage2=None) -> dict:
+    """Study only: islands conditions on / off (both stages), the stage-1 width_max, width_p90 and w_opp_max limits,
+    the new stage-1 width_min limit (CHANGES 360; "off" / None = not used - production has none) and stage 2 on / off
+    (off: a picture passing stage 1 is OK). None leaves a value as it is (widthMin: pass "off" to switch it off).
+    Returns the rule now used."""
     if islands is not None:
         _rule["islands"] = bool(islands)
     if widthMax is not None:
         _rule["width_max"] = float(widthMax)
     if widthP90 is not None:
         _rule["width_p90"] = float(widthP90)
+    if opposite is not None:
+        _rule["opposite"] = float(opposite)
+    if widthMin is not None:
+        _rule["width_min"] = None if str(widthMin).lower() == "off" else float(widthMin)
+    if stage2 is not None:
+        _rule["stage2"] = bool(stage2)
     return dict(_rule)
 
 
@@ -165,19 +175,26 @@ def ruleNotOk() -> tuple:
             limit = _rule["width_max"]
         elif key == "width_p90":
             limit = _rule["width_p90"]
+        elif key == "w_opp_max":
+            limit = _rule["opposite"]
         out.append((label, key, op, limit))
+    if _rule["width_min"] is not None:                       # CHANGES 360: the ring too narrow anywhere -> NOT OK
+        out.append(("width_min", "width_min", "<", _rule["width_min"]))
     return tuple(out)
 
 
 def ruleOk() -> tuple:
     """RULE_OK with the study's settings (islands left out when switched off)."""
+    if not _rule["stage2"]:
+        return ()
     return tuple(r for r in RULE_OK if _rule["islands"] or r[1] != "islands")
 
 
 def ruleText() -> str:
     """The rule in use, for the log."""
     return ("stage 1 (any -> NOT OK): " + ", ".join(f"{l} {o} {v:g}" for l, _k, o, v in ruleNotOk()) +
-            "; stage 2 (any -> OK): " + ", ".join(f"{l} {o} {v:g}" for l, _k, o, v in ruleOk()) +
+            ("; stage 2 (any -> OK): " + ", ".join(f"{l} {o} {v:g}" for l, _k, o, v in ruleOk()) if _rule["stage2"]
+             else "; stage 2 off (stage 1 passed -> OK)") +
             ("" if _rule["islands"] else "; islands not checked"))
 
 
@@ -275,6 +292,113 @@ def modelFor(choice: str, name: str) -> str:
 def pictures(folder) -> list:
     folder = pathlib.Path(folder)
     return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
+
+
+# ---- CHANGES 360: STUDY ONLY - a rough hub centre before the hole search ---------------------------------------------
+# NOT TO BE TAKEN TO PRODUCTION (Uddi, 2026-12-04): production's response time has to be as fast as possible. Here the
+# brake disc's outer edge (a Hough circle of radius ROUGH_RADIUS, centre within ROUGH_WINDOW px of ROUGH_REFERENCE - the
+# disc, not the hub recess: a cap pushed off the bore is a circle of the recess's size and was taken for it) gives how far
+# the part sits from where the camera expects it; the hole search (FindHubHoles.findHoles, unchanged:
+# checkHub()'s steps and the hole rules) is then started from hub.segment.center (and, for the dark-blob finder,
+# vision.cap.center) moved by that much, and both are put back afterwards. Pictures from another camera position (the
+# 3 Nov ones sit ~65 px right of today's) then have their holes found.
+ROUGH_CENTRE = True                    # the window's "Rough hub centre first" box
+ROUGH_RADIUS = (330, 365)              # px: the disc's outer edge (339 - 355 measured, current and 3 Nov pictures)
+ROUGH_WINDOW = 100                     # px either way of ROUGH_REFERENCE
+ROUGH_REFERENCE = (643.0, 362.0)       # the disc's centre at the camera position the values were set for (14 Nov - 3 Dec)
+
+
+def roughShift(img: np.ndarray):
+    """(dx, dy, (x, y, r)) - the disc circle's centre minus ROUGH_REFERENCE - or None when no circle is found."""
+    grey = cv2.medianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), 5)
+    circles = cv2.HoughCircles(grey, cv2.HOUGH_GRADIENT, 1.2, 40, param1=100, param2=30,
+                               minRadius=int(ROUGH_RADIUS[0]), maxRadius=int(ROUGH_RADIUS[1]))
+    if circles is None:
+        return None
+    cx, cy = ROUGH_REFERENCE
+    for x, y, r in circles[0]:                               # strongest first
+        if abs(x - cx) <= ROUGH_WINDOW and abs(y - cy) <= ROUGH_WINDOW:
+            return float(x) - ROUGH_REFERENCE[0], float(y) - ROUGH_REFERENCE[1], (float(x), float(y), float(r))
+    return None
+
+
+def findHolesFromRoughCentre(picture: np.ndarray, model: str, shift):
+    """FindHubHoles.findHoles with its starting points moved by shift (dx, dy) and put back afterwards (study only, see
+    above); shift None = as production."""
+    if shift is None:
+        return FindHubHoles.findHoles(picture, model, None, check="cap")
+    import camera.HubAndBearingSegmenter as H
+    saved = (H.HUB_SEGMENT_CENTER_X, H.HUB_SEGMENT_CENTER_Y, CheckCap.CENTER)
+    try:
+        H.HUB_SEGMENT_CENTER_X = int(round(saved[0] + shift[0]))
+        H.HUB_SEGMENT_CENTER_Y = int(round(saved[1] + shift[1]))
+        CheckCap.CENTER = (int(round(saved[2][0] + shift[0])), int(round(saved[2][1] + shift[1])))
+        return FindHubHoles.findHoles(picture, model, None, check="cap")
+    finally:
+        H.HUB_SEGMENT_CENTER_X, H.HUB_SEGMENT_CENTER_Y, CheckCap.CENTER = saved
+
+
+# ---- CHANGES 360: STUDY ONLY - the cap's face against its rim (a tilt) ------------------------------------------------
+# The face's outer crease (a thin dark line inside the rim) followed all round the inner ellipse (the rim): the picture
+# unwrapped round the ellipse centre, each ray sampled from FACE_BAND[0] to FACE_BAND[1] of the rim's distance; the crease
+# = the darkest line against its neighbourhood (grey minus a 15-sample mean along the ray), followed by a smooth path
+# (dynamic programming, at most 2 samples per FACE_STEP_DEG, twice round for the wrap). A circle fitted to the path
+# (r(t) = a + b cos t + c sin t): (b, c) = the face's centre minus the rim's centre; the residual sd tells how well the
+# crease was followed. A tilted cap shifts its face against its rim; a seated one keeps them nearly concentric. Values
+# only (text box, csv) - not in the verdict.
+FACE_BAND = (0.60, 0.90)
+FACE_SAMPLES = 120
+FACE_STEP_DEG = 2
+
+
+def faceAgainstRim(img: np.ndarray, e):
+    """dict(r, dx, dy, offset, resid, points) for the inner ellipse e = (cx, cy, a, b, angle deg), or None."""
+    if e is None:
+        return None
+    g = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32), (3, 3), 0)
+    cx, cy = float(e[0]), float(e[1])
+    angles = np.arange(0, 360, int(FACE_STEP_DEG))
+    frac = np.linspace(FACE_BAND[0], FACE_BAND[1], int(FACE_SAMPLES))
+    M = np.zeros((len(frac), len(angles)), np.float32)
+    rims = []
+    for j, d in enumerate(angles):
+        phi = math.radians(d)
+        R = rayToEllipse(cx, cy, phi, e) or float(e[2])
+        rims.append(R)
+        ts = frac * R
+        xs = (cx + ts * math.cos(phi)).astype(np.float32)[None, :]
+        ys = (cy + ts * math.sin(phi)).astype(np.float32)[None, :]
+        M[:, j] = cv2.remap(g, xs, ys, cv2.INTER_LINEAR)[0]
+    cost = M - cv2.blur(M, (1, 15))
+    C = np.tile(cost, (1, 2))
+    n, rows = C.shape[1], C.shape[0]
+    acc, back = C[:, 0].copy(), np.zeros(C.shape, np.int32)
+    idx = np.arange(rows)
+    for j in range(1, n):
+        best, arg = np.full(rows, np.inf), np.zeros(rows, np.int32)
+        for sft in (-2, -1, 0, 1, 2):
+            sh = np.roll(acc, sft)
+            if sft > 0:
+                sh[:sft] = np.inf
+            elif sft < 0:
+                sh[sft:] = np.inf
+            pen = sh + 0.5 * abs(sft)
+            m = pen < best
+            best[m], arg[m] = pen[m], (idx - sft)[m]
+        acc, back[:, j] = best + C[:, j], arg
+    i = int(np.argmin(acc))
+    path = [i]
+    for j in range(n - 1, 0, -1):
+        i = back[i, j]
+        path.append(i)
+    path = np.array(path[::-1])[len(angles):]                # the second lap
+    r = frac[path] * np.array(rims)
+    t = np.radians(angles)
+    A = np.c_[np.ones_like(t), np.cos(t), np.sin(t)]
+    coef, *_ = np.linalg.lstsq(A, r, rcond=None)
+    pts = np.c_[cx + r * np.cos(t), cy + r * np.sin(t)]
+    return dict(r=float(coef[0]), dx=float(coef[1]), dy=float(coef[2]), offset=float(math.hypot(coef[1], coef[2])),
+                resid=float(np.std(r - A @ coef)), points=pts)
 
 
 def steps12(img: np.ndarray, model: str, silverCentre=None, brassCentre=None):
@@ -499,9 +623,15 @@ def measure(img: np.ndarray, model: str, floor: float = 1.0, maskMethod: str = S
                mask=None, ellipse=None, ratiosE=None, lengthsE=None, ratiosM=None, lengthsM=None)
     # CHANGES 359 (as production since CHANGES 358): the holes first -> hub centre H; H + each cap's offset = where the
     # silver / brass cap sits; steps 1 - 2's circles there (vision.cap.center when the holes are not found)
-    holes = FindHubHoles.findHoles(CapMaskFinder.applyGamma(img, holesGamma), model, None, check="cap")
+    shift = roughShift(img) if ROUGH_CENTRE else None         # CHANGES 360: study only, not for production
+    if shift is not None:
+        res.update(rough_dx=f"{shift[0]:+.1f}", rough_dy=f"{shift[1]:+.1f}", roughCircle=shift[2])
+    holes = findHolesFromRoughCentre(CapMaskFinder.applyGamma(img, holesGamma), model, shift)
     res["holes_found"] = bool(holes.get("found"))
     silverCentre, brassCentre, centreHow = CheckCap.capCentres(holes)
+    if not holes.get("found") and shift is not None:          # no holes: the circles on cap.center moved by the shift
+        silverCentre = brassCentre = (float(CheckCap.CENTER[0]) + shift[0], float(CheckCap.CENTER[1]) + shift[1])
+        centreHow = f"vision.cap.center moved by the rough hub centre ({shift[0]:+.1f}, {shift[1]:+.1f}) - holes not found"
     capCentre = brassCentre if model == "DOSTPLUS" else silverCentre
     res.update(cap_centre=capCentre, cap_centre_how=centreHow)
     found, right, rbB, rbS, bright = steps12(img, model, silverCentre, brassCentre)
@@ -531,6 +661,12 @@ def measure(img: np.ndarray, model: str, floor: float = 1.0, maskMethod: str = S
                 measureAnnulus(res, hx, hy, R, ann, cap, samScore, floor)
                 if res.get("ellipse") is None:
                     notes.append("no inner ellipse (too few inner edge points)")
+                else:                                         # CHANGES 360: the face against the rim (values only)
+                    face = faceAgainstRim(img, res["ellipse"])
+                    if face is not None:
+                        res.update(face_r=f"{face['r']:.1f}", face_dx=f"{face['dx']:+.1f}", face_dy=f"{face['dy']:+.1f}",
+                                   face_offset=f"{face['offset']:.1f}", face_resid=f"{face['resid']:.1f}",
+                                   facePoints=face["points"])
         else:
             mask, info = capMaskByBoxes(img, hx, hy, maskGamma)
             inCircle = masksInCircle(info["allMasks"], hx, hy, R, inCircleShare)
@@ -633,6 +769,8 @@ def verdict(res: dict):
     bad = _ruleHits(res, ruleNotOk())
     if bad:
         return "NOT OK", "stage 1 (any -> NOT OK): " + "; ".join(bad)
+    if not _rule["stage2"]:                                   # CHANGES 360: stage 1 passed -> OK
+        return "OK", "stage 1 passed (stage 2 off)"
     good = _ruleHits(res, ruleOk())
     if good:
         return "OK", "stage 2 (any -> OK): " + "; ".join(good)
@@ -687,6 +825,8 @@ def marked(img: np.ndarray, res: dict) -> np.ndarray:
         cv2.drawContours(out, cs, -1, (0, 255, 0), 1)
     if res.get("ellipse") is not None:
         cv2.drawContours(out, [CapMaskFinder.ellipseContour(res["ellipse"])], -1, (0, 255, 255), 2)
+    if res.get("facePoints") is not None:                 # CHANGES 360: the face's crease followed (orange, thin)
+        cv2.polylines(out, [np.round(res["facePoints"]).astype(np.int32).reshape(-1, 1, 2)], True, (0, 140, 255), 1)
     return out
 
 
@@ -699,8 +839,14 @@ def detailLines(name: str, res: dict) -> list:
              if res.get('cap_centre') else
              f"  steps 1-2: cap found {res['cap_found']}, right cap {res['right_cap']}, R-B brass {res['rb_brass']} / "
              f"silver {res['rb_silver']}, brightness r25 {res['brightness']}"]
+    if res.get("rough_dx"):
+        lines.append(f"  rough hub centre (study only): disc circle {tuple(round(v, 1) for v in res['roughCircle'])}, "
+                     f"shift ({res['rough_dx']}, {res['rough_dy']}) from the reference {ROUGH_REFERENCE}")
     if res.get("hub") is not None:
         lines.append(f"  hub centre ({res['hub_x']}, {res['hub_y']}), hole circle r {res['hole_r']} ({holeFinder()})")
+    if res.get("face_offset"):
+        lines.append(f"  face against rim (study only): face r {res['face_r']}, face centre - rim centre "
+                     f"({res['face_dx']}, {res['face_dy']}) = {res['face_offset']} px, residual sd {res['face_resid']}")
     if res.get("mask") is not None:
         lines.append(f"  cap mask ({res['maskMethod']}) area {res['mask_area']}, SAM score {res['sam_score']}")
     if res.get("maskInfo"):

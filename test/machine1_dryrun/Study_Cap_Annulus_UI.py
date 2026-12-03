@@ -26,6 +26,12 @@ w_opp_max < 13.8 and width_p90 < 47.7 and width_max < 49.6 (optionally also isla
 OK - 0 errors on the same 116 pictures (71 OK / 43 NOT OK with values; worst OK / closest NOT OK: offset 5.32 / 8.46,
 score 14.27 / 15.50, w_opp_max 13.5 / 14.0, p90 46.9 / 48.4, width_max 48.8 / 50.5); _cap_annulus.verdictAnd, shown
 for information as an "AND file: ..." line on the terminal.
+CHANGES 360 (study only): "Rough hub centre first" (default on; read at Start) - the brake disc's outer circle found first (Hough)
+and the hole search started from hub.segment.center moved by how far the part sits off (FindHubHoles itself unchanged);
+NOT TO BE TAKEN TO PRODUCTION, where the response time has to be as fast as possible. Verdict row: also w_opp_max NOT OK
+above (11 - 20, default 15), width_min NOT OK below (off / 20 - 34, default 28) and "stage 2" (default off: a picture
+passing stage 1 is OK). The face against the rim (the face's crease followed inside the rim, orange line; face centre -
+rim centre, residual sd) is measured and listed, not judged.
 Order per picture (CHANGES 359, as production since CHANGES 358): the hub's holes first (FindHubHoles.findHoles) ->
 hub centre H and hole circle R; H + each cap's offset (vision.dost / dostplus .cap.seating.hub.distance.offset.cap) =
 the cap centre; steps 1 - 2 (which cap, R-B, brightness) on circles round it (vision.cap.center when the holes are
@@ -207,6 +213,24 @@ class Window(QMainWindow):
         self.p90Limit.addItems([f"{45 + 2.5 * i:g}" for i in range(7)])                # 45 ... 60
         self.p90Limit.setCurrentText("55")
         self.p90Limit.setToolTip("Stage 1: width_p90 above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_WIDTH_P90)
+        self.oppLimit = QComboBox()                                                     # CHANGES 360
+        self.oppLimit.addItems([str(v) for v in range(11, 21)])
+        self.oppLimit.setCurrentText("15")
+        self.oppLimit.setToolTip("Stage 1: w_opp_max above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_OPPOSITE)
+        self.widthMinLimit = QComboBox()
+        self.widthMinLimit.addItems(["off"] + [str(v) for v in range(20, 35, 2)])
+        self.widthMinLimit.setCurrentText("28")
+        self.widthMinLimit.setToolTip("Stage 1: width_min below this -> NOT OK (production: not used)")
+        self.stage2Check = QCheckBox("stage 2")
+        self.stage2Check.setChecked(False)
+        self.stage2Check.setToolTip("On: stage 2's any-one-good-value -> OK, else NOT OK (production); off: passing stage 1 = OK")
+        self.roughCheck = QCheckBox("Rough hub centre first")
+        self.roughCheck.setChecked(True)
+        self.roughCheck.setToolTip("Study only, not for production: the disc's outer circle found first, the hole search started "
+                                   "from where the part sits (read at Start)")
+        for wdg in (self.oppLimit, self.widthMinLimit):
+            wdg.currentTextChanged.connect(self.rejudge)
+        self.stage2Check.toggled.connect(self.rejudge)
         self.islandsCheck.toggled.connect(self.rejudge)
         self.widthMaxLimit.currentTextChanged.connect(self.rejudge)
         self.p90Limit.currentTextChanged.connect(self.rejudge)
@@ -253,7 +277,10 @@ class Window(QMainWindow):
         gammaRow = row("Gamma:", (("picture for the holes", self.holesGamma),
                                   ("picture for the masks", self.maskGamma), ("", self.showSam)))
         verdictRow = row("Verdict (this window):", (("", self.islandsCheck), ("width_max NOT OK above", self.widthMaxLimit),
-                                                    ("width_p90 NOT OK above", self.p90Limit)))
+                                                    ("width_p90 NOT OK above", self.p90Limit),
+                                                    ("w_opp_max NOT OK above", self.oppLimit),
+                                                    ("width_min NOT OK below", self.widthMinLimit), ("", self.stage2Check),
+                                                    ("", self.roughCheck)))
 
         views = QHBoxLayout()
         self.fullView = QLabel()
@@ -315,7 +342,8 @@ class Window(QMainWindow):
     def applyRule(self) -> str:
         """The window's islands / width_max / p90 settings into _cap_annulus's verdict; returns the rule text."""
         A.setRuleLimits(self.islandsCheck.isChecked(), float(self.widthMaxLimit.currentText()),
-                        float(self.p90Limit.currentText()))
+                        float(self.p90Limit.currentText()), float(self.oppLimit.currentText()),
+                        self.widthMinLimit.currentText(), self.stage2Check.isChecked())
         return A.ruleText()
 
     def rejudge(self, *_):
@@ -374,6 +402,8 @@ class Window(QMainWindow):
                                  self.yoloIou.value(), self.maxDet.value(), self.multimask.isChecked())
         self.log(f"cap mask: {method}; gamma: holes {gammas[0]}, masks {gammas[1]}")
         rule = self.applyRule()
+        A.ROUGH_CENTRE = self.roughCheck.isChecked()            # CHANGES 360: study only
+        self.log(f"rough hub centre first (study only): {'on' if A.ROUGH_CENTRE else 'off'}")
         self.log(f"verdict: {rule}")
         print(f"VERDICT RULE: {rule}", flush=True)
         if method == "boxes":

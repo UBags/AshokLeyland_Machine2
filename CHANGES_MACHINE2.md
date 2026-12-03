@@ -8785,3 +8785,35 @@ the window's settings. The text box's steps 1-2 line ends "circles at (x, y) fro
 Run (sandbox, `--holes morphology`, MobileSAM): 17-33-07 silver - circles at (644.4, 336.2) from H (644.1, 340.9);
 13 Nov tilted silver - (643.1, 328.4) from H (642.8, 333.1), cap found silver, verdict OK as before; 3 Nov silver and
 16-59-38 brass - the dark-blob finder finds no holes there: circles on vision.cap.center, noted.
+
+## 360. Study_Cap_Annulus_UI: rough hub centre first (study only), new stage-1 rule, face against rim (2026-12-04)
+
+Uddi, 01:04, after the study CSVs of 4 Dec 00:37 - 00:49 (13 / 17 Nov, 3 Dec, 3 Nov pictures):
+- **Rough hub centre first - STUDY ONLY, not to be taken to production** (response time). `_cap_annulus.roughShift`: the
+  brake disc's outer circle (Hough, r 330 - 365, within 100 px of (643, 362) - its centre at today's camera position);
+  `findHolesFromRoughCentre`: `FindHubHoles.findHoles` (unchanged - checkHub()'s steps, the hole rules) with
+  `hub.segment.center` and `vision.cap.center` moved by the disc's shift, put back afterwards. Cause of the 3 Nov misses:
+  the hole search starts round the fixed hub.segment.center (645, 334); the 3 Nov hub sits at ~(708, 352), so the near
+  holes fell inside the search ring's inner edge (116 px) and the four distances split over checkHub()'s groups. The hub
+  recess was tried first and dropped: a cap pushed off the bore (DOST_skewed_07) is a circle of the recess's size and was
+  taken for it (shift +61 px). Holes still not found: steps 1 - 2 on cap.center moved by the shift. Window box "Rough
+  hub centre first" (default on, read at Start).
+- **Verdict row:** w_opp_max NOT OK above (11 - 20, default 15), width_min NOT OK below (off / 20 - 34, default 28; new),
+  "stage 2" (default off: passing stage 1 = OK); with islands off, width_max 65, p90 55 the window's default rule is
+  stage 1: offset > 7, score > 16, w_opp_max > 15, width_p90 > 55, width_max > 65, width_min < 28. Production unchanged.
+  Headroom on Uddi's CSVs (43 OK / 13 NOT OK pictures; 13 Nov: the first six taken as seated, the rest skewed - the labels
+  are not in the CSVs): worst OK offset 4.16 (2.84 to the limit), score 13.61 (2.39), w_opp_max 13.0 (2.0), width_min 31.8
+  (3.8), p90 49.2 (5.8), width_max 58.2 (6.8); no OK picture fails. NOT OK: 16-59-51 caught by width_min 23.8 - 24.8 (4.2
+  under) and w_opp_max 15.5 - 15.8; 20261113152438344 by w_opp_max 16.2 only (1.2 over 15 - no other value separates it);
+  20261113152441953 (DOST_skewed_03) by nothing. w_opp_max 14 would give 2.2 on the bad side but only 1.0 on the good.
+- **Face against the rim (values only):** `faceAgainstRim` - the face's crease followed inside the inner ellipse (band
+  0.60 - 0.90 of the rim, darkest line against its neighbourhood, smooth path by dynamic programming), a circle fitted:
+  face centre - rim centre and the residual sd; orange line on the picture, text box and csv (rough_dx / dy, face_r /
+  dx / dy / offset / resid). Result (sandbox, dark-blob hole finder): seated 13 / 14 Nov caps 0.2 - 5.0 px (residual 1.0
+  - 3.2), DOST_skewed_03 5.1 and skewed_01 4.9 - no separation; 3 Dec seated caps 4.0 - 12.8 px with residual sd ~5 (the
+  crease is not followed reliably under that lighting / camera position). Not usable as a rule as it stands.
+Run (sandbox, Python 3.13, `--holes morphology`, MobileSAM): 32 pictures (3 Dec DOST, repo DOST caps / skewed, 3 Nov);
+3 Nov: holes found (H ~(708 - 709, 347 - 353)), before: none; DOST_skewed_07: holes found, NOT OK; window offscreen:
+the defaults and lists as above, re-judging with the new controls; production rule reproduced with stage 2 on / w_opp 17
+/ width_min off. The sandbox's annulus values differ from the laptop's (other hole centre) - the headroom figures above
+are from Uddi's CSVs (YOLO + MobileSAM holes).
