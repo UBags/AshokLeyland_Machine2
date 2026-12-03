@@ -8722,3 +8722,18 @@ Run (sandbox, Python 3.13, Qt offscreen, `--holes morphology`, MobileSAM): the w
 defaults shown (islands off, 65, 55, the steps listed), 12 verdicts; islands on -> 3 changed (islands 1213 - 1555 >
 450), re-judging with 52.5 / 50 works. The values there come from the dark-blob hole finder's hub centre, not
 production's - only the window's mechanics were checked; the verdicts to use are the laptop's (YOLO).
+
+## 357. Study_Cap_Annulus_UI: show the picture given to MobileSAM (2026-12-03)
+
+Uddi, 23:29: changing "gamma for the masks" (2.0 -> 1.3 / 3.0) left the annulus masks unchanged on screen; checked
+first (no fault): `_cap_annulus.measure` -> `annulusMask` -> `CapAnnulus.annulusMask` brightens the picture by the
+window's gamma before MobileSAM's `set_image` - the picture given to MobileSAM had mean 113 / 133 / 165 / 189 at gamma
+1.0 / 1.3 / 2.0 / 3.0 (the 13 Nov tilted silver cap; every pixel's value changes, 20 - 76 grey levels on average); the
+annulus mask (~34,000 px) changed by 240 - 780 px only - its edges, the hole circle and the cap rim, do not move under a
+monotone brightness change. The views drew on the picture as taken, so the gamma could not be seen.
+- `test/machine*_dryrun/Study_Cap_Annulus_UI.py`: checkbox "Show the picture given to MobileSAM" (gamma row, default on)
+  - the full view, the zoom and the masks view drawn on the picture as MobileSAM got it (the file read again when the
+  picture is shown, brightened by that run's mask gamma with the same table per channel); off = as taken; switching
+  redraws the picture on screen; the status line says which picture is shown. Saved pictures stay as taken.
+Run (sandbox, Qt offscreen, `--holes morphology`): 2 pictures at mask gamma 1.0 / 2.0 / 3.0 - views' mean brightness
+on 150 / 184 / 201 (full view), off 150 at every gamma.

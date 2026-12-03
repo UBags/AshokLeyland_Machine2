@@ -31,6 +31,9 @@ off: the islands conditions left out of stage 1 and stage 2), stage-1 width_max 
 65) and width_p90 limit (45 - 60, default 55). The rule in use is logged at Start; changing any of the three re-judges
 the pictures already shown at once (verdict column, panel, a "RE-JUDGED" summary in the text box and on the terminal),
 with no re-run.
+"Show the picture given to MobileSAM" (CHANGES 357, default on): the views drawn on the picture as MobileSAM gets it -
+brightened by the masks' gamma of that run (read again from its file when the picture is shown) - instead of the
+picture as taken; switching it redraws the picture on screen. Saved pictures stay on the picture as taken.
 Row 4, gamma: of the picture given to the hole finder (1 = as taken), and of the picture given to MobileSAM for the
 masks (every method; production cap mask 2.0).
 The values are taken at Start and apply in this window only (production and the properties file are not touched); the
@@ -203,6 +206,12 @@ class Window(QMainWindow):
         self.widthMaxLimit.currentTextChanged.connect(self.rejudge)
         self.p90Limit.currentTextChanged.connect(self.rejudge)
         self.applyRule()
+        self.showSam = QCheckBox("Show the picture given to MobileSAM")      # CHANGES 357
+        self.showSam.setChecked(True)
+        self.showSam.setToolTip("On: the views show the picture brightened by this run's gamma for the masks - what "
+                                "MobileSAM segments; off: the picture as taken")
+        self.showSam.toggled.connect(lambda _on: self.showRow(self.table.currentRow() if self.table.currentRow() >= 0
+                                                              else len(self.results) - 1))
         self.save = QCheckBox("Save")
         self.startButton = QPushButton("Start")
         self.startButton.clicked.connect(self.start)
@@ -237,7 +246,7 @@ class Window(QMainWindow):
                                                    ("box_nms_thresh", self.merge)),
                      (self.studyButton, self.productionButton, self.overButton))
         gammaRow = row("Gamma:", (("picture for the holes", self.holesGamma),
-                                  ("picture for the masks", self.maskGamma)))
+                                  ("picture for the masks", self.maskGamma), ("", self.showSam)))
         verdictRow = row("Verdict (this window):", (("", self.islandsCheck), ("width_max NOT OK above", self.widthMaxLimit),
                                                     ("width_p90 NOT OK above", self.p90Limit)))
 
@@ -391,6 +400,7 @@ class Window(QMainWindow):
                     res = dict.fromkeys(A.HEADER, "")
                     res.update(model=A.modelFor(choice, p.name), hub=None, note=f"exception: {e}")
                 res["file"] = p.name
+                res["path"] = str(p)                      # CHANGES 357: read again to show the picture given to MobileSAM
                 picture = A.marked(img, res)
                 if save:
                     cv2.imwrite(str(resultsDir / f"{p.stem}_annulus.jpg"), picture)
@@ -443,17 +453,36 @@ class Window(QMainWindow):
         if not (0 <= row < len(self.results)):
             return
         name, picture, res = self.results[row]
+        masksPicture, shown = res.get("masksPicture"), "as taken"
+        if self.showSam.isChecked() and res.get("hub") is not None and res.get("path"):
+            sam = self.samPicture(res)
+            if sam is not None:                           # CHANGES 357: the outlines on the picture MobileSAM got
+                picture, shown = A.marked(sam, res), f"given to MobileSAM (gamma {res.get('mask_gamma')})"
+                inCircle = [res["annulus"]] if res.get("annulus") is not None else (
+                    [res["mask"]] if res.get("mask") is not None else None)
+                if inCircle is not None:
+                    masksPicture = A.masksPicture(sam, res["hub"], inCircle)
         self.fullView.setPixmap(toPixmap(picture, FULL_W, FULL_H))
         self.zoomView.setPixmap(toPixmap(zoomOf(picture, res), PANEL, PANEL))
-        if res.get("masksPicture") is not None:
-            panel = toPixmap(zoomOf(res["masksPicture"], res), PANEL, PANEL)
+        if masksPicture is not None:
+            panel = toPixmap(zoomOf(masksPicture, res), PANEL, PANEL)
             if res.get("verdict"):
                 withVerdict(panel, res["verdict"])
             self.masksView.setPixmap(panel)
         else:
             self.masksView.clear()
         self.statusLine.setText(f"{name}: {res.get('verdict') or ''} score ellipse {res.get('score_ellipse') or '-'}, mask "
-                                f"{res.get('score_mask') or '-'}, {res.get('seconds')} s")
+                                f"{res.get('score_mask') or '-'}, {res.get('seconds')} s; picture {shown}")
+
+    @staticmethod
+    def samPicture(res):
+        """CHANGES 357: the picture as MobileSAM got it in that run - the file read again (as the run read it) and
+        brightened by the run's gamma for the masks (the same table on each colour channel as CapAnnulus /
+        CapMaskFinder apply); None when the file cannot be read."""
+        img = cv2.imread(res["path"])
+        if img is None:
+            return None
+        return A.CapMaskFinder.applyGamma(img, float(res.get("mask_gamma") or 1.0))
 
     def onFinished(self, text):
         self.log("")
