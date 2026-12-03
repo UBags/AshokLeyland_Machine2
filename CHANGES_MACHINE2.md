@@ -8632,3 +8632,25 @@ and with `--side auto`: PASS both (production = study), NOT OK 40 / OK 39, no ve
 the axis. `...16242266.jpg` (DOSTPLUS, LH): head at 294 deg, 0.7 deg off the axis, the region at 190 deg dropped by step 1
 (69.3 deg off). `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; `DryRun_SplitPin_Switch` as before
 (no failure; the parts needing the frontend / DB skipped in the sandbox). Not run here: the 28 / 30 Nov pictures (laptop).
+
+## 353. Split pin check: the model and side, their defaults in the docstring, a warning when a default is taken (2026-12-03)
+
+Uddi, 15:17: the module docstring still said "No side ... the QR code gives the model only (its side goes to the log)"
+(stale since §352); it is to say what the model and the side are used for and their defaults, and every fall-back to a
+default is to be logged.
+- **Docstring** (`camera/CheckSplitPinAndWasher.py`): a new paragraph "Model and side". The model (DOST / DOSTPLUS) chooses
+  only the hub's hole count (4 / 5), the hub offset and the washer / nut radii; the side (LH / RH) only step 7a's step 1
+  (8 deg on the side's pin axis); not by side: rules 1 - 3e, part 2, the legs, the earlier head search (4 ends, only with
+  `head.top.fallback=True`). Defaults: a QR code naming neither model -> DOST (as CheckCap), naming no side -> `auto`
+  (both pin axes); `measure()` called directly: model other than DOSTPLUS -> DOST, side other than LH / RH / auto ->
+  auto; its defaults DOST / auto. Noted: nothing checks the side against the picture (wrong side -> head dropped in step
+  1 -> NOT OK). "as of CHANGES 336" -> 352.
+- **Log:** `sideFromQRCode` writes a warning (`logWarning`, `MessageType.RISK`) for each default it takes: "QR code '...'
+  gives model 'UNKNOWN' - taken as DOST (default)" / "... gives side 'UNKNOWN' - taken as auto (default: both pin
+  axes)"; `measure()` the same for a model / side outside its set. A valid QR code logs nothing new. No verdict or value
+  changed.
+Reference commit 81564d9 in both manifests. Docs: CLAUDE.md (split pin paragraph), HLD row 20 (also the stale "candidates
+but none kept -> the earlier oval loop search", now only with `head.top.fallback=True`).
+Run (sandbox): `sideFromQRCode` on "DOST", None and a real LHS code: two warnings each for the first two, none and
+(DOST, LH) for the real one. `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines;
+`DryRun_SplitPin_Check_UI.py --auto --side LH --holes morphology` on the 79 pictures: PASS (production = study).
