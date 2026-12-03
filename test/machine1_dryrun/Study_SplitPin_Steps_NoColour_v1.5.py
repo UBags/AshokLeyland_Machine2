@@ -1,6 +1,8 @@
 """
-Study_SplitPin_Steps_NoColour_v3 (CHANGES 319, Uddi 2026-12-02 16:14) - v2 with Uddi's next head search (headV3); the
-legs stay v1's. Every step shown in the first picture (Next: H1 - H16, then the legs).
+Study_SplitPin_Steps_NoColour_v1.5 (was _v3; renamed in CHANGES 349 - an older snapshot, behind v2) (CHANGES 319, Uddi
+2026-12-02 16:14) - v2 with Uddi's next head search (headV3); the legs stay v1's. Not updated since CHANGES 321: v2 took
+this head search over in CHANGES 322 and holds every later change (rules 1 - 3e, CHANGES 323 - 336; 341; 348), and
+production follows v2. Every step shown in the first picture (Next: H1 - H16, then the legs).
 Part 1 - the top of the head, outside the washer:
   1. circle round C, the scallop profile's mean radius + HEAD3_BAND_PX;  2. the band between the scallops and it;
   3. Otsu in the band (its pixels only), threshold max(78, 1.2 x Otsu) - white;
@@ -49,7 +51,7 @@ Result: region A's mask OR region B's mask (red). The bridges, join and the P st
 window, unticked.
 
 Run from the project root (laptop: GPU and the YOLO weights):
-    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v3.py [<folder>] [--model DOST] [--holes morphology]
+    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v1.5.py [<folder>] [--model DOST] [--holes morphology]
 """
 import pathlib
 import sys
@@ -2835,7 +2837,7 @@ def main():
     class Window(QMainWindow):
         def __init__(self, folder):
             super().__init__()
-            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - the split pin legs step by step (unpainted legs)")
+            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v1.5 - the split pin legs step by step (unpainted legs)")
             self.items, self.geo, self.models, self.step, self.busy = [], None, None, -1, False
             self.bridge = Bridge()
             self.bridge.loaded.connect(self.onLoaded)

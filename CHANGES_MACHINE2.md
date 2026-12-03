@@ -8553,3 +8553,15 @@ Run (sandbox, `--holes morphology`, MobileSAM):
 - OK beep: the production WAV = the study's byte for byte (winsound stood in); `camera.ok.sound=False` -> off; Linux ->
   not played. `DryRun_Camera_End_Of_Cycle_Order` 6 / 6, `DryRun_Camera_Stale_Frames` 23 / 23, `DryRun_Camera_State_File`
   19 / 19, `DryRun_Vision_Check_Timeout` 22 / 22; ruff all passed.
+
+## 349. Study_SplitPin_Steps_NoColour_v3 renamed to v1.5 (2026-12-03)
+
+Uddi, 09:50: v2 is the most recent split pin study; v3 is behind it - rename v3 to v1.5 and change the docs. v3 was
+started in CHANGES 319 (his head search of 2026-12-02 16:14) and last changed in CHANGES 321; v2 took that head search
+over in CHANGES 322 and holds every later change (rules 1 - 3e in 323 - 336, 341, 348), and production follows v2
+(CHANGES 337). Renamed (git mv) in both dry-run folders to `Study_SplitPin_Steps_NoColour_v1.5.py`; inside, its own name in
+the docstring (with a line saying it is an older snapshot behind v2), the usage line and the window title. The head
+search keeps its names (`headSearchV3` / `headV3`, the log's "head (v3)") here, in v2 and in production. Nothing imports
+the study (its name with a dot can only be run as a script, which is how it is used). Docs: CLAUDE.md (the split pin
+paragraph: "Study v1.5", v2 the current study), both dry-run READMEs. Run: both copies compile and are identical; no
+reference to `_v3` left outside this change log.

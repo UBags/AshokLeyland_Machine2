@@ -171,12 +171,14 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   **Study v2 (CHANGES 315, Uddi 2026-12-02):** `Study_SplitPin_Steps_NoColour_v2.py` = v1 with a new head search
   (`headV2`, CHANGES 318: his steps 1 - 17 of 2026-12-02 13:53, shown as H1 - H16 in the first picture; the head =
   the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Since CHANGES 322
-  its head search is v3's, refined by Uddi through CHANGES 336 (rules 1 - 3e); since CHANGES 337 production and
+  its head search is v1.5's (then named v3), refined by Uddi through CHANGES 336 (rules 1 - 3e); since CHANGES 337 production and
   `DryRun_SplitPin_Check_UI.py` follow v2.
-  **Study v3 (CHANGES 319):** `Study_SplitPin_Steps_NoColour_v3.py` = v2 with Uddi's head search of 16:14 (the head's top
-  outside the washer first - the curved white region re-entering the scallops - then its part on the washer in a
-  +- 20 deg sector, an oval on the joined profile). Since CHANGES 322 v2's head search is this one (v2 = v3 apart
-  from the name); not updated since (v2 holds CHANGES 323 - 336).
+  **Study v1.5 (CHANGES 319; named v3 until CHANGES 349):** `Study_SplitPin_Steps_NoColour_v1.5.py` = v2 with Uddi's head
+  search of 16:14 (the head's top outside the washer first - the curved white region re-entering the scallops - then its
+  part on the washer in a +- 20 deg sector, an oval on the joined profile). Since CHANGES 322 v2's head search is this
+  one; v1.5 is an older snapshot, behind v2 - not updated since CHANGES 321 (v2 holds CHANGES 323 - 336, 341, 348).
+  **v2 is the current study.** The head search keeps its names (`headSearchV3` / `headV3`, log "head (v3)") in v2 and in
+  production.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
