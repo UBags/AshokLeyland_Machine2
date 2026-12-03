@@ -154,7 +154,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   search; reference commit a7f202f for the verifier); unpainted legs; no side (the QR code gives the model, its side is
   only logged). Agreed: region X may hold up to `region.x.red.max` (5) red px, `region.x.red.outside.min` (75), one picture
   (its own branch in `assessPictures`, not the 2-of-3 vote). Region X (CHANGES 348, Uddi 2026-12-03): beyond the scallop
-  outline pushed out `region.x.past` (5) px for +- `region.x.arc` (30) deg round C -> A, then beyond the straight lines from
+  outline pushed out `region.x.past` (5) px for +- `region.x.arc` (45; 30 until CHANGES 350) deg round C -> A, then beyond the straight lines from
   that arc's ends at +- `region.x.edge` (120) deg to C -> A (its tangents). Picture: washer outline dark green 2 px, head
   oval dark blue 2 px, legs red only over the plate washer (outside the scallop outline), line C - A and region X's
   boundary. The camera server beeps (the study's OK beep, `utils/VerdictSound.py`, `camera.ok.sound`) when a check's OK

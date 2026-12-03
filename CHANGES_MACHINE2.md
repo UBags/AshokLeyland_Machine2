@@ -8565,3 +8565,19 @@ search keeps its names (`headSearchV3` / `headV3`, the log's "head (v3)") here, 
 the study (its name with a dot can only be run as a script, which is how it is used). Docs: CLAUDE.md (the split pin
 paragraph: "Study v1.5", v2 the current study), both dry-run READMEs. Run: both copies compile and are identical; no
 reference to `_v3` left outside this change log.
+
+## 350. Split pin: region B out to the inner edge + 30 / 31 / 31 / 33 px, region X's arc +- 45 deg (2026-12-03)
+
+Uddi, 09:54: `vision.<vendor>.splitpinandwasher.region.b.outer` 25,28,28,31 -> 30,31,31,33 (N, E, W, S, px past the
+washer's inner edge's circle: phase 2 reaches further over the plate washer) and `region.x.arc` 30.0 -> 45.0 (region X's
+boundary follows the scallop outline + 5 px for +- 45 deg round C -> A before its straight lines at +- 120 deg; with
+45 deg those lines are no longer the arc's tangents - they meet it at 15 deg). Values only, the logic unchanged.
+Both vendors in the six properties files; the code defaults the same (the allenbradley value = the default, as the
+verifier requires); `Study_SplitPin_Steps_NoColour_v2.py` (both folders) the same (`OUTER_N..S`, `REGION_X_ARC_DEG`);
+v1, v1.5 and FluorescentBlue keep their old values (records). Reference commit 16df71e in both manifests. Docs: the
+module docstring, CLAUDE.md, HLD row 20.
+Run (sandbox, `--holes morphology`, MobileSAM): `DryRun_SplitPin_Check_UI.py --auto`, 79 pictures: PASS (production =
+study); NOT OK 40 / OK 39 (was 33 / 46 after 348); against the labels 57 of 79 agree (was 52): 6 more pictures labelled
+NOT OK now NOT OK, 1 more labelled OK now NOT OK (`...113431189.jpg`, 8 px of red in region X > 5; with `...113433320.jpg`,
+7 px, 2 such pictures); 20 labelled NOT OK still OK. Check times mean 1.73 s, median 1.73 s, max 2.23 s (sandbox CPU).
+`Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines.
