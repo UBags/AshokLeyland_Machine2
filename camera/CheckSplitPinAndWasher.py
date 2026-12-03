@@ -60,14 +60,15 @@ All coordinates of steps 2 - 9 are in a 2 CROP_HALF x 2 CROP_HALF crop round the
     of at most 8 px with a seam at both ends filled along both axes, wrapped back = region A's mask.
  9. Phase 2 (region B): grey, bilateral 3 / 50 / 25 (neighbours from region B only), bright above max(78, 120 % of
     Otsu); bright runs starting within 2 px of either edge and less than 5 px deep removed = region B's mask.
-10. Red = A | B joined (a white copy, the masks black, opened 5 x 5). C = the head oval's centre; point A = 2 px past
-    the outline where the line from C through the fitted scallop outline's centroid leaves it; region X = the fan
-    beyond point A within 85 deg of C -> A. OK = washer + head found, at most SPLITPIN_X_RED_MAX (5) px of red in
-    region X and at least OK_MIN_RED (75) px of red outside it.
+10. Red = A | B joined (a white copy, the masks black, opened 5 x 5). C = the head oval's centre; point A = 5 px past
+    the outline where the line from C through the fitted scallop outline's centroid O leaves it; region X (CHANGES 348)
+    = beyond the outline pushed out by 5 px (radially from O) for +- 30 deg round C -> A, then beyond the straight lines
+    from that arc's ends at +- 120 deg to C -> A (its tangents there). OK = washer + head found, at most
+    SPLITPIN_X_RED_MAX (5) px of red in region X and at least OK_MIN_RED (75) px of red outside it.
 
 The picture returned (1280 x 720, outlines only, no text): the washer's final outline dark green 2 px, the head's oval
-dark blue 2 px, the legs (red) filled as in the study, line C - A and region X's two edges (2 px; edges green OK / red
-NOT OK); no washer: a red border. Values and the reason go to the log.
+dark blue 2 px, the legs (red) filled as in the study but only over the plate washer (outside the scallop outline),
+line C - A and region X's boundary (2 px; green OK / red NOT OK); no washer: a red border. Values and the reason go to the log.
 """
 
 import math
@@ -85,7 +86,6 @@ from logutils.SlaveLoggers import logBoth
 from logutils.Logger import MessageType
 from utils.QRCodeHelper import getModel_LHSRHS_AndTonnage
 from camera.FindHubHoles import FindHubHoles
-from camera.VisionConfig import vFloat, vInt, vList, vPoints, vTuple
 from utils.ImageNormalisationWithMask import (bilateral_filter_masked, pixContrastNorm_masked,
                                               pixUnsharpMaskingGray_masked, otsu_threshold_local_block_masked,
                                               removeDotsHMT, pixBackgroundNorm_masked, otsu_threshold_global_masked)
@@ -99,155 +99,156 @@ NB = 360
 T = np.deg2rad(np.arange(NB) + 0.5)
 
 # ---- 2. washer by MobileSAM (Study_Washer_SAM.analyse)
-CROP_HALF = vInt("vision.splitpinandwasher.crop.half", 120)                             # crop 240 x 240 round the centre
-WASHER_RADIUS_DOST = vFloat("vision.dost.splitpinandwasher.washer.radius", 46.0)
-WASHER_RADIUS_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.washer.radius", 44.6)
-NUT_RADIUS_DOST = vFloat("vision.dost.splitpinandwasher.nut.radius", 28.0)
-NUT_RADIUS_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.nut.radius", 30.0)
-SAM_BRIGHT_V_MIN = vInt("vision.splitpinandwasher.washer.prompt.bright.v.min", 130)     # bright prompt points
-SAM_BRIGHT_S_MAX = vInt("vision.splitpinandwasher.washer.prompt.bright.s.max", 110)
-SAM_BOX_MARGIN = vInt("vision.splitpinandwasher.washer.prompt.box.margin", 6)           # box = washer R + this
-SAM_SEAL_OFFSET = vInt("vision.splitpinandwasher.washer.prompt.seal.offset", 14)        # seal negatives at R + this
-SAM_MASK_AREA_MIN = vInt("vision.splitpinandwasher.washer.mask.area.min", 100)
-SAM_LEAK_MARGIN = vInt("vision.splitpinandwasher.washer.mask.leak.margin", 10)          # beyond R + this = leak
-SAM_LEAK_MAX = vFloat("vision.splitpinandwasher.washer.mask.leak.max", 0.05)
-SAM_NUT_INSET = vInt("vision.splitpinandwasher.washer.mask.nut.inset", 4)               # nut covered: d < Rn - this
-SAM_DISC_NUT_COVER = vFloat("vision.splitpinandwasher.washer.mask.disc.nut.cover", 0.5)
-SAM_SCORE_WEIGHT = vFloat("vision.splitpinandwasher.washer.mask.score.weight", 0.1)
-WASHER_MASK_OPEN = vInt("vision.splitpinandwasher.washer.mask.open", 2)
-PROFILE_INNER_FACTOR = vFloat("vision.splitpinandwasher.profile.inner.factor", 0.7)     # radii from this x Rn
-PROFILE_OUTER_MARGIN = vInt("vision.splitpinandwasher.profile.outer.margin", 12)        # .. to R + this
-PROFILE_HARMONICS = vList("vision.splitpinandwasher.profile.harmonics", [1, 2, 12, 24])
+CROP_HALF = 120                             # crop 240 x 240 round the centre
+WASHER_RADIUS_DOST = 46.0
+WASHER_RADIUS_DOSTPLUS = 44.6
+NUT_RADIUS_DOST = 28.0
+NUT_RADIUS_DOSTPLUS = 30.0
+SAM_BRIGHT_V_MIN = 130     # bright prompt points
+SAM_BRIGHT_S_MAX = 110
+SAM_BOX_MARGIN = 6           # box = washer R + this
+SAM_SEAL_OFFSET = 14        # seal negatives at R + this
+SAM_MASK_AREA_MIN = 100
+SAM_LEAK_MARGIN = 10          # beyond R + this = leak
+SAM_LEAK_MAX = 0.05
+SAM_NUT_INSET = 4               # nut covered: d < Rn - this
+SAM_DISC_NUT_COVER = 0.5
+SAM_SCORE_WEIGHT = 0.1
+WASHER_MASK_OPEN = 2
+PROFILE_INNER_FACTOR = 0.7     # radii from this x Rn
+PROFILE_OUTER_MARGIN = 12        # .. to R + this
+PROFILE_HARMONICS = [1, 2, 12, 24]
 # ---- 3. inner edge (_legs_length.ring)
-RING_WIDTH_FROM_TIPS = vFloat("vision.splitpinandwasher.ring.width.from.tips", 19.0)
-RING_WIDTH_FROM_VALLEYS = vFloat("vision.splitpinandwasher.ring.width.from.valleys", 11.0)
-RING_CLOSE_KERNEL = vInt("vision.splitpinandwasher.ring.close.kernel", 4)
-RING_CLOSE_KERNEL_2 = vInt("vision.splitpinandwasher.ring.close.kernel2", 4)
-RING_SEARCH = vFloat("vision.splitpinandwasher.ring.search", 4.0)
-RING_STEP = vFloat("vision.splitpinandwasher.ring.step", 0.5)
+RING_WIDTH_FROM_TIPS = 19.0
+RING_WIDTH_FROM_VALLEYS = 11.0
+RING_CLOSE_KERNEL = 4
+RING_CLOSE_KERNEL_2 = 4
+RING_SEARCH = 4.0
+RING_STEP = 0.5
 # ---- 4. head by the rules (findHeadBlue) and the rough legs (_legs_profile.roughLegs)
-PIN_AXIS_LH = vFloat("vision.splitpinandwasher.pin.axis.lh", 116.7)                     # image angles, y down; + 180
-PIN_AXIS_RH = vFloat("vision.splitpinandwasher.pin.axis.rh", 64.5)
-RULE_HEAD_V_MIN = vInt("vision.splitpinandwasher.headrule.v.min", 120)
-RULE_HEAD_S_MAX = vInt("vision.splitpinandwasher.headrule.s.max", 100)
-RULE_PAINT_RG = vInt("vision.splitpinandwasher.headrule.paint.rg", 10)                  # R - G from which = paint
-RULE_HEAD_BAND = vTuple("vision.splitpinandwasher.headrule.band", (4, 30))              # px past the outline
-RULE_HEAD_TOL = vInt("vision.splitpinandwasher.headrule.tol", 12)                       # deg round each end
-RULE_HEAD_AREA_MIN = vInt("vision.splitpinandwasher.headrule.area.min", 15)
+PIN_AXIS_LH = 116.7                     # image angles, y down; + 180
+PIN_AXIS_RH = 64.5
+RULE_HEAD_V_MIN = 120
+RULE_HEAD_S_MAX = 100
+RULE_PAINT_RG = 10                  # R - G from which = paint
+RULE_HEAD_BAND = (4, 30)              # px past the outline
+RULE_HEAD_TOL = 12                       # deg round each end
+RULE_HEAD_AREA_MIN = 15
 # (CHANGES 337: the side evidence step and its 6 values - headrule.paint.s.min / .v.min, headrule.side.tol / .band /
 # .min / .ratio - are gone: the head rules are applied at the 4 ends)
-LOOP_TOL = vInt("vision.splitpinandwasher.headrule.loop.tol", 20)
-LOOP_IN = vInt("vision.splitpinandwasher.headrule.loop.in", 8)
-LOOP_OUT = vInt("vision.splitpinandwasher.headrule.loop.out", 25)
-LOOP_V_MIN = vInt("vision.splitpinandwasher.headrule.loop.v.min", 110)
-LOOP_S_MAX = vInt("vision.splitpinandwasher.headrule.loop.s.max", 110)
-LOOP_EYE_MIN = vInt("vision.splitpinandwasher.headrule.loop.eye.min", 25)
-LOOP_EYE_OTHER = vInt("vision.splitpinandwasher.headrule.loop.eye.other", 10)
-LOOP_OUT_MIN = vInt("vision.splitpinandwasher.headrule.loop.out.min", 15)
-LOOP_OUT_NONE = vInt("vision.splitpinandwasher.headrule.loop.out.none", 5)
-LOOP_EYE_AREA = vTuple("vision.splitpinandwasher.headrule.loop.eye.area", (8, 150))
-LOOP_EYE_ELONG = vFloat("vision.splitpinandwasher.headrule.loop.eye.elong", 3.0)
-ROUGH_SECTOR = vInt("vision.splitpinandwasher.rough.sector", 80)
-ROUGH_REACH = vInt("vision.splitpinandwasher.rough.reach", 45)
-ROUGH_AREA_MIN = vInt("vision.splitpinandwasher.rough.area.min", 25)
+LOOP_TOL = 20
+LOOP_IN = 8
+LOOP_OUT = 25
+LOOP_V_MIN = 110
+LOOP_S_MAX = 110
+LOOP_EYE_MIN = 25
+LOOP_EYE_OTHER = 10
+LOOP_OUT_MIN = 15
+LOOP_OUT_NONE = 5
+LOOP_EYE_AREA = (8, 150)
+LOOP_EYE_ELONG = 3.0
+ROUGH_SECTOR = 80
+ROUGH_REACH = 45
+ROUGH_AREA_MIN = 25
 # ---- 5. outline: scallops, window check, final fit
-SCALLOP_SHIFT = vFloat("vision.splitpinandwasher.scallop.shift", 15.0)
-SCALLOP_STEP = vFloat("vision.splitpinandwasher.scallop.step", 0.5)
-SCALLOP_GAP = vFloat("vision.splitpinandwasher.scallop.gap", 2.0)
-SCALLOP_CONTRAST_MIN = vInt("vision.splitpinandwasher.scallop.contrast.min", 25)
-SCALLOP_GOOD_SHARE = vFloat("vision.splitpinandwasher.scallop.good.share", 0.75)
-SCALLOP_OBSCURED_SHARE = vFloat("vision.splitpinandwasher.scallop.obscured.share", 0.25)
-SCALLOP_BLEND = vInt("vision.splitpinandwasher.scallop.blend", 6)
-SCALLOP_CORNER_SEARCH = vInt("vision.splitpinandwasher.scallop.corner.search", 8)
-OUTLINE_HARMONICS = vList("vision.splitpinandwasher.outline.check.harmonics", [1, 2, 12, 24, 36])
-OUTLINE_WIN = vInt("vision.splitpinandwasher.outline.check.window", 90)
-OUTLINE_STEP = vInt("vision.splitpinandwasher.outline.check.step", 15)
-OUTLINE_RES = vFloat("vision.splitpinandwasher.outline.check.residual", 3.0)
-OUTLINE_SHARE = vFloat("vision.splitpinandwasher.outline.check.share", 0.20)
-OUTLINE_MEAN = vFloat("vision.splitpinandwasher.outline.check.mean", 2.0)
-OUTLINE_PAD = vInt("vision.splitpinandwasher.outline.check.pad", 1)
-OUTLINE_GROW = vFloat("vision.splitpinandwasher.outline.check.grow", 1.0)
-OUTLINE_ROUNDS = vInt("vision.splitpinandwasher.outline.check.rounds", 3)
-OUTLINE_FINAL_HARMONICS = vList("vision.splitpinandwasher.outline.final.harmonics", [1, 2, 12, 24, 36, 48])
-WASHER_SCALLOP_MIN = vFloat("vision.splitpinandwasher.washer.scallop.min", 0.7)          # 12-fold amplitude, px
+SCALLOP_SHIFT = 15.0
+SCALLOP_STEP = 0.5
+SCALLOP_GAP = 2.0
+SCALLOP_CONTRAST_MIN = 25
+SCALLOP_GOOD_SHARE = 0.75
+SCALLOP_OBSCURED_SHARE = 0.25
+SCALLOP_BLEND = 6
+SCALLOP_CORNER_SEARCH = 8
+OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
+OUTLINE_WIN = 90
+OUTLINE_STEP = 15
+OUTLINE_RES = 3.0
+OUTLINE_SHARE = 0.20
+OUTLINE_MEAN = 2.0
+OUTLINE_PAD = 1
+OUTLINE_GROW = 1.0
+OUTLINE_ROUNDS = 3
+OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+WASHER_SCALLOP_MIN = 0.7          # 12-fold amplitude, px
 # ---- 6. inner edge used (longest bright run)
-INNER_RUN_FROM = vInt("vision.splitpinandwasher.inner.run.from", 12)
-INNER_RUN_TO = vInt("vision.splitpinandwasher.inner.run.to", 16)
-INNER_RUN_MIN_DROP = vFloat("vision.splitpinandwasher.inner.run.min.drop", 0.10)
-INNER_RUN_MAX_D = vInt("vision.splitpinandwasher.inner.run.max.d", 30)
+INNER_RUN_FROM = 12
+INNER_RUN_TO = 16
+INNER_RUN_MIN_DROP = 0.10
+INNER_RUN_MAX_D = 30
 # ---- 7. head by its oval loop; regions A and B
-HEAD_OVAL_SIZES = vPoints("vision.splitpinandwasher.head.oval.sizes", [(8.0, 6.0), (9.0, 6.5), (10.0, 7.0), (11.0, 8.0)])
-HEAD_OVAL_DEG = vInt("vision.splitpinandwasher.head.oval.deg", 24)
-HEAD_OVAL_DEG_STEP = vInt("vision.splitpinandwasher.head.oval.deg.step", 2)
-HEAD_OVAL_R = vTuple("vision.splitpinandwasher.head.oval.radius", (-12, 25))            # px from the outline
-HEAD_OVAL_EYE = vFloat("vision.splitpinandwasher.head.oval.eye", 0.35)                  # eye = this x the oval
-HEAD_PLATE_PX = vInt("vision.splitpinandwasher.head.plate.px", 32)
-HEAD_WIRE_DILATE = vInt("vision.splitpinandwasher.head.wire.dilate", 3)
-HEAD_OVAL_MARGIN = vFloat("vision.splitpinandwasher.head.oval.margin", 0.20)
+HEAD_OVAL_SIZES = [(8.0, 6.0), (9.0, 6.5), (10.0, 7.0), (11.0, 8.0)]
+HEAD_OVAL_DEG = 24
+HEAD_OVAL_DEG_STEP = 2
+HEAD_OVAL_R = (-12, 25)            # px from the outline
+HEAD_OVAL_EYE = 0.35                  # eye = this x the oval
+HEAD_PLATE_PX = 32
+HEAD_WIRE_DILATE = 3
+HEAD_OVAL_MARGIN = 0.20
 HEAD_RULES_FALLBACK = ("eye", "only")       # the oval found no head: the rules head when it came from one of these rules
 # ---- 7a. the head search of study v2 (headSearchV3, CHANGES 319 - 336): part 1 = the head's top over the plate washer
 # (rS = the scallop profile's mean radius; the limits marked "x rS" are multiples of it)
-HEAD_TOP_BAND_PX = vInt("vision.splitpinandwasher.head.top.band.px", 30)                # band: past the scallops, d <= rS + this
-HEAD_TOP_OTSU_MIN = vInt("vision.splitpinandwasher.head.top.otsu.min", 78)              # white: grey >= max(this, factor x Otsu)
-HEAD_TOP_OTSU_FACTOR = vFloat("vision.splitpinandwasher.head.top.otsu.factor", 1.2)
-HEAD_TOP_DOTS_MAX = vInt("vision.splitpinandwasher.head.top.dots.max", 3)               # removeDotsHMT maxSize
-HEAD_TOP_HOLES = vInt("vision.splitpinandwasher.head.top.holes.close", 3)               # elliptical close of the white
-HEAD_TOP_JOIN = vInt("vision.splitpinandwasher.head.top.join.close", 9)                 # joinable pieces only (0 = none)
-HEAD_TOP_REGION_MIN = vInt("vision.splitpinandwasher.head.top.region.min", 15)          # px: smaller pieces are no region
-HEAD_TOP_LINEAR_ELONG = vFloat("vision.splitpinandwasher.head.top.linear.elong", 5.0)   # sqrt PCA eigenvalue ratio: linear
-HEAD_TOP_TOUCH_PX = vFloat("vision.splitpinandwasher.head.top.touch.px", 2.0)           # touching the scallop profile
-HEAD_TOP_TOUCH_GAP_DEG = vInt("vision.splitpinandwasher.head.top.touch.gap.deg", 6)     # separate contacts
-HEAD_TOP_BOX_MAX = vFloat("vision.splitpinandwasher.head.top.box.max", 1.20)            # x rS: bounding box's longer side
-HEAD_TOP_NEAR_C = vFloat("vision.splitpinandwasher.head.top.near.c", 0.07)              # x rS: nearest point <= outermost + this
-HEAD_TOP_AREA_MAX = vFloat("vision.splitpinandwasher.head.top.area.max", 0.16)          # x rS^2
-HEAD_TOP_AREA_MIN = vFloat("vision.splitpinandwasher.head.top.area.min", 0.015)         # x rS^2
-HEAD_TOP_REACH_MAX = vFloat("vision.splitpinandwasher.head.top.reach.max", 0.55)        # x rS: past the scallop profile
-HEAD_TOP_ANGSPAN_MAX = vInt("vision.splitpinandwasher.head.top.angspan.max", 55)        # deg round C
-HEAD_TOP_OUTER_SHARE_MAX = vFloat("vision.splitpinandwasher.head.top.outer.share.max", 0.10)   # on the band's outer circle
-HEAD_TOP_AXIS_TOL = vFloat("vision.splitpinandwasher.head.top.axis.tol", 20.0)          # rule 3a: an ellipse axis within this
-HEAD_TOP_AXIS_RATIO = vTuple("vision.splitpinandwasher.head.top.axis.ratio", (2.25, 4.25))   # rule 3b (touching once)
-HEAD_TOP_RCURV_MIN = vFloat("vision.splitpinandwasher.head.top.rcurv.min", 6.0)         # rule 3c: outer-profile radius above
-HEAD_TOP_RCURV_ALL_SMALL = vFloat("vision.splitpinandwasher.head.top.rcurv.all.small", 10.0)   # rule 3d: all under -> largest
-HEAD_TOP_PROFILE_MIN = vInt("vision.splitpinandwasher.head.top.profile.min", 5)         # outer-profile points for a circle fit
-HEAD_TOP_FILL = vInt("vision.splitpinandwasher.head.top.fill.close", 11)                # the head's top filled (elliptical close)
-HEAD_TOP_SECTOR = vInt("vision.splitpinandwasher.head.top.sector", 20)                  # sector S: +- this round C -> C1
+HEAD_TOP_BAND_PX = 30                # band: past the scallops, d <= rS + this
+HEAD_TOP_OTSU_MIN = 78              # white: grey >= max(this, factor x Otsu)
+HEAD_TOP_OTSU_FACTOR = 1.2
+HEAD_TOP_DOTS_MAX = 3               # removeDotsHMT maxSize
+HEAD_TOP_HOLES = 3               # elliptical close of the white
+HEAD_TOP_JOIN = 9                 # joinable pieces only (0 = none)
+HEAD_TOP_REGION_MIN = 15          # px: smaller pieces are no region
+HEAD_TOP_LINEAR_ELONG = 5.0   # sqrt PCA eigenvalue ratio: linear
+HEAD_TOP_TOUCH_PX = 2.0           # touching the scallop profile
+HEAD_TOP_TOUCH_GAP_DEG = 6     # separate contacts
+HEAD_TOP_BOX_MAX = 1.20            # x rS: bounding box's longer side
+HEAD_TOP_NEAR_C = 0.07              # x rS: nearest point <= outermost + this
+HEAD_TOP_AREA_MAX = 0.16          # x rS^2
+HEAD_TOP_AREA_MIN = 0.015         # x rS^2
+HEAD_TOP_REACH_MAX = 0.55        # x rS: past the scallop profile
+HEAD_TOP_ANGSPAN_MAX = 55        # deg round C
+HEAD_TOP_OUTER_SHARE_MAX = 0.10   # on the band's outer circle
+HEAD_TOP_AXIS_TOL = 20.0          # rule 3a: an ellipse axis within this
+HEAD_TOP_AXIS_RATIO = (2.25, 4.25)   # rule 3b (touching once)
+HEAD_TOP_RCURV_MIN = 6.0         # rule 3c: outer-profile radius above
+HEAD_TOP_RCURV_ALL_SMALL = 10.0   # rule 3d: all under -> largest
+HEAD_TOP_PROFILE_MIN = 5         # outer-profile points for a circle fit
+HEAD_TOP_FILL = 11                # the head's top filled (elliptical close)
+HEAD_TOP_SECTOR = 20                  # sector S: +- this round C -> C1
 # part 2 = the head's outline over the split pin washer (between the inner edge and the scallop outline, sector S) -> oval
-HEAD_OUTLINE_BILATERAL = vTuple("vision.splitpinandwasher.head.outline.bilateral", (5, 50.0, 75.0))   # d, sigmaColor, sigmaSpace
-HEAD_OUTLINE_CONTRAST = vTuple("vision.splitpinandwasher.head.outline.contrast", (5, 5, 45))          # sx, sy, mindiff
-HEAD_OUTLINE_BGNORM = vTuple("vision.splitpinandwasher.head.outline.bgnorm", (10, 10, 50, 20, 200, 2, 2))
+HEAD_OUTLINE_BILATERAL = (5, 50.0, 75.0)   # d, sigmaColor, sigmaSpace
+HEAD_OUTLINE_CONTRAST = (5, 5, 45)          # sx, sy, mindiff
+HEAD_OUTLINE_BGNORM = (10, 10, 50, 20, 200, 2, 2)
 # (sx, sy, thresh, mincount, bgval, smoothx, smoothy)
-HEAD_OUTLINE_FILL = vInt("vision.splitpinandwasher.head.outline.fill.close", 7)          # close (fills white holes)
-HEAD_OUTLINE_EDGE_STRIP = vInt("vision.splitpinandwasher.head.outline.edge.strip", 3)    # px cleared along both edges
-HEAD_OUTLINE_SPECK = vInt("vision.splitpinandwasher.head.outline.speck", 10)             # px: smaller pieces dropped
-HEAD_OUTLINE_CLOSE = vInt("vision.splitpinandwasher.head.outline.close", 25)             # F2
-HEAD_OUTLINE_CLOSE_FINAL = vInt("vision.splitpinandwasher.head.outline.close.final", 9)  # F1 | F2
-SECTOR_A = vInt("vision.splitpinandwasher.region.a.sector", 75)
-SECTOR_B = vInt("vision.splitpinandwasher.region.b.sector", 82)
-REGION_B_FROM = vInt("vision.splitpinandwasher.region.b.from", 0)                       # px past the outline
-REGION_B_OUTER = vTuple("vision.splitpinandwasher.region.b.outer", (25, 28, 28, 31))    # N, E, W, S past the inner edge
+HEAD_OUTLINE_FILL = 7          # close (fills white holes)
+HEAD_OUTLINE_EDGE_STRIP = 3    # px cleared along both edges
+HEAD_OUTLINE_SPECK = 10             # px: smaller pieces dropped
+HEAD_OUTLINE_CLOSE = 25             # F2
+HEAD_OUTLINE_CLOSE_FINAL = 9  # F1 | F2
+SECTOR_A = 75
+SECTOR_B = 82
+REGION_B_FROM = 0                       # px past the outline
+REGION_B_OUTER = (25, 28, 28, 31)    # N, E, W, S past the inner edge
 # ---- 8. phase 1 (region A)
-A_BILATERAL = vTuple("vision.splitpinandwasher.phase1.bilateral", (5, 50.0, 75.0))      # d, sigmaColor, sigmaSpace
-A_CONTRAST = vTuple("vision.splitpinandwasher.phase1.contrast", (10, 10, 40))           # sx, sy, mindiff
-A_UNSHARP = vTuple("vision.splitpinandwasher.phase1.unsharp", (5, 5.0))                 # halfwidth, fract
-A_OTSU_BLOCK = vTuple("vision.splitpinandwasher.phase1.otsu.block", (50, 0))            # height, width (0 = picture / 12)
-A_OTSU_PCT = vFloat("vision.splitpinandwasher.phase1.otsu.pct", 55.0)
-A_DOT_MAX = vInt("vision.splitpinandwasher.phase1.dots.max", 3)
-A_EDGE_DEPTH = vInt("vision.splitpinandwasher.phase1.edge.depth", 5)
-EDGE_START_PX = vInt("vision.splitpinandwasher.edge.start", 2)                          # run starts this near an edge
-EDGE_RAYS_PER_DEG = vInt("vision.splitpinandwasher.edge.rays.per.deg", 4)
-LEG_SEAM_DILATE = vInt("vision.splitpinandwasher.legs.seam.dilate", 3)                  # along the angle
-LEG_GAP = vInt("vision.splitpinandwasher.legs.gap", 8)
+A_BILATERAL = (5, 50.0, 75.0)      # d, sigmaColor, sigmaSpace
+A_CONTRAST = (10, 10, 40)           # sx, sy, mindiff
+A_UNSHARP = (5, 5.0)                 # halfwidth, fract
+A_OTSU_BLOCK = (50, 0)            # height, width (0 = picture / 12)
+A_OTSU_PCT = 55.0
+A_DOT_MAX = 3
+A_EDGE_DEPTH = 5
+EDGE_START_PX = 2                          # run starts this near an edge
+EDGE_RAYS_PER_DEG = 4
+LEG_SEAM_DILATE = 3                  # along the angle
+LEG_GAP = 8
 # ---- 9. phase 2 (region B)
-B_BILATERAL = vTuple("vision.splitpinandwasher.phase2.bilateral", (3, 50.0, 25.0))
-B_OTSU_PCT = vFloat("vision.splitpinandwasher.phase2.otsu.pct", 120.0)
-B_MIN_THRESHOLD = vFloat("vision.splitpinandwasher.phase2.threshold.min", 78.0)
-B_EDGE_DEPTH = vInt("vision.splitpinandwasher.phase2.edge.depth", 5)
+B_BILATERAL = (3, 50.0, 25.0)
+B_OTSU_PCT = 120.0
+B_MIN_THRESHOLD = 78.0
+B_EDGE_DEPTH = 5
 # ---- 10. join and verdict
-JOIN_KERNEL = vInt("vision.splitpinandwasher.join.kernel", 5)
-FAN_DEG = vFloat("vision.splitpinandwasher.region.x.fan", 85.0)
-A_PAST_PX = vFloat("vision.splitpinandwasher.region.x.past", 2.0)
-SPLITPIN_X_RED_MAX = vInt("vision.splitpinandwasher.region.x.red.max", 5)
-OK_MIN_RED = vInt("vision.splitpinandwasher.region.x.red.outside.min", 75)            # red px outside region X
+JOIN_KERNEL = 5
+A_PAST_PX = 5.0
+REGION_X_ARC_DEG = 30.0
+REGION_X_EDGE_DEG = 120.0
+SPLITPIN_X_RED_MAX = 5
+OK_MIN_RED = 75            # red px outside region X
 
 # drawing (BGR)
 WASHER_COLOUR = (0, 100, 0)          # dark green
@@ -343,8 +344,8 @@ class CheckSplitPinAndWasher():
 
     logSource = getFullyQualifiedName(__file__)
     # ---- 1. expected washer centre = hub holes + offset (class attributes: the dry runs' --holes morphology sets them)
-    HUB_OFFSET_DOST = vTuple("vision.dost.splitpinandwasher.hub.offset", (0.9, -3.6))      # washer centre - hole circle centre
-    HUB_OFFSET_DOSTPLUS = vTuple("vision.dostplus.splitpinandwasher.hub.offset", (1.9, 2.1))
+    HUB_OFFSET_DOST = (0.9, -3.6)      # washer centre - hole circle centre
+    HUB_OFFSET_DOSTPLUS = (1.9, 2.1)
     samModelProvider = None          # tests: replaces ModelManager's MobileSAM model
     _local = threading.local()
 
@@ -1196,6 +1197,37 @@ class CheckSplitPinAndWasher():
 
     # ------------------------------------------------------------------------------------------ 10. verdict
     @staticmethod
+    def _regionX(geo, d) -> Tuple[np.ndarray, np.ndarray]:
+        """Region X (CHANGES 348, Uddi 2026-12-03): beyond the fitted scallop outline pushed out by A_PAST_PX px (radially
+        from its centroid O) for +- REGION_X_ARC_DEG round d (the unit direction C -> A), then beyond the two straight
+        lines from that arc's ends at +- REGION_X_EDGE_DEG to d (with 30 / 120 deg: the arc's tangents there).
+        -> (mask (crop, uint8 0 / 1), the boundary to draw: 200 px of each line, the arc between)."""
+        pts = np.asarray(geo["outline"]["pts"], float)
+        mo = cv2.moments(pts.astype(np.float32))
+        O = np.array([mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]])
+        ang = np.degrees(np.arctan2(pts[:, 1] - O[1], pts[:, 0] - O[0])) % 360
+        rad = np.hypot(pts[:, 0] - O[0], pts[:, 1] - O[1])
+        d = np.asarray(d, float)
+        phi = np.degrees(np.arctan2(d[1], d[0]))
+        th = np.arange(-REGION_X_ARC_DEG, REGION_X_ARC_DEG + 1e-9, 0.5)
+        r = np.interp((phi + th) % 360, ang, rad, period=360) + A_PAST_PX
+        arc = O + r[:, None] * np.stack([np.cos(np.radians(phi + th)), np.sin(np.radians(phi + th))], 1)
+
+        def rot(v, deg):
+            c, s_ = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+            return np.array([v[0] * c - v[1] * s_, v[0] * s_ + v[1] * c])
+        tMinus, tPlus = rot(d, -REGION_X_EDGE_DEG), rot(d, REGION_X_EDGE_DEG)
+        eMinus, ePlus = arc[0], arc[-1]
+        far = 2000.0
+        poly = np.vstack([eMinus + far * tMinus, arc, ePlus + far * tPlus,
+                          ePlus + far * (tPlus + d), eMinus + far * (tMinus + d)])
+        hh, ww = geo["crop"].shape[:2]
+        X = np.zeros((hh, ww), np.uint8)
+        cv2.fillPoly(X, [np.round(poly * 4).astype(np.int32)], 1, cv2.LINE_8, 2)
+        edge = np.vstack([eMinus + 200 * tMinus, arc, ePlus + 200 * tPlus])
+        return X, edge
+
+    @staticmethod
     def _assess(geo, red) -> Dict:
         out = dict(ok=False, reasons=[], C=None, A=None, inX=0, outX=int(red.sum()))
         h = geo.get("head") or {}
@@ -1220,12 +1252,10 @@ class CheckSplitPinAndWasher():
         if A is None:
             out["reasons"].append("point A not found")
             return out
-        hh, ww = geo["crop"].shape[:2]
-        yy, xx = np.mgrid[:hh, :ww]
-        vx, vy = xx - A[0], yy - A[1]
-        X = (vx * d[0] + vy * d[1]) >= np.hypot(vx, vy) * np.cos(np.radians(FAN_DEG))
+        Xm, edge = CheckSplitPinAndWasher._regionX(geo, d)
+        X = Xm > 0
         inX, outX = int((red & X).sum()), int((red & ~X).sum())
-        out.update(C=(float(cx), float(cy)), A=A, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])))
+        out.update(C=(float(cx), float(cy)), A=A, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])), edge=edge)
         if inX > SPLITPIN_X_RED_MAX:
             out["reasons"].append(f"{inX} px of red in region X (> {SPLITPIN_X_RED_MAX})")
         if outX < OK_MIN_RED:
@@ -1351,7 +1381,8 @@ class CheckSplitPinAndWasher():
 
     @staticmethod
     def markedPicture(result: Dict) -> Optional[np.ndarray]:
-        """Outlines only: washer dark green 2 px, head oval dark blue 2 px, legs red, line C - A and region X's edges."""
+        """Outlines only: washer dark green 2 px, head oval dark blue 2 px, the legs red where they lie over the plate
+        washer (outside the scallop outline, CHANGES 348), line C - A and region X's boundary."""
         geo = result.get("geo") or {}
         im = geo.get("im")
         if im is None:
@@ -1365,7 +1396,9 @@ class CheckSplitPinAndWasher():
         full = np.zeros(im.shape[:2], bool)
         red = geo.get("red")
         if red is not None:
-            full[y0:y0 + h, x0:x0 + w] = red
+            inside = np.zeros((h, w), np.uint8)              # CHANGES 348: the legs only over the plate washer
+            cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+            full[y0:y0 + h, x0:x0 + w] = red & (inside == 0)
         marked = _fill(im, full, LEGS_COLOUR, LEGS_ALPHA)
         off = np.array([x0, y0], float)
         sh = lambda p: (int(round((p[0] + off[0]) * 4)), int(round((p[1] + off[1]) * 4)))   # 1/4 px (shift 2)
@@ -1383,10 +1416,9 @@ class CheckSplitPinAndWasher():
             (cx, cy), (ax, ay), (dx, dy) = a["C"], a["A"], a["dir"]
             cv2.line(marked, sh((cx, cy)), sh((ax, ay)), LINE_COLOUR, LINE_PX, cv2.LINE_AA, shift=2)
             col = GREEN if a["ok"] else RED
-            for sgn in (1, -1):
-                r = np.radians(sgn * FAN_DEG)
-                ux, uy = dx * np.cos(r) - dy * np.sin(r), dx * np.sin(r) + dy * np.cos(r)
-                cv2.line(marked, sh((ax, ay)), sh((ax + 200 * ux, ay + 200 * uy)), col, LINE_PX, cv2.LINE_AA, shift=2)
+            if a.get("edge") is not None:                    # CHANGES 348: the arc along the outline and the two lines
+                cv2.polylines(marked, [np.round((np.asarray(a["edge"], float) + off) * 4).astype(np.int32)], False, col,
+                              LINE_PX, cv2.LINE_AA, shift=2)
         return marked
 
     @staticmethod

@@ -2112,10 +2112,49 @@ def headV2(geo, pa):
 # within FAN_DEG of the direction C -> A on either side (rays from A at +- 85 deg to CA, going away from C).
 # OK = split pin washer found + head found + no red in region X + at least OK_MIN_RED px of red outside it.
 # CHANGES 329 (Uddi, 2026-12-02 19:15): up to OK_MAX_RED_IN_X px of red allowed in region X (0 until now); OK_MIN_RED 75 (100)
-FAN_DEG = 85.0
-A_PAST_PX = 2.0          # CHANGES 305 (Uddi 19:01): point A this many px past the scallop outline, into the plate washer
+# CHANGES 348 (Uddi, 2026-12-03 09:23): region X = beyond the scallop outline pushed out by A_PAST_PX px (radially from
+# its centroid O) for +- REGION_X_ARC_DEG round C -> A, then beyond the straight lines from that arc's ends at
+# +- REGION_X_EDGE_DEG to C -> A (the arc's tangents there); was the fan beyond A within 85 deg of C -> A; A 5 px past (2)
+A_PAST_PX = 5.0          # CHANGES 305 (Uddi 19:01): point A this many px past the scallop outline, into the plate washer
+REGION_X_ARC_DEG = 30.0
+REGION_X_EDGE_DEG = 120.0
 OK_MIN_RED = 75
 OK_MAX_RED_IN_X = 5
+
+
+def regionX(geo, d):
+    """CHANGES 348: region X -> (mask (crop, uint8 0 / 1), the boundary to draw: 200 px of each line, the arc between)."""
+    pts = np.asarray(geo["outline"]["pts"], float)
+    mo = cv2.moments(pts.astype(np.float32))
+    O = np.array([mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]])
+    ang = np.degrees(np.arctan2(pts[:, 1] - O[1], pts[:, 0] - O[0])) % 360
+    rad = np.hypot(pts[:, 0] - O[0], pts[:, 1] - O[1])
+    d = np.asarray(d, float)
+    phi = np.degrees(np.arctan2(d[1], d[0]))
+    th = np.arange(-REGION_X_ARC_DEG, REGION_X_ARC_DEG + 1e-9, 0.5)
+    r = np.interp((phi + th) % 360, ang, rad, period=360) + A_PAST_PX
+    arc = O + r[:, None] * np.stack([np.cos(np.radians(phi + th)), np.sin(np.radians(phi + th))], 1)
+
+    def rot(v, deg):
+        c, s_ = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+        return np.array([v[0] * c - v[1] * s_, v[0] * s_ + v[1] * c])
+    tMinus, tPlus = rot(d, -REGION_X_EDGE_DEG), rot(d, REGION_X_EDGE_DEG)
+    eMinus, ePlus = arc[0], arc[-1]
+    far = 2000.0
+    poly = np.vstack([eMinus + far * tMinus, arc, ePlus + far * tPlus,
+                      ePlus + far * (tPlus + d), eMinus + far * (tMinus + d)])
+    hh, ww = geo["crop"].shape[:2]
+    X = np.zeros((hh, ww), np.uint8)
+    cv2.fillPoly(X, [np.round(poly * 4).astype(np.int32)], 1, cv2.LINE_8, 2)
+    edge = np.vstack([eMinus + 200 * tMinus, arc, ePlus + 200 * tPlus])
+    return X, edge
+
+
+def legsOverPlate(geo, red):
+    """CHANGES 348: the red only where it lies over the plate washer (outside the scallop outline) - for the picture."""
+    inside = np.zeros(red.shape, np.uint8)
+    cv2.fillPoly(inside, [np.round(geo["outline"]["pts"]).astype(np.int32)], 1)
+    return red & (inside == 0)
 
 
 def assessOK(geo, red):
@@ -2149,12 +2188,10 @@ def assessOK(geo, red):
     if A is None:
         out["reasons"].append("point A not found")
         return out
-    hh, ww = geo["crop"].shape[:2]
-    yy, xx = np.mgrid[:hh, :ww]
-    vx, vy = xx - A[0], yy - A[1]
-    X = (vx * d[0] + vy * d[1]) >= np.hypot(vx, vy) * np.cos(np.radians(FAN_DEG))
+    Xm, edge = regionX(geo, d)                  # CHANGES 348
+    X = Xm > 0
     inX, outX = int((red & X).sum()), int((red & ~X).sum())
-    out.update(C=(float(cx), float(cy)), A=A, X=X, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])))
+    out.update(C=(float(cx), float(cy)), A=A, X=X, inX=inX, outX=outX, dir=(float(d[0]), float(d[1])), edge=edge)
     if inX > OK_MAX_RED_IN_X:
         out["reasons"].append(f"{inX} px of red in region X (> {OK_MAX_RED_IN_X})")
     if outX < OK_MIN_RED:
@@ -2164,17 +2201,16 @@ def assessOK(geo, red):
 
 
 def drawAssessment(img, a):
-    """CHANGES 303: line C - A and region X's two edges (outlines only), on a crop-sized picture."""
+    """CHANGES 303: line C - A and region X's boundary (CHANGES 348: the arc and its two lines; outlines only), on a
+    crop-sized picture."""
     if a.get("A") is None:
         return img
     (cx, cy), (ax, ay), (dx, dy) = a["C"], a["A"], a["dir"]
     col = (0, 200, 0) if a["ok"] else (0, 0, 255)
     sh = lambda x, y: (int(round(x * 4)), int(round(y * 4)))
     cv2.line(img, sh(cx, cy), sh(ax, ay), (0, 220, 220), 1, cv2.LINE_AA, shift=2)
-    for sgn in (1, -1):
-        r = np.radians(sgn * FAN_DEG)
-        ux, uy = dx * np.cos(r) - dy * np.sin(r), dx * np.sin(r) + dy * np.cos(r)
-        cv2.line(img, sh(ax, ay), sh(ax + 200 * ux, ay + 200 * uy), col, 1, cv2.LINE_AA, shift=2)
+    if a.get("edge") is not None:
+        cv2.polylines(img, [np.round(np.asarray(a["edge"], float) * 4).astype(np.int32)], False, col, 1, cv2.LINE_AA, shift=2)
     return img
 
 
@@ -4024,13 +4060,13 @@ def main():
                 self.redAfter = int(red.sum())
                 self.assess = assessOK(geo, red)        # CHANGES 303
                 if self.finalZoom.isChecked():
-                    final = drawAssessment(fill(crop, red, MASK3_COLOUR, 0.55), self.assess)
+                    final = drawAssessment(fill(crop, legsOverPlate(geo, red), MASK3_COLOUR, 0.55), self.assess)   # 348
                     for c in cv2.findContours((bridgeMask & ~(mA | mB)).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
                         cv2.polylines(final, [c], True, (255, 0, 255), 1)   # what the bridges added, magenta outline
                     final = view(final, geo)
                 else:
                     full = np.zeros(geo["im"].shape[:2], bool)
-                    full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = red
+                    full[geo["y0"]:geo["y0"] + crop.shape[0], geo["x0"]:geo["x0"] + crop.shape[1]] = legsOverPlate(geo, red)
                     final = fill(geo["im"], full, MASK3_COLOUR, 0.55)
                 self.post = None
                 if tagNow == "P":                       # CHANGES 257: P1 / P2 on the zoomed area, black and white
@@ -4108,7 +4144,7 @@ def main():
                                 lines.append(f"   {tag} end ({ex:.0f}, {ey:.0f}) direction {ang:.0f} deg: {n} px")
                 a = self.assess                         # CHANGES 303
                 lines.append(f"ASSESSMENT: {'OK' if a['ok'] else 'NOT OK'}" + (f" - {'; '.join(a['reasons'])}" if a["reasons"] else "")
-                             + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), scallop outline centre ({a['O'][0]:.1f}, {a['O'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X fan +- {FAN_DEG:g} deg: "
+                             + (f"; C ({a['C'][0]:.1f}, {a['C'][1]:.1f}), scallop outline centre ({a['O'][0]:.1f}, {a['O'][1]:.1f}), A ({a['A'][0]:.1f}, {a['A'][1]:.1f}), region X: the outline + {A_PAST_PX:g} px for +- {REGION_X_ARC_DEG:g} deg, then lines at +- {REGION_X_EDGE_DEG:g} deg: "
                                 f"red {a['inX']} px in it, {a['outX']} px outside (OK needs <= {OK_MAX_RED_IN_X} and >= {OK_MIN_RED})" if a.get("A") else ""))
                 lines.append(self.timeLine)
                 if tagNow == "P" and self.post is not None:       # CHANGES 257
