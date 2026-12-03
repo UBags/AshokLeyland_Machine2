@@ -213,6 +213,7 @@ flowchart TB
   A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>washer by MobileSAM, outline, head oval,<br/>phase 1 seams / phase 2, region X"]
   A -->|"S22 cap"| CP["CheckCap"] --> CMF["CapMaskFinder"]
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
+  CP -.->|"step 0: holes first, circles on H + cap offset (CHANGES 358)"| FH
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH

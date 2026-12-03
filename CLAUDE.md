@@ -125,6 +125,11 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   digest auth, standard library, its own thread (never waited for; `camera.preset.timeout.sec` 5); off with
   `camera.cycle.start.preset.on=False`, not with the mock PLC. CLI on the laptop: `python camera/CameraPreset.py
   [--preset N | --list]`.
+- Cap check step 0 (CHANGES 358): `vision.cap.centre.source=holes` on Machine 2 (`fixed` = `cap.center`, code default /
+  Machine 1) - the hub's holes are found first in the cap picture (once for the camera server's 3 pictures) and every
+  circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset
+  (`dost` / `dostplus` `.cap.seating.hub.distance.offset.cap`); not found -> `cap.center`, warning logged. Known
+  fragility: the brass bore circle can jump between two edges when the unwrap centre moves 2 - 4 px.
 - Plaintext credentials (camera, PostgreSQL, default users, passwords `admin123`) are accepted in this private repo.
   Do not flag them or propose moving them.
 
@@ -270,6 +275,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 17 Camera reboot from Machine Settings: accepted, picture back, reconnect; refused when wrong password / during a cycle (CHANGES 177) | Not reported yet |
 | 18 DOSTPLUS bung on the hub centre: the 8 `dostplus.bung.method` / `hubcentre.*` keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | Study on the laptop (Uddi, 26 / 27 Nov): good / bad as labelled with the frozen limits; production run not reported yet |
 | 19 Camera to preset 1 at READ_QR_CODE: laptop `--list` / `--preset`, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | Not reported yet |
+| 20 Cap check: hub holes first, every circle on the cap's place; brass cap-to-bore values as before (CHANGES 358) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

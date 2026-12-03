@@ -375,6 +375,14 @@ way and a `[Configuration]` line names the missing keys.
    the first vision check.
 4. Camera off the network: the cycle carries on as before, a "no answer" line after 5 s, nothing held up.
 
+## 20. Cap check: hub holes first, circles on the cap's place (CHANGES 358)
+1. Laptop: `DryRun_Cap_Check.py` and `DryRun_Cap_Check_UI.py` on the 3 Dec cap pictures - each `CheckCap summary` line
+   ends "circles at (x, y) from hub holes (...) + the cap's offset"; verdicts as before.
+2. Watch the brass "cap centre to bore centre" values against before: the bore circle can jump between two edges
+   (r ~116 and ~110) when the unwrap centre moves by 2 - 4 px (found in the sandbox) - a seated brass cap read 9.6 px
+   instead of 1.9 with the centre 4 px low.
+3. Plant: a shift's cap lines; any "the hub's holes not found ... circles on vision.cap.center" warning.
+
 ## Results
 
 | Step | Date | Exe build | Result | Notes |
@@ -399,4 +407,5 @@ way and a `[Configuration]` line names the missing keys.
 | 17 Camera reboot from Machine Settings: accepted line, minutes until the picture is back, reconnect, next cycle OK; wrong password / during a cycle nothing sent (CHANGES 177) | | | | |
 | 18 DOSTPLUS bung on the hub centre: keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | | | | Study runs on the laptop of 26 / 27 Nov (Uddi): 9 good / 5 bad DOSTPLUS pictures as labelled with the frozen limits (CHANGES 216 - 219) |
 | 19 Camera to preset 1 at READ_QR_CODE: --list / --preset on the laptop, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | | | | |
+| 20 Cap check: holes first (circles from hub holes in the summary lines), brass cap-to-bore values as before, no holes-not-found warnings (CHANGES 358) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |

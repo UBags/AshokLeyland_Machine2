@@ -200,7 +200,7 @@ MonitorGetPicQueue ─▶ TakePictures ─▶ ConverterScalerAndProcessor ─▶
 |---|---|---|
 | Knuckle, `vision.knuckle.method=segmentation` | the first | `CheckKnuckle.checkKnuckleBySegmentation` → (picture, OK, frame); `ImageProcessor.setVisionFrame(frame if OK else None)` |
 | Hub, top bearing, nut / washer, both bung checks, no bung | the first | Top bearing: OK saves the ring geometry (`saveBearingProfile`), NOT OK drops it; the nut / washer and bung checks get it with `getBearingProfile()` (current component only) |
-| Cap (`_assessCap`, CHANGES §105) | the three different ones (`[0::2]`) | `CheckCap.checkCap(..., runSeating=False)` (which cap, right cap, brightening) on each; at least 2 of 3 must pass, else NOT OK with no MobileSAM run; then the whole check with the seating step once, on the first picture that passed, decides. One MobileSAM run per cap check (about 1.2-1.5 s on CPU) |
+| Cap (`_assessCap`, CHANGES §105) | the three different ones (`[0::2]`) | (CHANGES §358) `CheckCap.findCapHoles` once on the first picture (`vision.cap.centre.source=holes` on Machine 2; None with `fixed`), passed to every call as `hubHoles`; `CheckCap.checkCap(..., runSeating=False)` (which cap, right cap, brightening) on each; at least 2 of 3 must pass, else NOT OK with no MobileSAM run; then the whole check with the seating step once, on the first picture that passed, decides. One MobileSAM run per cap check (about 1.2-1.5 s on CPU) |
 | Split pin and washer (CHANGES 307) | the first | `ImageProcessor.checkSplitPinAndWasher(picture, 0)` once (trial picture saved, the cycle's picture kept); its verdict is the result. Its MobileSAM runs on a per-thread `SamPredictor` on ModelManager's model (as FindHubHoles) |
 | Knuckle (`regions`) | all six, in a `ThreadPoolExecutor` (6 workers) | 2 of the 3 pictures must pass; a picture not assessed within 5 s counts as NOT OK; the executor is shut down without waiting |
 
@@ -230,6 +230,16 @@ server runs `CheckTopBearing.findRing` on a copy of the nut picture in its own t
 the verdict NOT OK when the ring is bearing-sized (`CheckNutAndPlateWasher.bearingRingVerdict`). If the guard has no
 answer in time or the ring finder fails, the verdict is NOT OK too, with the reason (since 2026-11-15; before, the
 guard was not applied). In the dry-run windows the check runs the guard itself (a failing ring finder: NOT OK).
+
+**Cap check step 0 (CHANGES §358, `vision.cap.centre.source`: `holes` Machine 2, `fixed` = code default / Machine 1):**
+`CheckCap.findCapHoles(picture, QR, hubCentre)` = `FindHubHoles.findHoles(picture, the part's model, hubCentre,
+check="cap")` (never raises); `CheckCap.capCentres(holes)` -> silver centre = H + `vision.dost.cap.seating.hub.distance.offset.cap`,
+brass centre = H + `...dostplus...offset.cap` (H = the hole circle's centre; the same offsets the hub-distance rule uses),
+both `cap.center` when the holes are not found (warning logged) or with `fixed`. Step 1's brass circle (r76) on the
+brass centre, the silver R-B (r109) and brightness (r25) circles on the silver centre; step 3's circle, step 4's brass
+unwrap (`brassCapAndBore(picture, centre)`), the cap mask's disc (`hubCentreDistance(..., holes, centre)`), the silver
+annulus (`silverSeatingByAnnulus(..., holes)`, no second hole search) and the marked picture on the found cap's centre.
+The summary line ends "circles at (x, y) from hub holes (...) + the cap's offset" / "from vision.cap.center".
 
 **Silver cap seating by the annulus (CHANGES §212, default: `vision.dost.cap.seating.method=annulus`;
 `colour` = the silver rules below, kept):** `CheckCap.silverSeatingByAnnulus` -> `camera/CapAnnulus.py`. In the cap

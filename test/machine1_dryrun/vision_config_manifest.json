@@ -6,7 +6,7 @@
     "camera/CheckTopBearing.py": "cbf5134",
     "camera/CheckNutAndPlateWasher.py": "d37f862",
     "camera/HexagonNutDetector.py": "7296694",
-    "camera/CheckCap.py": "2d5e7d0",
+    "camera/CheckCap.py": "e10e546",
     "camera/BungSegmenter.py": "b977764",
     "camera/HubAndBearingSegmenter.py": "da41733",
     "camera/KnuckleLocator.py": "5f2fa1d",

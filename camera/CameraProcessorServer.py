@@ -1071,11 +1071,14 @@ def _assessCap(imagesToBeProcessed: list):
         except Exception as e:
             logBoth('logWarning', logSource, f"Could not save the trial cap pictures: {e}", Logger.RISK)
     IP.currentPictures[capPictureKeyString] = pictures[0]
+    # CHANGES 358: the hub's holes once, on the first picture (the part does not move between the three), for every
+    # call - step 0 of the cap check centres its circles on them (None with vision.cap.centre.source "fixed")
+    holes = CheckCap.findCapHoles(pictures[0], IP.currentComponentQRCodeValue, IP.hubCentre)
     passed, firstFailed = [], None
     for index, picture in enumerate(pictures):
         processed, ok = CheckCap.checkCap(anImage=picture, currentPictures=IP.currentPictures,
                                           componentQRCode=IP.currentComponentQRCodeValue, runSeating=False,
-                                          hubCentre=IP.hubCentre)
+                                          hubCentre=IP.hubCentre, hubHoles=holes)
         if ok:
             passed.append(index)
         elif firstFailed is None:
@@ -1090,7 +1093,7 @@ def _assessCap(imagesToBeProcessed: list):
     IP.currentPictures[capPictureKeyString] = picture
     processed, ok = CheckCap.checkCap(anImage=picture, currentPictures=IP.currentPictures,
                                       componentQRCode=IP.currentComponentQRCodeValue, runSeating=True,
-                                      hubCentre=IP.hubCentre)
+                                      hubCentre=IP.hubCentre, hubHoles=holes)
     logBoth('logInfo', logSource, f"CheckCap: whole check (with seating) on picture {passed[0] + 1}: "
             f"{'OK' if ok else 'NOT OK'}", Logger.SUCCESS if ok else Logger.ISSUE)
     return bool(ok), processed if processed is not None else picture, picture

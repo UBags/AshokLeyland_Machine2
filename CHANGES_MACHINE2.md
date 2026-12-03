@@ -8737,3 +8737,37 @@ monotone brightness change. The views drew on the picture as taken, so the gamma
   redraws the picture on screen; the status line says which picture is shown. Saved pictures stay as taken.
 Run (sandbox, Qt offscreen, `--holes morphology`): 2 pictures at mask gamma 1.0 / 2.0 / 3.0 - views' mean brightness
 on 150 / 184 / 201 (full view), off 150 at every gamma.
+
+## 358. Cap check: the hub's holes first, every circle on the cap's place (2026-12-04)
+
+Uddi, 3 Dec 23:48: the cap check is to find the hub's holes first, fix the hub centre and each cap's offset from it,
+and do the rest from there (until now steps 1 - 3 - which cap, right cap, brightening - used the fixed `cap.center`
+and only the seating step looked for the holes; on 3 Nov pictures, taken before the camera move of CHANGES 99, the
+circles sat 65 px off the cap and steps 1 / 3 failed before any hole search).
+- `camera/CheckCap.py`, step 0 (`vision.cap.centre.source`: `holes` on Machine 2; `fixed` = `cap.center`, the code
+  default and Machine 1): `findCapHoles(picture, QR, hubCentre)` = `FindHubHoles.findHoles(picture, the part's model,
+  hubCentre, check="cap")` (never raises); `capCentres(holes)` = silver centre H + `vision.dost.cap.seating.hub.distance.
+  offset.cap`, brass centre H + `...dostplus...offset.cap` (H = the hole circle's centre; the offsets measured on seated
+  caps, CHANGES 165 / 170, the ones the hub-distance rule already uses - one key per value); holes not found ->
+  `cap.center` for both, a warning ("... circles on vision.cap.center ... (default)"). Step 1's brass circle on the brass
+  centre, the silver R-B / brightness circles on the silver centre; step 3's circle, the brass unwrap
+  (`brassCapAndBore(picture, centre)`), the cap mask's disc (`hubCentreDistance(..., holes, centre)`), the silver colour
+  method's prompt / outline offset and the marked picture on the found cap's centre; the silver annulus and the brass
+  hub-distance rule use step 0's holes (no second search). `checkCap(..., hubHoles=)`: holes found by the caller.
+  Summary line: "..., circles at (x, y) from hub holes (...) + the cap's offset" / "from vision.cap.center".
+- `camera/CameraProcessorServer._assessCap`: the holes once, on the first of the three pictures, given to every call
+  (the part does not move between them) - the seating step's own hole search is the one moved forward, so no extra
+  search per cap check.
+- Keys `vision.<vendor>.cap.centre.source` (siemens holes, allenbradley fixed) in the five properties files.
+  Reference commit e10e546 in both manifests.
+Found while testing (not changed): the brass bore circle (4a) jumps between two edges - r ~116.5 and ~110 - when the
+unwrap centre moves by 2 - 4 px (17-16-06 seated: offset 1.9 at 644,340 / 642.9,339.7, 9.8 at 643.4,343.9, 7.5 at
+642,340; 17-15-25: 12.0 -> 18.4). Production's SAM hole centre plus offset is about (642.9, 339.7) on the 3 Dec
+pictures, where the bore stays r 116.5; the sandbox's dark-blob centre lands 4 px lower and shows the jump.
+Run (sandbox, `--holes morphology` - the dark-blob finder and its offsets, MobileSAM, stand-in YOLO boxes): 21 pictures
+(3 Dec brass / silver, 3 Nov silver, 13 Nov tilted silver, repo DOST / DOSTPLUS caps) with `fixed` and `holes` - the
+same verdict on all 21; 3 Nov pictures: the dark-blob finder finds no holes there (fallback, NOT OK as
+before) - production's SAM finder not tried here. `DryRun_Cap_Production_Path.py` 11/12 (the one failure: DOST_skewed_03
+OK, the known miss of CHANGES 212). `DryRun_Cap_Hub_Distance.py`: C2 fails with `holes` and with `fixed` alike
+(pre-existing: with the silver annulus method, default since CHANGES 212, the hub-check centre no longer decides);
+the rest PASS. `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines.
