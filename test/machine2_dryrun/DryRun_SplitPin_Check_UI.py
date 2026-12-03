@@ -12,14 +12,16 @@ picture at a time with the check's own marked picture.
   3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
      legs red, line C - A and region X's edges; verdict, check time, reason and values in the list and the terminal.
 
-  --auto            no window: every picture through the production check (CheckSplitPinAndWasher.measure - no side,
-                    the head at the 4 ends, the legs opposite it) AND through the study's own functions
+  --auto            no window: every picture through the production check (CheckSplitPinAndWasher.measure with the
+                    --side given) AND through the study's own functions
                     (Study_SplitPin_Steps_NoColour_v2: geometry, the inner edge, headV3 - the head search of
                     CHANGES 319 - 336 with v1's head search as its fallback -, regions, runA (Step A), runB,
                     joinMasks, assessOK - its window's "Run all" with its defaults); the washer outline, inner edge,
                     head (end, found, oval), legs' axis, regions A / B, masks A / B, the joined red, the region X
                     counts and the verdict must be identical. Exit code 0 when every picture agrees; 1 otherwise.
-                    --side is not used (the check has no side).
+  --side LH|RH|auto the component's side (CHANGES 352; default auto = both pin axes; "Side" in the window): production
+                    takes it from the QR code; the head search's step 1 keeps candidates within 8 deg of that side's
+                    pin axis. The same side goes to the study (its PIN_SIDE).
 
 Settings: vision.<vendor>.splitpinandwasher.* in ApplicationConfiguration.properties (vendor from the folder: machine1 =
 allenbradley, machine2 = siemens). The hub's holes by YOLO + MobileSAM as in production; --holes morphology = the
@@ -91,9 +93,16 @@ def picturesIn(folder: pathlib.Path):
 
 
 _recorder = None  # HubHolesRecorder, installed in __main__: the hub's holes ringed on the picture, HUBHOLES line
-if "--side" in sys.argv:
-    print("--side is not used: the check has no side - the head is looked for at all 4 ends, the legs opposite it",
-          flush=True)
+# --side LH|RH|auto (CHANGES 352; "Side" in the window): production takes the side from the QR code; here one side for
+# every picture, the same for production and the study; auto = both pin axes (step 1 of the head search)
+SIDE = {"value": (sys.argv[sys.argv.index("--side") + 1].upper()
+                  if "--side" in sys.argv and sys.argv.index("--side") + 1 < len(sys.argv) else "AUTO")}
+if SIDE["value"] not in ("LH", "RH", "AUTO"):
+    sys.exit(f"--side must be LH, RH or auto, not {SIDE['value']}")
+
+
+def currentSide() -> str:
+    return "auto" if SIDE["value"] == "AUTO" else SIDE["value"]
 
 
 def washerCentre(result):
@@ -108,7 +117,7 @@ LAST = {}     # the last production result (for the zoom and the comparison)
 
 
 def runCheck(path: pathlib.Path):
-    """(verdict, marked picture or None, seconds, reason, values) on one file: production's measure (no side)."""
+    """(verdict, marked picture or None, seconds, reason, values) on one file: production's measure with the side."""
     image = cv2.imread(str(path))
     if image is None:
         return "UNREADABLE", None, 0.0, "the file could not be read as a picture", ""
@@ -116,7 +125,7 @@ def runCheck(path: pathlib.Path):
     if _recorder is not None:
         _recorder.clear()
     started = time.perf_counter()
-    result = CheckSplitPinAndWasher.measure(image, currentModel())
+    result = CheckSplitPinAndWasher.measure(image, currentModel(), currentSide())
     marked = CheckSplitPinAndWasher.markedPicture(result)
     elapsed = time.perf_counter() - started
     LAST.clear(); LAST.update(result=result, image=image)
@@ -154,6 +163,7 @@ def studyRun(path: pathlib.Path, model: str) -> dict:
     """The study window's Run all with its defaults (Window.compute and redraw at the result), headless."""
     st = study()
     N = st["N"]
+    N.PIN_SIDE["side"] = currentSide()                      # CHANGES 352: the same side as production's
     geo = N.geometry(path, "", model, st["models"])
     if geo.get("crop") is None:
         return dict(geo=geo, washer=False)
@@ -219,7 +229,7 @@ def compare(path: pathlib.Path, result: dict) -> list:
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model); no side - production's check against Study_SplitPin_Steps_NoColour_v2",
+    print(f"Model: {currentModel()} (--model); side {currentSide()} (--side) - production's check against Study_SplitPin_Steps_NoColour_v2",
           flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
@@ -276,6 +286,10 @@ def window():
             self.model = tk.StringVar(master=root, value=currentModel())
             ttk.Combobox(bar, textvariable=self.model, values=tuple(QRS), state="readonly", width=10).pack(side="left")
             self.model.trace_add("write", lambda *_: MODEL.update(value=self.model.get()))
+            ttk.Label(bar, text="Side").pack(side="left", padx=(8, 2))              # CHANGES 352
+            self.side = tk.StringVar(master=root, value=currentSide())
+            ttk.Combobox(bar, textvariable=self.side, values=("LH", "RH", "auto"), state="readonly", width=6).pack(side="left")
+            self.side.trace_add("write", lambda *_: SIDE.update(value=self.side.get().upper()))
             from _hub_holes_option import addHubPictureControl
             addHubPictureControl(bar, root, report=lambda line: self.status.set(line))
             self.source = tk.StringVar(master=root, value="")

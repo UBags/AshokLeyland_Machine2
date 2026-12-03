@@ -151,8 +151,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - **Split pin + washer check (CHANGES 307, Uddi 2026-12-01):** `camera/CheckSplitPinAndWasher.py` = the default path of
   `Study_SplitPin_Steps_NoColour_v2.py` since CHANGES 337 (Uddi 2026-12-03; was v1's as of 306), function by function,
   with the same values (`vision.<vendor>.splitpinandwasher.*`, 136 keys - `head.top.*` / `head.outline.*` for v2's head
-  search; reference commit a7f202f for the verifier); unpainted legs; no side (the QR code gives the model, its side is
-  only logged). Agreed: region X may hold up to `region.x.red.max` (5) red px, `region.x.red.outside.min` (75), one picture
+  search; reference commit a7f202f for the verifier); unpainted legs; the side (LH / RH) from the QR code since CHANGES 352 (before: only logged). Agreed: region X may hold up to `region.x.red.max` (5) red px, `region.x.red.outside.min` (75), one picture
   (its own branch in `assessPictures`, not the 2-of-3 vote). Region X (CHANGES 348, Uddi 2026-12-03): beyond the scallop
   outline pushed out `region.x.past` (5) px for +- `region.x.arc` (45; 30 until CHANGES 350) deg round C -> A, then beyond the straight lines from
   that arc's ends at +- `region.x.edge` (120) deg to C -> A (its tangents). Picture: washer outline dark green 2 px, head
@@ -168,6 +167,13 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   white region in the band within the limits), the head's outline under 5 points, or the head search failing -> no head,
   NOT OK ("no split pin head"); only candidates that none of rules 1 - 3e keeps still go to the earlier head search
   (the oval / rules head at one of the 4 LH / RH axis ends). Production and study v2 alike.
+  **Head search part 1 since CHANGES 352 (Uddi 2026-12-03):** step 1 keeps only candidates whose centre -> the washer's
+  centre lies within `head.top.axis.window` (8) deg of the side's pin axis (LH 116.7 / RH 64.5, as a line; side from the
+  QR code; `auto` = both axes); rule 3b also passes a candidate touching once whose contact spans `head.top.contact.span`
+  (17 - 35) deg; candidates but none kept by rules 1 - 3e -> no head, NOT OK (`head.top.fallback` = False; True = the
+  earlier head search as before). Rules 1, 2 and 3a - 3e otherwise unchanged. Study v2 needs `--side LH|RH|auto`
+  (Side box in its window); `DryRun_SplitPin_Check_UI.py --side` (default auto, Side box) gives production and the study
+  the same side; `DryRun_SplitPin_Contact_Span.py` lists each candidate's contact, axis offset and 3b result.
   **Study v2 (CHANGES 315, Uddi 2026-12-02):** `Study_SplitPin_Steps_NoColour_v2.py` = v1 with a new head search
   (`headV2`, CHANGES 318: his steps 1 - 17 of 2026-12-02 13:53, shown as H1 - H16 in the first picture; the head =
   the side with the larger eye; undecided -> v1's search between the two ends; the legs exactly v1's). Since CHANGES 322

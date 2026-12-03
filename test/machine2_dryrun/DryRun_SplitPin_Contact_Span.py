@@ -11,9 +11,13 @@ each contact's angular span (deg) and its length along the edge (px), and the to
 The region the head search chose is marked HEAD; the summary gives the min / median / max of the head's total span
 and of the other candidates', to set a min - max range for a contact-span rule. A head found by the earlier search
 (no part-1 head) is listed as such and left out of the summary.
+CHANGES 352: --side LH|RH|auto (default auto) as DryRun_SplitPin_Check_UI; each region also shows its offset from the
+side's pin axis (step 1: kept within 8 deg) and how rule 3b treats it (axis ratio / contact span); regions dropped by
+step 1 are listed too ("off axis"), and the summary gives the heads' largest offset.
 
 Run from the project root:
-    python test/machine2_dryrun/DryRun_SplitPin_Contact_Span.py [<folder>] [--model DOST|DOSTPLUS] [--holes morphology]
+    python test/machine2_dryrun/DryRun_SplitPin_Contact_Span.py [<folder>] [--model DOST|DOSTPLUS] [--side LH|RH|auto]
+        [--holes morphology]
 <folder> as DryRun_SplitPin_Check_UI.py (its OK\\ / NOT_OK\\ sub-folders and its own pictures; default
 splitpin_images). The labels are the whole check's (legs bent or not), not the head's.
 """
@@ -61,7 +65,7 @@ def contacts(mask, inside, cc, touchPx, gapDeg):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    for flag in ("--model", "--holes", "--sam"):
+    for flag in ("--model", "--holes", "--sam", "--side"):
         if flag in sys.argv:
             i = sys.argv.index(flag)
             if i + 1 < len(sys.argv) and sys.argv[i + 1] in args:
@@ -74,14 +78,19 @@ def main():
     items = DR.picturesIn(folder)
     N = DR.study()["N"]
     touchPx, gapDeg = N.HEAD3_TOUCH_PX, N.HEAD3_TOUCH_GAP_DEG
-    print(f"{len(items)} pictures in {folder}; model {model}; contact = within {touchPx:g} px of the scallop outline, "
-          f"contacts {gapDeg} deg apart", flush=True)
+    print(f"{len(items)} pictures in {folder}; model {model}; side {DR.currentSide()}; contact = within {touchPx:g} px "
+          f"of the scallop outline, contacts {gapDeg} deg apart; step 1 within {N.HEAD3_AXIS_WINDOW:g} deg of the pin axis; "
+          f"3b: axis ratio {N.HEAD3_RATIO_RANGE[0]:g} - {N.HEAD3_RATIO_RANGE[1]:g} or contact {N.HEAD3_CONTACT_SPAN[0]:g} - "
+          f"{N.HEAD3_CONTACT_SPAN[1]:g} deg", flush=True)
+    headOff = []
     heads, others, viaEarlier = [], [], []
     for path, expected in items:
         s = DR.studyRun(path, model)
         geo = s.get("geo") or {}
         r = geo.get("headV3") or {}
         st = r.get("steps") or {}
+        offAxis = [x for x in st.get("regions", []) if not x.get("linear")
+                   and x.get("fails") and all("pin axis" in f for f in x["fails"])]
         regs = [x for x in st.get("regions", []) if not x.get("linear") and not x.get("fails")]
         tag = expected or "-"
         if geo.get("crop") is None or not st:
@@ -98,10 +107,20 @@ def main():
             c = contacts(x["mask"], inside, cc, touchPx, gapDeg)
             total = sum(sp for sp, _ in c)
             mark = "HEAD " if x.get("chosen") else "other"
+            ratio = x.get("axisRatio") or 0.0
+            how3b = ("-" if x["contacts"] != 1 else
+                     "ratio" if N.HEAD3_RATIO_RANGE[0] <= ratio <= N.HEAD3_RATIO_RANGE[1] else
+                     "span" if N.HEAD3_CONTACT_SPAN[0] <= x.get("contactSpan", 0.0) <= N.HEAD3_CONTACT_SPAN[1] else "fails")
             print(f"      {mark} region at {x['angle']:5.1f} deg, {x['area']:4d} px, axis ratio "
-                  f"{x.get('axisRatio') or 0:.2f}: {len(c)} contact(s) "
-                  + ", ".join(f"{sp:.1f} deg / {ln:.0f} px" for sp, ln in c) + f"; total {total:.1f} deg")
+                  f"{ratio:.2f}: {len(c)} contact(s) "
+                  + ", ".join(f"{sp:.1f} deg / {ln:.0f} px" for sp, ln in c) + f"; total {total:.1f} deg; "
+                  f"{x.get('posOff', float('nan')):.1f} deg off the pin axis; 3b {how3b}")
+            if x.get("chosen"):
+                headOff.append((x.get("posOff", 0.0), path.name))
             (heads if x.get("chosen") else others).append((total, path.name, x["angle"], len(c)))
+        for y in offAxis:
+            print(f"      off axis region at {y['angle']:5.1f} deg, {y['area']:4d} px: {y.get('posOff', float('nan')):.1f} deg "
+                  f"off the pin axis (step 1)")
 
     def stats(v):
         if not v:
@@ -119,6 +138,9 @@ def main():
     if others:
         hi = max(others)
         print(f"    largest other span: {hi[0]:.1f} deg ({hi[1]}, region at {hi[2]:.0f} deg, {hi[3]} contact(s))")
+    if headOff:
+        mx = max(headOff)
+        print(f"  heads' offset from the pin axis: max {mx[0]:.1f} deg ({mx[1]})")
     if viaEarlier:
         print(f"  head not from part 1 on {len(viaEarlier)} picture(s): " + ", ".join(viaEarlier))
     print("RESULT: DONE")

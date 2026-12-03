@@ -8599,3 +8599,36 @@ Run here on the 79 pictures (19 Nov, DOST, `--holes morphology`): every head re-
 single-contact head (the case rule 3 decides), and a non-head single contact reaches 27.4 deg - close to this head's
 36 deg. The range needs the 28 Nov pictures (laptop). Lowering 3b's floor to 2.0 (tried here on the 79 pictures): no
 verdict or head changes. Nothing in production changed.
+
+## 352. Split pin head search: the side from the QR code, step 1 on the pin axis, 3b or contact span, no fallback (2026-12-03)
+
+Uddi, 12:18 - 12:56, after §351 (the contact spans of the 28 Nov DOSTPLUS and 30 Nov DOST pictures, laptop):
+- **The side is used again** (production since CHANGES 337 only logged it): `checkSplitPinAndWasher()` passes the QR
+  code's LH / RH to `measure(anImage, model, side)` (`auto` when the QR code names none); study v2: `--side LH|RH|auto`
+  is mandatory (exits with the usage otherwise) and the window's Side box (was a label "none - 4 ends") changes it.
+- **Step 1 of part 1 (a candidate filter):** the line from a region's centre to the split pin washer's centre (the fitted
+  scallop outline's centroid) within `head.top.axis.window` (8) deg of the side's pin axis (`pin.axis.lh` 116.7 /
+  `pin.axis.rh` 64.5, as a line: the head may be at either end); `auto` = either axis. A region outside is not a
+  candidate ("pin axis" among its fails, so it is out of rules 1 - 3e, and with no candidate left -> NOT OK, as §341).
+  On the laptop files every part-1 head lay 0 - 5.3 deg off its axis (measured from the hub centre then; here, from the
+  washer's centre, the 79 heads lie 0 - 2.6 deg off).
+- **Rule 3b:** a candidate touching once passes with its axis ratio 2.25 - 4.25 (unchanged) or its contact spanning
+  `head.top.contact.span` (17 - 35) deg (the touching pixels' angles split into contacts where 6 deg or more apart; the
+  total span). From §351's files after step 1: one-contact heads 1.81 - 3.36 axis ratio / 17.2 - 48.2 deg contact, the
+  leg blobs competing with them (rule 3) 1.66 / 2.15 and 15.0 / 15.0 deg - the ratio cannot separate them, the span does.
+  The 4 pictures that failed part 1 (`...162256732`, `...162405565`, `...162419593`, `...16242266`: ratios 1.81 - 2.23,
+  contacts 18.3 - 27.9 deg) pass 3b on the span.
+- **No fallback:** candidates but none kept by rules 1 - 3e -> no head, NOT OK, when `head.top.fallback` = False (the
+  default); True = the earlier head search as before. Rules 1, 2, 3a, 3c - 3e unchanged; v1's head search itself keeps no
+  side.
+Keys (both vendors, the six properties files): `head.top.axis.window=8.0`, `head.top.contact.span=17.0,35.0`,
+`head.top.fallback=False`. Reference commit 2f764dc in both manifests. `DryRun_SplitPin_Check_UI.py`: `--side
+LH|RH|auto` (default auto) and a Side box, the same side to production and the study. `DryRun_SplitPin_Contact_Span.py`:
+`--side`; each candidate's offset from the pin axis, how 3b treats it, the regions step 1 drops, the heads' largest
+offset. Docs: module docstring (7a), CLAUDE.md, HLD row 20, plant-pc-verification, both READMEs.
+Run (sandbox, `--holes morphology`, MobileSAM): `DryRun_SplitPin_Check_UI.py --auto` on the 79 pictures with `--side LH`
+and with `--side auto`: PASS both (production = study), NOT OK 40 / OK 39, no verdict and no head position changed from
+§350. `DryRun_SplitPin_Contact_Span.py --side LH`: step 1 drops 12 regions (other candidates 15 -> 3); heads 0 - 2.6 deg off
+the axis. `...16242266.jpg` (DOSTPLUS, LH): head at 294 deg, 0.7 deg off the axis, the region at 190 deg dropped by step 1
+(69.3 deg off). `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; `DryRun_SplitPin_Switch` as before
+(no failure; the parts needing the frontend / DB skipped in the sandbox). Not run here: the 28 / 30 Nov pictures (laptop).
