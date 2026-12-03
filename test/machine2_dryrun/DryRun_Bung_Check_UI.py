@@ -45,6 +45,12 @@ round the same centre. One "[Bung] ..." log line per gamma.
   OK and NOT_OK (or GOOD / BAD) are labelled, and a "STUDY SUMMARY" at the end gives the OK / NOT OK range of each
   value and a limit midway where they separate. The study's limits: STUDY_LIMITS in _bung_hubcentre_study.py.
 
+  Annulus study (CHANGES 363, box "Annulus study" + its gamma; off by default): after the check, the annulus between the
+  bung and the hub's holes measured as the silver cap's (_bung_annulus.py - values only, the verdict is production's):
+  annulus edges and inner ellipse magenta on the picture, one "BUNGANNULUS" line per picture, at the end a "BUNG ANNULUS
+  SUMMARY" (labelled pictures) and <folder>/bung_results/bung_annulus_<date-time>.csv. Console version:
+  Study_Bung_Annulus.py.
+
 Run from the project root:   python test/machine2_dryrun/DryRun_Bung_Check_UI.py   [--holes morphology] [--hub-image <hub picture>]
 """
 import os
@@ -116,6 +122,14 @@ class BungCheckWindow:
         self.studyOn = tk.BooleanVar(value=False)     # CHANGES 220: production checks DOSTPLUS on the hub centre itself
         ttk.Checkbutton(bar, text="DOSTPLUS: hub-centre study (old)", variable=self.studyOn).pack(side="left", padx=(0, 10))
         self.study = None
+        # CHANGES 363: the bung annulus study (_bung_annulus.py) - values only, production's verdict unchanged
+        self.annulusOn = tk.BooleanVar(value=False)
+        ttk.Checkbutton(bar, text="Annulus study", variable=self.annulusOn).pack(side="left")
+        ttk.Label(bar, text="gamma").pack(side="left", padx=(4, 0))
+        self.annulusGamma = tk.StringVar(value="1.0")
+        ttk.Combobox(bar, textvariable=self.annulusGamma, values=("1.0", "1.5", "2.0", "2.5"), state="readonly",
+                     width=4).pack(side="left", padx=(2, 10))
+        self.annulusRows = []
         self.startButton = ttk.Button(bar, text="Start", command=self.start, state="disabled")
         self.startButton.pack(side="left")
         self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
@@ -266,6 +280,7 @@ class BungCheckWindow:
             messagebox.showwarning("No pictures", "Choose a folder that contains jpg / png / bmp pictures.")
             return
         self.summary = []
+        self.annulusRows = []
         if self.study is not None:
             self.study.rows = []
         self.list.delete(0, "end")
@@ -372,10 +387,27 @@ class BungCheckWindow:
                 print(f"TIMES    {path.name:28s} as {asModel:8s}  {self.timesText(seconds)}", flush=True)
                 if seat is not None:
                     reason += f"; seating: {'SEATED' if seat['seated'] else 'NOT SEATED'} - {seat['reason']}"
+                annulus = None
+                if self.annulusOn.get():                  # CHANGES 363: the bung annulus study (values only)
+                    import _bung_annulus as BA
+                    from camera.CheckCap import CheckCap
+                    try:
+                        annulus = BA.measure(image, asModel, CheckCap._sam_predictor(), float(self.annulusGamma.get()))
+                    except Exception as e:
+                        annulus = {"note": f"exception: {e}", "model": asModel}
+                    annulus.update(file=path.name, label=self.labelOf(path), check_verdict="OK" if ok else "NOT OK",
+                                   check_reason=reason[:200])
+                    self.annulusRows.append(annulus)
+                    print(BA.line(path.name, annulus), flush=True)
+                    reason += (f"; annulus: offset {annulus.get('offset')}, score {annulus.get('score')}, w_sd "
+                               f"{annulus.get('w_sd')}, e_opp_max {annulus.get('e_opp_max')}"
+                               + (f" ({annulus['note']})" if annulus.get("note") else ""))
                 shown = self.decorate(image, marked, ok, holes,
                                       study=(self.study.hub, studyValues) if studying else None)
                 if hubHoles:
                     shown = _recorder.draw(shown, hubHoles)
+                if annulus is not None:
+                    shown = BA.draw(shown, annulus)
                 if save:
                     cv2.imwrite(str(outFolder / f"{'OK' if ok else 'NOTOK'}_{path.stem}_as_{asModel}.png"), shown)
                 self.advance.clear()
@@ -384,6 +416,15 @@ class BungCheckWindow:
                 self.advance.wait()
                 if self.stopRequested.is_set():
                     break
+        if self.annulusRows:                              # CHANGES 363: the annulus study's csv and summary
+            import _bung_annulus as BA
+            outFolder.mkdir(exist_ok=True)
+            csvPath = outFolder / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+            BA.writeCsv(csvPath, self.annulusRows)
+            lines = BA.summaryLines(self.annulusRows) + [f"annulus study csv: {csvPath}"]
+            for line in lines:
+                print(line, flush=True)
+            self.results.put(("summary", lines))
         if self.study is not None:
             lines = self.study.summaryLines()
             if lines and not self.studyOn.get():

@@ -340,6 +340,10 @@ No per-check times were recorded with the report; when they are, put them in the
   fall or unseat between Station 1 (placed) and Station 4 (the 2.5 t hydro-pneumatic press, which can damage the
   machine on a badly seated bung) - never loosen a bung limit to pass a doubtful picture. Confirm the hole step on the
   laptop (YOLO).
+- **Bung annulus study** (CHANGES 363, Uddi 2026-12-04): a tilted DOST bung passed the bung check; `_bung_annulus.py` /
+  `Study_Bung_Annulus.py` / the "Annulus study" box in `DryRun_Bung_Check_UI.py` measure the ring between the bung and
+  the hub's holes as the cap's (values only). Uddi runs labelled good / bad sets and sends the csv / summary; then limits
+  per model, as an extra rule after the existing ones.
 
 ## 9. Testing
 

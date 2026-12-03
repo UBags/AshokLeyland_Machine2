@@ -8883,3 +8883,41 @@ same value and verdict on it, and also 15.5 on DOST_skewed_01. The dark-blob hol
 H moves w_opp_max by ~2 px), so this is to be judged on the laptop (YOLO + MobileSAM holes). Not run here:
 `DryRun_Cap_Check.py` (needs the YOLO weights through ModelManager), check times (no YOLO; pass 1 skipped saves one
 checkHub()-steps pass - to be measured on the laptop / plant).
+
+## 363. Bung annulus study: the ring between the bung and the hub's holes, measured as the silver cap's (2026-12-04)
+
+Uddi, 02:37: a tilted DOST bung of 3 Dec (2026-12-03-17-01-02-749326; the side wall shows at lower left) passed the bung
+check. Wanted: an annulus test like the DOST cap's, run over good and bad bung pictures; the limits (in addition to the
+existing rules) from his data. Study only - production (CheckBung / CheckNoCapBung) unchanged.
+- `test/machine*_dryrun/_bung_annulus.py`: the hub's holes by production's finder (`FindHubHoles.findHoles`, check
+  "bung"); MobileSAM, one mask, gamma 1.0: positive prompts every 5 deg on a circle 5 px inside the hole circle (none
+  within 28 px of a hole), negatives at H and r 30 / 60 / 90 every 45 deg (the bung is r ~118 - 125); annulus = the mask
+  parts that hold a positive prompt. Inner edge points: along rays from H every 1 deg, more than 10 deg from every hole,
+  where the ring ends walking in from R (gaps within 12 px of R passed over); the max-inliers ellipse
+  (`CapAnnulus.maxInliersEllipse`). Values: dx, dy, offset, score, max_ratio, axis_ratio, inlier_share, islands; ring
+  widths from the mask on rays away from the holes (min, max, mean, sd, p90, min / mean, opposite max / mean) and from the
+  ellipse on every ray (e_min, e_max, e_mean, e_opp_max); r_* = the cap's way (the region the mask encloses round H, its
+  touching pixels, their ellipse: offset, dx, dy, score, axis ratio), blank when the mask covers H. Summary over labelled
+  pictures (subfolders OK / NOT_OK, GOOD / BAD): each value's OK / NOT OK range, a midway limit where they separate, and
+  each picture's distance from the OK pictures' mean (dx, dy) (`off_ok_mean`).
+  Why not the cap's inner edge alone: on rusty bungs MobileSAM also covers parts of the bung's top face, joined to the
+  ring here and there (A01: "mask covers the hub centre" at every gamma); gamma 2.0 (the cap's) joined bung and hub face
+  on A08 with negatives only to r 60.
+- `Study_Bung_Annulus.py <folder> [--model DOST|DOSTPLUS|name] [--gamma] [--state 24|13] [--no-check] [--save]
+  [--hub-image] [--holes morphology] [--sam]` (console): per picture a BUNGANNULUS line and production's verdict, the
+  summary, `<folder>/bung_results/bung_annulus_<date-time>.csv`; --save: pictures with the outlines (magenta, no text).
+- `DryRun_Bung_Check_UI.py`: box "Annulus study" + its gamma (off by default): after the check, the same values, the
+  outlines on the picture (annulus edges and inner ellipse magenta), the BUNGANNULUS line, the summary and the csv at the
+  end; production's verdict unchanged.
+Run (sandbox; dark-blob hole finder - no YOLO -, so holes not found on 5 of 8 13 Nov DOST pictures and 1 of 5 / 1 of 6
+DOSTPLUS; values indicative only):
+- 3 Dec tilted DOST bung (holes taken from the picture; the dark-blob finder does not find them): offset 12.85
+  (-6.3 / -11.2), score 21.55, w_sd 13.8, e_opp_max 25.7; seated DOST A01 / A07 / A08: offset 7.5 - 8.0, score 16.3 -
+  16.9, w_sd 6.0 - 6.6, e_opp_max 14.9 - 16.0.
+- DOSTPLUS 13 Nov, B11 - B14 seated / C01 - C06 not seated: separate on w_sd (OK 4.9 - 5.1 / NOT OK 6.5 - 13.8),
+  w_opp_mean (5.3 - 7.1 / 9.1 - 21.0), r_offset (5.0 - 5.7 / 7.2 - 16.1), r_score (15.0 - 15.5 / 16.7 - 88.4) and
+  off_ok_mean (0.14 - 0.55 / 2.6 - 12.0); offset and score overlap only through C06 (pushed bung: its base outline
+  centred, offset 2.8 - caught by w_sd 13.8, r_offset 16.1, off_ok_mean 2.6). Seated DOST bungs sit further off H than
+  DOSTPLUS (offset ~7.5 against ~5.4) - limits per model.
+- Window: builds with the box off and gamma 1.0 (Python 3.12, Tk, Xvfb); its run path needs torch and Tk together (not
+  in the sandbox) - the measure is the console script's.
