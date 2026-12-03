@@ -53,7 +53,7 @@ Result: region A's mask OR region B's mask (red). The bridges, join and the P st
 window, unticked.
 
 Run from the project root (laptop: GPU and the YOLO weights):
-    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v2.py [<folder>] [--model DOST] [--holes morphology]
+    python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v2.py [<folder>] --side LH|RH|auto [--model DOST] [--holes morphology]
 """
 import pathlib
 import sys
@@ -369,7 +369,8 @@ def otsu(vals) -> float:
 # legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
 # taken for paint at the other end.
 PIN_AXES = {"LH": 116.7, "RH": 64.5}
-PIN_SIDE = {"side": "auto"}               # CHANGES 312: always auto - the head is looked for at the 4 ends, no side
+PIN_SIDE = {"side": "auto"}               # CHANGES 352: LH / RH / auto from --side (mandatory) and the window's Side box -
+                                          # step 1 of the head search (v1's search stays without a side, CHANGES 312)
 # CHANGES 312 (Uddi, 2026-12-02): no side any more - findHeadBlue applies its rules at the 4 ends (both axes) and the
 # strongest wins, headByOval scores the 4 ends; the side evidence step below (CHANGES 281) is no longer used. The note
 # above ("trying both axes ... dropped") was for blue-marked legs and the paint / reach rules; the loop rules of
@@ -1370,6 +1371,9 @@ HEAD3_RCURV_ALL_SMALL = 10.0    # CHANGES 333 (Uddi, 21:12): rule (3a) - all rad
 HEAD3_AXIS_TOL = 20.0           # CHANGES 334 / 335 (Uddi): rule (3a) - the ellipse fitted to the region's perimeter has an axis (major
                                 # or minor) within this of the line from its centre to the split pin washer's centre; applied only
                                 # when no region re-enters (9 re-entering heads' tops lie 22 - 43 deg off)
+HEAD3_CONTACT_SPAN = (17.0, 35.0)  # CHANGES 352 (Uddi, 2026-12-03 12:56): rule (3b) also passes when the single contact spans this (deg)
+HEAD3_AXIS_WINDOW = 8.0           # CHANGES 352 (Uddi, 12:46): step 1 - a candidate's centre -> the washer's centre within this (deg) of the side's pin axis
+HEAD3_FALLBACK = False            # CHANGES 352 (Uddi, 12:52): candidates but none kept -> v1's head search only when True (else no head, NOT OK)
 HEAD3_RATIO_RANGE = (2.25, 4.25)  # CHANGES 336 (Uddi, 00:56): rule (3b) - a candidate touching the scallops once is not the head
                                 # if its ellipse's major / minor axis is outside this (heads' tops 2.86 - 3.98)
 HEAD3_PROFILE_MIN = 5           # outer-profile points needed for a circle fit (fewer: radius infinite)
@@ -1688,12 +1692,39 @@ def outerProfileCurvature(m, d, a):
     return r, P, (float(cx), float(cy), r)
 
 
+def sideAxes(side):
+    """CHANGES 352: the pin axes to look on - the side's (LH / RH); both for auto."""
+    return [PIN_AXES[side]] if side in PIN_AXES else [PIN_AXES["LH"], PIN_AXES["RH"]]
+
+
+def pinAxisOff(x, y, wx, wy, side):
+    """CHANGES 352 (step 1): deg between the line from a region's centre to the split pin washer's centre and the
+    nearest pin axis of the side, the axis taken as a line (the head may be at either end)."""
+    ang = np.degrees(np.arctan2(y - wy, x - wx))
+    return float(min(abs(((ang - ax) + 90) % 180 - 90) for ax in sideAxes(side)))
+
+
+def contactSpan(tang):
+    """CHANGES 352 (rule 3b's alternative): the total angular span (deg) of a region's contacts with the scallop profile
+    - its touching pixels' angles, split into contacts where HEAD3_TOUCH_GAP_DEG or more apart."""
+    if not len(tang):
+        return 0.0
+    gaps = np.diff(np.r_[tang, tang[0] + 360])
+    cut = np.nonzero(gaps >= HEAD3_TOUCH_GAP_DEG)[0]
+    if not len(cut):
+        return 360.0
+    starts, ends = (cut + 1) % len(tang), np.r_[cut[1:], cut[0]]
+    return float(sum((tang[e] - tang[b]) % 360 for b, e in zip(starts, ends)))
+
+
 def rule3Keeps(x):
     """Rule 3 (no region re-enters) - the candidates kept: (3a) an ellipse axis within HEAD3_AXIS_TOL of the line to the
-    washer's centre (334 / 335); (3b) touching the scallops once -> major / minor axis within HEAD3_RATIO_RANGE (336);
-    (3c) outer-profile radius above HEAD3_RCURV_MIN (330)."""
+    washer's centre (334 / 335); (3b) touching the scallops once -> major / minor axis within HEAD3_RATIO_RANGE (336), or
+    its contact spanning HEAD3_CONTACT_SPAN deg (352); (3c) outer-profile radius above HEAD3_RCURV_MIN (330)."""
     lo, hi = HEAD3_RATIO_RANGE
-    ratioOk = x["contacts"] != 1 or (x.get("axisRatio") is not None and lo <= x["axisRatio"] <= hi)
+    sLo, sHi = HEAD3_CONTACT_SPAN
+    ratioOk = x["contacts"] != 1 or (x.get("axisRatio") is not None and lo <= x["axisRatio"] <= hi) \
+        or sLo <= x.get("contactSpan", 0.0) <= sHi
     return bool(x["aligned"] and ratioOk and x["rCurv"] > HEAD3_RCURV_MIN)
 
 
@@ -1705,6 +1736,7 @@ def headSearchV3(geo):
     crop, cc, fr = geo["crop"], geo["cc"], np.asarray(geo["outline"]["fr"])
     _mo = cv2.moments(np.asarray(geo["outline"]["pts"], np.float32))            # CHANGES 335: the split pin washer's centre
     wx0, wy0 = _mo["m10"] / _mo["m00"], _mo["m01"] / _mo["m00"]                  # = the fitted scallop outline's centroid
+    side = PIN_SIDE["side"]                                                      # CHANGES 352: LH / RH / auto
     grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
     h, w = grey.shape
     _, _, d, a = LP._polar(crop.shape, cc)
@@ -1761,16 +1793,21 @@ def headSearchV3(geo):
                 toW = float(np.degrees(np.arctan2(wy0 - ey, wx0 - ex)))
                 axisOff = float(abs((major - toW + 90) % 180 - 90))              # 0 = major axis along it, 90 = minor axis
             aligned = axisOff is not None and min(axisOff, 90 - axisOff) <= HEAD3_AXIS_TOL
+            posOff = pinAxisOff(float(xs.mean()), float(ys.mean()), wx0, wy0, side)     # CHANGES 352: step 1
+            cSpan = contactSpan(tang)
             fails = [f for f, bad in (("box %d px > %.0f" % (bbox, lim["box"]), bbox > lim["box"]),
                                       ("nearest %.1f px from C > %.1f" % (nearC, lim["near"]), nearC > lim["near"]),
                                       ("area %d > %.0f" % (int(m.sum()), lim["aMax"]), int(m.sum()) > lim["aMax"]),
                                       ("area %d < %.0f" % (int(m.sum()), lim["aMin"]), int(m.sum()) < lim["aMin"]),
                                       ("%.0f px out > %.0f" % (reach, lim["reach"]), reach > lim["reach"]),
                                       ("%.0f deg > %d" % (angSpan, HEAD3_ANGSPAN_MAX), angSpan > HEAD3_ANGSPAN_MAX),
-                                      ("%.0f %% on the outer circle" % (100 * outer), outer > HEAD3_OUTER_SHARE_MAX)) if bad]
+                                      ("%.0f %% on the outer circle" % (100 * outer), outer > HEAD3_OUTER_SHARE_MAX),
+                                      ("%.1f deg off the %s pin axis > %g" % (posOff, side if side in PIN_AXES else "LH / RH",
+                                                                            HEAD3_AXIS_WINDOW), posOff > HEAD3_AXIS_WINDOW)) if bad]
             regs.append(dict(mask=m, area=int(m.sum()), elong=elong, contacts=contacts, angle=ang, span=span, reach=reach,
                              arc=span / max(reach, 1.0), linear=elong >= HEAD3_LINEAR_ELONG, bbox=bbox, nearC=nearC,
-                             angSpan=angSpan, outer=outer, fails=fails, axisOff=axisOff, aligned=aligned, axisRatio=axisRatio))
+                             angSpan=angSpan, outer=outer, fails=fails, axisOff=axisOff, aligned=aligned, axisRatio=axisRatio,
+                             posOff=posOff, contactSpan=cSpan))
             regs[-1]["rCurv"], regs[-1]["profile"], regs[-1]["circle"] = outerProfileCurvature(m, d, a)   # CHANGES 328
         return regs
 
@@ -1797,7 +1834,8 @@ def headSearchV3(geo):
         allSmall = not reent and all(x["rCurv"] < HEAD3_RCURV_ALL_SMALL for x in pool)  # CHANGES 333: (3a)
         head = (max if allSmall else min)(pool, key=lambda x: x["rCurv"])
         why = ((f"{len(reent)} regions re-enter: the smallest" if reent else
-                f"none re-enters: (3a) axis aligned, (3b) axis ratio {HEAD3_RATIO_RANGE[0]:g} - {HEAD3_RATIO_RANGE[1]:g}, "
+                f"none re-enters: (3a) axis aligned, (3b) axis ratio {HEAD3_RATIO_RANGE[0]:g} - {HEAD3_RATIO_RANGE[1]:g} or contact "
+                f"{HEAD3_CONTACT_SPAN[0]:g} - {HEAD3_CONTACT_SPAN[1]:g} deg, "
                 f"(3c) above {HEAD3_RCURV_MIN:g} px, "
                 + (f"(3d) all under {HEAD3_RCURV_ALL_SMALL:g} px, so the largest" if allSmall else "(3e) the smallest"))
                + f" radius of curvature of the outer profile, {head['rCurv']:.1f} px"
@@ -1999,6 +2037,7 @@ def headStepLines(geo, key):
                        + ("-" if x.get("axisOff") is None else f"{x['axisOff']:.0f} deg from the line to the washer's centre")
                        + ("" if x.get("aligned") else f" (not within {HEAD3_AXIS_TOL:g} of 0 or 90)")
                        + ("" if x.get("axisRatio") is None else f", axis ratio {x['axisRatio']:.2f}")
+                       + (f", contact {x['contactSpan']:.1f} deg, {x['posOff']:.1f} deg off the pin axis" if "posOff" in x else "")
                        + (f"; outside the limits: {', '.join(x['fails'])}" if x["fails"] else "")
                        + ("  <- the head" if x.get("chosen") else ""))
         out.append(f"   {st.get('why', r.get('why', ''))}")
@@ -2037,7 +2076,7 @@ def noHead(geo, how):
 def headV3(geo, pa):
     """CHANGES 319: the head by headSearchV3; candidates but none kept -> v1's head search. CHANGES 341: no candidate
     at all, the head's outline under 5 points or the search failing -> no head (NOT OK), never a default head."""
-    v1 = headFromOvalOrRules(headByOval(geo, pa, PIN_SIDE["side"]), geo["headRule"])
+    v1 = headFromOvalOrRules(headByOval(geo, pa, "auto"), geo["headRule"])     # CHANGES 352: v1 without the side, as before
     try:
         r = headSearchV3(geo)
     except Exception as e:
@@ -2046,6 +2085,8 @@ def headV3(geo, pa):
     geo["headV3"] = r
     if not r["ok"] and not r.get("fallback", True):
         return noHead(geo, f"head (v3): {r['why']} - no head (NOT OK)")
+    if not r["ok"] and not HEAD3_FALLBACK:                                       # CHANGES 352: v1's search off
+        return noHead(geo, f"head (v3): {r['why']} - the earlier head search is off (head.top.fallback) - no head (NOT OK)")
     if not r["ok"]:
         return dict(v1, how=f"head (v3): {r['why']} - v1's head search: {v1.get('how', '')}")
     axisEnds = {round((PIN_AXES[sd] + q) % 360, 1): sd for sd in PIN_AXES for q in (0, 180)}
@@ -2057,7 +2098,7 @@ def headV3(geo, pa):
 
 def headV2(geo, pa):
     """CHANGES 315: the head by headEndsV2; undecided -> v1's head search between its two ends; no ends -> v1's."""
-    v1 = headFromOvalOrRules(headByOval(geo, pa, PIN_SIDE["side"]), geo["headRule"])
+    v1 = headFromOvalOrRules(headByOval(geo, pa, "auto"), geo["headRule"])     # CHANGES 352: v1 without the side, as before
     try:
         r = headEndsV2(geo)
     except Exception as e:
@@ -3154,8 +3195,10 @@ def main():
             self.model.addItems(["DOST", "DOSTPLUS"])
             self.model.setCurrentText(S.arg("--model", "DOST").upper())
             self.model.currentIndexChanged.connect(lambda i: self.load())
-            self.side = QLabel("none - 4 ends")                         # CHANGES 312: no side (was the Side box)
-            PIN_SIDE["side"] = "auto"
+            self.side = QComboBox()                                      # CHANGES 352: the side again (step 1 of the head search)
+            self.side.addItems(["LH", "RH", "auto"])
+            self.side.setCurrentText(PIN_SIDE["side"])
+            self.side.currentTextChanged.connect(lambda t: (PIN_SIDE.update(side=t), self.load()))
             self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")
             self.nextButton.clicked.connect(lambda: self.goto(self.step + 1, +1))
             back.clicked.connect(lambda: self.goto(self.step - 1, -1))
@@ -4170,6 +4213,11 @@ def main():
         installQtMessageHandler()
     except Exception:
         pass
+    side = S.arg("--side")                       # CHANGES 352: mandatory - LH / RH from the part, auto = both pin axes
+    if side is None or side.upper() not in ("LH", "RH", "AUTO"):
+        sys.exit("--side LH|RH|auto is required (the side of the component: the head search's step 1 keeps candidates on that "
+                 "side's pin axis; auto = both axes) - e.g. --side LH")
+    PIN_SIDE["side"] = "auto" if side.upper() == "AUTO" else side.upper()
     flagsWithValue = {S.arg(f) for f in ("--model", "--holes", "--sam", "--marker", "--side")}
     folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
     w = Window(folder)
