@@ -73,7 +73,7 @@ HEADER = (["file", "model", "mask_method", "prompts", "ann_area", "inner_points"
            "masks_in_circle", "cap_found", "right_cap", "rb_brass", "rb_silver", "brightness", "holes_found", "hub_x",
            "hub_y", "hole_r", "sam_score", "mask_area", "ell_cx", "ell_cy", "ell_a", "ell_b", "ell_minus_hub_dx",
            "ell_minus_hub_dy", "score_ellipse", "score_mask", "max_ratio_ellipse", "max_ratio_mask", "seconds", "note",
-           "rough_dx", "rough_dy", "face_r", "face_dx", "face_dy", "face_offset", "face_resid"]
+           "rough_dx", "rough_dy", "face_r", "face_dx", "face_dy", "face_offset", "face_resid", "width_min_rel"]
           + [f"ell_{d}" for d in DIAMETER_ANGLES] + [f"mask_{d}" for d in DIAMETER_ANGLES])
 
 
@@ -142,13 +142,17 @@ RULE_OK = (("inlier_share", "inlier_share", ">", CapAnnulus.OK_INLIER_SHARE),
 # every other caller judge as production unless setRuleLimits is called. Production (camera/CapAnnulus.py) is not
 # touched.
 _rule = dict(islands=True, width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX), width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90),
-             opposite=float(CapAnnulus.NOT_OK_OPPOSITE), width_min=None, stage2=True)    # CHANGES 360: the last three
+             opposite=float(CapAnnulus.NOT_OK_OPPOSITE), width_min=None, stage2=True,    # CHANGES 360: the last three
+             width_min_mode="px", width_min_rel=0.70)     # CHANGES 361: "rel" = width_min / width_mean against width_min_rel
 
 
-def setRuleLimits(islands=None, widthMax=None, widthP90=None, opposite=None, widthMin=None, stage2=None) -> dict:
+def setRuleLimits(islands=None, widthMax=None, widthP90=None, opposite=None, widthMin=None, stage2=None,
+                  widthMinMode=None) -> dict:
     """Study only: islands conditions on / off (both stages), the stage-1 width_max, width_p90 and w_opp_max limits,
     the new stage-1 width_min limit (CHANGES 360; "off" / None = not used - production has none) and stage 2 on / off
     (off: a picture passing stage 1 is OK). None leaves a value as it is (widthMin: pass "off" to switch it off).
+    CHANGES 361: widthMinMode "px" (widthMin in px against width_min) or "rel" (widthMin a share, against width_min_rel =
+    width_min / width_mean - the ring's narrowest point against its own mean, the same whatever the camera's scale).
     Returns the rule now used."""
     if islands is not None:
         _rule["islands"] = bool(islands)
@@ -158,8 +162,14 @@ def setRuleLimits(islands=None, widthMax=None, widthP90=None, opposite=None, wid
         _rule["width_p90"] = float(widthP90)
     if opposite is not None:
         _rule["opposite"] = float(opposite)
+    if widthMinMode is not None:
+        _rule["width_min_mode"] = "rel" if str(widthMinMode).lower().startswith("rel") else "px"
     if widthMin is not None:
-        _rule["width_min"] = None if str(widthMin).lower() == "off" else float(widthMin)
+        value = None if str(widthMin).lower() == "off" else float(widthMin)
+        if _rule["width_min_mode"] == "rel":
+            _rule["width_min_rel"] = value
+        else:
+            _rule["width_min"] = value
     if stage2 is not None:
         _rule["stage2"] = bool(stage2)
     return dict(_rule)
@@ -178,7 +188,10 @@ def ruleNotOk() -> tuple:
         elif key == "w_opp_max":
             limit = _rule["opposite"]
         out.append((label, key, op, limit))
-    if _rule["width_min"] is not None:                       # CHANGES 360: the ring too narrow anywhere -> NOT OK
+    if _rule["width_min_mode"] == "rel":                     # CHANGES 361: narrowest point / mean width
+        if _rule["width_min_rel"] is not None:
+            out.append(("width_min / mean", "width_min_rel", "<", _rule["width_min_rel"]))
+    elif _rule["width_min"] is not None:                     # CHANGES 360: the ring too narrow anywhere -> NOT OK
         out.append(("width_min", "width_min", "<", _rule["width_min"]))
     return tuple(out)
 
@@ -713,6 +726,7 @@ def measureAnnulus(res: dict, hx, hy, R, ann, cap, samScore, floor) -> None:
     widths = annulusWidths(hx, hy, R, ann)
     res.update(sam_score=f"{samScore:.3f}", mask_area=int(ann.sum()), ann_area=int(ann.sum()), inner_points=len(inner),
                width_min=f"{min(widths):.1f}", width_max=f"{max(widths):.1f}", width_mean=f"{np.mean(widths):.1f}",
+               width_min_rel=f"{min(widths) / max(np.mean(widths), 1e-6):.3f}",
                width_sd=f"{np.std(widths):.2f}", widths=" ".join(f"{w:.0f}" for w in widths),
                width_p90=f"{np.percentile(widths, 90):.1f}",
                w_opp_max=f"{max(abs(widths[i] - widths[i + len(widths) // 2]) for i in range(len(widths) // 2)):.1f}",

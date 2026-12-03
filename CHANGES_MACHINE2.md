@@ -8817,3 +8817,16 @@ Run (sandbox, Python 3.13, `--holes morphology`, MobileSAM): 32 pictures (3 Dec 
 the defaults and lists as above, re-judging with the new controls; production rule reproduced with stage 2 on / w_opp 17
 / width_min off. The sandbox's annulus values differ from the laptop's (other hole centre) - the headroom figures above
 are from Uddi's CSVs (YOLO + MobileSAM holes).
+
+## 361. Study_Cap_Annulus_UI: width_min relative to the ring's mean width (option) (2026-12-04)
+
+Uddi, 01:27: the 3 Nov pictures (camera before CHANGES 98 / 99: hole circle r 144 against 148.5 today, ring mean width
+33 - 37 against 41 - 45) failed the pixel width_min (26.5 - 27.8 < 28) only; today's limits are not to be set from them
+(Uddi). Option in the window: width_min "px" (as CHANGES 360) or "/ mean" - `width_min_rel` = width_min / width_mean,
+the ring's narrowest point against its own mean, the same whatever the camera's scale; list off / 0.60 - 0.85, default
+0.70; switching re-judges the shown pictures; default stays px. `_cap_annulus`: `width_min_rel` measured (csv column),
+`setRuleLimits(..., widthMinMode=)`, rule entry "width_min / mean". On Uddi's CSVs: OK today 0.77 - 0.92, OK 3 Nov 0.75 -
+0.84, NOT OK 16-59-51 0.62 - 0.64 - 0.70 leaves about 0.05 either side. It does not catch a ring narrow all round (a low
+mean) - none of the CSVs' NOT OK pictures depends on that. Production unchanged.
+Run (sandbox, Qt offscreen): px -> a 3 Nov-like picture NOT OK, 16-59-51-like NOT OK, today's OK; / mean -> 3 Nov-like OK,
+16-59-51-like NOT OK (0.623 < 0.70), today's OK; lists switch (px 28 / / mean 0.70); `width_min_rel` in the csv header.

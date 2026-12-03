@@ -30,7 +30,8 @@ CHANGES 360 (study only): "Rough hub centre first" (default on; read at Start) -
 and the hole search started from hub.segment.center moved by how far the part sits off (FindHubHoles itself unchanged);
 NOT TO BE TAKEN TO PRODUCTION, where the response time has to be as fast as possible. Verdict row: also w_opp_max NOT OK
 above (11 - 20, default 15), width_min NOT OK below (off / 20 - 34, default 28) and "stage 2" (default off: a picture
-passing stage 1 is OK). The face against the rim (the face's crease followed inside the rim, orange line; face centre -
+passing stage 1 is OK); CHANGES 361: width_min "px" or "/ mean" (width_min / width_mean, 0.60 - 0.85, default 0.70 -
+the same whatever the camera's scale; default px). The face against the rim (the face's crease followed inside the rim, orange line; face centre -
 rim centre, residual sd) is measured and listed, not judged.
 Order per picture (CHANGES 359, as production since CHANGES 358): the hub's holes first (FindHubHoles.findHoles) ->
 hub centre H and hole circle R; H + each cap's offset (vision.dost / dostplus .cap.seating.hub.distance.offset.cap) =
@@ -221,6 +222,11 @@ class Window(QMainWindow):
         self.widthMinLimit.addItems(["off"] + [str(v) for v in range(20, 35, 2)])
         self.widthMinLimit.setCurrentText("28")
         self.widthMinLimit.setToolTip("Stage 1: width_min below this -> NOT OK (production: not used)")
+        self.widthMinMode = QComboBox()                                                 # CHANGES 361
+        self.widthMinMode.addItems(["px", "/ mean"])
+        self.widthMinMode.setToolTip("px: width_min in pixels; / mean: width_min / width_mean (the narrowest point against "
+                                     "the ring's own mean width - unchanged by the camera's scale)")
+        self.widthMinMode.currentTextChanged.connect(self.widthMinModeChanged)
         self.stage2Check = QCheckBox("stage 2")
         self.stage2Check.setChecked(False)
         self.stage2Check.setToolTip("On: stage 2's any-one-good-value -> OK, else NOT OK (production); off: passing stage 1 = OK")
@@ -279,7 +285,8 @@ class Window(QMainWindow):
         verdictRow = row("Verdict (this window):", (("", self.islandsCheck), ("width_max NOT OK above", self.widthMaxLimit),
                                                     ("width_p90 NOT OK above", self.p90Limit),
                                                     ("w_opp_max NOT OK above", self.oppLimit),
-                                                    ("width_min NOT OK below", self.widthMinLimit), ("", self.stage2Check),
+                                                    ("width_min", self.widthMinMode),
+                                                    ("NOT OK below", self.widthMinLimit), ("", self.stage2Check),
                                                     ("", self.roughCheck)))
 
         views = QHBoxLayout()
@@ -343,8 +350,22 @@ class Window(QMainWindow):
         """The window's islands / width_max / p90 settings into _cap_annulus's verdict; returns the rule text."""
         A.setRuleLimits(self.islandsCheck.isChecked(), float(self.widthMaxLimit.currentText()),
                         float(self.p90Limit.currentText()), float(self.oppLimit.currentText()),
-                        self.widthMinLimit.currentText(), self.stage2Check.isChecked())
+                        self.widthMinLimit.currentText(), self.stage2Check.isChecked(),
+                        "rel" if self.widthMinMode.currentText().startswith("/") else "px")
         return A.ruleText()
+
+    def widthMinModeChanged(self, mode: str):
+        """CHANGES 361: the width_min list for px (off, 20 - 34) or / mean (off, 0.60 - 0.85), then re-judge."""
+        self.widthMinLimit.blockSignals(True)
+        self.widthMinLimit.clear()
+        if mode.startswith("/"):
+            self.widthMinLimit.addItems(["off"] + [f"{0.60 + 0.05 * i:.2f}" for i in range(6)])
+            self.widthMinLimit.setCurrentText("0.70")
+        else:
+            self.widthMinLimit.addItems(["off"] + [str(v) for v in range(20, 35, 2)])
+            self.widthMinLimit.setCurrentText("28")
+        self.widthMinLimit.blockSignals(False)
+        self.rejudge()
 
     def rejudge(self, *_):
         """CHANGES 356: the pictures already shown judged again with the new settings - no re-run."""
