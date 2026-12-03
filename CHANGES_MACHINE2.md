@@ -8685,3 +8685,21 @@ Run (sandbox): `DryRun_Camera_Preset.py` (new, both folders; stand-in camera wit
 (Machine 1, `COSTHETA_PLC_VENDOR=allenbradley`).
 Not checked here: the move on a real camera (only the program of 17:52 on the plant PC), the time a move takes against
 the time to the first vision check; preset 1 must be the position the vision values were set on.
+
+## 355. DOSTPLUS cap brightening limits lowered: 61 / 42 / 37 -> 45 / 30 / 25 (2026-12-03)
+
+Uddi, 20:49, after the 3 Dec DOSTPLUS cap pictures: a seated brass cap (17-16-06) failed step 3 with hub brightening
+58.9 < 61 (against the repo's hub picture of another part in `DryRun_Cap_Check_UI.py`). Machine 2 only:
+`vision.siemens.dostplus.cap.delta.threshold.hub / .top / .nut` = 45.0 / 30.0 / 25.0 (were 61 / 42 / 37, CHANGES 99;
+the five properties files; Machine 1 and the code defaults unchanged, so no reference commit).
+Headroom (steps 1 - 3 with runSeating=False against the repo's first DOSTPLUS hub / top bearing / nut pictures):
+- seated brass, repo 10/10 pass, brightening min 67.6 / 49.1 / 45.5; today's two OK parts 6/6 pass, min 58.9 / 42.5 / 37.4;
+- no cap (the 15 nut / washer pictures as the cap): 0/15 pass - max 47.0 / 30.9 / 22.6, so the new hub and top limits
+  are below what a no-cap picture can reach; the nut limit (25) still rejects all (margin 2.4), and step 1 rejects them
+  independently (R-B r76 no cap 4.5 at most vs 35);
+- silver caps on DOSTPLUS: 0/9 (wrong cap, step 2);
+- today's NOT OK parts: 17-15-18 and 17-15-25 pass steps 1 - 3 and are rejected by seating (28 / 12 px off the bore);
+  17-15-32 (tilted cap) still fails step 3 (top 28.2 < 30) - against its own earlier pictures it may pass step 3, and
+  the seating rules then pass it (centred, tilted: the gap noted to Uddi on 3 Dec).
+`Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines. `DryRun_Cap_Check.py` not run here: its seating
+path needs the YOLO weights (laptop).
