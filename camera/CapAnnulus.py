@@ -20,12 +20,18 @@ In the cap picture itself:
      passed over, then the first pixel off the mask) -> max, 90th percentile, sd, largest |width(t) - width(t + 180)|
      ("w_opp_max"); "islands" = mask pixels more than INNER_TOLERANCE + 1 px inside the inner ellipse; share of the inner
      edge points on the ellipse ("inlier_share"). The outer edge is always the full hole circle, never the mask's own.
-  5. verdict (Uddi's rule, 2026-11-27, islands limit 450 since 12:18):
-       NOT OK if offset > 7.0 or score > 16.0 or islands > 450 or w_opp_max > 17 or width p90 > 50 or width_max > 52;
-       else OK if inlier_share > 0.70 or width_sd < 3.5 or islands < 200 or w_opp_max < 11 or p90 < 47 or
-               width_max < 48.25;
-       else NOT OK.
-     On Uddi's 116 pictures (13, 17 and 26 Nov; 71 OK, 45 NOT OK of which 2 without holes found): 0 errors.
+  5. verdict (CHANGES 362, Uddi 2026-12-04 - the rule of Study_Cap_Annulus_UI.py's window, CHANGES 356 - 361):
+       stage 1, any -> NOT OK: offset > NOT_OK_OFFSET (7) or score > NOT_OK_SCORE (16) or w_opp_max > NOT_OK_OPPOSITE
+               (15) or width p90 > NOT_OK_WIDTH_P90 (55) or width_max > NOT_OK_WIDTH_MAX (65) or the ring too narrow
+               anywhere - WIDTH_MIN_MODE "rel": width_min / width_mean < NOT_OK_WIDTH_MIN_REL (0.70; the narrowest point
+               against the ring's own mean, the same whatever the camera's scale), "px": width_min < NOT_OK_WIDTH_MIN
+               (28), "off": not checked - or, with ISLANDS_CHECK (off), islands > NOT_OK_ISLANDS (450);
+       STAGE2 off (default): stage 1 passed -> OK. STAGE2 on: OK only if inlier_share > 0.70 or width_sd < 3.5 or
+               (with ISLANDS_CHECK) islands < 200 or w_opp_max < 11 or p90 < 47 or width_max < 48.25, else NOT OK.
+     Before CHANGES 362 (Uddi, 2026-11-27): stage 1 offset > 7, score > 16, islands > 450, w_opp_max > 17, p90 > 50,
+     width_max > 52; stage 2 as above, always on, islands included (0 errors on his 116 pictures of 13, 17, 26 Nov).
+     That rule is the properties: islands.check=True, notok.opposite=17, notok.width.p90=50, notok.width.max=52,
+     width.min.mode=off, stage2.check=True.
 
 ALTERNATIVE (recorded, not used - Uddi 2026-11-27): an AND rule that separated the same 116 pictures with 0 errors,
 every limit midway between the worst OK and the closest NOT OK value:
@@ -43,32 +49,40 @@ import cv2
 import numpy as np
 
 from camera import CapMaskFinder
-from camera.VisionConfig import vInt, vFloat, vTuple
+from camera.VisionConfig import expectOneOf, vBool, vInt, vFloat, vStr, vTuple
 
-PROMPT_INSET = vInt("vision.dost.cap.annulus.prompt.inset", 5)  # px: positive prompts on a circle this far inside the hole circle ...
-PROMPT_STEP_DEG = vInt("vision.dost.cap.annulus.prompt.step.deg", 5)  # ... one every this many degrees ...
-HOLE_CLEARANCE = vInt("vision.dost.cap.annulus.hole.clearance", 28)  # ... none within this distance of a hole centre (holes r ~15 - 20)
-NEGATIVE_RADII = vTuple("vision.dost.cap.annulus.negative.radii", (0, 30, 60))  # negative prompts on the cap: H, and these radii x every 45 deg
-MASK_GAMMA = vFloat("vision.dost.cap.annulus.mask.gamma", 2.0)  # the picture brightened by this gamma for the annulus mask
-INNER_TOLERANCE = vFloat("vision.dost.cap.annulus.inner.tolerance", 2.0)  # px: an inner edge point this close to the inner ellipse is on it
-INNER_TRIES = vInt("vision.dost.cap.annulus.inner.tries", 1500)  # RANSAC ellipses through 5 inner edge points (fixed seed)
-WIDTH_STEP_DEG = vInt("vision.dost.cap.annulus.width.step.deg", 10)  # ring width measured every this many degrees (36 rays)
-HOLE_ZONE = vFloat("vision.dost.cap.annulus.hole.zone", 45.0)  # px inside the hole circle where gaps in the ring (the holes) are passed over
-SCORE_FLOOR = vFloat("vision.dost.cap.annulus.score.floor", 1.0)  # px: the shorter length of a diameter is at least this in its ratio
-# Values: vision.<vendor>.dost.cap.annulus.* (CHANGES 212). Verdict (Uddi, 2026-11-27): stage 1 - any -> NOT OK
-NOT_OK_OFFSET = vFloat("vision.dost.cap.annulus.notok.offset", 7.0)
-NOT_OK_SCORE = vFloat("vision.dost.cap.annulus.notok.score", 16.0)
-NOT_OK_ISLANDS = vInt("vision.dost.cap.annulus.notok.islands", 450)
-NOT_OK_OPPOSITE = vFloat("vision.dost.cap.annulus.notok.opposite", 17.0)
-NOT_OK_WIDTH_P90 = vFloat("vision.dost.cap.annulus.notok.width.p90", 50.0)
-NOT_OK_WIDTH_MAX = vFloat("vision.dost.cap.annulus.notok.width.max", 52.0)
-# stage 2 - any -> OK; else NOT OK
-OK_INLIER_SHARE = vFloat("vision.dost.cap.annulus.ok.inlier.share", 0.70)
-OK_WIDTH_SD = vFloat("vision.dost.cap.annulus.ok.width.sd", 3.5)
-OK_ISLANDS = vInt("vision.dost.cap.annulus.ok.islands", 200)
-OK_OPPOSITE = vFloat("vision.dost.cap.annulus.ok.opposite", 11.0)
-OK_WIDTH_P90 = vFloat("vision.dost.cap.annulus.ok.width.p90", 47.0)
-OK_WIDTH_MAX = vFloat("vision.dost.cap.annulus.ok.width.max", 48.25)
+PROMPT_INSET = 5  # px: positive prompts on a circle this far inside the hole circle ...
+PROMPT_STEP_DEG = 5  # ... one every this many degrees ...
+HOLE_CLEARANCE = 28  # ... none within this distance of a hole centre (holes r ~15 - 20)
+NEGATIVE_RADII = (0, 30, 60)  # negative prompts on the cap: H, and these radii x every 45 deg
+MASK_GAMMA = 2.0  # the picture brightened by this gamma for the annulus mask
+INNER_TOLERANCE = 2.0  # px: an inner edge point this close to the inner ellipse is on it
+INNER_TRIES = 1500  # RANSAC ellipses through 5 inner edge points (fixed seed)
+WIDTH_STEP_DEG = 10  # ring width measured every this many degrees (36 rays)
+HOLE_ZONE = 45.0  # px inside the hole circle where gaps in the ring (the holes) are passed over
+SCORE_FLOOR = 1.0  # px: the shorter length of a diameter is at least this in its ratio
+# Values: vision.<vendor>.dost.cap.annulus.* (CHANGES 212). Verdict (CHANGES 362, Uddi 2026-12-04): stage 1 - any -> NOT OK
+NOT_OK_OFFSET = 7.0
+NOT_OK_SCORE = 16.0
+ISLANDS_CHECK = False  # islands in stage 1 (and stage 2); off since CHANGES 362
+NOT_OK_ISLANDS = 450
+NOT_OK_OPPOSITE = 15.0
+NOT_OK_WIDTH_P90 = 55.0
+NOT_OK_WIDTH_MAX = 65.0
+# the ring too narrow anywhere: "rel" = width_min / width_mean < NOT_OK_WIDTH_MIN_REL, "px" = width_min < NOT_OK_WIDTH_MIN,
+# "off" = not checked (CHANGES 362; the study's options of CHANGES 360 / 361)
+WIDTH_MIN_MODE = "rel"
+NOT_OK_WIDTH_MIN = 28.0
+NOT_OK_WIDTH_MIN_REL = 0.70
+# stage 2 on / off (CHANGES 362): off = stage 1 passed -> OK
+STAGE2 = False
+# stage 2 (with STAGE2) - any -> OK; else NOT OK
+OK_INLIER_SHARE = 0.70
+OK_WIDTH_SD = 3.5
+OK_ISLANDS = 200
+OK_OPPOSITE = 11.0
+OK_WIDTH_P90 = 47.0
+OK_WIDTH_MAX = 48.25
 
 DIAMETER_ANGLES = tuple(range(15, 181, 15))            # 15, 30, ..., 180: 12 diameters
 
@@ -233,7 +247,8 @@ def measure(img: np.ndarray, hx: float, hy: float, R: float, holePoints, predict
             gamma: Optional[float] = None) -> Dict:
     """Every value of the method for one cap picture: dict(found, reason, annulus, cap, positive, negative, samScore,
     annArea, innerPoints, inliers, inlierShare, inlierMeanDist, ellipse, offset, dx, dy, axisRatio, score, ratios,
-    widths, widthMin, widthMax, widthMean, widthSd, widthP90, oppositeMax, oppositeMean, islands)."""
+    widths, widthMin, widthMax, widthMean, widthMinRel (width_min / width_mean), widthSd, widthP90, oppositeMax,
+    oppositeMean, islands)."""
     out = dict(found=False, reason="", annulus=None, cap=None, ellipse=None)
     ann, cap, samScore, pos, neg = annulusMask(img, hx, hy, R, holePoints, predictor, gamma)
     out.update(positive=pos, negative=neg)
@@ -248,6 +263,7 @@ def measure(img: np.ndarray, hx: float, hy: float, R: float, holePoints, predict
     out.update(annulus=ann, cap=cap, samScore=samScore, annArea=int(ann.sum()), innerPoints=len(inner),
                widths=widths, widthMin=float(min(widths)), widthMax=float(max(widths)),
                widthMean=float(np.mean(widths)), widthSd=float(np.std(widths)),
+               widthMinRel=float(min(widths)) / max(float(np.mean(widths)), 1e-6),
                widthP90=float(np.percentile(widths, 90)), oppositeMax=float(max(opposite)),
                oppositeMean=float(np.mean(opposite)))
     if fit is None:
@@ -267,25 +283,55 @@ def measure(img: np.ndarray, hx: float, hy: float, R: float, holePoints, predict
     return out
 
 
+def widthMinMode() -> str:
+    """WIDTH_MIN_MODE checked: "rel", "px" or "off" (an unknown value is reported once and "rel" used)."""
+    mode = str(WIDTH_MIN_MODE).strip().lower()
+    if mode not in ("rel", "px", "off"):
+        expectOneOf("vision.dost.cap.annulus.width.min.mode", WIDTH_MIN_MODE, ("rel", "px", "off"))
+        return "rel"
+    return mode
+
+
 def verdict(values: Dict):
-    """Uddi's rule on measure()'s values: (seated, "stage n: conditions met with their values")."""
+    """The rule (CHANGES 362) on measure()'s values: (seated, "stage n: conditions met with their values")."""
     if not values.get("found"):
         return False, values.get("reason") or "no annulus values"
     v = values
-    bad = [f"{name} {val:.4g} > {lim:g}" for name, val, lim in (
-        ("centre offset", v["offset"], NOT_OK_OFFSET), ("score", v["score"], NOT_OK_SCORE),
-        ("islands", v["islands"], NOT_OK_ISLANDS), ("w_opp_max", v["oppositeMax"], NOT_OK_OPPOSITE),
-        ("width_p90", v["widthP90"], NOT_OK_WIDTH_P90), ("width_max", v["widthMax"], NOT_OK_WIDTH_MAX)) if val > lim]
+    stage1 = [("centre offset", v["offset"], NOT_OK_OFFSET), ("score", v["score"], NOT_OK_SCORE)]
+    if ISLANDS_CHECK:
+        stage1.append(("islands", v["islands"], NOT_OK_ISLANDS))
+    stage1 += [("w_opp_max", v["oppositeMax"], NOT_OK_OPPOSITE), ("width_p90", v["widthP90"], NOT_OK_WIDTH_P90),
+               ("width_max", v["widthMax"], NOT_OK_WIDTH_MAX)]
+    bad = [f"{name} {val:.4g} > {lim:g}" for name, val, lim in stage1 if val > lim]
+    mode = widthMinMode()
+    if mode == "rel" and v["widthMinRel"] < NOT_OK_WIDTH_MIN_REL:
+        bad.append(f"width_min / mean {v['widthMinRel']:.3f} < {NOT_OK_WIDTH_MIN_REL:g}")
+    elif mode == "px" and v["widthMin"] < NOT_OK_WIDTH_MIN:
+        bad.append(f"width_min {v['widthMin']:.4g} < {NOT_OK_WIDTH_MIN:g}")
     if bad:
         return False, "stage 1 (any -> NOT OK): " + "; ".join(bad)
-    good = [f"{name} {val:.4g} {op} {lim:g}" for name, val, op, lim in (
-        ("inlier_share", v["inlierShare"], ">", OK_INLIER_SHARE), ("width_sd", v["widthSd"], "<", OK_WIDTH_SD),
-        ("islands", v["islands"], "<", OK_ISLANDS), ("w_opp_max", v["oppositeMax"], "<", OK_OPPOSITE),
-        ("width_p90", v["widthP90"], "<", OK_WIDTH_P90), ("width_max", v["widthMax"], "<", OK_WIDTH_MAX))
-        if (val > lim if op == ">" else val < lim)]
+    if not STAGE2:
+        return True, "stage 1 passed (stage 2 off)"
+    stage2 = [("inlier_share", v["inlierShare"], ">", OK_INLIER_SHARE), ("width_sd", v["widthSd"], "<", OK_WIDTH_SD)]
+    if ISLANDS_CHECK:
+        stage2.append(("islands", v["islands"], "<", OK_ISLANDS))
+    stage2 += [("w_opp_max", v["oppositeMax"], "<", OK_OPPOSITE), ("width_p90", v["widthP90"], "<", OK_WIDTH_P90),
+               ("width_max", v["widthMax"], "<", OK_WIDTH_MAX)]
+    good = [f"{name} {val:.4g} {op} {lim:g}" for name, val, op, lim in stage2 if (val > lim if op == ">" else val < lim)]
     if good:
         return True, "stage 2 (any -> OK): " + "; ".join(good)
     return False, "stage 3: no stage-1 and no stage-2 condition met"
+
+
+def ruleText() -> str:
+    """The rule in use, for the log."""
+    mode = widthMinMode()
+    parts = [f"offset > {NOT_OK_OFFSET:g}", f"score > {NOT_OK_SCORE:g}"] + \
+            ([f"islands > {NOT_OK_ISLANDS:g}"] if ISLANDS_CHECK else []) + \
+            [f"w_opp_max > {NOT_OK_OPPOSITE:g}", f"width_p90 > {NOT_OK_WIDTH_P90:g}", f"width_max > {NOT_OK_WIDTH_MAX:g}"] + \
+            ([f"width_min / mean < {NOT_OK_WIDTH_MIN_REL:g}"] if mode == "rel" else
+             [f"width_min < {NOT_OK_WIDTH_MIN:g}"] if mode == "px" else [])
+    return "stage 1 (any -> NOT OK): " + ", ".join(parts) + ("; stage 2 on" if STAGE2 else "; stage 2 off")
 
 
 def describe(values: Dict) -> str:
@@ -294,7 +340,8 @@ def describe(values: Dict) -> str:
         return values.get("reason", "")
     text = (f"annulus {values['annArea']} px from {len(values['positive'])} prompts, SAM score {values['samScore']:.3f}; "
             f"ring width min / max / mean / sd / p90 {values['widthMin']:.1f} / {values['widthMax']:.1f} / "
-            f"{values['widthMean']:.1f} / {values['widthSd']:.2f} / {values['widthP90']:.1f}, opposite sides max "
+            f"{values['widthMean']:.1f} / {values['widthSd']:.2f} / {values['widthP90']:.1f}, min / mean "
+            f"{values['widthMinRel']:.3f}, opposite sides max "
             f"{values['oppositeMax']:.1f}")
     if values.get("found"):
         e = values["ellipse"]
