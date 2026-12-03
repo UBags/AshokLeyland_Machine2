@@ -29,6 +29,7 @@ from utils.RedisUtils import (
     readSplitPinCheckSwitchMessagesInCameraServerFromFEServer)
 from processors.GenericQueueProcessor import GenericQueueProcessor
 from utils.CosThetaFileUtils import getFileNameForSaving, saveFileWithFullPath
+from utils.VerdictSound import playOkSound
 import utils.RedisUtils  # noqa: F401 - was "from utils.RedisUtils import *"; nothing used from it, imported for its import-time effects
 import BaseUtils  # noqa: F401 - was "from BaseUtils import *"; nothing used from it, imported for its import-time effects
 from logutils import SlaveLoggers
@@ -648,6 +649,8 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
                                                        else imagesToBeProcessed[0], reason)
                     setFrontendNotice(self.redisConnection, "check", f"Picture NOT OK: {reason}", ttlSecs=15)
 
+            if allok and not skipped:
+                playOkSound()               # CHANGES 348: the study's OK beep (NOT OK goes to the alarm above)
             sendDataFromCameraServerToFEServer(redisConnection=self.redisConnection, originalImage=chosenOriginalImage,
                                                processedImage=chosenProcessedImage, result=ok if allok else notok,
                                                currentMachineState=currentMachineState, requestId=requestId,

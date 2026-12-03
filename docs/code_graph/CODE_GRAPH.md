@@ -382,7 +382,7 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
-    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1757 lines</small>"]
+    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1760 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>305 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
@@ -393,7 +393,7 @@ flowchart LR
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
     camera_CheckNoCapBung["CheckNoCapBung<br/><small>502 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
-    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1126 lines</small>"]
+    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1456 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
     camera_FindHubHoles["FindHubHoles<br/><small>844 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
@@ -472,6 +472,7 @@ flowchart LR
     utils_ProcessSupervisor["ProcessSupervisor<br/><small>113 lines</small>"]
     utils_ShutdownWait["ShutdownWait<br/><small>47 lines</small>"]
     utils_StateSync["StateSync<br/><small>214 lines</small>"]
+    utils_VerdictSound["VerdictSound<br/><small>58 lines</small>"]
     utils_VisionKeyNames["VisionKeyNames<br/><small>140 lines</small>"]
   end
   MainProgram --> frontend_SimplePopups
@@ -508,6 +509,7 @@ flowchart LR
   camera_CameraProcessorServer --> camera_FindHubHoles
   camera_CameraProcessorServer --> camera_RTSPCam
   camera_CameraProcessorServer --> camera_VisionFrame
+  camera_CameraProcessorServer --> utils_VerdictSound
   camera_CameraProcessorServer -.-> camera_CameraStateFile
   camera_CameraProcessorServer -.-> camera_ModelManager
   camera_CameraProcessorServer -.-> camera_VisionCheckWorker

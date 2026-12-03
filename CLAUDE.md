@@ -153,14 +153,18 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   with the same values (`vision.<vendor>.splitpinandwasher.*`, 136 keys - `head.top.*` / `head.outline.*` for v2's head
   search; reference commit a7f202f for the verifier); unpainted legs; no side (the QR code gives the model, its side is
   only logged). Agreed: region X may hold up to `region.x.red.max` (5) red px, `region.x.red.outside.min` (75), one picture
-  (its own branch in `assessPictures`, not the 2-of-3 vote). Picture: washer outline dark green 2 px, head oval dark blue
-  2 px, legs red, line C - A and region X's edges. `DryRun_SplitPin_Check_UI.py --auto` compares production with the
+  (its own branch in `assessPictures`, not the 2-of-3 vote). Region X (CHANGES 348, Uddi 2026-12-03): beyond the scallop
+  outline pushed out `region.x.past` (5) px for +- `region.x.arc` (30) deg round C -> A, then beyond the straight lines from
+  that arc's ends at +- `region.x.edge` (120) deg to C -> A (its tangents). Picture: washer outline dark green 2 px, head
+  oval dark blue 2 px, legs red only over the plate washer (outside the scallop outline), line C - A and region X's
+  boundary. The camera server beeps (the study's OK beep, `utils/VerdictSound.py`, `camera.ok.sound`) when a check's OK
+  goes to the frontend (CHANGES 348; not for a skipped check). `DryRun_SplitPin_Check_UI.py --auto` compares production with the
   study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
   Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; ON at every start, not stored;
   camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
   remark "Split pin and washer check OFF (not run)" in the DB row. The old properties switch and the blue-marker check
-  are gone. Known (accepted): region X guards only about +- 25 deg round the legs' axis; the head finder was tuned on RH
-  hubs only. **No default head (CHANGES 341, Uddi 2026-12-03):** no candidate at all over the plate washer (no curved
+  are gone. Known (accepted): the head finder was tuned on RH hubs only (region X's old +- 25 deg cover round the legs'
+  axis was widened by CHANGES 348). **No default head (CHANGES 341, Uddi 2026-12-03):** no candidate at all over the plate washer (no curved
   white region in the band within the limits), the head's outline under 5 points, or the head search failing -> no head,
   NOT OK ("no split pin head"); only candidates that none of rules 1 - 3e keeps still go to the earlier head search
   (the oval / rules head at one of the 4 LH / RH axis ends). Production and study v2 alike.

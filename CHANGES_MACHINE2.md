@@ -8517,3 +8517,39 @@ Not simple, left as they are:
   `sendMailThroughGmail`) are not installed and not in requirements.txt.
 Run: the files compile; pylint -E on the five files: only the `appendToResults` lines left; ruff all passed; the code
 graph unchanged (none of these files is in it).
+
+## 348. Split pin region X along the scallop outline; legs drawn only over the plate washer; OK beep in the camera server (2026-12-03)
+
+Uddi, 09:23, for `checkSplitPinAndWasher()` and `Study_SplitPin_Steps_NoColour_v2`:
+(1) the ~28 px annulus of phase 2 over the plate washer - which property widens it? Answer, no change: region B's outer
+edge, `vision.<vendor>.splitpinandwasher.region.b.outer` = 25,28,28,31 (N, E, W, S), in px past the washer's inner edge's
+circle (not past the outline); `region.b.from` (0) is where it starts past the outline. The study holds the same values
+as `OUTER_N, OUTER_E, OUTER_W, OUTER_S` - change both, or `DryRun_SplitPin_Check_UI.py --auto` reports differences.
+(2a) region X to start 5 px past the scallop outline (was 2): `region.x.past` 5.0.
+(2b) region X's edge to follow the scallop profile for 30 deg either side, then straight lines at 120 deg CW / CCW to the
+direction C -> A (was: straight lines from point A at +- 85 deg): `_regionX` / `regionX` - the fitted outline pushed out
+`region.x.past` px radially from its centroid O for +- `region.x.arc` (30) deg round C -> A, then from that arc's ends the
+lines at +- `region.x.edge` (120) deg to C -> A (with 30 / 120 they are the arc's tangents there); region X = the polygon
+beyond that boundary. Point A (and "point A not found") unchanged apart from the 5 px. `region.x.fan` removed.
+(2c) the final picture: the legs filled red only where they lie over the plate washer (outside the scallop outline);
+region X's boundary drawn as the arc and 200 px of each line. The verdict still counts all the red.
+(3) the study's OK beep also in the camera server, only for OK: `utils/VerdictSound.py` - the study's verdictSound(True)
+(2700 Hz, 90 ms, 5 ms fades, 60 %; the same 4,012-byte WAV) by `winsound` (part of Python on Windows - no other
+library) from a daemon thread (winsound cannot play from memory asynchronously); nothing off Windows. Played in
+`ConverterScalerAndProcessor` just before the result goes to the frontend when the check is OK and was run - not for a
+split pin check switched off in Machine Settings (that OK is not a passed check; a word changes it). NOT OK stays with
+the alarm. Tuning key `camera.ok.sound` (True) in the six properties files.
+Files: `camera/CheckSplitPinAndWasher.py`, `Study_SplitPin_Steps_NoColour_v2.py` (both dry-run folders),
+`camera/CameraProcessorServer.py`, `utils/VerdictSound.py` (new), the six properties files (both vendors: `region.x.past`
+5.0, `region.x.arc` 30.0, `region.x.edge` 120.0, `region.x.fan` gone; `camera.ok.sound`). Reference commit 378a03f in both
+manifests. Docs: CLAUDE.md, HLD row 20, LLD §3 (camera server), plant-pc-verification step 13, CODE_GRAPH (6_modules:
+VerdictSound).
+Run (sandbox, `--holes morphology`, MobileSAM):
+- `DryRun_SplitPin_Check_UI.py --auto`, 79 pictures: PASS (production = study on every picture); NOT OK 33 / OK 46 (was
+  25 / 54); against the folder labels 52 of 79 agree (was 46): 7 pictures labelled NOT OK now NOT OK (8 - 78 px of red in
+  the new region X; 0 - 5 before), 1 labelled OK now NOT OK (`...113433320.jpg`, 7 px in region X > 5); 26 labelled NOT OK
+  still OK. Check times mean 1.73 s, median 1.71 s, max 2.03 s (laptop GPU faster).
+- `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; `DryRun_Tuning_Keys` 251 / 251 on both.
+- OK beep: the production WAV = the study's byte for byte (winsound stood in); `camera.ok.sound=False` -> off; Linux ->
+  not played. `DryRun_Camera_End_Of_Cycle_Order` 6 / 6, `DryRun_Camera_Stale_Frames` 23 / 23, `DryRun_Camera_State_File`
+  19 / 19, `DryRun_Vision_Check_Timeout` 22 / 22; ruff all passed.

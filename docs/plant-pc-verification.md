@@ -266,7 +266,8 @@ On the laptop, `python utils/SyncSplitPinProperties.py` (CHANGES 338) rewrites t
 1. On the laptop: `python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py <folder of unpainted pictures> --auto`
    (the study's pictures of 30 Nov): every picture `STUDY identical`, `RESULT: PASS` - the production check gives what
    the study window's Run all gives; the window (without `--auto`) shows the picture the frontend gets: washer outline
-   dark green, head oval dark blue, legs red, line C - A and region X's edges. `DryRun_SplitPin_Switch.py`: `RESULT: PASS`.
+   dark green, head oval dark blue, legs red over the plate washer only, line C - A and region X's boundary (the arc
+   along the outline and its two lines, CHANGES 348). `DryRun_SplitPin_Switch.py`: `RESULT: PASS`.
 2. On the machine: both legs bent round onto the washer -> OK; a leg left straight out over the plate washer -> NOT OK;
    no washer / no pin -> NOT OK. One log line per check: `CheckSplitPinAndWasher: OK|NOT OK in <s> (<model>, QR side <LH|RH|auto>) -
    holes ...; outline ...; inner ...; head ...; masks A / B / joined; regionX red <n> px in region X, <m> outside`.
@@ -275,8 +276,8 @@ On the laptop, `python utils/SyncSplitPinProperties.py` (CHANGES 338) rewrites t
    Machine Settings)`, `Split pin and washer check switched OFF by <user>`), and its DB row has the remark
    "Split pin and washer check OFF (not run)". Tick it again -> the title without "(OFF)", the check runs. Restart the
    application -> ON.
-4. Send the lines of a shift (and the pictures of any part judged wrongly). Known from the study: region X guards only
-   about +- 25 deg round the legs' axis (Uddi, 2026-12-01: accepted); the head finder was tuned on RH hubs only - LH
+4. Send the lines of a shift (and the pictures of any part judged wrongly). Known from the study: the head finder was
+   tuned on RH hubs only - LH
    parts are the ones to watch.
 
 ## 14. Hub holes by YOLO + MobileSAM in the cap, bung and split pin checks (CHANGES 164, 168)

@@ -13,7 +13,7 @@
     "camera/VisionFrame.py": "dba9135",
     "camera/CheckNoBung.py": "cb8e3c8",
     "camera/CapMaskFinder.py": "c53b7c7",
-    "camera/CheckSplitPinAndWasher.py": "76760e3",
+    "camera/CheckSplitPinAndWasher.py": "378a03f",
     "camera/FindHubHoles.py": "c5e0e05",
     "camera/CapAnnulus.py": "2d5e7d0"
   },
