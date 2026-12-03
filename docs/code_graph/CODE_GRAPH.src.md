@@ -21,7 +21,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 90 of 395 Python modules are reachable from those two (imports at module level and inside functions).
+- **Live:** 94 of 445 Python modules are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -58,8 +58,10 @@ Largest live files: `HubAndBearingSegmenter` 3,734 · `PLCIOServer` 3,323 · `He
   command is on the stop queue). A restarted camera server reloads `Temp/camera_server_state.pkl`.
 - Only the IOServer talks to the PLC; only the camera server reads the camera (RTSP stream, ISAPI keepalive) - the
   one exception is the frontend's camera reboot from Machine Settings (`utils/CameraReboot.py`, ISAPI
-  `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177); only the QR
-  server talks to the scanner.
+  `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177), and the
+  IOServer's preset request each time the machine goes to READ_QR_CODE for a new component (`camera/CameraPreset.py`,
+  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354); only the QR server talks to the
+  scanner.
 - The DB is touched by several processes (diagram), but **cycle records are written only by the DB server**, from
   `fe2db.q`.
 

@@ -39,6 +39,7 @@ flowchart TB
   P4 <-->|PLCDataIO| PLC
   P2 -->|RTSP stream, ISAPI keepalive| CAM
   P6 -.->|"ISAPI reboot (Machine Settings)"| CAM
+  P4 -.->|"ISAPI preset 1 at READ_QR_CODE"| CAM
   P3 --> QRS
   P7 --> WAV
   P5 --> PG

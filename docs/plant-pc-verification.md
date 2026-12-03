@@ -364,6 +364,17 @@ way and a `[Configuration]` line names the missing keys.
 3. Send the summary lines of a shift (good and NOT OK) for a check of the limits.
 4. DOST parts: lines as before (unchanged).
 
+## 19. Camera to preset 1 at READ_QR_CODE (CHANGES 354)
+1. Laptop, with the camera reachable: `python camera/CameraPreset.py --list` (the camera's presets: 1 must be the
+   position the vision checks were set on), then `python camera/CameraPreset.py --preset 2` and
+   `python camera/CameraPreset.py` (back to 1): the camera moves, "accepted" each time.
+2. Plant: move the camera to preset 2 (the earlier script); start the application -> the camera goes to preset 1; the
+   log has "Camera preset 1: accepted by http://192.168.250.64/ISAPI/PTZCtrl/channels/1/presets/1/goto (OK)".
+3. Move it to preset 2 again during a cycle; finish (or abort) the cycle -> the camera goes back to preset 1 as the
+   machine waits for the next QR code; the same line in the log. Note how long the move takes against the time to
+   the first vision check.
+4. Camera off the network: the cycle carries on as before, a "no answer" line after 5 s, nothing held up.
+
 ## Results
 
 | Step | Date | Exe build | Result | Notes |
@@ -387,4 +398,5 @@ way and a `[Configuration]` line names the missing keys.
 | 16 Model files: present line at start; missing -> message 5 s, exit, nothing started (CHANGES 175) | | | | |
 | 17 Camera reboot from Machine Settings: accepted line, minutes until the picture is back, reconnect, next cycle OK; wrong password / during a cycle nothing sent (CHANGES 177) | | | | |
 | 18 DOSTPLUS bung on the hub centre: keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | | | | Study runs on the laptop of 26 / 27 Nov (Uddi): 9 good / 5 bad DOSTPLUS pictures as labelled with the frozen limits (CHANGES 216 - 219) |
+| 19 Camera to preset 1 at READ_QR_CODE: --list / --preset on the laptop, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |

@@ -12,10 +12,12 @@ flowchart TB
     MS["Monitor Stop ← stopcommandQ"]
     TR["Tag Request Listener (publishTags / receiveTags)"]
     UT["UpdateTagsToDefaultProcessor + DelayedJobScheduler<br/>scheduled tag resets (torque, vision result)"]
-    RST["resetForNextCycle: every per-cycle tag, retries + read-back,<br/>then arm PLC_PC_CheckQRCode"]
+    RST["resetForNextCycle: camera to preset 1 (thread),<br/>every per-cycle tag, retries + read-back,<br/>then arm PLC_PC_CheckQRCode"]
+    CPR["CameraPreset thread (camera/CameraPreset.PresetRequester)<br/>ISAPI PUT .../presets/1/goto"]
   end
   RL & DL --> SM
   EM & FA & CK --> RST
+  RST -.-> CPR -.->|"HTTP digest"| CAMH["Camera (ISAPI)"]
   subgraph PIO["PLC access layer"]
     F["PLCDataIOFactory.createPLCDataIO(plc.vendor)"]
     B["PLCDataIO (abstract)<br/>open · read · write · readMany · RLock"]

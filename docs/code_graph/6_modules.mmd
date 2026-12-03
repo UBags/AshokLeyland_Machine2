@@ -5,6 +5,7 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
+    camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1760 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>305 lines</small>"]
@@ -16,7 +17,7 @@ flowchart LR
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
     camera_CheckNoCapBung["CheckNoCapBung<br/><small>502 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
-    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1456 lines</small>"]
+    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
     camera_FindHubHoles["FindHubHoles<br/><small>844 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
@@ -35,7 +36,7 @@ flowchart LR
     costhetaio_commonplc_MockPLCDataIO["MockPLCDataIO<br/><small>42 lines</small>"]
     costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>141 lines</small>"]
     costhetaio_commonplc_PLCDataIOFactory["PLCDataIOFactory<br/><small>44 lines</small>"]
-    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3347 lines</small>"]
+    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3360 lines</small>"]
   end
   subgraph pkg_costhetaio_qrcodescanner["costhetaio.qrcodescanner"]
     costhetaio_qrcodescanner_QRCodeScanningServer["QRCodeScanningServer<br/><small>711 lines</small>"]
@@ -173,6 +174,7 @@ flowchart LR
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_allenbradley_AllenBradleyPLCDataIO
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_commonplc_MockPLCDataIO
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_siemens_SiemensPLCDataIO
+  costhetaio_commonplc_PLCIOServer --> camera_CameraPreset
   costhetaio_commonplc_PLCIOServer --> costhetaio_commonplc_PLCDataIO
   costhetaio_commonplc_PLCIOServer --> costhetaio_commonplc_PLCDataIOFactory
   costhetaio_commonplc_PLCIOServer --> persistence_Persistence

@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 90 live modules (of 395; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 94 live modules (of 445; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -119,6 +119,12 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - Camera reboot (CHANGES 177): Machine Settings -> Reboot Camera (only at READ_QR_CODE; `machine.settings.password` again
   as the final confirmation) -> `utils/CameraReboot.py`, ISAPI `PUT /ISAPI/System/reboot`, digest auth with the camera
   uid / pwd. The only frontend-to-camera call; the camera server just reconnects.
+- Camera preset (CHANGES 354): every time the machine goes to READ_QR_CODE for a new component (`resetForNextCycle`:
+  IOServer start, cycle end, every abort, PLC restart; not the redo of an incomplete reset) the IOServer sends the camera
+  to preset `camera.cycle.start.preset` (1) - `camera/CameraPreset.py`, ISAPI `PUT /ISAPI/PTZCtrl/channels/1/presets/1/goto`,
+  digest auth, standard library, its own thread (never waited for; `camera.preset.timeout.sec` 5); off with
+  `camera.cycle.start.preset.on=False`, not with the mock PLC. CLI on the laptop: `python camera/CameraPreset.py
+  [--preset N | --list]`.
 - Plaintext credentials (camera, PostgreSQL, default users, passwords `admin123`) are accepted in this private repo.
   Do not flag them or propose moving them.
 
@@ -263,6 +269,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 16 Model files checked at start: missing -> message on the screen for 5 s, MainProgram exits, nothing started (CHANGES 175) | Not reported yet |
 | 17 Camera reboot from Machine Settings: accepted, picture back, reconnect; refused when wrong password / during a cycle (CHANGES 177) | Not reported yet |
 | 18 DOSTPLUS bung on the hub centre: the 8 `dostplus.bung.method` / `hubcentre.*` keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | Study on the laptop (Uddi, 26 / 27 Nov): good / bad as labelled with the frozen limits; production run not reported yet |
+| 19 Camera to preset 1 at READ_QR_CODE: laptop `--list` / `--preset`, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

@@ -48,6 +48,7 @@ from persistence.Persistence import getDatabaseName, setDatabaseName, getMachine
     MACHINE_SETTINGS_KEYS, MACHINE_SETTINGS_CHOICE_KEYS
 from costhetaio.commonplc.PLCDataIO import PLCDataIO
 from costhetaio.commonplc.PLCDataIOFactory import createPLCDataIO, plcDataIOClass, plcVendor
+from camera.CameraPreset import PRESET_ON as CAMERA_PRESET_ON, PresetRequester
 
 
 # ==================== Global Reference for UpdateTagsToDefaultProcessor ====================
@@ -555,6 +556,9 @@ class PLCIOServer:
 
         self.plc_ip = plc_ip if plc_ip is not None else PLCIOServer.PLC_IP
         self.mockInstance = mockInstance
+        # CHANGES 354: the camera to preset camera.cycle.start.preset (1) whenever the machine goes to READ_QR_CODE for
+        # a new component (resetForNextCycle), in a thread of its own; not with the mock PLC (dry runs)
+        self._cameraPreset = PresetRequester(enabled=CAMERA_PRESET_ON and not mockInstance)
 
         # The PLC: one PLCDataIO for reads, one for writes (None while not connected). Each has its own lock.
         self.vendor: str = plcVendor()
@@ -629,6 +633,9 @@ class PLCIOServer:
 
         # The IOServer's messages go to the log file
         self.logger = _FileLogAdapter(PLCIOServer.logSource)
+        if not self._cameraPreset.enabled:
+            self.logger.info("Camera preset at READ_QR_CODE off ("
+                             + ("camera.cycle.start.preset.on=False" if not CAMERA_PRESET_ON else "mock PLC") + ")")
 
         # Start PLC connection and threads
         self.connectionInProgress: bool = False
@@ -2923,14 +2930,19 @@ class PLCIOServer:
             self._audit(message)
         return not failed
 
-    def resetForNextCycle(self, reason: str, keepPendingResets: bool = False) -> bool:
+    def resetForNextCycle(self, reason: str, keepPendingResets: bool = False, cameraPreset: bool = True) -> bool:
         """The one routine for the end of a cycle, every abort and the IOServer start: cancel the pending handshake
         resets, set every per-cycle tag to its default (resetAll, written and read back), then arm the QR code read
         (PLC_PC_CheckQRCode = True, written and read back). The 6 state-2 settings are left as they are.
         keepPendingResets (a completed cycle): the pending handshake resets are not cancelled but run at their time
         (rules (a)-(d)), and resetAll leaves their tags to them; one that would touch CheckQRCode is done first.
         If anything could not be written and verified, the reset is marked incomplete and done again as soon as the
-        PLC connection is back (_verifyPlcAfterReconnect). Returns True if everything was written and verified."""
+        PLC connection is back (_verifyPlcAfterReconnect). Returns True if everything was written and verified.
+        cameraPreset (CHANGES 354): first of all the camera is sent to preset camera.cycle.start.preset (1), in a
+        thread of its own (never waited for) - the machine is going to READ_QR_CODE for a new component; False for the
+        redo of an incomplete reset (the preset was asked for when that reset began)."""
+        if cameraPreset and getattr(self, "_cameraPreset", None) is not None and self._cameraPreset.request(reason):
+            self._audit(f"Camera to preset {self._cameraPreset.preset} asked for ({reason})")
         with self._asPrivileged():
             pendingTags = set()
             if keepPendingResets:
@@ -3086,7 +3098,8 @@ class PLCIOServer:
                 # no cycle under way yet (an incomplete reset leaves the machine at the QR code); once a cycle has
                 # started, the reference tag decides (below), so a running cycle is never reset without an abort
                 self._audit("PLC connection back: completing the reset that was left incomplete")
-                if self.resetForNextCycle("completing an incomplete reset after the PLC connection came back"):
+                if self.resetForNextCycle("completing an incomplete reset after the PLC connection came back",
+                                          cameraPreset=False):
                     self._plcCheckPending = False
                 return
             value = None

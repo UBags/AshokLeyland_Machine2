@@ -94,6 +94,18 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 
 The PLC is reached only by the IOServer, through `PLCDataIO` (Siemens pyS7 or Allen-Bradley pycomm3, chosen by `plc.vendor`). Tags, handshakes and timings are in `PLC_Interface_Spec.md`.
 
+### 4.4 Camera (HTTP, outside the camera server)
+
+The camera server reads the camera (RTSP, ISAPI keepalive). Two other calls go to it over Hikvision ISAPI with digest
+authentication (`vision.<vendor>.camera.uid` / `.pwd`): the frontend's reboot from Machine Settings
+(`utils/CameraReboot.py`, CHANGES 177), and the IOServer's **preset at READ_QR_CODE** (`camera/CameraPreset.py`,
+CHANGES 354): whenever the machine goes to READ_QR_CODE for a new component (`resetForNextCycle`: IOServer start, end of
+a cycle, every abort, a PLC restart; not the redo of an incomplete reset), the camera is sent to preset
+`camera.cycle.start.preset` (1), `PUT /ISAPI/PTZCtrl/channels/<camera.ptz.channel>/presets/<n>/goto`, in a thread of its
+own - the IOServer never waits for it; one request at a time (one arriving during a send is sent once more after it).
+Answer awaited `camera.preset.timeout.sec` (5 s); the outcome logged ("Camera preset 1: accepted by ..." / "refused" /
+"no answer"). Off with `camera.cycle.start.preset.on=False`; not sent with the mock PLC (dry runs).
+
 ## 5. The cycle
 
 ```

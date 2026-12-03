@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 90 of 395 Python modules are reachable from those two (imports at module level and inside functions).
+- **Live:** 94 of 445 Python modules are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -94,6 +94,7 @@ flowchart TB
   P4 <-->|PLCDataIO| PLC
   P2 -->|RTSP stream, ISAPI keepalive| CAM
   P6 -.->|"ISAPI reboot (Machine Settings)"| CAM
+  P4 -.->|"ISAPI preset 1 at READ_QR_CODE"| CAM
   P3 --> QRS
   P7 --> WAV
   P5 --> PG
@@ -113,8 +114,10 @@ SVG: [`1_runtime.svg`](1_runtime.svg)
   command is on the stop queue). A restarted camera server reloads `Temp/camera_server_state.pkl`.
 - Only the IOServer talks to the PLC; only the camera server reads the camera (RTSP stream, ISAPI keepalive) - the
   one exception is the frontend's camera reboot from Machine Settings (`utils/CameraReboot.py`, ISAPI
-  `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177); only the QR
-  server talks to the scanner.
+  `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177), and the
+  IOServer's preset request each time the machine goes to READ_QR_CODE for a new component (`camera/CameraPreset.py`,
+  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354); only the QR server talks to the
+  scanner.
 - The DB is touched by several processes (diagram), but **cycle records are written only by the DB server**, from
   `fe2db.q`.
 
@@ -257,10 +260,12 @@ flowchart TB
     MS["Monitor Stop ← stopcommandQ"]
     TR["Tag Request Listener (publishTags / receiveTags)"]
     UT["UpdateTagsToDefaultProcessor + DelayedJobScheduler<br/>scheduled tag resets (torque, vision result)"]
-    RST["resetForNextCycle: every per-cycle tag, retries + read-back,<br/>then arm PLC_PC_CheckQRCode"]
+    RST["resetForNextCycle: camera to preset 1 (thread),<br/>every per-cycle tag, retries + read-back,<br/>then arm PLC_PC_CheckQRCode"]
+    CPR["CameraPreset thread (camera/CameraPreset.PresetRequester)<br/>ISAPI PUT .../presets/1/goto"]
   end
   RL & DL --> SM
   EM & FA & CK --> RST
+  RST -.-> CPR -.->|"HTTP digest"| CAMH["Camera (ISAPI)"]
   subgraph PIO["PLC access layer"]
     F["PLCDataIOFactory.createPLCDataIO(plc.vendor)"]
     B["PLCDataIO (abstract)<br/>open · read · write · readMany · RLock"]
@@ -382,6 +387,7 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
+    camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1760 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>305 lines</small>"]
@@ -393,7 +399,7 @@ flowchart LR
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
     camera_CheckNoCapBung["CheckNoCapBung<br/><small>502 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
-    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1456 lines</small>"]
+    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
     camera_FindHubHoles["FindHubHoles<br/><small>844 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
@@ -412,7 +418,7 @@ flowchart LR
     costhetaio_commonplc_MockPLCDataIO["MockPLCDataIO<br/><small>42 lines</small>"]
     costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>141 lines</small>"]
     costhetaio_commonplc_PLCDataIOFactory["PLCDataIOFactory<br/><small>44 lines</small>"]
-    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3347 lines</small>"]
+    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3360 lines</small>"]
   end
   subgraph pkg_costhetaio_qrcodescanner["costhetaio.qrcodescanner"]
     costhetaio_qrcodescanner_QRCodeScanningServer["QRCodeScanningServer<br/><small>711 lines</small>"]
@@ -550,6 +556,7 @@ flowchart LR
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_allenbradley_AllenBradleyPLCDataIO
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_commonplc_MockPLCDataIO
   costhetaio_commonplc_PLCDataIOFactory -.-> costhetaio_siemens_SiemensPLCDataIO
+  costhetaio_commonplc_PLCIOServer --> camera_CameraPreset
   costhetaio_commonplc_PLCIOServer --> costhetaio_commonplc_PLCDataIO
   costhetaio_commonplc_PLCIOServer --> costhetaio_commonplc_PLCDataIOFactory
   costhetaio_commonplc_PLCIOServer --> persistence_Persistence

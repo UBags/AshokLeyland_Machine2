@@ -153,7 +153,13 @@ the camera server at start.
 
 The one reset routine: IOServer start, every abort, and the end of a cycle. The end-of-cycle reset (in
 `process_current_read_state`) holds `_abortLock`, as the abort's does, and is skipped when an abort happened while that
-read was being processed (`abortCount` changed: the abort has reset and armed CheckQRCode already; CHANGES §110). Writes every per-cycle tag (`perCycleTags()`: bool False, float 0.0) and reads it back (`RESET_WRITE_ATTEMPTS` 5), then arms `PLC_PC_CheckQRCode`. The state-2 settings, the watch tag and the connection toggle are left alone. A reset that cannot be verified is redone after the next reconnect, only while the machine is at the QR code. After a completed cycle (`keepPendingResets=True`) the pending resets (for example the free-rotation Set) are left to run at their time.
+read was being processed (`abortCount` changed: the abort has reset and armed CheckQRCode already; CHANGES §110). First
+(CHANGES §354, `cameraPreset=True`): `self._cameraPreset.request(reason)` - `camera/CameraPreset.PresetRequester`, built in
+`__init__` with `enabled = camera.cycle.start.preset.on and not mockInstance` - starts a daemon thread "CameraPreset"
+that calls `gotoPreset(camera.cycle.start.preset)` (ISAPI `PUT .../PTZCtrl/channels/1/presets/1/goto`, urllib digest,
+`camera.preset.timeout.sec` 5 s; never raises; logged by `logTakeNote` / `logTakeAction`); a request during a send
+sets a flag and the thread sends once more; audit line "Camera to preset 1 asked for (<reason>)". The redo after a
+reconnect (`_verifyPlcAfterReconnect`) passes `cameraPreset=False`. Then it writes every per-cycle tag (`perCycleTags()`: bool False, float 0.0) and reads it back (`RESET_WRITE_ATTEMPTS` 5), then arms `PLC_PC_CheckQRCode`. The state-2 settings, the watch tag and the connection toggle are left alone. A reset that cannot be verified is redone after the next reconnect, only while the machine is at the QR code. After a completed cycle (`keepPendingResets=True`) the pending resets (for example the free-rotation Set) are left to run at their time.
 
 **`_applyServerStatuses()`**
 

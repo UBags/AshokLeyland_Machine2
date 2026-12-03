@@ -8654,3 +8654,34 @@ but none kept -> the earlier oval loop search", now only with `head.top.fallback
 Run (sandbox): `sideFromQRCode` on "DOST", None and a real LHS code: two warnings each for the first two, none and
 (DOST, LH) for the real one. `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines;
 `DryRun_SplitPin_Check_UI.py --auto --side LH --holes morphology` on the 79 pictures: PASS (production = study).
+
+## 354. Camera to preset 1 whenever the machine goes to READ_QR_CODE (2026-12-03)
+
+Uddi, 18:25: the preset program given to him at 17:52 (ISAPI goto, run on the plant PC: works) to become a module of
+the camera package, and at the start of every cycle - as soon as the machine goes to state 1 for the QR code - the
+camera to be sent to preset 1.
+- **`camera/CameraPreset.py` (new):** `gotoPreset(preset, ip, port, uid, pwd, channel, timeout)` -> (ok, line):
+  `PUT http://<vision.camera.ip>[:port]/ISAPI/PTZCtrl/channels/<channel>/presets/<n>/goto`, HTTP digest with
+  `vision.<vendor>.camera.uid` / `.pwd`, Python's standard library (urllib), as the program that worked; accepted = HTTP
+  200 with statusCode 1 or none; never raises; logged (`logTakeNote` accepted / `logTakeAction` refused or no answer).
+  `listPresets()` (ids and names). `PresetRequester`: `request(reason)` returns at once, the call runs in a daemon thread
+  "CameraPreset"; a request during a send -> one more send after it (several -> one). CLI on the laptop:
+  `python camera/CameraPreset.py [--preset N | --list]`, the camera from the properties.
+- **Where:** `PLCIOServer.resetForNextCycle` - the one routine run whenever the machine goes to READ_QR_CODE for a new
+  component (IOServer start, end of a cycle, every abort, a PLC restart with no cycle) - asks for the preset first of all
+  (new argument `cameraPreset=True`), before the tag writes; audit line "Camera to preset 1 asked for (<reason>)". Not on
+  the redo of an incomplete reset after a reconnect (`cameraPreset=False`: asked when that reset began), and not on a QR
+  code re-scan (no reset there). The IOServer, not the camera server: it is the process that knows the moment (the
+  camera server hears of a cycle end only through `END_OF_CYCLE`, and nothing at the IOServer start). The PLC handshake
+  is untouched; the IOServer never waits for the camera.
+- **Keys (tuning block, the five properties files):** `camera.cycle.start.preset.on=True`, `camera.cycle.start.preset=1`,
+  `camera.ptz.channel=1`, `camera.preset.timeout.sec=5.0`. With the mock PLC (dry runs) the requester is off ("Camera
+  preset at READ_QR_CODE off (mock PLC)" in the IOServer log).
+- **Docs:** HLD §4.4 (new), LLD (`resetForNextCycle`), CLAUDE.md (§4, §7 step 19; live module count 94 of 445 as
+  `graph.py` counts today, was 90 / 395), plant-pc-verification §19, CODE_GRAPH (runtime: IOServer -> camera ISAPI preset;
+  IOServer: the CameraPreset thread; modules regenerated; the camera exceptions), both READMEs.
+Run (sandbox): `DryRun_Camera_Preset.py` (new, both folders; stand-in camera with digest authentication) 27/27 each;
+`DryRun_Tuning_Keys.py` 267/267 on both machines; `DryRun_IOServer_Fault_Scenarios.py` 213/213 (Machine 2) and 220/220
+(Machine 1, `COSTHETA_PLC_VENDOR=allenbradley`).
+Not checked here: the move on a real camera (only the program of 17:52 on the plant PC), the time a move takes against
+the time to the first vision check; preset 1 must be the position the vision values were set on.
