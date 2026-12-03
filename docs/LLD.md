@@ -240,6 +240,13 @@ brass centre, the silver R-B (r109) and brightness (r25) circles on the silver c
 unwrap (`brassCapAndBore(picture, centre)`), the cap mask's disc (`hubCentreDistance(..., holes, centre)`), the silver
 annulus (`silverSeatingByAnnulus(..., holes)`, no second hole search) and the marked picture on the found cap's centre.
 The summary line ends "circles at (x, y) from hub holes (...) + the cap's offset" / "from vision.cap.center".
+Where the hole search starts (CHANGES §362, `vision.cap.holes.centre.source`: `hubcheck` Machine 2, `picture` = code
+default / Machine 1): `findHoles(..., centreSource=)` - `hubcheck`: the wide annulus round this cycle's hub-check centre
+(`ImageProcessor.hubCentre`, passed, else `hubCentreProvider`) at once, no pass 1; none -> pass 1 round
+`hub.segment.center`, then the annulus round its centre, warning "no hub centre from this cycle's hub check"
+(`FindHubHoles.NO_HUB_CHECK_CENTRE` in seedFrom / reason). `picture` = `vision.hubholes.centre.source`'s pass 1 first. A
+DOST part (seating on, silver method annulus; `_holesRequired`) whose holes are not found: NOT OK at once (no steps 1 -
+3, no MobileSAM).
 
 **Silver cap seating by the annulus (CHANGES §212, default: `vision.dost.cap.seating.method=annulus`;
 `colour` = the silver rules below, kept):** `CheckCap.silverSeatingByAnnulus` -> `camera/CapAnnulus.py`. In the cap
@@ -251,9 +258,13 @@ the most inner edge points within 2 px (1,500 RANSAC ellipses through 5 points, 
 Values: centre offset (ellipse centre - H), score (12 diameters through H, longer / shorter length between ellipse and
 hole circle, summed; 12 = centred), ring widths every 10° from the full hole circle (gaps within 45 px of it passed
 over) -> max, p90, sd, largest opposite-side difference; islands (mask pixels > 3 px inside the ellipse); inlier share.
-Verdict (Uddi, 2026-11-27; `cap.annulus.notok.*` / `ok.*`): NOT OK if offset > 7 or score > 16 or islands > 450 or
-opposite > 17 or p90 > 50 or max > 52; else OK if inlier share > 0.70 or sd < 3.5 or islands < 200 or opposite < 11 or
-p90 < 47 or max < 48.25; else NOT OK. 0 errors on 116 pictures (71 OK / 45 NOT OK). Recorded alternative (not used):
+Verdict (CHANGES §362 - the study window's rule; `cap.annulus.*`): NOT OK if offset > 7 or score > 16 or opposite > 15
+(`notok.opposite`) or p90 > 55 or max > 65 or width_min / width_mean < 0.70 (`width.min.mode` rel; px: width_min <
+`notok.width.min` 28; off) - islands only with `islands.check` (False), stage 2 only with `stage2.check` (False): stage 1
+passed -> OK. Before §362 (Uddi, 2026-11-27): NOT OK if offset > 7 or score > 16 or islands > 450 or opposite > 17 or
+p90 > 50 or max > 52; else OK if inlier share > 0.70 or sd < 3.5 or islands < 200 or opposite < 11 or p90 < 47 or max <
+48.25; else NOT OK (0 errors on 116 pictures, 71 OK / 45 NOT OK) - the properties islands.check=True, 17 / 50 / 52,
+width.min.mode=off, stage2.check=True give it back. Recorded alternative (not used):
 OK only if offset < 6.5 and score < 15 and opposite < 13.8 and p90 < 47.7 and max < 49.6 (also 0 errors). Known miss:
 a tilted cap whose rim stays round and centred in the bore (old test picture `DOST_skewed_03`) passes both rules.
 Marked picture: hole circle and annulus edges blue (thin), inner ellipse green / red, hub-centre cross.

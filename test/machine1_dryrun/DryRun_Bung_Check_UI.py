@@ -207,10 +207,10 @@ class BungCheckWindow:
             from camera.FindHubHoles import FindHubHoles
             originalFind = FindHubHoles.findHoles
 
-            def timedFind(anImage, model, hubCentre=None, check=None):
+            def timedFind(anImage, model, hubCentre=None, check=None, **kwargs):
                 t = time.perf_counter()
                 try:
-                    return originalFind(anImage, model, hubCentre, check=check)
+                    return originalFind(anImage, model, hubCentre, check=check, **kwargs)
                 finally:
                     add("hub holes (study)" if getattr(self, "inStudy", False) or getattr(self, "inPlace", False) else
                         "hub holes (seating)" if self.inSeating else "hub holes (marks only)", time.perf_counter() - t)

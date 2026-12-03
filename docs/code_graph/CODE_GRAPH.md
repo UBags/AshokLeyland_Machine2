@@ -213,7 +213,7 @@ flowchart TB
   A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>washer by MobileSAM, outline, head oval,<br/>phase 1 seams / phase 2, region X"]
   A -->|"S22 cap"| CP["CheckCap"] --> CMF["CapMaskFinder"]
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
-  CP -.->|"step 0: holes first, circles on H + cap offset (CHANGES 358)"| FH
+  CP -.->|"step 0: holes first (from checkHub()'s centre, 362), circles on H + cap offset (358)"| FH
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
@@ -389,12 +389,12 @@ flowchart LR
   subgraph pkg_camera["camera"]
     camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
-    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1760 lines</small>"]
+    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1763 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
-    camera_CapAnnulus["CapAnnulus<br/><small>305 lines</small>"]
+    camera_CapAnnulus["CapAnnulus<br/><small>352 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
     camera_CheckBung["CheckBung<br/><small>524 lines</small>"]
-    camera_CheckCap["CheckCap<br/><small>1088 lines</small>"]
+    camera_CheckCap["CheckCap<br/><small>1205 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
@@ -402,7 +402,7 @@ flowchart LR
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
-    camera_FindHubHoles["FindHubHoles<br/><small>844 lines</small>"]
+    camera_FindHubHoles["FindHubHoles<br/><small>868 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
     camera_KnuckleLocator["KnuckleLocator<br/><small>491 lines</small>"]

@@ -8830,3 +8830,56 @@ the ring's narrowest point against its own mean, the same whatever the camera's 
 mean) - none of the CSVs' NOT OK pictures depends on that. Production unchanged.
 Run (sandbox, Qt offscreen): px -> a 3 Nov-like picture NOT OK, 16-59-51-like NOT OK, today's OK; / mean -> 3 Nov-like OK,
 16-59-51-like NOT OK (0.623 < 0.70), today's OK; lists switch (px 28 / / mean 0.70); `width_min_rel` in the csv header.
+
+## 362. DOST cap check as the study: hole search from checkHub()'s centre, the window's annulus verdict (2026-12-04)
+
+Uddi, 01:50: the current cap_annulus logic into `checkCap()` for DOST, every constant a property; the rough hub centre of
+CHANGES 360 not taken over - the centre `checkHub()` found in this cycle is the starting point instead; from it the holes
+(which also confirm the part), the cap centre by the offsets, then the study's steps.
+- **Step 0 - where the hole search starts** (`vision.cap.holes.centre.source`, new; `hubcheck` on Machine 2, `picture` =
+  code default / Machine 1): `CheckCap.findCapHoles` asks `FindHubHoles.findHoles(..., check="cap", centreSource=...)`
+  (new per-call parameter; `vision.hubholes.centre.source` stays the bung / split pin setting). `hubcheck`: the wide
+  annulus (116 - 253 px) cut round `ImageProcessor.hubCentre` (checkHub()'s circle through the holes or bolts, from the hub +
+  bottom bearing picture; the camera server passes it, and `hubCentreProvider` gives it too) at once - FindHubHoles' pass 1
+  over the picture round the fixed `hub.segment.center` is not run (that pass is what failed on the 3 Nov pictures, part
+  ~65 px off). No hub-check centre in the cycle: pass 1 over the picture, then the annulus round what it finds, and a
+  warning "no hub centre from this cycle's hub check" (`FindHubHoles.NO_HUB_CHECK_CENTRE` in seedFrom / reason). The holes
+  must be the model's count, evenly spaced, on a circle r 135 - 165 (FindHubHoles' rules, unchanged): they confirm the part.
+- **DOST part, holes not found -> NOT OK at once** (`CheckCap._holesRequired`: model not DOSTPLUS, seating on, silver
+  method annulus): no steps 1 - 3, no MobileSAM; summary line "NOT OK - model DOST, the hub's 4 holes not found (...)".
+  On the camera server's 3 pictures (holes found once) all three fail -> NOT OK. DOSTPLUS unchanged (circles on
+  cap.center, logged; the brass seating's hub distance needs the holes).
+- **Cap centre, steps 1 - 3** as CHANGES 358 (H + `dost` / `dostplus .cap.seating.hub.distance.offset.cap`).
+- **Silver seating: the annulus** (`camera/CapAnnulus.py`, measure unchanged - the study calls the same functions) plus
+  `widthMinRel` = width_min / width_mean. **Verdict = the study window's rule** (CHANGES 356 - 361), new / changed keys
+  `vision.<vendor>.dost.cap.annulus.*`: stage 1, any -> NOT OK: offset > 7, score > 16, `notok.opposite` 17 -> **15**,
+  `notok.width.p90` 50 -> **55**, `notok.width.max` 52 -> **65**, the ring too narrow - `width.min.mode` **rel** (new: rel |
+  px | off) with `notok.width.min.rel` **0.70** (px: `notok.width.min` 28); `islands.check` **False** (new; True = islands
+  > 450 NOT OK and < 200 in stage 2); `stage2.check` **False** (new; off = stage 1 passed -> OK). The rule before 362 is the
+  properties islands.check=True, 17 / 50 / 52, width.min.mode=off, stage2.check=True (dry run V7). Code defaults = the new
+  values (Machine 1: seating off). The summary line's seating part ends "| rule: ..." and names where the hole search
+  started. `width.min.mode` rel, not the window's default px: on Uddi's CSVs both separate today's pictures (OK: rel >= 0.770
+  / px >= 31.8; 16-59-51: rel <= 0.644 / px <= 24.8), and rel also passes the good 3 Nov pictures (0.746 - 0.839, px 26.5 -
+  29.8). Switch with `width.min.mode=px` if wanted.
+- Study (`_cap_annulus`, `Study_Cap_Annulus_UI.py`): the rule's starting values and the window's controls now come from
+  CapAnnulus (production) - islands, width_max, p90, w_opp_max, width_min mode / limit, stage 2; the rough hub centre stays
+  in the study only (no hub picture there). Replaying the 79 CSV rows with values (`annulus_20261204_*`): production's
+  verdict = the study's on all 79 (60 OK, 19 NOT OK); 16-59-51 x3 NOT OK (w_opp_max 15.5 - 15.8, min / mean 0.62 - 0.64),
+  861520-0 OK, the 3 Nov 20:00 series all OK, 20261113152438344 NOT OK (w_opp_max 16.2), 20261113152441953 (DOST_skewed_03)
+  OK - the known miss.
+- Dry-run helpers whose stand-ins wrap `findHoles` / `findHolesWithSAM` / `_hubCheckCentre` take the new argument
+  (`_hub_holes_option.py`, `DryRun_Bung_Check_UI.py`, `DryRun_Hub_Holes_Refine.py`). New `DryRun_Cap_Holes_Start.py`
+  (both folders): S1 - S5 (search from the given hub-check centre without pass 1; none -> warning and pass 1; centre from
+  hubCentreProvider; source picture; DOST holes not found -> NOT OK at once; DOSTPLUS not) and V1 - V7 (the rule, px / off,
+  islands, stage 2, the old rule by its properties).
+- Reference commit 96eb6db (CapAnnulus.py, CheckCap.py, FindHubHoles.py with the values hard-coded); both manifests point
+  at it.
+Run (sandbox; no YOLO weights, so the dark-blob hole finder `--holes morphology`, MobileSAM CPU):
+`Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines; `DryRun_Cap_Holes_Start` 13/13 (siemens and
+allenbradley); `DryRun_Hub_Holes_Refine` PASS (both); `DryRun_Tuning_Keys` 267/267; `DryRun_Camera_State_File` 19/19;
+`DryRun_Cap_Production_Path --holes morphology` 10/12 (before: 11/12) - DOST_skewed_03 OK (the known miss, as before) and
+**DOST_cap_01 (seated) NOT OK: w_opp_max 15.5 > 15** with the dark-blob holes (it passed the old 17); the study gives the
+same value and verdict on it, and also 15.5 on DOST_skewed_01. The dark-blob hole centre is not the SAM centre (each px of
+H moves w_opp_max by ~2 px), so this is to be judged on the laptop (YOLO + MobileSAM holes). Not run here:
+`DryRun_Cap_Check.py` (needs the YOLO weights through ModelManager), check times (no YOLO; pass 1 skipped saves one
+checkHub()-steps pass - to be measured on the laptop / plant).

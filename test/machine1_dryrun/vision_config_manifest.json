@@ -6,7 +6,7 @@
     "camera/CheckTopBearing.py": "cbf5134",
     "camera/CheckNutAndPlateWasher.py": "d37f862",
     "camera/HexagonNutDetector.py": "7296694",
-    "camera/CheckCap.py": "e10e546",
+    "camera/CheckCap.py": "96eb6db",
     "camera/BungSegmenter.py": "b977764",
     "camera/HubAndBearingSegmenter.py": "da41733",
     "camera/KnuckleLocator.py": "5f2fa1d",
@@ -14,8 +14,8 @@
     "camera/CheckNoBung.py": "cb8e3c8",
     "camera/CapMaskFinder.py": "c53b7c7",
     "camera/CheckSplitPinAndWasher.py": "81564d9",
-    "camera/FindHubHoles.py": "c5e0e05",
-    "camera/CapAnnulus.py": "2d5e7d0"
+    "camera/FindHubHoles.py": "96eb6db",
+    "camera/CapAnnulus.py": "96eb6db"
   },
   "extracted": {
     "vision.dostplus.bung.hole.pair.distance.max": {

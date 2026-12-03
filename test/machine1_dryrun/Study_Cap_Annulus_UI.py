@@ -201,34 +201,46 @@ class Window(QMainWindow):
         self.maskGamma = spin(A.STUDY_MASK_GAMMA, 0.2, 6.0, 0.1, "Gamma of the picture given to MobileSAM for the "
                               "masks, every method (production cap mask 2.0)")
         # CHANGES 356: the verdict's islands / width_max / p90 settings (this window only)
+        # CHANGES 362: every default is production's (camera/CapAnnulus.py, the properties) - the window starts as the cap check
+        C = A.CapAnnulus
         self.islandsCheck = QCheckBox("islands check")
-        self.islandsCheck.setChecked(False)
+        self.islandsCheck.setChecked(bool(C.ISLANDS_CHECK))
         self.islandsCheck.setToolTip("On: islands > %g -> NOT OK (stage 1) and islands < %g -> OK (stage 2), as "
                                      "production; off: islands not used" % (A.CapAnnulus.NOT_OK_ISLANDS,
                                                                            A.CapAnnulus.OK_ISLANDS))
         self.widthMaxLimit = QComboBox()
         self.widthMaxLimit.addItems([f"{45 + 2.5 * i:g}" for i in range(11)])          # 45 ... 70
-        self.widthMaxLimit.setCurrentText("65")
+        self.widthMaxLimit.setCurrentText(f"{float(C.NOT_OK_WIDTH_MAX):g}")
         self.widthMaxLimit.setToolTip("Stage 1: width_max above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_WIDTH_MAX)
         self.p90Limit = QComboBox()
         self.p90Limit.addItems([f"{45 + 2.5 * i:g}" for i in range(7)])                # 45 ... 60
-        self.p90Limit.setCurrentText("55")
+        self.p90Limit.setCurrentText(f"{float(C.NOT_OK_WIDTH_P90):g}")
         self.p90Limit.setToolTip("Stage 1: width_p90 above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_WIDTH_P90)
         self.oppLimit = QComboBox()                                                     # CHANGES 360
         self.oppLimit.addItems([str(v) for v in range(11, 21)])
-        self.oppLimit.setCurrentText("15")
+        self.oppLimit.setCurrentText(f"{float(C.NOT_OK_OPPOSITE):g}")
         self.oppLimit.setToolTip("Stage 1: w_opp_max above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_OPPOSITE)
         self.widthMinLimit = QComboBox()
         self.widthMinLimit.addItems(["off"] + [str(v) for v in range(20, 35, 2)])
         self.widthMinLimit.setCurrentText("28")
-        self.widthMinLimit.setToolTip("Stage 1: width_min below this -> NOT OK (production: not used)")
+        self.widthMinLimit.setToolTip("Stage 1: width_min (px) or width_min / width_mean below this -> NOT OK (production: "
+                                      "%s)" % C.ruleText())
         self.widthMinMode = QComboBox()                                                 # CHANGES 361
         self.widthMinMode.addItems(["px", "/ mean"])
         self.widthMinMode.setToolTip("px: width_min in pixels; / mean: width_min / width_mean (the narrowest point against "
                                      "the ring's own mean width - unchanged by the camera's scale)")
+        if C.widthMinMode() == "rel":                           # production's mode, list and limit at start
+            self.widthMinMode.setCurrentText("/ mean")
+            self.widthMinLimit.clear()
+            self.widthMinLimit.addItems(["off"] + [f"{0.60 + 0.05 * i:.2f}" for i in range(6)])
+            self.widthMinLimit.setCurrentText(f"{float(C.NOT_OK_WIDTH_MIN_REL):.2f}")
+        elif C.widthMinMode() == "off":
+            self.widthMinLimit.setCurrentText("off")
+        else:
+            self.widthMinLimit.setCurrentText(f"{float(C.NOT_OK_WIDTH_MIN):g}")
         self.widthMinMode.currentTextChanged.connect(self.widthMinModeChanged)
         self.stage2Check = QCheckBox("stage 2")
-        self.stage2Check.setChecked(False)
+        self.stage2Check.setChecked(bool(C.STAGE2))
         self.stage2Check.setToolTip("On: stage 2's any-one-good-value -> OK, else NOT OK (production); off: passing stage 1 = OK")
         self.roughCheck = QCheckBox("Rough hub centre first")
         self.roughCheck.setChecked(True)

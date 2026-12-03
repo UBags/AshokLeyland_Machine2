@@ -140,10 +140,15 @@ RULE_OK = (("inlier_share", "inlier_share", ">", CapAnnulus.OK_INLIER_SHARE),
 # Study only (CHANGES 356, Uddi 2026-12-03): the windows may switch the islands conditions off (stage 1 and stage 2)
 # and set the stage-1 width_max / width_p90 limits; the defaults here are production's, so Study_Cap_Annulus.py and
 # every other caller judge as production unless setRuleLimits is called. Production (camera/CapAnnulus.py) is not
-# touched.
-_rule = dict(islands=True, width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX), width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90),
-             opposite=float(CapAnnulus.NOT_OK_OPPOSITE), width_min=None, stage2=True,    # CHANGES 360: the last three
-             width_min_mode="px", width_min_rel=0.70)     # CHANGES 361: "rel" = width_min / width_mean against width_min_rel
+# touched. Since CHANGES 362 production's rule is the window's (stage 1 only, islands off, width_min / mean 0.70).
+# CHANGES 362: production's rule (camera/CapAnnulus.py) is this window's rule of CHANGES 356 - 361; _rule starts as it.
+_rule = dict(islands=bool(CapAnnulus.ISLANDS_CHECK), width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX),
+             width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90), opposite=float(CapAnnulus.NOT_OK_OPPOSITE),
+             width_min=float(CapAnnulus.NOT_OK_WIDTH_MIN) if CapAnnulus.widthMinMode() == "px" else None,
+             stage2=bool(CapAnnulus.STAGE2),                       # CHANGES 360: width_min, stage2
+             width_min_mode="rel" if CapAnnulus.widthMinMode() == "rel" else "px",
+             width_min_rel=float(CapAnnulus.NOT_OK_WIDTH_MIN_REL) if CapAnnulus.widthMinMode() == "rel" else None)
+# CHANGES 361: "rel" = width_min / width_mean against width_min_rel
 
 
 def setRuleLimits(islands=None, widthMax=None, widthP90=None, opposite=None, widthMin=None, stage2=None,

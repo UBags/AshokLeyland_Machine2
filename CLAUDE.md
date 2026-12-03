@@ -130,6 +130,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset
   (`dost` / `dostplus` `.cap.seating.hub.distance.offset.cap`); not found -> `cap.center`, warning logged. Known
   fragility: the brass bore circle can jump between two edges when the unwrap centre moves 2 - 4 px.
+  Since CHANGES 362 (Uddi 2026-12-04) the hole search starts from this cycle's hub-check centre
+  (`vision.cap.holes.centre.source=hubcheck` on Machine 2; `picture` = pass 1 round `hub.segment.center`, code default /
+  Machine 1; no hub-check centre -> pass 1, warning) - `FindHubHoles.findHoles(..., centreSource=)`; a DOST part whose
+  holes are not found is NOT OK at once. The study's rough hub centre (CHANGES 360) is study only - never production.
 - Plaintext credentials (camera, PostgreSQL, default users, passwords `admin123`) are accepted in this private repo.
   Do not flag them or propose moving them.
 
@@ -276,6 +280,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 18 DOSTPLUS bung on the hub centre: the 8 `dostplus.bung.method` / `hubcentre.*` keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | Study on the laptop (Uddi, 26 / 27 Nov): good / bad as labelled with the frozen limits; production run not reported yet |
 | 19 Camera to preset 1 at READ_QR_CODE: laptop `--list` / `--preset`, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | Not reported yet |
 | 20 Cap check: hub holes first, every circle on the cap's place; brass cap-to-bore values as before (CHANGES 358) | Not reported yet |
+| 21 DOST cap as the study: holes searched from the hub check's centre, the window's annulus rule; laptop verdicts = the study's, seated repo caps (DOST_cap_01) OK, check times (CHANGES 362) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -300,8 +305,10 @@ No per-check times were recorded with the report; when they are, put them in the
 - PLC programmer: an address for `PC_PLC_CycleAborted` (optional tag, not written until it exists).
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
 - **Silver (DOST) cap seating by the annulus** (CHANGES 212, Uddi 2026-11-27): `camera/CapAnnulus.py`, default
-  `vision.dost.cap.seating.method=annulus` (`colour` = the rules below, kept); Uddi's two-stage rule, islands NOT OK
-  limit 450; the AND alternative recorded in its docstring. Known miss: a tilted cap with a round, centred rim
+  `vision.dost.cap.seating.method=annulus` (`colour` = the rules below, kept); since CHANGES 362 the study window's rule
+  (stage 1 only: offset 7, score 16, w_opp_max 15, p90 55, width_max 65, width_min / mean 0.70; islands and stage 2 off -
+  all keys; the 27 Nov two-stage rule by its properties); the AND alternative recorded in its docstring. Seated
+  DOST_cap_01 reads w_opp_max 15.5 with the sandbox's dark-blob holes (NOT OK) - to be confirmed with the SAM holes. Known miss: a tilted cap with a round, centred rim
   (`DOST_skewed_03`) passes. Brass unchanged.
 - **Cap seating by the hub-centre distance** (CHANGES 143, 152): the cap's centre (stage-2 ellipse of the cap mask,
   `camera/CapMaskFinder.py` = the method frozen in CHANGES 139 - 142) must be within 5 px of the hub centre + offset.

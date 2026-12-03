@@ -110,7 +110,7 @@ default = F.REFINE_CHECKS
 F.REFINE_CHECKS = "splitpin"                              # the switch as when on (off by default since CHANGES 184)
 seen = []
 original = F.findHolesWithSAM
-F.findHolesWithSAM = staticmethod(lambda img, model, hub=None, refine=False: seen.append(refine) or dict(found=False))
+F.findHolesWithSAM = staticmethod(lambda img, model, hub=None, refine=False, **k: seen.append(refine) or dict(found=False))
 for c in ("splitpin", "cap", "bung", None):
     F.findHoles(im, "DOST", check=c)
 F.findHolesWithSAM = original
@@ -119,7 +119,7 @@ check("R6 refineFor: splitpin only; findHoles passes it on",
       and seen == [True, False, False, False], seen)
 F.REFINE_CHECKS = default
 check("R6b default (CHANGES 184): no check refined", default.strip() == "none" and not F.refineFor("splitpin"), repr(default))
-F._hubCheckCentre = staticmethod(lambda img, model, hub: ((CX, CY), "stand-in"))
+F._hubCheckCentre = staticmethod(lambda img, model, hub, source=None: ((CX, CY), "stand-in"))
 SCEN.update(sets=lower, refine=shifted(-1.8), calls=0); F._cache.clear(); im[0, 0] = 99
 a = F.findHolesWithSAM(im.copy(), "DOST", None, refine=False)
 b = F.findHolesWithSAM(im.copy(), "DOST", None, refine=True)

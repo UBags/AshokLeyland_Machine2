@@ -383,6 +383,15 @@ way and a `[Configuration]` line names the missing keys.
    instead of 1.9 with the centre 4 px low.
 3. Plant: a shift's cap lines; any "the hub's holes not found ... circles on vision.cap.center" warning.
 
+## 21. DOST cap check as the study (CHANGES 362)
+1. Laptop: `python test/machine2_dryrun/DryRun_Cap_Holes_Start.py` (13/13) and `DryRun_Cap_Production_Path.py` (YOLO +
+   MobileSAM holes, the hub check's centre from the real checkHub()): the seated DOST caps OK - DOST_cap_01 read
+   w_opp_max 15.5 > 15 with the sandbox's dark-blob holes; the log line shows its value with the SAM holes.
+2. Laptop: `Study_Cap_Annulus_UI.py` on the 3 Dec / 13 Nov folders - the window starts with production's rule (islands
+   off, width_max 65, p90 55, w_opp_max 15, width_min / mean 0.70, stage 2 off); its verdicts are the cap check's.
+3. Plant: the cap seating lines of a shift - "search from the hub check ..." in each, no "no hub centre from this
+   cycle's hub check" warnings, any DOST "holes not found" NOT OK; the cap check's time (one checkHub()-steps pass fewer).
+
 ## Results
 
 | Step | Date | Exe build | Result | Notes |
@@ -408,4 +417,5 @@ way and a `[Configuration]` line names the missing keys.
 | 18 DOSTPLUS bung on the hub centre: keys in the properties; laptop SUMMARY (production) as labelled, check times; plant summary lines of a shift (CHANGES 220) | | | | Study runs on the laptop of 26 / 27 Nov (Uddi): 9 good / 5 bad DOSTPLUS pictures as labelled with the frozen limits (CHANGES 216 - 219) |
 | 19 Camera to preset 1 at READ_QR_CODE: --list / --preset on the laptop, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | | | | |
 | 20 Cap check: holes first (circles from hub holes in the summary lines), brass cap-to-bore values as before, no holes-not-found warnings (CHANGES 358) | | | | |
+| 21 DOST cap as the study: search from the hub check's centre, the window's rule; seated caps OK (DOST_cap_01), study = production, check times (CHANGES 362) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |

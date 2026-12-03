@@ -134,10 +134,10 @@ def installHubPictureOption():
         return
     original = FindHubHoles.findHoles
 
-    def findHolesWithHubPicture(anImage, model, hubCentre=None, check=None):
+    def findHolesWithHubPicture(anImage, model, hubCentre=None, check=None, **kwargs):
         if hubCentre is None:
             hubCentre = hubCentreFromHubPicture(model)
-        return original(anImage, model, hubCentre, check=check)
+        return original(anImage, model, hubCentre, check=check, **kwargs)   # kwargs: centreSource (CHANGES 362)
 
     findHolesWithHubPicture._hubPictureWrapper = True
     FindHubHoles.findHoles = staticmethod(findHolesWithHubPicture)
@@ -190,8 +190,8 @@ class HubHolesRecorder:
         self._results = []
         original = FindHubHoles.findHoles
 
-        def recording(anImage, model, hubCentre=None, check=None):
-            result = original(anImage, model, hubCentre, check=check)
+        def recording(anImage, model, hubCentre=None, check=None, **kwargs):
+            result = original(anImage, model, hubCentre, check=check, **kwargs)
             with self._lock:
                 self._results.append(dict(result))
             return result
