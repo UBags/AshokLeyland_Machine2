@@ -220,13 +220,23 @@ def line(name: str, v: Dict) -> str:
 
 
 def draw(image: np.ndarray, v: Dict) -> np.ndarray:
-    """Outlines only (no values): the annulus edges (magenta, thin) and the inner ellipse (magenta, 2 px)."""
+    """Outlines only (no values): the hole circle (blue, thin) and the prompts (positive cyan, negative red) whenever the
+    hub's holes were found - so a picture shows the study ran even without a ring; the annulus edges (magenta, 2 px) and
+    the inner ellipse (magenta, 3 px)."""
     out = image.copy()
+    if v.get("hub") is not None:
+        hx, hy, R = v["hub"]
+        cv2.circle(out, (int(round(hx)), int(round(hy))), int(round(R)), (255, 128, 0), 1)
+        cv2.drawMarker(out, (int(round(hx)), int(round(hy))), (255, 128, 0), cv2.MARKER_CROSS, 16, 2)
+    for key, colour in (("positive", (255, 255, 0)), ("negative", (0, 0, 255))):
+        if v.get(key) is not None:
+            for x, y in v[key]:
+                cv2.circle(out, (int(round(x)), int(round(y))), 3, colour, -1)
     if v.get("annulus") is not None:
         cs, _ = cv2.findContours(v["annulus"].astype(np.uint8) * 255, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
-        cv2.drawContours(out, cs, -1, (255, 0, 255), 1)
+        cv2.drawContours(out, cs, -1, (255, 0, 255), 2)
     if v.get("ellipse") is not None:
-        cv2.drawContours(out, [CapMaskFinder.ellipseContour(v["ellipse"])], -1, (255, 0, 255), 2)
+        cv2.drawContours(out, [CapMaskFinder.ellipseContour(v["ellipse"])], -1, (255, 0, 255), 3)
     return out
 
 

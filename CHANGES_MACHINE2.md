@@ -8921,3 +8921,9 @@ DOSTPLUS; values indicative only):
   DOSTPLUS (offset ~7.5 against ~5.4) - limits per model.
 - Window: builds with the box off and gamma 1.0 (Python 3.12, Tk, Xvfb); its run path needs torch and Tk together (not
   in the sandbox) - the measure is the console script's.
+- Follow-up (Uddi, 02:56: "the annulus is not being drawn"): the window's run path (Tk stood in, the real study, check
+  stood in) draws it - nothing is drawn only when the box is off, the hub's holes are not found or MobileSAM gives no
+  ring (the list line then ends "annulus: offset None ... (<why>)"). Now: the hole circle, H and the prompts (positive
+  cyan, negative red) are drawn whenever the holes are found, the annulus edges 2 px and the inner ellipse 3 px
+  (magenta); the csv is named at Start (terminal "BUNG ANNULUS STUDY ON ... csv ..." and the list) and rewritten after
+  every picture (closing the window kept nothing before); Study_Bung_Annulus.py likewise.

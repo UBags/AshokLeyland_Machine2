@@ -89,6 +89,8 @@ def main() -> int:
           f"{BA.HOLE_CLEARANCE} px, mask widths away from the holes (> {BA.HOLE_RAY_DEG} deg), production check "
           f"{'off' if check is None else 'state ' + args.state}", flush=True)
     rows = []
+    csvPath = outDir / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+    print(f"csv (written after every picture): {csvPath}", flush=True)
     for n, path in enumerate(files, 1):
         image = cv2.imread(str(path))
         if image is None:
@@ -107,9 +109,9 @@ def main() -> int:
         v.update(file=path.name, label=labelOf(path), check_verdict=verdict, check_reason=why)
         rows.append(v)
         print(f"{n}/{len(files)} " + BA.line(path.name, v), flush=True)
+        BA.writeCsv(csvPath, rows)
         if args.save:
             cv2.imwrite(str(outDir / f"annulus_{path.stem}.png"), BA.draw(image, v))
-    csvPath = outDir / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
     BA.writeCsv(csvPath, rows)
     for line in BA.summaryLines(rows):
         print(line, flush=True)

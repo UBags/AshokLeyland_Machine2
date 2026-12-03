@@ -304,6 +304,12 @@ class BungCheckWindow:
     def run(self, files, model, checkTitle, save, outFolder):
         if save:
             outFolder.mkdir(exist_ok=True)
+        annulusCsv = None
+        if self.annulusOn.get():                          # CHANGES 363: the csv, rewritten after every picture
+            outFolder.mkdir(exist_ok=True)
+            annulusCsv = outFolder / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+            print(f"BUNG ANNULUS STUDY ON - gamma {self.annulusGamma.get()}, csv {annulusCsv}", flush=True)
+            self.results.put(("summary", [f"Annulus study on - csv (written after every picture): {annulusCsv}"]))
         check = self.checks[checkTitle]
         for n, path in enumerate(files, 1):
             if self.stopRequested.is_set():
@@ -399,6 +405,10 @@ class BungCheckWindow:
                                    check_reason=reason[:200])
                     self.annulusRows.append(annulus)
                     print(BA.line(path.name, annulus), flush=True)
+                    try:
+                        BA.writeCsv(annulusCsv, self.annulusRows)
+                    except Exception as e:
+                        print(f"annulus csv not written: {e}", flush=True)
                     reason += (f"; annulus: offset {annulus.get('offset')}, score {annulus.get('score')}, w_sd "
                                f"{annulus.get('w_sd')}, e_opp_max {annulus.get('e_opp_max')}"
                                + (f" ({annulus['note']})" if annulus.get("note") else ""))
@@ -416,12 +426,10 @@ class BungCheckWindow:
                 self.advance.wait()
                 if self.stopRequested.is_set():
                     break
-        if self.annulusRows:                              # CHANGES 363: the annulus study's csv and summary
+        if self.annulusRows and annulusCsv is not None:   # CHANGES 363: the annulus study's csv and summary
             import _bung_annulus as BA
-            outFolder.mkdir(exist_ok=True)
-            csvPath = outFolder / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
-            BA.writeCsv(csvPath, self.annulusRows)
-            lines = BA.summaryLines(self.annulusRows) + [f"annulus study csv: {csvPath}"]
+            BA.writeCsv(annulusCsv, self.annulusRows)
+            lines = BA.summaryLines(self.annulusRows) + [f"annulus study csv: {annulusCsv}"]
             for line in lines:
                 print(line, flush=True)
             self.results.put(("summary", lines))
