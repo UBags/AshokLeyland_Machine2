@@ -8703,3 +8703,22 @@ Headroom (steps 1 - 3 with runSeating=False against the repo's first DOSTPLUS hu
   the seating rules then pass it (centred, tilted: the gap noted to Uddi on 3 Dec).
 `Verify_Vision_Config_Equivalence` ALL EQUIVALENT on both machines. `DryRun_Cap_Check.py` not run here: its seating
 path needs the YOLO weights (laptop).
+
+## 356. Study_Cap_Annulus_UI: islands check switch, width_max and p90 limits in the window (2026-12-03)
+
+Uddi, 22:50, after four seated silver caps of 3 Dec (17-33-07 / -12 / -18 / -26, all seated - Uddi) were judged NOT OK
+by stage 1 on islands (662 - 1603 > 450) and width_max (55.75 - 58.25 > 52) only: to run the 116-picture study set and
+the 3 Dec pictures with other limits.
+- `test/machine*_dryrun/Study_Cap_Annulus_UI.py`: a "Verdict (this window)" row - "islands check" (default off: the
+  islands conditions left out of stage 1 and stage 2), "width_max NOT OK above" (45 - 70 in steps of 2.5, default 65),
+  "width_p90 NOT OK above" (45 - 60, default 55). The rule is logged at Start (and `VERDICT RULE` on the terminal) and
+  in the end summary; changing any of the three re-judges the pictures already shown at once - verdict column, panel,
+  `RE-JUDGED ...: OK n, NOT OK m; changed k` with each changed picture in the text box and on the terminal - no re-run.
+  Production's 52 (width_max) is not one of the steps; 50 is (p90).
+- `test/machine*_dryrun/_cap_annulus.py`: `setRuleLimits(islands, widthMax, widthP90)`, `ruleNotOk()`, `ruleOk()`,
+  `ruleText()`; `verdict()` uses them. The module's defaults are production's, so `Study_Cap_Annulus.py` and every
+  other caller judge as before. Production (`camera/CapAnnulus.py`) and the properties are not touched.
+Run (sandbox, Python 3.13, Qt offscreen, `--holes morphology`, MobileSAM): the window on the 12 pictures of 3 Dec -
+defaults shown (islands off, 65, 55, the steps listed), 12 verdicts; islands on -> 3 changed (islands 1213 - 1555 >
+450), re-judging with 52.5 / 50 works. The values there come from the dark-blob hole finder's hub centre, not
+production's - only the window's mechanics were checked; the verdicts to use are the laptop's (YOLO).

@@ -26,6 +26,11 @@ w_opp_max < 13.8 and width_p90 < 47.7 and width_max < 49.6 (optionally also isla
 OK - 0 errors on the same 116 pictures (71 OK / 43 NOT OK with values; worst OK / closest NOT OK: offset 5.32 / 8.46,
 score 14.27 / 15.50, w_opp_max 13.5 / 14.0, p90 46.9 / 48.4, width_max 48.8 / 50.5); _cap_annulus.verdictAnd, shown
 for information as an "AND file: ..." line on the terminal.
+Row 5, verdict (CHANGES 356, Uddi 2026-12-03; this window only, production untouched): "islands check" (default
+off: the islands conditions left out of stage 1 and stage 2), stage-1 width_max limit (45 - 70 in steps of 2.5, default
+65) and width_p90 limit (45 - 60, default 55). The rule in use is logged at Start; changing any of the three re-judges
+the pictures already shown at once (verdict column, panel, a "RE-JUDGED" summary in the text box and on the terminal),
+with no re-run.
 Row 4, gamma: of the picture given to the hole finder (1 = as taken), and of the picture given to MobileSAM for the
 masks (every method; production cap mask 2.0).
 The values are taken at Start and apply in this window only (production and the properties file are not touched); the
@@ -180,6 +185,24 @@ class Window(QMainWindow):
                                "the finder still tries its own gammas on it)")
         self.maskGamma = spin(A.STUDY_MASK_GAMMA, 0.2, 6.0, 0.1, "Gamma of the picture given to MobileSAM for the "
                               "masks, every method (production cap mask 2.0)")
+        # CHANGES 356: the verdict's islands / width_max / p90 settings (this window only)
+        self.islandsCheck = QCheckBox("islands check")
+        self.islandsCheck.setChecked(False)
+        self.islandsCheck.setToolTip("On: islands > %g -> NOT OK (stage 1) and islands < %g -> OK (stage 2), as "
+                                     "production; off: islands not used" % (A.CapAnnulus.NOT_OK_ISLANDS,
+                                                                           A.CapAnnulus.OK_ISLANDS))
+        self.widthMaxLimit = QComboBox()
+        self.widthMaxLimit.addItems([f"{45 + 2.5 * i:g}" for i in range(11)])          # 45 ... 70
+        self.widthMaxLimit.setCurrentText("65")
+        self.widthMaxLimit.setToolTip("Stage 1: width_max above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_WIDTH_MAX)
+        self.p90Limit = QComboBox()
+        self.p90Limit.addItems([f"{45 + 2.5 * i:g}" for i in range(7)])                # 45 ... 60
+        self.p90Limit.setCurrentText("55")
+        self.p90Limit.setToolTip("Stage 1: width_p90 above this -> NOT OK (production %g)" % A.CapAnnulus.NOT_OK_WIDTH_P90)
+        self.islandsCheck.toggled.connect(self.rejudge)
+        self.widthMaxLimit.currentTextChanged.connect(self.rejudge)
+        self.p90Limit.currentTextChanged.connect(self.rejudge)
+        self.applyRule()
         self.save = QCheckBox("Save")
         self.startButton = QPushButton("Start")
         self.startButton.clicked.connect(self.start)
@@ -215,6 +238,8 @@ class Window(QMainWindow):
                      (self.studyButton, self.productionButton, self.overButton))
         gammaRow = row("Gamma:", (("picture for the holes", self.holesGamma),
                                   ("picture for the masks", self.maskGamma)))
+        verdictRow = row("Verdict (this window):", (("", self.islandsCheck), ("width_max NOT OK above", self.widthMaxLimit),
+                                                    ("width_p90 NOT OK above", self.p90Limit)))
 
         views = QHBoxLayout()
         self.fullView = QLabel()
@@ -255,6 +280,7 @@ class Window(QMainWindow):
         layout.addLayout(yoloRow)
         layout.addLayout(samRow)
         layout.addLayout(gammaRow)
+        layout.addLayout(verdictRow)
         layout.addLayout(views)
         layout.addWidget(split, 1)
         layout.addWidget(self.statusLine)
@@ -271,6 +297,37 @@ class Window(QMainWindow):
         self.iou.setValue(values["iou"])
         self.stability.setValue(values["stability"])
         self.merge.setValue(values["merge"])
+
+    def applyRule(self) -> str:
+        """The window's islands / width_max / p90 settings into _cap_annulus's verdict; returns the rule text."""
+        A.setRuleLimits(self.islandsCheck.isChecked(), float(self.widthMaxLimit.currentText()),
+                        float(self.p90Limit.currentText()))
+        return A.ruleText()
+
+    def rejudge(self, *_):
+        """CHANGES 356: the pictures already shown judged again with the new settings - no re-run."""
+        rule = self.applyRule()
+        if not self.results:
+            return
+        changed, counts = [], {"OK": 0, "NOT OK": 0}
+        for row, (name, picture, res) in enumerate(self.results):
+            if not res.get("verdict"):
+                continue
+            before = res["verdict"]
+            res["verdict"], res["why"] = A.verdict(res)
+            counts[res["verdict"]] = counts.get(res["verdict"], 0) + 1
+            item = self.table.item(row, 1)
+            if item is not None:
+                item.setText(res["verdict"])
+                item.setForeground(QColor(0, 150, 0) if res["verdict"] == "OK" else QColor(210, 0, 0))
+            if res["verdict"] != before:
+                changed.append(f"  {name}: {before} -> {res['verdict']} - {res['why']}")
+        lines = [f"RE-JUDGED with {rule}: OK {counts['OK']}, NOT OK {counts['NOT OK']}; changed {len(changed)}"] + changed
+        for line in lines:
+            self.log(line)
+            print(line, flush=True)
+        current = self.table.currentRow()
+        self.showRow(current if current >= 0 else len(self.results) - 1)
 
     def chooseFolder(self):
         chosen = QFileDialog.getExistingDirectory(self, "Folder of cap pictures", str(self.folder or A.HERE))
@@ -302,6 +359,9 @@ class Window(QMainWindow):
         mp = A.setMaskParameters(self.conf.value(), self.stability.value(), self.iou.value(), self.merge.value(),
                                  self.yoloIou.value(), self.maxDet.value(), self.multimask.isChecked())
         self.log(f"cap mask: {method}; gamma: holes {gammas[0]}, masks {gammas[1]}")
+        rule = self.applyRule()
+        self.log(f"verdict: {rule}")
+        print(f"VERDICT RULE: {rule}", flush=True)
         if method == "boxes":
             self.log(f"YOLO conf {mp['conf']}, iou {mp['yolo_iou']}, max_det {mp['max_det']}; MobileSAM multimask_output "
                      f"{mp['multimask']}, pred_iou_thresh {mp['iou']}, stability_score_thresh {mp['stability']}, "
@@ -347,7 +407,7 @@ class Window(QMainWindow):
                     time.sleep(0.05)
             csvPath = resultsDir / f"annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
             A.writeCsv(csvPath, rows)
-            summary = A.summaryLines(rows) + [f"written: {csvPath}"]
+            summary = A.summaryLines(rows) + [f"verdict rule: {A.ruleText()}", f"written: {csvPath}"]
             self.bridge.finished.emit(("Stopped. " if self.stopFlag.is_set() else "") + "\n".join(summary))
         except Exception as e:
             self.bridge.finished.emit(f"Run ended by an exception: {e}")

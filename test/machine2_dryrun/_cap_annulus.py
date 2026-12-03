@@ -136,6 +136,51 @@ RULE_OK = (("inlier_share", "inlier_share", ">", CapAnnulus.OK_INLIER_SHARE),
 #   Worst OK / closest NOT OK: offset 5.32 / 8.46, score 14.27 / 15.50, w_opp_max 13.5 / 14.0, p90 46.9 / 48.4,
 #   width_max 48.8 / 50.5; every NOT OK picture fails at least 2 of the 5 (29 fail all 5). islands, width_sd and
 #   inlier_share are left out: OK and NOT OK overlap on them.
+# Study only (CHANGES 356, Uddi 2026-12-03): the windows may switch the islands conditions off (stage 1 and stage 2)
+# and set the stage-1 width_max / width_p90 limits; the defaults here are production's, so Study_Cap_Annulus.py and
+# every other caller judge as production unless setRuleLimits is called. Production (camera/CapAnnulus.py) is not
+# touched.
+_rule = dict(islands=True, width_max=float(CapAnnulus.NOT_OK_WIDTH_MAX), width_p90=float(CapAnnulus.NOT_OK_WIDTH_P90))
+
+
+def setRuleLimits(islands=None, widthMax=None, widthP90=None) -> dict:
+    """Study only: islands conditions on / off (both stages), the stage-1 width_max and width_p90 limits. None leaves a
+    value as it is. Returns the rule now used."""
+    if islands is not None:
+        _rule["islands"] = bool(islands)
+    if widthMax is not None:
+        _rule["width_max"] = float(widthMax)
+    if widthP90 is not None:
+        _rule["width_p90"] = float(widthP90)
+    return dict(_rule)
+
+
+def ruleNotOk() -> tuple:
+    """RULE_NOT_OK with the study's settings (_rule)."""
+    out = []
+    for label, key, op, limit in RULE_NOT_OK:
+        if key == "islands" and not _rule["islands"]:
+            continue
+        if key == "width_max":
+            limit = _rule["width_max"]
+        elif key == "width_p90":
+            limit = _rule["width_p90"]
+        out.append((label, key, op, limit))
+    return tuple(out)
+
+
+def ruleOk() -> tuple:
+    """RULE_OK with the study's settings (islands left out when switched off)."""
+    return tuple(r for r in RULE_OK if _rule["islands"] or r[1] != "islands")
+
+
+def ruleText() -> str:
+    """The rule in use, for the log."""
+    return ("stage 1 (any -> NOT OK): " + ", ".join(f"{l} {o} {v:g}" for l, _k, o, v in ruleNotOk()) +
+            "; stage 2 (any -> OK): " + ", ".join(f"{l} {o} {v:g}" for l, _k, o, v in ruleOk()) +
+            ("" if _rule["islands"] else "; islands not checked"))
+
+
 RULE_AND_OK = (("centre offset", "ell_hub_dist", "<", 6.5), ("score_ellipse", "score_ellipse", "<", 15.0),
                ("w_opp_max", "w_opp_max", "<", 13.8), ("width_p90", "width_p90", "<", 47.7),
                ("width_max", "width_max", "<", 49.6))
@@ -574,14 +619,14 @@ def _ruleHits(res: dict, rules) -> list:
 
 
 def verdict(res: dict):
-    """Uddi's rule (RULE_NOT_OK, RULE_OK): ("OK" / "NOT OK", "stage 1: ..." / "stage 2: ..." / "stage 3: ..."), or
+    """Uddi's rule (RULE_NOT_OK, RULE_OK, with the study's settings of setRuleLimits - production's by default): ("OK" / "NOT OK", "stage 1: ..." / "stage 2: ..." / "stage 3: ..."), or
     ("", "") where the annulus values are missing (no holes / no annulus / no ellipse -> NOT OK, reason given)."""
     if res.get("annulus") is None or res.get("ellipse") is None:
         return "NOT OK", f"no annulus values ({res.get('note') or 'annulus method not run'})"
-    bad = _ruleHits(res, RULE_NOT_OK)
+    bad = _ruleHits(res, ruleNotOk())
     if bad:
         return "NOT OK", "stage 1 (any -> NOT OK): " + "; ".join(bad)
-    good = _ruleHits(res, RULE_OK)
+    good = _ruleHits(res, ruleOk())
     if good:
         return "OK", "stage 2 (any -> OK): " + "; ".join(good)
     return "NOT OK", "stage 3: no stage-1 and no stage-2 condition met"
