@@ -822,7 +822,7 @@ def geometry(path, label, model, models, im=None):
 # north, 28 east and west, 31 south - a slightly elliptical profile; between two compass points the extra is blended by
 # cos^2 / sin^2 of the angle. Region B = between the scallop outline and this profile, then the sector.
 OUTER_METHODS = ("inner edge + N / E / W / S", "px past outline")
-OUTER_N, OUTER_E, OUTER_W, OUTER_S = 25, 28, 28, 31
+OUTER_N, OUTER_E, OUTER_W, OUTER_S = 30, 31, 31, 33   # CHANGES 350 (was 25, 28, 28, 31)
 
 
 def outerProfileRadius(angle: np.ndarray, rInner: float, n: float, e: float, w: float, so: float) -> np.ndarray:
@@ -2116,7 +2116,7 @@ def headV2(geo, pa):
 # its centroid O) for +- REGION_X_ARC_DEG round C -> A, then beyond the straight lines from that arc's ends at
 # +- REGION_X_EDGE_DEG to C -> A (the arc's tangents there); was the fan beyond A within 85 deg of C -> A; A 5 px past (2)
 A_PAST_PX = 5.0          # CHANGES 305 (Uddi 19:01): point A this many px past the scallop outline, into the plate washer
-REGION_X_ARC_DEG = 30.0
+REGION_X_ARC_DEG = 45.0          # CHANGES 350 (was 30)
 REGION_X_EDGE_DEG = 120.0
 OK_MIN_RED = 75
 OK_MAX_RED_IN_X = 5
