@@ -8964,3 +8964,22 @@ _dy, seat_roundness, seat_outside, seat_face_r (from production's seating result
 breached rays on the 12 bad 13 Nov bungs whose two holes were found 0, 0, 1, 2, 2, 11, 20, 20, 36, 37, 38, 55 against
 the good maximum of 10 (858141) - the breach count alone does not separate DOSTPLUS; nor do w_sd, offset, inlier share
 (the 3 Dec good 238595 / 858141: 14.0 / 12.8, 18 px, 0.55 / 0.61).
+
+## 367. Bung window: the tuned DOSTPLUS rule, the annulus check for both models (2026-12-04)
+
+Uddi, 12:40, after his labelled CSVs of 12:06 - 12:32 (each folder = its label; 238595, 858141, 693850 now in the 3 Dec
+bad DOSTPLUS folder): tune the DOSTPLUS rule, keep the annulus check for both, in the dry-run window. Production unchanged.
+- `_bung_annulus.dostplusTunedVerdict(seat)` / `DOSTPLUS_OUTSIDE_MAX` (0.14): in place of production's DOSTPLUS seating
+  verdict - the bung's 2 holes found (production's hole step; else the seating is not run -> NOT OK), the top face's
+  share outside the reference oval on H <= 14% (production's measure; not measured -> NOT OK). Production's hole-pattern
+  region (e), roundness and stage 2 are not used: the 2 holes' midpoint lies 2.5 - 25 px from the bung's outline centre,
+  by its rotation, so e failed good bungs (340549, 549580, 622275: e 1.05 - 2.03); roundness overlaps (good >= 0.923, bad
+  up to 0.934). Then the annulus check (364), DOST and DOSTPLUS alike.
+- `DryRun_Bung_Check_UI.py`: box "DOSTPLUS tuned rule" (ON); line TUNED per DOSTPLUS picture (with production's own
+  verdict); csv columns production_verdict, rule_reason; check_verdict = the verdict used; final = it AND the annulus.
+On the CSVs (replayed): DOST 12 / 12 good OK, 23 / 23 bad NOT OK (the 3 Dec tilted 749326 by the annulus, 4 rays broken);
+DOSTPLUS 21 / 24 good OK - the 3 wrong are the "no hole pattern found" 412171, 427991, 611663 (accepted NOT OK) -, 28 / 28
+bad NOT OK. Each part needed: annulus alone misses 416215 / 628901 (unbroken; face outside 15.7 / 16.9%); 14% alone
+misses 858141 / 693850 (13.6 / 11.8%; annulus broken at 10 / 8 rays). Margins: good outside <= 12.2% (bad nearest 15.7%);
+good narrowest ring stretch >= 6.0 px DOSTPLUS / 5.5 px DOST against the 4 px breach limit. Window path run with Tk and
+the check stood in (TUNED overrides production, the annulus still decides): no errors.

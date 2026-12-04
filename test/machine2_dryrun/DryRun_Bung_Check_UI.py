@@ -52,6 +52,10 @@ round the same centre. One "[Bung] ..." log line per gamma.
   the prompts. Lines ANNULUS / FINAL / BUNGANNULUS per picture; at the end a "BUNG ANNULUS SUMMARY" (labelled pictures:
   how the annulus check and the final verdict judged them) and <folder>/bung_results/bung_annulus_<date-time>.csv
   (rewritten after every picture). Console version: Study_Bung_Annulus.py.
+  DOSTPLUS tuned rule (CHANGES 367, box "DOSTPLUS tuned rule", ON): for DOSTPLUS, production's seating verdict (the
+  hole-pattern region e, roundness, stage 2) is replaced by: the bung's 2 holes found and the top face's share outside
+  the reference oval <= 14% (_bung_annulus.DOSTPLUS_OUTSIDE_MAX); then the annulus check. Line TUNED per picture; csv
+  columns production_verdict (production's own) and rule_reason; check_verdict = the verdict used.
   Sound (CHANGES 365, box "Sound", ON): per picture, on the final verdict - a short high beep OK, a longer grating buzz
   NOT OK (utils/VerdictSound.playVerdictSound; Windows).
 
@@ -134,6 +138,8 @@ class BungCheckWindow:
         ttk.Combobox(bar, textvariable=self.annulusGamma, values=("1.0", "1.5", "2.0", "2.5"), state="readonly",
                      width=4).pack(side="left", padx=(2, 10))
         self.annulusRows = []
+        self.tunedOn = tk.BooleanVar(value=True)          # CHANGES 367: the tuned DOSTPLUS rule (_bung_annulus.py)
+        ttk.Checkbutton(bar, text="DOSTPLUS tuned rule", variable=self.tunedOn).pack(side="left", padx=(0, 10))
         self.soundOn = tk.BooleanVar(value=True)          # CHANGES 365: short beep OK, longer grating buzz NOT OK
         ttk.Checkbutton(bar, text="Sound", variable=self.soundOn).pack(side="left", padx=(0, 10))
         self.startButton = ttk.Button(bar, text="Start", command=self.start, state="disabled")
@@ -403,7 +409,15 @@ class BungCheckWindow:
                 if seat is not None:
                     reason += f"; seating: {'SEATED' if seat['seated'] else 'NOT SEATED'} - {seat['reason']}"
                 annulus = None
-                checkOK = ok                              # production's verdict
+                productionOK = ok                         # production's verdict
+                checkOK, ruleText = ok, ""
+                if asModel == "DOSTPLUS" and not studying and self.tunedOn.get():   # CHANGES 367: the tuned rule
+                    import _bung_annulus as BA
+                    checkOK, ruleText = BA.dostplusTunedVerdict(seat)
+                    ok = checkOK
+                    print(f"TUNED    {path.name:28s} as DOSTPLUS  {'OK    ' if checkOK else 'NOT OK'}  {ruleText}  "
+                          f"(production {'OK' if productionOK else 'NOT OK'})", flush=True)
+                    reason = f"{ruleText} | production {'OK' if productionOK else 'NOT OK'}: {reason}"
                 if self.annulusOn.get():                  # CHANGES 363 / 364: the annulus check, the last step
                     import _bung_annulus as BA
                     from camera.CheckCap import CheckCap
@@ -419,6 +433,7 @@ class BungCheckWindow:
                                        seat_roundness=rnd("roundness", 4), seat_outside=rnd("outside", 4),
                                        seat_face_r=rnd("face_radius", 1))
                     annulus.update(file=path.name, label=self.labelOf(path), check_verdict="OK" if checkOK else "NOT OK",
+                                   production_verdict="OK" if productionOK else "NOT OK", rule_reason=ruleText,
                                    check_reason=reason[:200], final_verdict="OK" if ok else "NOT OK")
                     self.annulusRows.append(annulus)
                     print(f"ANNULUS  {path.name:28s} as {asModel:8s}  {'OK    ' if annulusOK else 'NOT OK'}  "

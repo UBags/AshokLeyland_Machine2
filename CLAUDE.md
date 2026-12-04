@@ -344,7 +344,10 @@ No per-check times were recorded with the report; when they are, put them in the
   `Study_Bung_Annulus.py` / the "Annulus study" box in `DryRun_Bung_Check_UI.py` measure the ring between the bung and
   the hub's holes as the cap's. Since CHANGES 364 (Uddi 11:00) the window's box "Annulus check (last step)" (ON) makes it
   the last step for a bung OK till then: ring present (>= 5000 px) and unbroken (no ray away from the holes with under
-  4 px of ring between R - 45 and R) -> OK, else NOT OK. Dry run only; production not changed yet.
+  4 px of ring between R - 45 and R) -> OK, else NOT OK. CHANGES 367: the window's "DOSTPLUS tuned rule" (ON) replaces
+  production's DOSTPLUS seating verdict by 2 holes + face outside the oval <= 14% (region e, roundness, stage 2 not
+  used), then the annulus check for both models - on Uddi's labelled CSVs every picture right but the 3 "no hole
+  pattern" DOSTPLUS. Dry run only; production not changed yet.
 
 ## 9. Testing
 

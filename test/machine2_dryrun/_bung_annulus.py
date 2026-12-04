@@ -73,6 +73,12 @@ BREACH_RUN_MIN = 4.0               # px: the longest unbroken stretch of ring on
 # rays through a hub hole are not judged: the holes sit on the ring's outer perimeter (the hole circle) by design, and a
 # seated DOST bung (~11 px north of H) touches its north holes - half-width asin((hole radius + margin) / R)
 HOLE_RADIUS = {"DOST": 11.0, "DOSTPLUS": 14.0}
+# The tuned DOSTPLUS rule (CHANGES 367, Uddi 2026-12-04 12:40; from his labelled CSVs of 12:06 - 12:32), in place of
+# production's DOSTPLUS seating verdict: the bung's 2 holes found (production's hole step) and the top face's share
+# outside the reference oval on H (production's seating measure) <= DOSTPLUS_OUTSIDE_MAX; production's hole-pattern
+# region (e) and stage 2 are not used (the 2 holes' midpoint is 2.5 - 25 px from the bung's centre, by its rotation).
+# Then the annulus check, as for DOST.
+DOSTPLUS_OUTSIDE_MAX = 0.14
 BREACH_HOLE_MARGIN = 4.0
 
 VALUE_KEYS = ("ring_min_run", "breach_rays", "offset", "dx", "dy", "score", "max_ratio", "axis_ratio", "inlier_share", "islands",
@@ -80,7 +86,8 @@ VALUE_KEYS = ("ring_min_run", "breach_rays", "offset", "dx", "dy", "score", "max
               "e_min", "e_max", "e_mean", "e_opp_max", "r_offset", "r_dx", "r_dy", "r_score", "r_axis_ratio")
 HEADER = (["file", "label", "model", "final_verdict", "annulus_verdict", "annulus_reason", "ring_min_run",
            "ring_min_run_angle", "breach_rays", "breach_angles", "rays_judged", "hole_ray_half_deg",
-           "seat_region_e", "seat_holes_dx", "seat_holes_dy", "seat_roundness", "seat_outside", "seat_face_r", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
+           "seat_region_e", "seat_holes_dx", "seat_holes_dy", "seat_roundness", "seat_outside", "seat_face_r",
+           "production_verdict", "rule_reason", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
            "prompts", "sam_score", "ann_area", "inner_points", "inliers", "ell_cx", "ell_cy", "ell_a", "ell_b",
            "ell_angle"] + list(VALUE_KEYS) + ["off_ok_mean", "rays_used", "gamma", "seconds", "note"])
 
@@ -163,6 +170,20 @@ def annulusVerdict(v: Dict):
                        f"({v['breach_angles']} deg; ring stretch < {BREACH_RUN_MIN:g} px)")
     return True, (f"annulus complete ({v.get('rays_judged')} rays judged - not within {v.get('hole_ray_half_deg')} deg of "
                   f"a hole; narrowest ring stretch {v['ring_min_run']} px at {v['ring_min_run_angle']} deg)")
+
+
+def dostplusTunedVerdict(seat: Optional[Dict]):
+    """CHANGES 367: (ok, reason) of the tuned DOSTPLUS rule from production's seating result (None = its hole step
+    failed, the seating was not run)."""
+    if seat is None:
+        return False, "tuned DOSTPLUS rule: NOT OK - the bung's hole pattern not found (seating not run)"
+    if seat.get("outside") is None:
+        return False, f"tuned DOSTPLUS rule: NOT OK - top face not measured ({seat.get('reason')})"
+    out = float(seat["outside"])
+    if out > DOSTPLUS_OUTSIDE_MAX:
+        return False, f"tuned DOSTPLUS rule: NOT OK - {100 * out:.1f}% of the face outside the oval > {100 * DOSTPLUS_OUTSIDE_MAX:g}%"
+    return True, (f"tuned DOSTPLUS rule: OK - 2 holes, {100 * out:.1f}% of the face outside the oval <= "
+                  f"{100 * DOSTPLUS_OUTSIDE_MAX:g}% (region e {seat.get('region')}, roundness {seat.get('roundness')} not used)")
 
 
 def findHoles(img: np.ndarray, model: str) -> Dict:
