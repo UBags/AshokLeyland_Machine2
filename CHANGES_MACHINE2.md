@@ -8927,3 +8927,23 @@ DOSTPLUS; values indicative only):
   cyan, negative red) are drawn whenever the holes are found, the annulus edges 2 px and the inner ellipse 3 px
   (magenta); the csv is named at Start (terminal "BUNG ANNULUS STUDY ON ... csv ..." and the list) and rewritten after
   every picture (closing the window kept nothing before); Study_Bung_Annulus.py likewise.
+
+## 364. Bung annulus check in the dry-run window: the last step, ring present and unbroken (2026-12-04)
+
+Uddi, 11:00 (after the CSVs of 03:07 - 03:15 and his relabelling: 49580, 25563, 11663, 22275, 412171, 427991, 340549 good;
+607633 bad): the annulus check is the last step for a bung OK till then - the annulus present and complete -> OK; not
+present, or broken anywhere (its outer perimeter breached) -> NOT OK. In DryRun_Bung_Check_UI.py; production unchanged.
+- `_bung_annulus.annulusVerdict` (values in `_bung_annulus.py`): not present = hub holes not found, no ring, or a ring
+  under `ANNULUS_AREA_MIN` (5000 px); broken = some ray from H (every 1 deg, all round) whose longest unbroken stretch of
+  ring between R - `BREACH_BAND` (45 px) and R is under `BREACH_RUN_MIN` (4 px) - the bung or a gap reaches the hole
+  circle there. Rays through a hub hole (within asin((hole r + 4) / R) of its centre: ~5.6 deg DOST, hole r 11; ~7 deg
+  DOSTPLUS, r 14) are not judged - the holes sit on the ring's outer perimeter by design, and a seated DOST bung (~11 px
+  north of H) touches its north holes (A07 / A08 were "broken" at 302 - 309 and 214 deg, at holes, before this).
+- Window: box "Annulus check (last step)" ON by default; final verdict = production's OK AND the annulus check; the
+  picture's border / list / saved name follow the final verdict; lines ANNULUS and FINAL per picture; the ring green
+  (complete) / red, red marks across the band where breached. CSV columns final_verdict, annulus_verdict,
+  annulus_reason, ring_min_run (+ angle), breach_rays, breach_angles, rays_judged, hole_ray_half_deg first; the summary
+  counts how the annulus check and the final verdict judged the labelled pictures. Study_Bung_Annulus.py writes the same.
+Run (sandbox, dark-blob holes; values indicative): seated A07 / A08 (DOST), B12 / B13 (DOSTPLUS) complete - narrowest
+stretch 9.0 / 13.0 / 18.0 / 19.0 px; the 3 Dec tilted DOST bung (holes from the picture) broken at 40 of 315 rays
+(147 - 157, 163 - 191 deg) -> NOT OK; C05 (DOSTPLUS, pushed) broken at 1 ray (318 deg); C02 hub holes not found.

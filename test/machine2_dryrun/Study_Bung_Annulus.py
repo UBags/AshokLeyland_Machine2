@@ -106,7 +106,8 @@ def main() -> int:
             except Exception as e:
                 verdict, why = "NOT OK", f"exception: {e}"
         v = BA.measure(image, model, predictor, args.gamma)
-        v.update(file=path.name, label=labelOf(path), check_verdict=verdict, check_reason=why)
+        final = "" if check is None else ("OK" if verdict == "OK" and v.get("annulus_ok") else "NOT OK")
+        v.update(file=path.name, label=labelOf(path), check_verdict=verdict, check_reason=why, final_verdict=final)
         rows.append(v)
         print(f"{n}/{len(files)} " + BA.line(path.name, v), flush=True)
         BA.writeCsv(csvPath, rows)

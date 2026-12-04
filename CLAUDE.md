@@ -342,8 +342,9 @@ No per-check times were recorded with the report; when they are, put them in the
   laptop (YOLO).
 - **Bung annulus study** (CHANGES 363, Uddi 2026-12-04): a tilted DOST bung passed the bung check; `_bung_annulus.py` /
   `Study_Bung_Annulus.py` / the "Annulus study" box in `DryRun_Bung_Check_UI.py` measure the ring between the bung and
-  the hub's holes as the cap's (values only). Uddi runs labelled good / bad sets and sends the csv / summary; then limits
-  per model, as an extra rule after the existing ones.
+  the hub's holes as the cap's. Since CHANGES 364 (Uddi 11:00) the window's box "Annulus check (last step)" (ON) makes it
+  the last step for a bung OK till then: ring present (>= 5000 px) and unbroken (no ray away from the holes with under
+  4 px of ring between R - 45 and R) -> OK, else NOT OK. Dry run only; production not changed yet.
 
 ## 9. Testing
 

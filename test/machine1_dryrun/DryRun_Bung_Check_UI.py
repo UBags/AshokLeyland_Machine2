@@ -45,11 +45,13 @@ round the same centre. One "[Bung] ..." log line per gamma.
   OK and NOT_OK (or GOOD / BAD) are labelled, and a "STUDY SUMMARY" at the end gives the OK / NOT OK range of each
   value and a limit midway where they separate. The study's limits: STUDY_LIMITS in _bung_hubcentre_study.py.
 
-  Annulus study (CHANGES 363, box "Annulus study" + its gamma; off by default): after the check, the annulus between the
-  bung and the hub's holes measured as the silver cap's (_bung_annulus.py - values only, the verdict is production's):
-  annulus edges and inner ellipse magenta on the picture, one "BUNGANNULUS" line per picture, at the end a "BUNG ANNULUS
-  SUMMARY" (labelled pictures) and <folder>/bung_results/bung_annulus_<date-time>.csv. Console version:
-  Study_Bung_Annulus.py.
+  Annulus check (CHANGES 363 / 364, box "Annulus check (last step)" + its gamma; ON by default): after production's check,
+  the annulus between the bung and the hub's holes (_bung_annulus.py, found as the silver cap's); the final verdict is
+  OK only when the check said OK and the annulus is present and complete (not breached anywhere - see _bung_annulus).
+  Picture: the ring green (complete) / red, red marks where it is breached, the inner ellipse magenta, the hole circle and
+  the prompts. Lines ANNULUS / FINAL / BUNGANNULUS per picture; at the end a "BUNG ANNULUS SUMMARY" (labelled pictures:
+  how the annulus check and the final verdict judged them) and <folder>/bung_results/bung_annulus_<date-time>.csv
+  (rewritten after every picture). Console version: Study_Bung_Annulus.py.
 
 Run from the project root:   python test/machine2_dryrun/DryRun_Bung_Check_UI.py   [--holes morphology] [--hub-image <hub picture>]
 """
@@ -122,9 +124,9 @@ class BungCheckWindow:
         self.studyOn = tk.BooleanVar(value=False)     # CHANGES 220: production checks DOSTPLUS on the hub centre itself
         ttk.Checkbutton(bar, text="DOSTPLUS: hub-centre study (old)", variable=self.studyOn).pack(side="left", padx=(0, 10))
         self.study = None
-        # CHANGES 363: the bung annulus study (_bung_annulus.py) - values only, production's verdict unchanged
-        self.annulusOn = tk.BooleanVar(value=False)
-        ttk.Checkbutton(bar, text="Annulus study", variable=self.annulusOn).pack(side="left")
+        # CHANGES 363 / 364: the bung annulus check (_bung_annulus.py) - the last step for a bung OK till then
+        self.annulusOn = tk.BooleanVar(value=True)
+        ttk.Checkbutton(bar, text="Annulus check (last step)", variable=self.annulusOn).pack(side="left")
         ttk.Label(bar, text="gamma").pack(side="left", padx=(4, 0))
         self.annulusGamma = tk.StringVar(value="1.0")
         ttk.Combobox(bar, textvariable=self.annulusGamma, values=("1.0", "1.5", "2.0", "2.5"), state="readonly",
@@ -308,8 +310,11 @@ class BungCheckWindow:
         if self.annulusOn.get():                          # CHANGES 363: the csv, rewritten after every picture
             outFolder.mkdir(exist_ok=True)
             annulusCsv = outFolder / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
-            print(f"BUNG ANNULUS STUDY ON - gamma {self.annulusGamma.get()}, csv {annulusCsv}", flush=True)
-            self.results.put(("summary", [f"Annulus study on - csv (written after every picture): {annulusCsv}"]))
+            import _bung_annulus as BA
+            print(f"BUNG ANNULUS CHECK ON (last step) - gamma {self.annulusGamma.get()}, ring >= {BA.ANNULUS_AREA_MIN} px, "
+                  f"breached where a ray's longest ring stretch (R - {BA.BREACH_BAND:g} .. R) < {BA.BREACH_RUN_MIN:g} px, "
+                  f"csv {annulusCsv}", flush=True)
+            self.results.put(("summary", [f"Annulus check on (last step) - csv (written after every picture): {annulusCsv}"]))
         check = self.checks[checkTitle]
         for n, path in enumerate(files, 1):
             if self.stopRequested.is_set():
@@ -394,24 +399,30 @@ class BungCheckWindow:
                 if seat is not None:
                     reason += f"; seating: {'SEATED' if seat['seated'] else 'NOT SEATED'} - {seat['reason']}"
                 annulus = None
-                if self.annulusOn.get():                  # CHANGES 363: the bung annulus study (values only)
+                checkOK = ok                              # production's verdict
+                if self.annulusOn.get():                  # CHANGES 363 / 364: the annulus check, the last step
                     import _bung_annulus as BA
                     from camera.CheckCap import CheckCap
                     try:
                         annulus = BA.measure(image, asModel, CheckCap._sam_predictor(), float(self.annulusGamma.get()))
                     except Exception as e:
                         annulus = {"note": f"exception: {e}", "model": asModel}
-                    annulus.update(file=path.name, label=self.labelOf(path), check_verdict="OK" if ok else "NOT OK",
-                                   check_reason=reason[:200])
+                    annulusOK = bool(annulus.get("annulus_ok"))
+                    ok = checkOK and annulusOK            # only a bung OK till then can end OK
+                    annulus.update(file=path.name, label=self.labelOf(path), check_verdict="OK" if checkOK else "NOT OK",
+                                   check_reason=reason[:200], final_verdict="OK" if ok else "NOT OK")
                     self.annulusRows.append(annulus)
+                    print(f"ANNULUS  {path.name:28s} as {asModel:8s}  {'OK    ' if annulusOK else 'NOT OK'}  "
+                          f"{annulus.get('annulus_reason', annulus.get('note'))}", flush=True)
+                    print(f"FINAL    {path.name:28s} as {asModel:8s}  {'OK' if ok else 'NOT OK'}  (check "
+                          f"{'OK' if checkOK else 'NOT OK'}, annulus {'OK' if annulusOK else 'NOT OK'})", flush=True)
                     print(BA.line(path.name, annulus), flush=True)
                     try:
                         BA.writeCsv(annulusCsv, self.annulusRows)
                     except Exception as e:
                         print(f"annulus csv not written: {e}", flush=True)
-                    reason += (f"; annulus: offset {annulus.get('offset')}, score {annulus.get('score')}, w_sd "
-                               f"{annulus.get('w_sd')}, e_opp_max {annulus.get('e_opp_max')}"
-                               + (f" ({annulus['note']})" if annulus.get("note") else ""))
+                    reason = (f"FINAL {'OK' if ok else 'NOT OK'} | check {'OK' if checkOK else 'NOT OK'}: {reason} | "
+                              f"{annulus.get('annulus_reason')}")
                 shown = self.decorate(image, marked, ok, holes,
                                       study=(self.study.hub, studyValues) if studying else None)
                 if hubHoles:

@@ -1,8 +1,15 @@
 """
-_bung_annulus - STUDY (CHANGES 363, Uddi 2026-12-04): the annulus between the bung and the hub's holes, measured as the
-silver cap's (camera/CapAnnulus.py, CHANGES 212 / 362), to find limits that tell a seated bung from a tilted / pushed one
-(a DOST bung tilted on 3 Dec, 17-01-02-749326, passed the bung check). Values only - no verdict until the limits are set
-from Uddi's labelled pictures. Production (CheckBung / CheckNoCapBung) is not changed.
+_bung_annulus - the bung annulus check (dry runs; CHANGES 363 study, CHANGES 364 check): the annulus between the bung and
+the hub's holes, found as the silver cap's (camera/CapAnnulus.py, CHANGES 212 / 362) - a DOST bung tilted on 3 Dec,
+17-01-02-749326, passed the bung check. Production (CheckBung / CheckNoCapBung) is not changed.
+
+THE CHECK (CHANGES 364, Uddi 2026-12-04 11:00) - the last step for a bung OK till then: the annulus present and complete
+-> OK; not present (hub holes not found, no ring, ring < ANNULUS_AREA_MIN px) or broken anywhere (its outer perimeter
+breached: on some ray from H, every BREACH_STEP_DEG all round, the longest unbroken stretch of ring between
+R - BREACH_BAND and R is under BREACH_RUN_MIN px - the bung or a gap reaches the hole circle) -> NOT OK. Rays through a
+hub hole (within asin((HOLE_RADIUS + BREACH_HOLE_MARGIN) / R) of its centre, ~5.7 deg DOST / ~6.9 deg DOSTPLUS) are not
+judged: the holes sit on the ring's outer perimeter by design, and a seated DOST bung touches its north holes. The other values below are
+recorded for the data.
 
 Per bung picture (model DOST / DOSTPLUS - 4 / 5 hub holes):
   1. the hub's holes: FindHubHoles.findHoles(picture, model, check="bung") - production's finder (in the dry-run window the
@@ -57,11 +64,22 @@ HOLE_ZONE = 12.0                   # px inside R where gaps in the mask are pass
 HOLE_RAY_DEG = 10.0                # rays within this of a hole centre's angle are not used (edge points, mask widths)
 EDGE_STEP_DEG = 1.0                # inner edge points: one ray every this many degrees
 GAMMA_CHOICES = ("1.0", "1.5", "2.0", "2.5")
+# The annulus check (CHANGES 364, Uddi 2026-12-04 11:00) - the last step for a bung OK till then: the ring must be present
+# and unbroken all round; breached (the bung or a gap reaching the hole circle) anywhere -> NOT OK
+ANNULUS_AREA_MIN = 5000            # px: a smaller ring (or none) = annulus not present
+BREACH_STEP_DEG = 1.0              # one ray from H every this many degrees, all round (the holes included)
+BREACH_BAND = 45.0                 # px inside R looked at on each ray (the ring ~17 - 35 px; at a hole it lies inside it)
+BREACH_RUN_MIN = 4.0               # px: the longest unbroken stretch of ring on a ray below this = breached there
+# rays through a hub hole are not judged: the holes sit on the ring's outer perimeter (the hole circle) by design, and a
+# seated DOST bung (~11 px north of H) touches its north holes - half-width asin((hole radius + margin) / R)
+HOLE_RADIUS = {"DOST": 11.0, "DOSTPLUS": 14.0}
+BREACH_HOLE_MARGIN = 4.0
 
-VALUE_KEYS = ("offset", "dx", "dy", "score", "max_ratio", "axis_ratio", "inlier_share", "islands",
+VALUE_KEYS = ("ring_min_run", "breach_rays", "offset", "dx", "dy", "score", "max_ratio", "axis_ratio", "inlier_share", "islands",
               "w_min", "w_max", "w_mean", "w_sd", "w_p90", "w_min_rel", "w_opp_max", "w_opp_mean",
               "e_min", "e_max", "e_mean", "e_opp_max", "r_offset", "r_dx", "r_dy", "r_score", "r_axis_ratio")
-HEADER = (["file", "label", "model", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
+HEADER = (["file", "label", "model", "final_verdict", "annulus_verdict", "annulus_reason", "ring_min_run",
+           "ring_min_run_angle", "breach_rays", "breach_angles", "rays_judged", "hole_ray_half_deg", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
            "prompts", "sam_score", "ann_area", "inner_points", "inliers", "ell_cx", "ell_cy", "ell_a", "ell_b",
            "ell_angle"] + list(VALUE_KEYS) + ["off_ok_mean", "rays_used", "gamma", "seconds", "note"])
 
@@ -98,13 +116,69 @@ def ringWidth(hx: float, hy: float, R: float, ann: np.ndarray, phi: float) -> fl
     return R - last if last is not None else 0.0
 
 
+def ringRuns(hx: float, hy: float, R: float, ann: np.ndarray) -> np.ndarray:
+    """Per ray from H (every BREACH_STEP_DEG, all round): the longest unbroken stretch of ring (px, 0.5 px steps) between
+    R - BREACH_BAND and R."""
+    h, w = ann.shape
+    angles = np.radians(np.arange(0.0, 360.0, BREACH_STEP_DEG))
+    ts = np.arange(R - 0.5, R - BREACH_BAND, -0.5)
+    xs = np.rint(hx + np.outer(np.cos(angles), ts)).astype(int)
+    ys = np.rint(hy + np.outer(np.sin(angles), ts)).astype(int)
+    ok = (xs >= 0) & (xs < w) & (ys >= 0) & (ys < h)
+    on = np.zeros(xs.shape, dtype=bool)
+    on[ok] = ann[ys[ok], xs[ok]]
+    best = np.zeros(len(angles))
+    cur = np.zeros(len(angles))
+    for j in range(on.shape[1]):
+        cur = np.where(on[:, j], cur + 0.5, 0.0)
+        best = np.maximum(best, cur)
+    return best
+
+
+def angleRanges(angles) -> str:
+    """'12-15, 200' from a sorted list of whole degrees."""
+    if not angles:
+        return ""
+    out, start, prev = [], angles[0], angles[0]
+    for a in list(angles[1:]) + [None]:
+        if a is not None and a - prev <= BREACH_STEP_DEG + 1e-6:
+            prev = a
+            continue
+        out.append(f"{start:g}" if start == prev else f"{start:g}-{prev:g}")
+        if a is not None:
+            start = prev = a
+    return ", ".join(out)
+
+
+def annulusVerdict(v: Dict):
+    """The annulus check (CHANGES 364): (ok, reason). Hub holes not found, no ring or a ring under ANNULUS_AREA_MIN ->
+    not present, NOT OK; any ray with its longest stretch of ring under BREACH_RUN_MIN -> broken, NOT OK; else OK."""
+    if not v.get("holes_found"):
+        return False, "annulus not present: " + (v.get("note") or "hub holes not found")
+    if v.get("annulus") is None or (v.get("ann_area") or 0) < ANNULUS_AREA_MIN:
+        return False, f"annulus not present ({v.get('note') or 'ring ' + str(v.get('ann_area')) + ' px < ' + str(ANNULUS_AREA_MIN)})"
+    if v.get("breach_rays"):
+        return False, (f"annulus broken at {v['breach_rays']} of {v.get('rays_judged')} rays judged "
+                       f"({v['breach_angles']} deg; ring stretch < {BREACH_RUN_MIN:g} px)")
+    return True, (f"annulus complete ({v.get('rays_judged')} rays judged - not within {v.get('hole_ray_half_deg')} deg of "
+                  f"a hole; narrowest ring stretch {v['ring_min_run']} px at {v['ring_min_run_angle']} deg)")
+
+
 def findHoles(img: np.ndarray, model: str) -> Dict:
     return FindHubHoles.findHoles(img, model, None, check="bung")
 
 
 def measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = None, holes: Optional[Dict] = None) -> Dict:
-    """Every value for one bung picture (see the module docstring). dict with the HEADER keys (numbers, '' when not
-    measured) plus annulus / ellipse / hub / positive / negative for drawing."""
+    """Every value for one bung picture (see the module docstring) and the annulus check's verdict (annulus_ok,
+    annulus_verdict, annulus_reason). dict with the HEADER keys (numbers, '' when not measured) plus annulus / ellipse /
+    hub / positive / negative / breached for drawing."""
+    out = _measure(img, model, predictor, gamma, holes)
+    ok, why = annulusVerdict(out)
+    out.update(annulus_ok=ok, annulus_verdict="OK" if ok else "NOT OK", annulus_reason=why)
+    return out
+
+
+def _measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = None, holes: Optional[Dict] = None) -> Dict:
     import torch
     t0 = time.perf_counter()
     gamma = GAMMA if gamma is None else float(gamma)
@@ -143,6 +217,17 @@ def measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = Non
         out["seconds"] = round(time.perf_counter() - t0, 2)
         return out
     out.update(annulus=ann, sam_score=round(float(scores[0]), 3), ann_area=int(ann.sum()))
+    runs = ringRuns(hx, hy, R, ann)                       # the annulus check (CHANGES 364)
+    degs = np.arange(0.0, 360.0, BREACH_STEP_DEG)
+    half = math.degrees(math.asin(min(1.0, (HOLE_RADIUS.get(model, 11.0) + BREACH_HOLE_MARGIN) / R)))
+    hAngles = [math.degrees(math.atan2(py - hy, px - hx)) % 360 for px, py in np.asarray(points).reshape(-1, 2)]
+    judged = np.array([all(min(abs(a - ha), 360 - abs(a - ha)) > half for ha in hAngles) for a in degs])
+    breached = [float(a) for a, r, j in zip(degs, runs, judged) if j and r < BREACH_RUN_MIN]
+    jr = np.where(judged, runs, np.inf)
+    i = int(np.argmin(jr))
+    out.update(ring_runs=runs, ring_min_run=round(float(runs[i]), 1), ring_min_run_angle=float(degs[i]),
+               breach_rays=len(breached), breach_angles=angleRanges(breached), breached=breached,
+               rays_judged=int(judged.sum()), hole_ray_half_deg=round(half, 1))
     holeAngles = [math.degrees(math.atan2(py - hy, px - hx)) % 360 for px, py in np.asarray(points).reshape(-1, 2)]
 
     def awayFromHoles(a: float) -> bool:
@@ -216,13 +301,16 @@ def line(name: str, v: Dict) -> str:
     keys = ["holes_found", "hub_x", "hub_y", "hole_r", "prompts", "sam_score", "ann_area", "inner_points", "ell_cx",
             "ell_cy", "ell_a", "ell_b", "ell_angle"] + list(VALUE_KEYS) + ["rays_used", "gamma", "seconds"]
     return (f"BUNGANNULUS file={name} model={v.get('model')} label={v.get('label', '')!r} check={v.get('check_verdict', '')!r} "
+            f"annulus={v.get('annulus_verdict', '')!r} final={v.get('final_verdict', '')!r} "
+            f"ring_min_run={v.get('ring_min_run', '')} at={v.get('ring_min_run_angle', '')} "
+            f"breach_rays={v.get('breach_rays', '')} breach={v.get('breach_angles', '')!r} "
             + " ".join(f"{k}={v.get(k, '')}" for k in keys) + f" note={v.get('note', '')!r}")
 
 
 def draw(image: np.ndarray, v: Dict) -> np.ndarray:
     """Outlines only (no values): the hole circle (blue, thin) and the prompts (positive cyan, negative red) whenever the
-    hub's holes were found - so a picture shows the study ran even without a ring; the annulus edges (magenta, 2 px) and
-    the inner ellipse (magenta, 3 px)."""
+    hub's holes were found - so a picture shows the check ran even without a ring; the ring's edges green (complete) /
+    red (broken, too small), the inner ellipse magenta, and red marks across the band where the ring is breached."""
     out = image.copy()
     if v.get("hub") is not None:
         hx, hy, R = v["hub"]
@@ -232,11 +320,17 @@ def draw(image: np.ndarray, v: Dict) -> np.ndarray:
         if v.get(key) is not None:
             for x, y in v[key]:
                 cv2.circle(out, (int(round(x)), int(round(y))), 3, colour, -1)
-    if v.get("annulus") is not None:
+    if v.get("annulus") is not None:                  # the ring: green complete, red broken / not present
         cs, _ = cv2.findContours(v["annulus"].astype(np.uint8) * 255, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
-        cv2.drawContours(out, cs, -1, (255, 0, 255), 2)
+        cv2.drawContours(out, cs, -1, (0, 200, 0) if v.get("annulus_ok") else (0, 0, 255), 2)
     if v.get("ellipse") is not None:
-        cv2.drawContours(out, [CapMaskFinder.ellipseContour(v["ellipse"])], -1, (255, 0, 255), 3)
+        cv2.drawContours(out, [CapMaskFinder.ellipseContour(v["ellipse"])], -1, (255, 0, 255), 2)
+    if v.get("hub") is not None and v.get("breached"):  # where the ring is breached: red marks across the band
+        hx, hy, R = v["hub"]
+        for a in v["breached"]:
+            c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+            cv2.line(out, (int(round(hx + (R - BREACH_BAND) * c)), int(round(hy + (R - BREACH_BAND) * s_))),
+                     (int(round(hx + (R + 6) * c)), int(round(hy + (R + 6) * s_))), (0, 0, 255), 2)
     return out
 
 
@@ -268,6 +362,13 @@ def summaryLines(rows: List[Dict]) -> List[str]:
     out = [f"BUNG ANNULUS SUMMARY: {okN} OK / {len(labelled) - okN} NOT OK labelled pictures "
            f"({sum(r['label'] == 'OK' and r.get('ell_cx') == '' for r in labelled)} OK / "
            f"{sum(r['label'] == 'NOT OK' and r.get('ell_cx') == '' for r in labelled)} NOT OK without values)"]
+    for title, key in (("annulus check", "annulus_verdict"), ("final (production + annulus)", "final_verdict")):
+        if any(r.get(key) for r in labelled):
+            okOK = sum(r["label"] == "OK" and r.get(key) == "OK" for r in labelled)
+            badNOT = sum(r["label"] == "NOT OK" and r.get(key) == "NOT OK" for r in labelled)
+            out.append(f"  {title}: OK-labelled judged OK {okOK}/{okN}, NOT OK-labelled judged NOT OK {badNOT}/"
+                       f"{len(labelled) - okN}; wrong: " + (", ".join(f"{r['file']} ({r['label']} -> {r.get(key)})"
+                                                                      for r in labelled if r.get(key) and r.get(key) != r["label"]) or "none"))
     oks = [r for r in labelled if r["label"] == "OK"]
     if oks and _num(oks[0].get("dx")) is not None:
         out.append(f"  OK mean (dx, dy) = ({np.mean([_num(r['dx']) for r in oks if _num(r['dx']) is not None]):+.2f}, "
