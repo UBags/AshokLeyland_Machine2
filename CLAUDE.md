@@ -174,7 +174,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   boundary. The camera server beeps (the study's OK beep, `utils/VerdictSound.py`, `camera.ok.sound`) when a check's OK
   goes to the frontend (CHANGES 348; not for a skipped check). `DryRun_SplitPin_Check_UI.py --auto` compares production with the
   study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
-  Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; ON at every start, not stored;
+  Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; OFF at every start since CHANGES 370 (`frontend.splitpin.check.on.at.start=False`), not stored;
   camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
   remark "Split pin and washer check OFF (not run)" in the DB row. The old properties switch and the blue-marker check
   are gone. Known (accepted): the head finder was tuned on RH hubs only (region X's old +- 25 deg cover round the legs'

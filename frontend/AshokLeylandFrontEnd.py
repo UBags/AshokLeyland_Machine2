@@ -212,6 +212,9 @@ class AshokLeylandFrontEnd(QMainWindow):
     currentSplitPinAndWasherCheckDatetime: str = defaultTime
     currentSplitPinAndWasherCheckSkipped: bool = False    # CHANGES 307: the check was switched off (not run) - DB remarks
     SPLITPIN_CHECK_OFF_REMARK: str = "Split pin and washer check OFF (not run)"
+    # CHANGES 370 (Uddi 2026-12-04): the split pin and washer check at every start - OFF (False); Machine Settings
+    # switches it ON. Before: ON (CHANGES 307).
+    SPLITPIN_CHECK_ON_AT_START: bool = CosThetaConfigurator.getTuning("frontend.splitpin.check.on.at.start", False)
 
     originalCapCheckImage: Union[np.ndarray, None] = None
     processedCapCheckImage: Union[np.ndarray, None] = None
@@ -290,9 +293,10 @@ class AshokLeylandFrontEnd(QMainWindow):
                                                  CosThetaConfigurator.getInstance().getSplashScreenTime())
             splash.display()
             self.connectToRedis()
-            # CHANGES 307: the split pin and washer check is ON at every start (Machine Settings switches it)
-            self.splitPinCheckOn = True
-            self.setSplitPinCheck(True, announce=False)
+            # CHANGES 307 / 370: the split pin and washer check at every start = frontend.splitpin.check.on.at.start
+            # (OFF since CHANGES 370); Machine Settings switches it
+            self.splitPinCheckOn = AshokLeylandFrontEnd.SPLITPIN_CHECK_ON_AT_START
+            self.setSplitPinCheck(AshokLeylandFrontEnd.SPLITPIN_CHECK_ON_AT_START, announce=False)
             self.showMaximized()
             QApplication.processEvents()
             self.resultsContainer.fitInstructionFont(self.machineState.getAllInstructions())
@@ -1078,7 +1082,8 @@ class AshokLeylandFrontEnd(QMainWindow):
     def setSplitPinCheck(self, on: bool, announce: bool = True) -> bool:
         """CHANGES 307: the split pin and washer check ON / OFF - the Redis key the camera server reads at every split
         pin check and a message to it (utils.RedisUtils.setSplitPinCheckSwitch), the tile's title "(OFF)", the log.
-        Not stored: ON again at every start. False when the key could not be written (nothing changed then)."""
+        Not stored: at every start as frontend.splitpin.check.on.at.start (OFF since CHANGES 370). False when the key
+        could not be written (nothing changed then; at start it is then shown ON, as the camera server takes a missing key)."""
         written = setSplitPinCheckSwitch(AshokLeylandFrontEnd.processUpdationRedisConnection, on, user=self.username)
         if not written:
             logBoth('logError', AshokLeylandFrontEnd.logSource,

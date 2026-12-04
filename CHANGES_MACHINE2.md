@@ -9035,3 +9035,15 @@ in English); still English were:
 Catalogues: 4 new texts translated in kn / ta / hi (drafts, like the rest, for the native speakers' review); 268 texts,
 0 without a translation. Left as they are: the rotation orders CW.CCW / CCW.CW (codes, stored as shown), model names,
 "Redis".
+
+## 370. Split pin and washer check OFF at every start (2026-12-04)
+
+Uddi: the check is to be off when the application starts (it was ON at every start since CHANGES 307). New tuning key
+`frontend.splitpin.check.on.at.start` (False in the five properties files; the code default the same): the frontend
+writes `off` to `camera:splitPinCheck` at start (log "Split pin and washer check OFF (at start)", the tile's title
+"(OFF)", the DB remark "Split pin and washer check OFF (not run)"); Machine Settings switches it ON as before (password,
+not stored). Unchanged on purpose: the camera server still runs the check when the key is missing or Redis cannot be
+read (never skipped by accident), so if the frontend cannot write the key at start it shows the check ON. The dialog's
+note says "OFF again at every start" (kn / ta / hi updated). Docs: CLAUDE.md, HLD (key table), plant-pc-verification.
+Run: DryRun_Tuning_Keys 271 / 271; DryRun_SplitPin_Switch 32 passed, 2 skipped (as before); catalogues 268 texts, 0
+without a translation.

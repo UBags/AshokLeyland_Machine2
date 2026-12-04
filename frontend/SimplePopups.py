@@ -1927,7 +1927,8 @@ def rebootCameraFromMachineSettings(cycleIdle, currentUser: str = "") -> bool:
 
 
 # Split pin and washer check ON / OFF (CHANGES 307): a checkbox of Machine Settings, applied at once for every model
-# after the machine settings password is entered again (as Reboot Camera); not stored - ON at every start. The frontend
+# after the machine settings password is entered again (as Reboot Camera); not stored - at every start as
+# frontend.splitpin.check.on.at.start (OFF since CHANGES 370). The frontend
 # writes the Redis key the camera server reads at every split pin check (AshokLeylandFrontEnd.setSplitPinCheck).
 
 def switchSplitPinCheckFromMachineSettings(on: bool, setter, currentUser: str = "") -> bool:
@@ -2085,7 +2086,7 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                    [sg.HorizontalSeparator()],
                    [sg.Checkbox(tr("Split Pin and Washer Check"), default=bool(splitPinCheck[0]()) if splitPinCheck else True,
                                 font=16, k="SplitPinCheck", enable_events=True, disabled=splitPinCheck is None),
-                    sg.Text(tr("Applies at once to every model; ON again at every start. The password is asked again."),
+                    sg.Text(tr("Applies at once to every model; OFF again at every start. The password is asked again."),
                             font=12)]])
         window = sg.Window(tr("Machine Settings"), layout, modal=modal, keep_on_top=True, finalize=True,
                            disable_minimize=True, grab_anywhere=False)
