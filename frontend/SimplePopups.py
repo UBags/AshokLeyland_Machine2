@@ -516,7 +516,7 @@ def getJustPassword(textToShow: str = "Enter password", modal: bool = False):
     ]
 
     window = sg.Window(
-        "Password Input",
+        tr("Password Input"),
         layout,
         modal=True,  # Original uses modal=True, overriding parameter for consistency
         keep_on_top=True,
@@ -1990,8 +1990,30 @@ def parseMachineSettingsInputs(values: dict):
     for problem in validateMachineSettings(settings):
         key = problem.split(":")[0]
         if key in settings:                       # unparsable entries are already reported
-            errors.append(problem.replace(key, labels.get(key, key).split(" (")[0], 1))
+            errors.append(machineSettingsProblemText(problem, tr(labels.get(key, key)).split(" (")[0].split(",")[0]))
     return settings, errors
+
+
+def machineSettingsProblemText(problem: str, name: str) -> str:
+    """One problem of persistence's validateMachineSettings ("<key>: ...", English - also used for the log) in the
+    frontend's language, with the field's shown name; a problem of another form keeps its English text after the name."""
+    import re
+    detail = problem.split(":", 1)[1].strip() if ":" in problem else problem
+    m = re.fullmatch(r"(\S+) outside (.+)", detail)
+    if m:
+        return trf("{name}: {value} is outside {range}", name=name, value=m.group(1), range=m.group(2))
+    m = re.fullmatch(r"(\S+) has more than (\d+) decimal\(s\)", detail)
+    if m:
+        return trf("{name}: {value} has more than {decimals} decimals", name=name, value=m.group(1), decimals=m.group(2))
+    m = re.fullmatch(r"'?(.*?)'? is not one of (.+)", detail)
+    if m:
+        return trf("{name}: '{text}' is not one of {allowed}", name=name, text=m.group(1), allowed=m.group(2))
+    m = re.fullmatch(r"'?(.*?)'? is not a number", detail)
+    if m:
+        return trf("{name}: '{text}' is not a valid number", name=name, text=m.group(1))
+    if detail == "missing":
+        return trf("{name}: missing", name=name)
+    return f"{name}: {detail}"
 
 
 def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool = True, cycleIdle=None, splitPinCheck=None):

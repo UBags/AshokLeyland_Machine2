@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AshokLeyland_Machine2 VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-19 00:00+0553\n"
+"POT-Creation-Date: 2026-11-19 00:00+0530\n"
 "PO-Revision-Date: 2026-11-19 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ta\n"
@@ -12,7 +12,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.19.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: frontend/AshokLeylandFrontEnd.py:423 frontend/AshokLeylandFrontEnd.py:915
 #, python-brace-format
@@ -153,8 +153,8 @@ msgstr "அறிக்கை"
 msgid "Information"
 msgstr "தகவல்"
 
-#: frontend/AshokLeylandFrontEnd.py:815 frontend/AshokLeylandFrontEnd.py:820 frontend/SimplePopups.py:2055
-#: frontend/SimplePopups.py:2068
+#: frontend/AshokLeylandFrontEnd.py:815 frontend/AshokLeylandFrontEnd.py:820 frontend/SimplePopups.py:2077
+#: frontend/SimplePopups.py:2090
 msgid "Machine Settings"
 msgstr "இயந்திர அமைப்புகள்"
 
@@ -454,7 +454,7 @@ msgstr "Redis தரவைச் சேமிக்கவில்லை: PC-ஐ
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:902 frontend/SimplePopups.py:1007 frontend/SimplePopups.py:1023
 #: frontend/SimplePopups.py:1126 frontend/SimplePopups.py:1138 frontend/SimplePopups.py:1206 frontend/SimplePopups.py:1333
-#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2081
 msgid "Cancel"
 msgstr "ரத்து"
 
@@ -481,6 +481,10 @@ msgstr "கொடுக்கப்பட்ட {what} {value}. தொடர உ
 #: frontend/SimplePopups.py:242
 msgid "Please re-enter and submit."
 msgstr "மீண்டும் உள்ளிட்டுச் சமர்ப்பிக்கவும்."
+
+#: frontend/SimplePopups.py:519
+msgid "Password Input"
+msgstr "கடவுச்சொல் உள்ளீடு"
 
 #: frontend/SimplePopups.py:590
 msgid "Create Username"
@@ -995,67 +999,82 @@ msgstr "{name}: அதிகபட்சம் 2 தசம இடங்கள்
 msgid "{name}: '{text}' is not a valid whole number"
 msgstr "{name}: '{text}' சரியான முழு எண் அல்ல"
 
-#: frontend/SimplePopups.py:1981
+#: frontend/SimplePopups.py:1981 frontend/SimplePopups.py:2013
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid number"
 msgstr "{name}: '{text}' சரியான எண் அல்ல"
 
-#: frontend/SimplePopups.py:1988
+#: frontend/SimplePopups.py:1988 frontend/SimplePopups.py:2010
 #, python-brace-format
 msgid "{name}: '{text}' is not one of {allowed}"
 msgstr "{name}: '{text}' என்பது {allowed} இல் ஒன்று அல்ல"
 
-#: frontend/SimplePopups.py:2008
+#: frontend/SimplePopups.py:2004
+#, python-brace-format
+msgid "{name}: {value} is outside {range}"
+msgstr "{name}: {value} அனுமதிக்கப்பட்ட வரம்பு {range} க்கு வெளியே உள்ளது"
+
+#: frontend/SimplePopups.py:2007
+#, python-brace-format
+msgid "{name}: {value} has more than {decimals} decimals"
+msgstr "{name}: {value} இல் {decimals} க்கும் மேற்பட்ட தசம இடங்கள் உள்ளன"
+
+#: frontend/SimplePopups.py:2015
+#, python-brace-format
+msgid "{name}: missing"
+msgstr "{name}: உள்ளிடப்படவில்லை"
+
+#: frontend/SimplePopups.py:2030
 msgid "Only an Administrator or a Supervisor can change the machine settings"
 msgstr "நிர்வாகி அல்லது சூப்பர்வைசர் மட்டுமே இயந்திர அமைப்புகளை மாற்ற முடியும்"
 
-#: frontend/SimplePopups.py:2018
+#: frontend/SimplePopups.py:2040
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "properties கோப்பின் qrcode.partmapping.N-இல் மாடல்கள் இல்லை"
 
-#: frontend/SimplePopups.py:2032
+#: frontend/SimplePopups.py:2054
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model}-க்கு {since} முதல் நடைமுறையில் ({user} அமைத்தது)"
 
-#: frontend/SimplePopups.py:2034
+#: frontend/SimplePopups.py:2056
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model}-க்கான இயல்புநிலை அமைப்புகள்"
 
-#: frontend/SimplePopups.py:2037
+#: frontend/SimplePopups.py:2059
 msgid "Model"
 msgstr "மாடல்"
 
-#: frontend/SimplePopups.py:2058
+#: frontend/SimplePopups.py:2080
 msgid "New settings apply from the next component of the chosen model."
 msgstr "புதிய அமைப்புகள் தேர்ந்தெடுத்த மாடலின் அடுத்த பாகத்திலிருந்து பொருந்தும்."
 
-#: frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:2081
 msgid "Save"
 msgstr "சேமி"
 
-#: frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:2081
 msgid "Reset"
 msgstr "மீட்டமை"
 
-#: frontend/SimplePopups.py:2061
+#: frontend/SimplePopups.py:2083
 msgid "Reboot Camera"
 msgstr "கேமராவை மறுதொடக்கம் செய்"
 
-#: frontend/SimplePopups.py:2062
+#: frontend/SimplePopups.py:2084
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "பாகங்களுக்கு இடையில் மட்டும்; இறுதி உறுதிப்படுத்தலாக கடவுச்சொல் மீண்டும் கேட்கப்படும்."
 
-#: frontend/SimplePopups.py:2064
+#: frontend/SimplePopups.py:2086
 msgid "Split Pin and Washer Check"
 msgstr "ஸ்ப்ளிட் பின் மற்றும் வாஷர் சோதனை"
 
-#: frontend/SimplePopups.py:2066
+#: frontend/SimplePopups.py:2088
 msgid "Applies at once to every model; ON again at every start. The password is asked again."
 msgstr "எல்லா மாடல்களுக்கும் உடனே பொருந்தும்; ஒவ்வொரு தொடக்கத்திலும் மீண்டும் இயக்கம். கடவுச்சொல் மீண்டும் கேட்கப்படும்."
 
-#: frontend/SimplePopups.py:2106
+#: frontend/SimplePopups.py:2128
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1064,11 +1083,11 @@ msgstr ""
 "{model}-க்கான இயந்திர அமைப்புகள் சேமிக்கப்பட்டன.\n"
 "அவை அடுத்த {model} பாகத்திலிருந்து பொருந்தும்."
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2130
 msgid "Could not save the machine settings"
 msgstr "இயந்திர அமைப்புகளைச் சேமிக்க முடியவில்லை"
 
-#: frontend/SimplePopups.py:2111
+#: frontend/SimplePopups.py:2133
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "இயந்திர அமைப்புகள்: {error}"

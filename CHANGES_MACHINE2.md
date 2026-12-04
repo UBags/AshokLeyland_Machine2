@@ -9019,3 +9019,19 @@ broken at 40 rays); `check_bung_seating_on_hub_centre` B12 / B13 OK (7.7 / 7.1 %
 both checks end to end with the segmenter stood in (A07 DOST, B12 OK, C05 NOT OK), pictures as above; the window path
 with the check stood in. Annulus step 1.2 - 1.5 s on the sandbox CPU (MobileSAM's image embedding); not timed on a GPU -
 the laptop's TIMES line gives it.
+
+## 369. Machine Settings: the last English texts in Kannada, Tamil and Hindi (2026-12-04)
+
+Uddi: a few texts of Machine Settings still showed in English in the other languages. Found by building the dialog
+and its popups in each language with every text recorded (sandbox; FreeSimpleGUI stood in): every label, button,
+checkbox and confirmation was already translated (in the catalogues since CHANGES 156 - 307: Bypass 18 Nov, Reboot
+Camera 20 Nov, Order of Rotations 28 Nov, Split Pin and Washer Check 1 Dec - an exe built before those dates shows them
+in English); still English were:
+- the out-of-range / decimals / missing messages at Save: persistence's `validateMachineSettings` text (English, for
+  the log) with the field's English name -> `SimplePopups.machineSettingsProblemText` gives them in the frontend's
+  language with the shown name ("{name}: {value} is outside {range}", "... has more than {decimals} decimals",
+  "{name}: missing", and the two existing texts for not one of / not a number);
+- the title bar of the password popup ("Password Input") -> `tr`.
+Catalogues: 4 new texts translated in kn / ta / hi (drafts, like the rest, for the native speakers' review); 268 texts,
+0 without a translation. Left as they are: the rotation orders CW.CCW / CCW.CW (codes, stored as shown), model names,
+"Redis".

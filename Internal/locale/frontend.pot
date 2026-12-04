@@ -3,14 +3,14 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AshokLeyland_Machine2 VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-19 00:00+0553\n"
+"POT-Creation-Date: 2026-11-19 00:00+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.19.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: frontend/AshokLeylandFrontEnd.py:423 frontend/AshokLeylandFrontEnd.py:915
 #, python-brace-format
@@ -151,8 +151,8 @@ msgstr ""
 msgid "Information"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:815 frontend/AshokLeylandFrontEnd.py:820 frontend/SimplePopups.py:2055
-#: frontend/SimplePopups.py:2068
+#: frontend/AshokLeylandFrontEnd.py:815 frontend/AshokLeylandFrontEnd.py:820 frontend/SimplePopups.py:2077
+#: frontend/SimplePopups.py:2090
 msgid "Machine Settings"
 msgstr ""
 
@@ -432,7 +432,7 @@ msgstr ""
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:902 frontend/SimplePopups.py:1007 frontend/SimplePopups.py:1023
 #: frontend/SimplePopups.py:1126 frontend/SimplePopups.py:1138 frontend/SimplePopups.py:1206 frontend/SimplePopups.py:1333
-#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2081
 msgid "Cancel"
 msgstr ""
 
@@ -458,6 +458,10 @@ msgstr ""
 
 #: frontend/SimplePopups.py:242
 msgid "Please re-enter and submit."
+msgstr ""
+
+#: frontend/SimplePopups.py:519
+msgid "Password Input"
 msgstr ""
 
 #: frontend/SimplePopups.py:590
@@ -934,78 +938,93 @@ msgstr ""
 msgid "{name}: '{text}' is not a valid whole number"
 msgstr ""
 
-#: frontend/SimplePopups.py:1981
+#: frontend/SimplePopups.py:1981 frontend/SimplePopups.py:2013
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid number"
 msgstr ""
 
-#: frontend/SimplePopups.py:1988
+#: frontend/SimplePopups.py:1988 frontend/SimplePopups.py:2010
 #, python-brace-format
 msgid "{name}: '{text}' is not one of {allowed}"
 msgstr ""
 
-#: frontend/SimplePopups.py:2008
+#: frontend/SimplePopups.py:2004
+#, python-brace-format
+msgid "{name}: {value} is outside {range}"
+msgstr ""
+
+#: frontend/SimplePopups.py:2007
+#, python-brace-format
+msgid "{name}: {value} has more than {decimals} decimals"
+msgstr ""
+
+#: frontend/SimplePopups.py:2015
+#, python-brace-format
+msgid "{name}: missing"
+msgstr ""
+
+#: frontend/SimplePopups.py:2030
 msgid "Only an Administrator or a Supervisor can change the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:2018
+#: frontend/SimplePopups.py:2040
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr ""
 
-#: frontend/SimplePopups.py:2032
+#: frontend/SimplePopups.py:2054
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr ""
 
-#: frontend/SimplePopups.py:2034
+#: frontend/SimplePopups.py:2056
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr ""
 
-#: frontend/SimplePopups.py:2037
+#: frontend/SimplePopups.py:2059
 msgid "Model"
 msgstr ""
 
-#: frontend/SimplePopups.py:2058
+#: frontend/SimplePopups.py:2080
 msgid "New settings apply from the next component of the chosen model."
 msgstr ""
 
-#: frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:2081
 msgid "Save"
 msgstr ""
 
-#: frontend/SimplePopups.py:2059
+#: frontend/SimplePopups.py:2081
 msgid "Reset"
 msgstr ""
 
-#: frontend/SimplePopups.py:2061
+#: frontend/SimplePopups.py:2083
 msgid "Reboot Camera"
 msgstr ""
 
-#: frontend/SimplePopups.py:2062
+#: frontend/SimplePopups.py:2084
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr ""
 
-#: frontend/SimplePopups.py:2064
+#: frontend/SimplePopups.py:2086
 msgid "Split Pin and Washer Check"
 msgstr ""
 
-#: frontend/SimplePopups.py:2066
+#: frontend/SimplePopups.py:2088
 msgid "Applies at once to every model; ON again at every start. The password is asked again."
 msgstr ""
 
-#: frontend/SimplePopups.py:2106
+#: frontend/SimplePopups.py:2128
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
 "They apply from the next {model} component."
 msgstr ""
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2130
 msgid "Could not save the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:2111
+#: frontend/SimplePopups.py:2133
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr ""
