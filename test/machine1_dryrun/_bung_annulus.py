@@ -79,7 +79,8 @@ VALUE_KEYS = ("ring_min_run", "breach_rays", "offset", "dx", "dy", "score", "max
               "w_min", "w_max", "w_mean", "w_sd", "w_p90", "w_min_rel", "w_opp_max", "w_opp_mean",
               "e_min", "e_max", "e_mean", "e_opp_max", "r_offset", "r_dx", "r_dy", "r_score", "r_axis_ratio")
 HEADER = (["file", "label", "model", "final_verdict", "annulus_verdict", "annulus_reason", "ring_min_run",
-           "ring_min_run_angle", "breach_rays", "breach_angles", "rays_judged", "hole_ray_half_deg", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
+           "ring_min_run_angle", "breach_rays", "breach_angles", "rays_judged", "hole_ray_half_deg",
+           "seat_region_e", "seat_holes_dx", "seat_holes_dy", "seat_roundness", "seat_outside", "seat_face_r", "check_verdict", "check_reason", "holes_found", "hub_x", "hub_y", "hole_r",
            "prompts", "sam_score", "ann_area", "inner_points", "inliers", "ell_cx", "ell_cy", "ell_a", "ell_b",
            "ell_angle"] + list(VALUE_KEYS) + ["off_ok_mean", "rays_used", "gamma", "seconds", "note"])
 

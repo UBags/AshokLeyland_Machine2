@@ -413,6 +413,11 @@ class BungCheckWindow:
                         annulus = {"note": f"exception: {e}", "model": asModel}
                     annulusOK = bool(annulus.get("annulus_ok"))
                     ok = checkOK and annulusOK            # only a bung OK till then can end OK
+                    if seat is not None:                  # production's seating values, each its own column
+                        rnd = lambda k, n: "" if seat.get(k) is None else round(float(seat[k]), n)
+                        annulus.update(seat_region_e=rnd("region", 3), seat_holes_dx=rnd("dx", 1), seat_holes_dy=rnd("dy", 1),
+                                       seat_roundness=rnd("roundness", 4), seat_outside=rnd("outside", 4),
+                                       seat_face_r=rnd("face_radius", 1))
                     annulus.update(file=path.name, label=self.labelOf(path), check_verdict="OK" if checkOK else "NOT OK",
                                    check_reason=reason[:200], final_verdict="OK" if ok else "NOT OK")
                     self.annulusRows.append(annulus)

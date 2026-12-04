@@ -8955,3 +8955,12 @@ annulus check of 364), `utils/VerdictSound.playVerdictSound(ok)`: OK = the camer
 the split pin study's grating buzz (110 Hz sawtooth + a little noise, 0.45 s, 50 %). Windows (winsound, in a daemon thread,
 the window not held up); elsewhere silent. Not switched by `camera.ok.sound`; the camera server is unchanged (OK beep
 only). Run: both WAVs build (4,012 / 19,888 bytes); the window module parses; no sound device in the sandbox.
+
+## 366. Bung annulus csv: production's seating values as their own columns (2026-12-04)
+
+Uddi's csv of 11:44 (13 Nov bad DOSTPLUS) could not settle the DOSTPLUS rule: production's face roundness and outside share
+were only in check_reason, cut at 200 characters. `DryRun_Bung_Check_UI.py` now writes seat_region_e, seat_holes_dx /
+_dy, seat_roundness, seat_outside, seat_face_r (from production's seating result) into the csv. From that csv: annulus
+breached rays on the 12 bad 13 Nov bungs whose two holes were found 0, 0, 1, 2, 2, 11, 20, 20, 36, 37, 38, 55 against
+the good maximum of 10 (858141) - the breach count alone does not separate DOSTPLUS; nor do w_sd, offset, inlier share
+(the 3 Dec good 238595 / 858141: 14.0 / 12.8, 18 px, 0.55 / 0.61).
