@@ -29,35 +29,35 @@ import numpy as np
 from camera.VisionConfig import vBool, vFloat, vInt, vTuple
 
 # On / off per model (Machine 1: off; Machine 2: on)
-CHECK_DOST = False
-CHECK_DOSTPLUS = False
+CHECK_DOST = vBool("vision.dost.bung.annulus.check", False)
+CHECK_DOSTPLUS = vBool("vision.dostplus.bung.annulus.check", False)
 # The mask: picture brightened by this (on bungs 2.0 joined bung and hub face)
-GAMMA_DOST = 1.0
-GAMMA_DOSTPLUS = 1.0
-PROMPT_INSET_DOST = 5.0            # px inside the hole circle
-PROMPT_INSET_DOSTPLUS = 5.0
-PROMPT_STEP_DEG_DOST = 5
-PROMPT_STEP_DEG_DOSTPLUS = 5
-HOLE_CLEARANCE_DOST = 28.0        # px round each hole: no positive prompt
-HOLE_CLEARANCE_DOSTPLUS = 28.0
-NEGATIVE_RADII_DOST = (0, 30, 60, 90)  # on the bung: H, these radii x 45 deg
-NEGATIVE_RADII_DOSTPLUS = (0, 30, 60, 90)
+GAMMA_DOST = vFloat("vision.dost.bung.annulus.gamma", 1.0)
+GAMMA_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.gamma", 1.0)
+PROMPT_INSET_DOST = vFloat("vision.dost.bung.annulus.prompt.inset", 5.0)            # px inside the hole circle
+PROMPT_INSET_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.prompt.inset", 5.0)
+PROMPT_STEP_DEG_DOST = vInt("vision.dost.bung.annulus.prompt.step.deg", 5)
+PROMPT_STEP_DEG_DOSTPLUS = vInt("vision.dostplus.bung.annulus.prompt.step.deg", 5)
+HOLE_CLEARANCE_DOST = vFloat("vision.dost.bung.annulus.hole.clearance", 28.0)        # px round each hole: no positive prompt
+HOLE_CLEARANCE_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.hole.clearance", 28.0)
+NEGATIVE_RADII_DOST = vTuple("vision.dost.bung.annulus.negative.radii", (0, 30, 60, 90))  # on the bung: H, these radii x 45 deg
+NEGATIVE_RADII_DOSTPLUS = vTuple("vision.dostplus.bung.annulus.negative.radii", (0, 30, 60, 90))
 # Present: the ring at least this many px
-AREA_MIN_DOST = 5000
-AREA_MIN_DOSTPLUS = 5000
+AREA_MIN_DOST = vInt("vision.dost.bung.annulus.area.min", 5000)
+AREA_MIN_DOSTPLUS = vInt("vision.dostplus.bung.annulus.area.min", 5000)
 # Complete: one ray every breach.step.deg; on each, the longest unbroken stretch of ring between R - breach.band and R
 # must reach breach.run.min px
-BREACH_STEP_DEG_DOST = 1.0
-BREACH_STEP_DEG_DOSTPLUS = 1.0
-BREACH_BAND_DOST = 45.0
-BREACH_BAND_DOSTPLUS = 45.0
-BREACH_RUN_MIN_DOST = 4.0
-BREACH_RUN_MIN_DOSTPLUS = 4.0
+BREACH_STEP_DEG_DOST = vFloat("vision.dost.bung.annulus.breach.step.deg", 1.0)
+BREACH_STEP_DEG_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.breach.step.deg", 1.0)
+BREACH_BAND_DOST = vFloat("vision.dost.bung.annulus.breach.band", 45.0)
+BREACH_BAND_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.breach.band", 45.0)
+BREACH_RUN_MIN_DOST = vFloat("vision.dost.bung.annulus.breach.run.min", 4.0)
+BREACH_RUN_MIN_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.breach.run.min", 4.0)
 # Rays through a hub hole are not judged: half-width asin((hole.radius + breach.hole.margin) / R)
-HOLE_RADIUS_DOST = 11.0
-HOLE_RADIUS_DOSTPLUS = 14.0
-BREACH_HOLE_MARGIN_DOST = 4.0
-BREACH_HOLE_MARGIN_DOSTPLUS = 4.0
+HOLE_RADIUS_DOST = vFloat("vision.dost.bung.annulus.hole.radius", 11.0)
+HOLE_RADIUS_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.hole.radius", 14.0)
+BREACH_HOLE_MARGIN_DOST = vFloat("vision.dost.bung.annulus.breach.hole.margin", 4.0)
+BREACH_HOLE_MARGIN_DOSTPLUS = vFloat("vision.dostplus.bung.annulus.breach.hole.margin", 4.0)
 
 PER_MODEL_NAMES = ("CHECK", "GAMMA", "PROMPT_INSET", "PROMPT_STEP_DEG", "HOLE_CLEARANCE", "NEGATIVE_RADII", "AREA_MIN",
                    "BREACH_STEP_DEG", "BREACH_BAND", "BREACH_RUN_MIN", "HOLE_RADIUS", "BREACH_HOLE_MARGIN")

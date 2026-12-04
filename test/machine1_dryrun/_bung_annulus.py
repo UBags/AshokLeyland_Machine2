@@ -49,7 +49,8 @@ from typing import Dict, List, Optional
 import cv2
 import numpy as np
 
-from camera import CapAnnulus, CapMaskFinder
+from camera import BungAnnulus, CapAnnulus, CapMaskFinder
+import camera.BungSegmenter as BS
 from camera.FindHubHoles import FindHubHoles
 
 GAMMA = 1.0                        # picture brightened by this for the mask (cap: 2.0; on bungs 2.0 joined bung and hub face on A08)
@@ -66,20 +67,22 @@ EDGE_STEP_DEG = 1.0                # inner edge points: one ray every this many 
 GAMMA_CHOICES = ("1.0", "1.5", "2.0", "2.5")
 # The annulus check (CHANGES 364, Uddi 2026-12-04 11:00) - the last step for a bung OK till then: the ring must be present
 # and unbroken all round; breached (the bung or a gap reaching the hole circle) anywhere -> NOT OK
-ANNULUS_AREA_MIN = 5000            # px: a smaller ring (or none) = annulus not present
-BREACH_STEP_DEG = 1.0              # one ray from H every this many degrees, all round (the holes included)
-BREACH_BAND = 45.0                 # px inside R looked at on each ray (the ring ~17 - 35 px; at a hole it lies inside it)
-BREACH_RUN_MIN = 4.0               # px: the longest unbroken stretch of ring on a ray below this = breached there
+# Since CHANGES 368 the check is production's (camera/BungAnnulus.py, vision.<vendor>.<model>.bung.annulus.*); the
+# values here are its DOST values, for the texts
+ANNULUS_AREA_MIN = BungAnnulus.AREA_MIN_DOST            # px: a smaller ring (or none) = annulus not present
+BREACH_STEP_DEG = BungAnnulus.BREACH_STEP_DEG_DOST      # one ray from H every this many degrees, all round
+BREACH_BAND = BungAnnulus.BREACH_BAND_DOST              # px inside R looked at on each ray
+BREACH_RUN_MIN = BungAnnulus.BREACH_RUN_MIN_DOST        # px: the longest stretch of ring on a ray below this = breached
 # rays through a hub hole are not judged: the holes sit on the ring's outer perimeter (the hole circle) by design, and a
 # seated DOST bung (~11 px north of H) touches its north holes - half-width asin((hole radius + margin) / R)
-HOLE_RADIUS = {"DOST": 11.0, "DOSTPLUS": 14.0}
+HOLE_RADIUS = {"DOST": BungAnnulus.HOLE_RADIUS_DOST, "DOSTPLUS": BungAnnulus.HOLE_RADIUS_DOSTPLUS}
 # The tuned DOSTPLUS rule (CHANGES 367, Uddi 2026-12-04 12:40; from his labelled CSVs of 12:06 - 12:32), in place of
 # production's DOSTPLUS seating verdict: the bung's 2 holes found (production's hole step) and the top face's share
 # outside the reference oval on H (production's seating measure) <= DOSTPLUS_OUTSIDE_MAX; production's hole-pattern
 # region (e) and stage 2 are not used (the 2 holes' midpoint is 2.5 - 25 px from the bung's centre, by its rotation).
 # Then the annulus check, as for DOST.
-DOSTPLUS_OUTSIDE_MAX = 0.14
-BREACH_HOLE_MARGIN = 4.0
+DOSTPLUS_OUTSIDE_MAX = BS.DOSTPLUS_HUBCENTRE_OUTSIDE_MAX     # production's since CHANGES 368 (hubcentre.rule=outside)
+BREACH_HOLE_MARGIN = BungAnnulus.BREACH_HOLE_MARGIN_DOST
 
 VALUE_KEYS = ("ring_min_run", "breach_rays", "offset", "dx", "dy", "score", "max_ratio", "axis_ratio", "inlier_share", "islands",
               "w_min", "w_max", "w_mean", "w_sd", "w_p90", "w_min_rel", "w_opp_max", "w_opp_mean",
@@ -190,66 +193,52 @@ def findHoles(img: np.ndarray, model: str) -> Dict:
     return FindHubHoles.findHoles(img, model, None, check="bung")
 
 
-def measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = None, holes: Optional[Dict] = None) -> Dict:
+def measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = None, holes: Optional[Dict] = None,
+            production: Optional[Dict] = None) -> Dict:
     """Every value for one bung picture (see the module docstring) and the annulus check's verdict (annulus_ok,
-    annulus_verdict, annulus_reason). dict with the HEADER keys (numbers, '' when not measured) plus annulus / ellipse /
-    hub / positive / negative / breached for drawing."""
-    out = _measure(img, model, predictor, gamma, holes)
-    ok, why = annulusVerdict(out)
+    annulus_verdict, annulus_reason) - production's (camera/BungAnnulus.check, CHANGES 368): its result when given
+    (production = what CheckBung's annulus step returned, no second mask), else run here. dict with the HEADER keys
+    (numbers, '' when not measured) plus annulus / ellipse / hub / positive / negative / breached for drawing."""
+    if production is None:
+        production = BungAnnulus.check(img, model, holes, predictor, GAMMA if gamma is None else gamma)
+    out = _measure(img, model, production, gamma)
+    ok, why = bool(production.get("ok")), production.get("reason", "")
     out.update(annulus_ok=ok, annulus_verdict="OK" if ok else "NOT OK", annulus_reason=why)
     return out
 
 
-def _measure(img: np.ndarray, model: str, predictor, gamma: Optional[float] = None, holes: Optional[Dict] = None) -> Dict:
-    import torch
+def _measure(img: np.ndarray, model: str, production: Dict, gamma: Optional[float] = None) -> Dict:
     t0 = time.perf_counter()
-    gamma = GAMMA if gamma is None else float(gamma)
+    gamma = float(BungAnnulus.values(model)["GAMMA"]) if gamma is None else float(gamma)
     out = {k: "" for k in HEADER}
     out.update(model=model, gamma=gamma, annulus=None, ellipse=None, hub=None, positive=None, negative=None)
-    if holes is None:
-        holes = findHoles(img, model)
+    holes = production.get("holes") or {}
     out["holes_found"] = bool(holes.get("found"))
     if not holes.get("found"):
         out["note"] = f"hub holes not found ({holes.get('reason')})"
         out["seconds"] = round(time.perf_counter() - t0, 2)
         return out
-    hx, hy, R = float(holes["cx"]), float(holes["cy"]), float(holes["radius"])
+    hx, hy, R = production["hub"]
     points = holes.get("points")
-    out.update(hub=(hx, hy, R), hub_x=round(hx, 1), hub_y=round(hy, 1), hole_r=round(R, 1))
-    pos, neg = positivePrompts(hx, hy, R, points), negativePrompts(hx, hy)
-    out.update(positive=pos, negative=neg, prompts=len(pos))
-    rgb = CapMaskFinder.applyGamma(cv2.cvtColor(img, cv2.COLOR_BGR2RGB), gamma)
-    predictor.set_image(rgb)
-    with torch.inference_mode():
-        masks, scores, _ = predictor.predict(point_coords=np.vstack([pos, neg]).astype(np.float32),
-                                             point_labels=np.r_[np.ones(len(pos)), np.zeros(len(neg))],
-                                             multimask_output=False)
-    h, w = img.shape[:2]
-    yy, xx = np.ogrid[:h, :w]
-    circle = (xx - hx) ** 2 + (yy - hy) ** 2 <= R * R
-    full = np.asarray(masks[0]).astype(bool) & circle
-    # the ring = the mask's parts that hold a positive prompt; parts on the bung's top face (MobileSAM spreads onto it on
-    # rusty bungs, A01) stay out of the annulus - they still count as islands
-    nc, comp = cv2.connectedComponents(full.astype(np.uint8))
-    keep = {int(comp[int(round(y)), int(round(x))]) for x, y in pos
-            if 0 <= int(round(y)) < h and 0 <= int(round(x)) < w and comp[int(round(y)), int(round(x))] > 0}
-    ann = np.isin(comp, list(keep)) if keep else np.zeros_like(full)
-    if not ann.any():
+    pos = production.get("positive")
+    out.update(hub=(hx, hy, R), hub_x=round(hx, 1), hub_y=round(hy, 1), hole_r=round(R, 1), positive=pos,
+               negative=production.get("negative"), prompts=0 if pos is None else len(pos))
+    ann = production.get("annulus")
+    if ann is None or not ann.any():
         out["note"] = "annulus mask empty (no mask part on the positive prompts)"
         out["seconds"] = round(time.perf_counter() - t0, 2)
         return out
-    out.update(annulus=ann, sam_score=round(float(scores[0]), 3), ann_area=int(ann.sum()))
-    runs = ringRuns(hx, hy, R, ann)                       # the annulus check (CHANGES 364)
-    degs = np.arange(0.0, 360.0, BREACH_STEP_DEG)
-    half = math.degrees(math.asin(min(1.0, (HOLE_RADIUS.get(model, 11.0) + BREACH_HOLE_MARGIN) / R)))
-    hAngles = [math.degrees(math.atan2(py - hy, px - hx)) % 360 for px, py in np.asarray(points).reshape(-1, 2)]
-    judged = np.array([all(min(abs(a - ha), 360 - abs(a - ha)) > half for ha in hAngles) for a in degs])
-    breached = [float(a) for a, r, j in zip(degs, runs, judged) if j and r < BREACH_RUN_MIN]
-    jr = np.where(judged, runs, np.inf)
-    i = int(np.argmin(jr))
-    out.update(ring_runs=runs, ring_min_run=round(float(runs[i]), 1), ring_min_run_angle=float(degs[i]),
-               breach_rays=len(breached), breach_angles=angleRanges(breached), breached=breached,
-               rays_judged=int(judged.sum()), hole_ray_half_deg=round(half, 1))
+    h, w = img.shape[:2]
+    yy, xx = np.ogrid[:h, :w]
+    circle = (xx - hx) ** 2 + (yy - hy) ** 2 <= R * R
+    full = production.get("mask") if production.get("mask") is not None else ann   # the whole mask (islands, r_*)
+    out.update(annulus=ann, sam_score=production.get("sam_score"), ann_area=int(ann.sum()))
+    breached = list(production.get("breached") or [])
+    if production.get("ring_runs") is not None:
+        out.update(ring_runs=production["ring_runs"], ring_min_run=production["ring_min_run"],
+                   ring_min_run_angle=production["ring_min_run_angle"], breach_rays=len(breached),
+                   breach_angles=production.get("breach_angles", ""), breached=breached,
+                   rays_judged=production.get("rays_judged"), hole_ray_half_deg=production.get("hole_ray_half_deg"))
     holeAngles = [math.degrees(math.atan2(py - hy, px - hx)) % 360 for px, py in np.asarray(points).reshape(-1, 2)]
 
     def awayFromHoles(a: float) -> bool:

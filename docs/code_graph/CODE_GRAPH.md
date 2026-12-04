@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 94 of 445 Python modules are reachable from those two (imports at module level and inside functions).
+- **Live:** 95 of 452 Python modules are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -215,6 +215,8 @@ flowchart TB
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
   CP -.->|"step 0: holes first (from checkHub()'s centre, 362), circles on H + cap offset (358)"| FH
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
+  CB & NCB -->|"last step: annulus present + unbroken (CHANGES 368)"| BAN["BungAnnulus"] -.-> FH
+  BAN -.-> MM
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
   FH -.->|"reuses checkHub() steps"| HS
@@ -387,18 +389,19 @@ flowchart LR
     OtherServices["OtherServices<br/><small>76 lines</small>"]
   end
   subgraph pkg_camera["camera"]
-    camera_BungSegmenter["BungSegmenter<br/><small>2288 lines</small>"]
+    camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
+    camera_BungSegmenter["BungSegmenter<br/><small>2312 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1763 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>352 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>524 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>561 lines</small>"]
     camera_CheckCap["CheckCap<br/><small>1205 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
-    camera_CheckNoCapBung["CheckNoCapBung<br/><small>502 lines</small>"]
+    camera_CheckNoCapBung["CheckNoCapBung<br/><small>510 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
@@ -479,7 +482,7 @@ flowchart LR
     utils_ProcessSupervisor["ProcessSupervisor<br/><small>113 lines</small>"]
     utils_ShutdownWait["ShutdownWait<br/><small>47 lines</small>"]
     utils_StateSync["StateSync<br/><small>214 lines</small>"]
-    utils_VerdictSound["VerdictSound<br/><small>58 lines</small>"]
+    utils_VerdictSound["VerdictSound<br/><small>100 lines</small>"]
     utils_VisionKeyNames["VisionKeyNames<br/><small>140 lines</small>"]
   end
   MainProgram --> frontend_SimplePopups
@@ -502,6 +505,9 @@ flowchart LR
   OtherServices -.-> endpoints_AshokLeylandWebService
   OtherServices -.-> endpoints_AshokLeyland_MI_Light
   OtherServices -.-> endpoints_ShowScreen
+  camera_BungAnnulus -.-> camera_BungSegmenter
+  camera_BungAnnulus -.-> camera_CapMaskFinder
+  camera_BungAnnulus -.-> camera_FindHubHoles
   camera_BungSegmenter --> camera_ModelManager
   camera_BungSegmenter -.-> camera_FindHubHoles
   camera_CameraProcessorServer --> camera_CheckBung
@@ -521,6 +527,7 @@ flowchart LR
   camera_CameraProcessorServer -.-> camera_ModelManager
   camera_CameraProcessorServer -.-> camera_VisionCheckWorker
   camera_CapAnnulus --> camera_CapMaskFinder
+  camera_CheckBung --> camera_BungAnnulus
   camera_CheckBung --> camera_BungSegmenter
   camera_CheckCap --> camera_FindHubHoles
   camera_CheckCap -.-> camera_CapAnnulus
@@ -530,6 +537,7 @@ flowchart LR
   camera_CheckKnuckle -.-> camera_KnuckleLocator
   camera_CheckKnuckle -.-> camera_VisionFrame
   camera_CheckNoBung --> camera_HexagonNutDetector
+  camera_CheckNoCapBung --> camera_BungAnnulus
   camera_CheckNoCapBung --> camera_BungSegmenter
   camera_CheckNoCapBung --> camera_CheckBung
   camera_CheckNutAndPlateWasher --> camera_CheckTopBearing

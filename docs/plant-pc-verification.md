@@ -392,6 +392,15 @@ way and a `[Configuration]` line names the missing keys.
 3. Plant: the cap seating lines of a shift - "search from the hub check ..." in each, no "no hub centre from this
    cycle's hub check" warnings, any DOST "holes not found" NOT OK; the cap check's time (one checkHub()-steps pass fewer).
 
+## 22. Bung checks: DOSTPLUS rule outside, annulus last step, new picture (CHANGES 368)
+1. Laptop: `DryRun_Bung_Check_UI.py` (both boxes ON = the properties) on the labelled 3 Dec / 13 Nov folders: DOST and
+   DOSTPLUS verdicts as in CHANGES 367 (DOST 12 / 12 good OK, 23 / 23 bad NOT OK; DOSTPLUS 21 / 24 good OK - the 3 "no
+   hole pattern" -, 28 / 28 bad NOT OK); TIMES lines: the "annulus" step's time and the check's total against 1.5 s / 2 s.
+2. Plant: the result picture on the frontend for both bung checks - hub-hole circle blue, reference oval yellow, the bung's
+   holes green with red centres, the annulus green / red (red marks where broken); no text.
+3. Plant: `[CheckBung] Annulus: ...` / `[CheckNoCapBung] Annulus: ...` lines of a shift; DOSTPLUS seating lines say
+   "rule outside"; no `[Configuration]` lines for the new keys.
+
 ## Results
 
 | Step | Date | Exe build | Result | Notes |
@@ -418,4 +427,5 @@ way and a `[Configuration]` line names the missing keys.
 | 19 Camera to preset 1 at READ_QR_CODE: --list / --preset on the laptop, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | | | | |
 | 20 Cap check: holes first (circles from hub holes in the summary lines), brass cap-to-bore values as before, no holes-not-found warnings (CHANGES 358) | | | | |
 | 21 DOST cap as the study: search from the hub check's centre, the window's rule; seated caps OK (DOST_cap_01), study = production, check times (CHANGES 362) | | | | |
+| 22 Bung checks: DOSTPLUS rule outside, annulus last step (both models), new picture; window verdicts as CHANGES 367, check times (CHANGES 368) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |

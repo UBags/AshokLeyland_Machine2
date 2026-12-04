@@ -45,17 +45,16 @@ round the same centre. One "[Bung] ..." log line per gamma.
   OK and NOT_OK (or GOOD / BAD) are labelled, and a "STUDY SUMMARY" at the end gives the OK / NOT OK range of each
   value and a limit midway where they separate. The study's limits: STUDY_LIMITS in _bung_hubcentre_study.py.
 
-  Annulus check (CHANGES 363 / 364, box "Annulus check (last step)" + its gamma; ON by default): after production's check,
-  the annulus between the bung and the hub's holes (_bung_annulus.py, found as the silver cap's); the final verdict is
-  OK only when the check said OK and the annulus is present and complete (not breached anywhere - see _bung_annulus).
-  Picture: the ring green (complete) / red, red marks where it is breached, the inner ellipse magenta, the hole circle and
-  the prompts. Lines ANNULUS / FINAL / BUNGANNULUS per picture; at the end a "BUNG ANNULUS SUMMARY" (labelled pictures:
-  how the annulus check and the final verdict judged them) and <folder>/bung_results/bung_annulus_<date-time>.csv
-  (rewritten after every picture). Console version: Study_Bung_Annulus.py.
-  DOSTPLUS tuned rule (CHANGES 367, box "DOSTPLUS tuned rule", ON): for DOSTPLUS, production's seating verdict (the
-  hole-pattern region e, roundness, stage 2) is replaced by: the bung's 2 holes found and the top face's share outside
-  the reference oval <= 14% (_bung_annulus.DOSTPLUS_OUTSIDE_MAX); then the annulus check. Line TUNED per picture; csv
-  columns production_verdict (production's own) and rule_reason; check_verdict = the verdict used.
+  Since CHANGES 368 production does both steps itself (camera/BungAnnulus.py; vision.<vendor>.dostplus.bung.hubcentre.rule
+  = outside, vision.<vendor>.<model>.bung.annulus.check = True on Machine 2); the boxes set production's switches for
+  the run: "Annulus check (last step)" + its gamma = bung.annulus.check / .gamma of both models, "DOSTPLUS tuned rule"
+  = hubcentre.rule outside (off = twostage). The picture is production's (hub-hole circle blue, reference oval yellow,
+  the bung's holes green with red centres, the annulus green / red with red marks where breached), plus the window's
+  prompts and inner ellipse. Lines TUNED (DOSTPLUS: the rule, and what the two stages would say), ANNULUS / FINAL /
+  BUNGANNULUS per picture (the study values of _bung_annulus.py on production's ring; a picture NOT OK before the
+  annulus step gets its ring measured for the data only); at the end a "BUNG ANNULUS SUMMARY" and
+  <folder>/bung_results/bung_annulus_<date-time>.csv (rewritten after every picture; production_verdict = the two
+  stages', check_verdict = before the annulus step, final_verdict = production's). Console version: Study_Bung_Annulus.py.
   Sound (CHANGES 365, box "Sound", ON): per picture, on the final verdict - a short high beep OK, a longer grating buzz
   NOT OK (utils/VerdictSound.playVerdictSound; Windows).
 
@@ -254,6 +253,20 @@ class BungCheckWindow:
                             time.perf_counter() - t)
 
                 FindHubHoles.hubCentreFromPicture = staticmethod(timedHubCheck)
+            from camera import BungAnnulus                # CHANGES 368: production's annulus step, recorded
+            originalAnnulus = BungAnnulus.check
+
+            def recordingAnnulus(image_bgr, model, holes=None, predictor=None, gamma=None):
+                t = time.perf_counter()
+                try:
+                    result = originalAnnulus(image_bgr, model, holes, predictor, gamma)
+                finally:
+                    add("annulus", time.perf_counter() - t)
+                self.last["annulus"] = result
+                return result
+
+            BungAnnulus.check = recordingAnnulus
+            self.BA = BungAnnulus
             self.BS = BS
             from _bung_hubcentre_study import DostplusHubCentreStudy
             self.study = DostplusHubCentreStudy(BS)
@@ -317,6 +330,14 @@ class BungCheckWindow:
         if save:
             outFolder.mkdir(exist_ok=True)
         annulusCsv = None
+        # CHANGES 368: the boxes set production's own switches for this run (properties: Machine 2 both on)
+        self.BS.DOSTPLUS_HUBCENTRE_RULE = "outside" if self.tunedOn.get() else "twostage"
+        for name in ("CHECK_DOST", "CHECK_DOSTPLUS"):
+            setattr(self.BA, name, bool(self.annulusOn.get()))
+        for name in ("GAMMA_DOST", "GAMMA_DOSTPLUS"):
+            setattr(self.BA, name, float(self.annulusGamma.get()))
+        print(f"PRODUCTION SWITCHES: DOSTPLUS hubcentre.rule={self.BS.DOSTPLUS_HUBCENTRE_RULE}, bung.annulus.check="
+              f"{self.annulusOn.get()} (both models), annulus gamma {self.annulusGamma.get()}", flush=True)
         if self.annulusOn.get():                          # CHANGES 363: the csv, rewritten after every picture
             outFolder.mkdir(exist_ok=True)
             annulusCsv = outFolder / f"bung_annulus_{time.strftime('%Y%m%d_%H%M%S')}.csv"
@@ -408,25 +429,31 @@ class BungCheckWindow:
                 print(f"TIMES    {path.name:28s} as {asModel:8s}  {self.timesText(seconds)}", flush=True)
                 if seat is not None:
                     reason += f"; seating: {'SEATED' if seat['seated'] else 'NOT SEATED'} - {seat['reason']}"
+                # CHANGES 368: production itself applies the DOSTPLUS rule (hubcentre.rule) and the annulus check (last
+                # step); ok is its final verdict. The window reports the parts.
                 annulus = None
-                productionOK = ok                         # production's verdict
-                checkOK, ruleText = ok, ""
-                if asModel == "DOSTPLUS" and not studying and self.tunedOn.get():   # CHANGES 367: the tuned rule
-                    import _bung_annulus as BA
-                    checkOK, ruleText = BA.dostplusTunedVerdict(seat)
-                    ok = checkOK
-                    print(f"TUNED    {path.name:28s} as DOSTPLUS  {'OK    ' if checkOK else 'NOT OK'}  {ruleText}  "
-                          f"(production {'OK' if productionOK else 'NOT OK'})", flush=True)
-                    reason = f"{ruleText} | production {'OK' if productionOK else 'NOT OK'}: {reason}"
-                if self.annulusOn.get():                  # CHANGES 363 / 364: the annulus check, the last step
+                prodAnnulus = self.last.get("annulus")
+                checkOK = True if prodAnnulus is not None else ok   # the annulus step runs only for a bung OK till then
+                productionOK = checkOK
+                ruleText = ""
+                if asModel == "DOSTPLUS" and seat is not None and seat.get("rule") is not None:
+                    productionOK = bool(seat.get("twostage_seated"))  # the two stages' verdict (CHANGES 220), for the csv
+                    ruleText = f"rule {seat['rule']}"
+                    if not studying:
+                        print(f"TUNED    {path.name:28s} as DOSTPLUS  {'OK    ' if checkOK else 'NOT OK'}  rule "
+                              f"{seat['rule']} (two stages {'OK' if productionOK else 'NOT OK'})", flush=True)
+                if self.annulusOn.get() and not studying:
                     import _bung_annulus as BA
                     from camera.CheckCap import CheckCap
                     try:
-                        annulus = BA.measure(image, asModel, CheckCap._sam_predictor(), float(self.annulusGamma.get()))
+                        if prodAnnulus is not None:       # production's ring, no second mask
+                            annulus = BA.measure(image, asModel, None, float(self.annulusGamma.get()),
+                                                 production=prodAnnulus)
+                        else:                             # not run by production (NOT OK before it): measured for the data
+                            annulus = BA.measure(image, asModel, CheckCap._sam_predictor(), float(self.annulusGamma.get()))
                     except Exception as e:
                         annulus = {"note": f"exception: {e}", "model": asModel}
                     annulusOK = bool(annulus.get("annulus_ok"))
-                    ok = checkOK and annulusOK            # only a bung OK till then can end OK
                     if seat is not None:                  # production's seating values, each its own column
                         rnd = lambda k, n: "" if seat.get(k) is None else round(float(seat[k]), n)
                         annulus.update(seat_region_e=rnd("region", 3), seat_holes_dx=rnd("dx", 1), seat_holes_dy=rnd("dy", 1),
@@ -437,6 +464,7 @@ class BungCheckWindow:
                                    check_reason=reason[:200], final_verdict="OK" if ok else "NOT OK")
                     self.annulusRows.append(annulus)
                     print(f"ANNULUS  {path.name:28s} as {asModel:8s}  {'OK    ' if annulusOK else 'NOT OK'}  "
+                          f"{'' if prodAnnulus is not None else '(not run by production - data only) '}"
                           f"{annulus.get('annulus_reason', annulus.get('note'))}", flush=True)
                     print(f"FINAL    {path.name:28s} as {asModel:8s}  {'OK' if ok else 'NOT OK'}  (check "
                           f"{'OK' if checkOK else 'NOT OK'}, annulus {'OK' if annulusOK else 'NOT OK'})", flush=True)

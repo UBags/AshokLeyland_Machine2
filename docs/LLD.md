@@ -370,6 +370,27 @@ e < `hubcentre.region.ok.below` (0.7), roundness > `hubcentre.roundness.ok.above
 `hubcentre.outside.ok.below` (0.07); else NOT OK. All `vision.<vendor>.dostplus.bung.*` keys; the code defaults are
 the Machine 2 values except the method. Picture: hub-hole circle, the oval and the region (orange) round H, top face
 green / red; no text. The study (`_bung_hubcentre_study.py`) is kept in the dry-run window, off by default.
+Since CHANGES 368 the verdict rule is `vision.<vendor>.dostplus.bung.hubcentre.rule`: `twostage` (code default, Machine 1)
+= the stages above; `outside` (Machine 2) = seated when the face's share outside the oval on H <=
+`hubcentre.outside.max` (0.14); region e, roundness and the stages are not used (the 2 holes' midpoint lies 2.5 - 25 px
+from the bung's centre, by its rotation); no face mask -> NOT OK. The result dict carries `rule` and `twostage_seated`
+(what the stages would say, in the log line).
+
+**Bung annulus (`camera/BungAnnulus.py`, CHANGES 368).** The last step of `CheckBung.checkBung` and
+`CheckNoCapBung.checkNoCapBung` for a bung OK till then, when `vision.<vendor>.<dost|dostplus>.bung.annulus.check`
+(Machine 2 True, code default / Machine 1 False). `BungAnnulus.check(picture, model, holes)`: the hub's holes (the
+hub-centre step's or the seating's result, else `FindHubHoles.findHoles(..., check="bung")`; not found -> NOT OK);
+one MobileSAM mask (`_seating_predictor`) on the picture brightened by `annulus.gamma` (1.0), positive prompts every
+`annulus.prompt.step.deg` (5) on a circle `annulus.prompt.inset` (5) px inside the hole circle, none within
+`annulus.hole.clearance` (28) px of a hole, negative prompts at H and `annulus.negative.radii` (0, 30, 60, 90) x 45 deg;
+the annulus = the mask's parts inside the hole circle holding a positive prompt; < `annulus.area.min` (5000) px -> not
+present, NOT OK; on rays from H every `annulus.breach.step.deg` (1), the longest unbroken stretch of ring between R -
+`annulus.breach.band` (45) and R; under `annulus.breach.run.min` (4) px on a ray judged -> broken, NOT OK; rays within
+asin((`annulus.hole.radius` 11 DOST / 14 DOSTPLUS + `annulus.breach.hole.margin` 4) / R) of a hole are not judged.
+Log line `[CheckBung] Annulus: OK / NOT OK - ...` and the summary. Result picture (`CheckBung.drawBungPicture`, both
+checks): the bung's holes green with red centres, the reference oval yellow (when the seating ran), the annulus green
+(complete) / red with red marks where breached (when it ran), the hub-hole circle blue (2 px); the top-face outline,
+the hole-pattern cross and the DOSTPLUS region are no longer drawn (`drawSeatingMarks` kept).
 
 **Bung holes (`BungSegmenter`, both bung checks; since CHANGES 115).** Per gamma (2.0, 7.75, 4.0, 6.5, 1.0, until a
 definite answer), on the r250 disc round `bung.outer.disc.center`:
@@ -627,6 +648,8 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `vision.<vendor>.nutwasher.bearing.ring.guard` | True (both machines) | 3 |
 | `vision.<vendor>.cap.seating.check` / `vision.<vendor>.<dost\|dostplus>.bung.seating.check` | True / True (Machine 1: False / False) | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.position.source` / `vision.<vendor>.<dost\|dostplus>.bung.seating.hub.offset` | hubholes / Machine 2 4.6,-16.8 and 4.7,-16.3 (SAM centres, §170; Machine 1: 0,0) | 3 |
+| `vision.<vendor>.dostplus.bung.hubcentre.rule` / `.hubcentre.outside.max` (CHANGES §368) | twostage (Machine 2: outside) / 0.14 | 3 |
+| `vision.<vendor>.<dost\|dostplus>.bung.annulus.check` / `.gamma` / `.prompt.inset` / `.prompt.step.deg` / `.hole.clearance` / `.negative.radii` / `.area.min` / `.breach.step.deg` / `.breach.band` / `.breach.run.min` / `.hole.radius` / `.breach.hole.margin` (CHANGES §368) | False (Machine 2: True) / 1.0 / 5 / 5 / 28 / 0,30,60,90 / 5000 / 1 / 45 / 4 / 11 (DOSTPLUS 14) / 4 | 3 |
 | `vision.<vendor>.dostplus.bung.method` / `.hubcentre.region` / `.hubcentre.region.notok.above` / `.region.ok.below` / `.roundness.notok.below` / `.roundness.ok.above` / `.outside.notok.above` / `.outside.ok.below` (CHANGES §220) | fixed (Machine 2: hubcentre) / 27,33,11 / 1.0 / 0.7 / 0.945 / 0.955 / 0.11 / 0.07 | 3 |
 | `vision.<vendor>.cap.seating.hub.source` / `.hub.holes.*` / `.hub.distance.offset.cap.<dost\|dostplus>` | cap / band 128,168, percentiles 6,9,12, radius 140,160, spread 3, gap 15, count 4 / 5 / Machine 2: 0.3,-4.7 and -0.7,-4.5 (SAM centres, §170; Machine 1: 0,0) | 3 |
 | `vision.<vendor>.cap.seating.hub.distance.check` / `.max` / `.offset.<holes\|bolts>.<dost\|dostplus>` (hub source hubcheck) | True / 5.0 / Machine 2: holes 0.3,0.5 (DOST) and 0.1,-1.4 (DOSTPLUS), bolts -0.4,4.9 (DOST) and -0.6,2.2 (DOSTPLUS) (Machine 1: False, all 0,0) | 3 |

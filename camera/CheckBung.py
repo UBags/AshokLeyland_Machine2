@@ -40,6 +40,8 @@ try:
         GAMMA_SEQUENCE
     )
 
+    from camera import BungAnnulus
+
     SAM_AVAILABLE = True
 except ImportError as e:
     logBoth('logWarning', __name__, f"Warning: BungSegmenter not available: {e}", MessageType.RISK)
@@ -83,6 +85,35 @@ def drawSeatingMarks(image_rgb: np.ndarray, seating: Dict[str, Any], model: str,
     if centre is not None:
         cv2.drawMarker(image_rgb, (int(round(centre[0])), int(round(centre[1]))), (0, 0, 255),
                        cv2.MARKER_CROSS, 30, 4)
+
+
+def drawBungPicture(image_rgb: np.ndarray, components, seating: Optional[Dict[str, Any]],
+                    annulus: Optional[Dict[str, Any]], hub: Optional[Dict[str, Any]], model: str) -> np.ndarray:
+    """The bung result picture of CheckBung / CheckNoCapBung (CHANGES 368; RGB, outlines only, no text): the bung's holes
+    green (mask) with their centres red, the model's reference oval yellow (centred on the seated position, when the
+    seating ran), the annulus (when the annulus check ran) green complete / red broken or too small with red marks where
+    it is breached, the circle through the hub's holes blue (the first found of the annulus check's, the seating's, the
+    hub-centre step's). Returns a new picture. (Until CHANGES 367: drawSeatingMarks - also the top-face outline, the
+    hole-pattern centre's cross and the DOSTPLUS region.)"""
+    result = paint_bung_masks_on_image(image_rgb, components, color=(0, 255, 0)) if components else image_rgb.copy()
+    dostplus = model == "DOSTPLUS"
+    seated_at = (seating or {}).get("seated_at")
+    if seated_at is not None:
+        oval = BS_MODULE.SEATING_REFERENCE_OVAL_DOSTPLUS if dostplus else BS_MODULE.SEATING_REFERENCE_OVAL_DOST
+        cv2.ellipse(result, ((float(seated_at[0]), float(seated_at[1])), (float(oval[0]), float(oval[1])),
+                             float(oval[2])), (255, 255, 0), 3)
+    BungAnnulus.draw(result, annulus)
+    circle = next((h for h in ((annulus or {}).get("holes"), (seating or {}).get("hub"), hub)
+                   if h is not None and h.get("found")), None)
+    if circle is not None:
+        cv2.circle(result, (int(round(circle["cx"])), int(round(circle["cy"]))), int(round(circle["radius"])),
+                   (0, 0, 255), 2)
+    if components:                       # hole centres last, over the other outlines (components: inner-disc coordinates)
+        ox = BS_MODULE.OUTER_DISC_CENTER[0] - BS_MODULE.INNER_DISC_RADIUS
+        oy = BS_MODULE.OUTER_DISC_CENTER[1] - BS_MODULE.INNER_DISC_RADIUS
+        for (cx, cy), _ in components:
+            cv2.circle(result, (int(round(cx + ox)), int(round(cy + oy))), 4, (255, 0, 0), -1)
+    return result
 
 
 class CheckBung:
@@ -361,21 +392,28 @@ class CheckBung:
                             logBoth('logInfo' if success else 'logError', _src,
                                     f"[CheckBung] Seating: {'SEATED' if success else 'NOT SEATED'} - {seating['reason']}",
                                     MessageType.SUCCESS if success else MessageType.ISSUE)
+                        # The annulus check (CHANGES 368, vision.<model>.bung.annulus.check): the last step for a
+                        # bung OK till then - the ring between the bung and the hub's holes present and unbroken
+                        annulus = None
+                        if success and BungAnnulus.annulusOn(model):
+                            known = hub if hub is not None else (seating or {}).get("hub")
+                            try:
+                                annulus = BungAnnulus.check(anImage, model, known)
+                            except Exception as e:
+                                annulus = dict(ok=False, reason=f"annulus error: {e}", annulus=None, hub=None)
+                            success = bool(annulus["ok"])
+                            logBoth('logInfo' if success else 'logError', _src,
+                                    f"[CheckBung] Annulus: {'OK' if success else 'NOT OK'} - {annulus['reason']}",
+                                    MessageType.SUCCESS if success else MessageType.ISSUE)
                         logBoth('logInfo', _src,
                                 f"[CheckBung] summary: {'OK' if success else 'NOT OK'} - model {model}, {detected_count} holes "
                                 f"(expected {expected_count}), gamma {gamma}"
-                                + (f", seating: {seating['reason']}" if seating is not None else ""), MessageType.GENERAL)
+                                + (f", seating: {seating['reason']}" if seating is not None else "")
+                                + (f", annulus: {annulus['reason']}" if annulus is not None else ""), MessageType.GENERAL)
 
-                        # Paint masks on original image (even for failures, to show what was detected)
-                        result_image = paint_bung_masks_on_image(anImage_rgb, components, color=(0, 255, 0))
-                        if seating is not None and seating.get("face_contour") is not None:
-                            cv2.drawContours(result_image, [seating["face_contour"]], -1,
-                                             (0, 255, 0) if success else (255, 0, 0), 2)
-                        # Always (holes passed or not, seating run or not): the reference oval, and the hole-pattern
-                        # centre of the holes found
-                        drawSeatingMarks(result_image, seating if seating is not None else
-                                         {"hole_centre": BS_MODULE.hole_pattern_centre(components), "hub": hub}, model,
-                                         source_rgb=anImage_rgb)
+                        # The result picture (CHANGES 368): hub-hole circle blue, reference oval yellow, the bung's
+                        # holes green with red centres, the annulus green / red
+                        result_image = drawBungPicture(anImage_rgb, components, seating, annulus, hub, model)
 
                         if PRINT_RESULT_PAINTING:
                             logBoth('logDebug', _src, f"[CheckBung] Painted {len(components)} masks on image", MessageType.GENERAL)
@@ -394,8 +432,7 @@ class CheckBung:
                 if PRINT_SUCCESS_EVALUATION:
                     logBoth('logError', _src, f"[CheckBung] ✗ FAIL - No definitive pattern found in any gamma", MessageType.ISSUE)
 
-                no_pattern = anImage_rgb.copy()
-                drawSeatingMarks(no_pattern, {"hub": hub}, model, source_rgb=anImage_rgb)   # no pattern, no seating: nothing drawn (CHANGES 173)
+                no_pattern = drawBungPicture(anImage_rgb, [], None, None, hub, model)   # no pattern: the hub circle only (if found)
                 result_bgr = cv2.cvtColor(no_pattern, cv2.COLOR_RGB2BGR)
                 return _maybe_crop(result_bgr), False, None
 

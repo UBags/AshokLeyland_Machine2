@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 94 live modules (of 445; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 95 live modules (of 452; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -281,6 +281,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 19 Camera to preset 1 at READ_QR_CODE: laptop `--list` / `--preset`, preset 1 at start and after every cycle / abort, accepted lines, camera off -> no hold-up (CHANGES 354) | Not reported yet |
 | 20 Cap check: hub holes first, every circle on the cap's place; brass cap-to-bore values as before (CHANGES 358) | Not reported yet |
 | 21 DOST cap as the study: holes searched from the hub check's centre, the window's annulus rule; laptop verdicts = the study's, seated repo caps (DOST_cap_01) OK, check times (CHANGES 362) | Not reported yet |
+| 22 Bung checks: DOSTPLUS rule outside, annulus last step for both models, new result picture; window verdicts as CHANGES 367, check times (CHANGES 368) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -347,7 +348,11 @@ No per-check times were recorded with the report; when they are, put them in the
   4 px of ring between R - 45 and R) -> OK, else NOT OK. CHANGES 367: the window's "DOSTPLUS tuned rule" (ON) replaces
   production's DOSTPLUS seating verdict by 2 holes + face outside the oval <= 14% (region e, roundness, stage 2 not
   used), then the annulus check for both models - on Uddi's labelled CSVs every picture right but the 3 "no hole
-  pattern" DOSTPLUS. Dry run only; production not changed yet.
+  pattern" DOSTPLUS. **In production since CHANGES 368** (Uddi 13:09): `camera/BungAnnulus.py` = the last step of both
+  bung checks (`vision.<vendor>.<model>.bung.annulus.*`, check True on Machine 2), `vision.<vendor>.dostplus.bung.hubcentre.rule
+  =outside` (`.outside.max` 0.14; `twostage` = code default / Machine 1); result picture `CheckBung.drawBungPicture` (hub-hole
+  circle blue, reference oval yellow, bung holes green with red centres, annulus green / red). The window's boxes set
+  production's switches. Reference commit 9c4a94f.
 
 ## 9. Testing
 

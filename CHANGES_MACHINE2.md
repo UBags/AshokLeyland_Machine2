@@ -8983,3 +8983,39 @@ bad NOT OK. Each part needed: annulus alone misses 416215 / 628901 (unbroken; fa
 misses 858141 / 693850 (13.6 / 11.8%; annulus broken at 10 / 8 rays). Margins: good outside <= 12.2% (bad nearest 15.7%);
 good narrowest ring stretch >= 6.0 px DOSTPLUS / 5.5 px DOST against the 4 px breach limit. Window path run with Tk and
 the check stood in (TUNED overrides production, the annulus still decides): no errors.
+
+## 368. Bung checks: the tuned DOSTPLUS rule and the annulus check in production, a new result picture (2026-12-04)
+
+Uddi, 13:09: build CHANGES 367's window logic into both bung checks - `CheckBung.checkBung` (state 24, cap press) and
+`CheckNoCapBung.checkNoCapBung` (state 13, component press) - with a different result picture.
+- `camera/BungSegmenter.py`: `vision.<vendor>.dostplus.bung.hubcentre.rule` (`twostage` = CHANGES 220, code default /
+  Machine 1; `outside` = Machine 2) and `.hubcentre.outside.max` (0.14). `outside`: seated when the top face's share
+  outside the reference oval on H <= 0.14; region e, roundness and the two stages are not used; no face mask -> NOT OK.
+  The seating dict carries `rule` and `twostage_seated`; the log line says what the two stages would have said.
+- `camera/BungAnnulus.py` (new): the annulus check of `_bung_annulus.py` (CHANGES 364), every value a
+  `vision.<vendor>.<dost|dostplus>.bung.annulus.*` key (check, gamma, prompt.inset, prompt.step.deg, hole.clearance,
+  negative.radii, area.min, breach.step.deg, breach.band, breach.run.min, hole.radius 11 / 14, breach.hole.margin); check
+  True on Machine 2, False = code default / Machine 1. Holes = the hub-centre step's (DOSTPLUS) or the seating's (DOST)
+  result, else FindHubHoles (check="bung"); MobileSAM = the seating's per-thread predictor.
+- Both checks: after the seating, for a bung OK till then and `annulus.check` on, `BungAnnulus.check`; NOT OK when the
+  ring is not present or broken. Log lines `[CheckBung] Annulus: ...` / `[CheckNoCapBung] Annulus: ...`, the summary
+  line has the annulus reason. An exception in the step -> NOT OK with the reason.
+- Result picture (`CheckBung.drawBungPicture`, used by both): the bung's holes green with red centres, the reference
+  oval yellow (when the seating ran), the annulus green complete / red broken or too small with red marks where it is
+  breached (when the step ran - not for a bung already NOT OK), the circle through the hub's holes blue (2 px). No
+  longer drawn: the top-face outline, the hole-pattern centre's cross, the DOSTPLUS orange region (`drawSeatingMarks`
+  kept, unused by the checks). No text.
+- Reference commit 9c4a94f (BungSegmenter, BungAnnulus with the values hard-coded; both manifests point at it); 64 keys
+  in the five properties files (the allenbradley values = the code defaults).
+- `DryRun_Bung_Check_UI.py` (both folders): the boxes now set production's switches for the run ("DOSTPLUS tuned rule" =
+  hubcentre.rule outside / twostage; "Annulus check" + gamma = annulus.check / gamma of both models); the verdict is
+  production's; the annulus values are measured on production's ring (`_bung_annulus.measure(..., production=)`, no
+  second mask; a picture NOT OK before the annulus step gets its ring measured for the data only); `_bung_annulus` reads
+  its check values from BungAnnulus; csv production_verdict = the two stages'.
+Run (sandbox; no YOLO weights, so the bung holes were stood in and the hub holes are the dark-blob finder's):
+Verify_Vision_Config_Equivalence ALL EQUIVALENT (both machines); DryRun_Tuning_Keys 267 / 267; `BungAnnulus.check` =
+the window's verdicts (A07 / A08 / B12 / B13 complete, C05 broken at 318 deg, C02 holes not found, the 3 Dec tilted DOST
+broken at 40 rays); `check_bung_seating_on_hub_centre` B12 / B13 OK (7.7 / 7.1 %), C05 NOT OK (14.7 %) under both rules;
+both checks end to end with the segmenter stood in (A07 DOST, B12 OK, C05 NOT OK), pictures as above; the window path
+with the check stood in. Annulus step 1.2 - 1.5 s on the sandbox CPU (MobileSAM's image embedding); not timed on a GPU -
+the laptop's TIMES line gives it.
