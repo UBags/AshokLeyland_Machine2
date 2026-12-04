@@ -8947,3 +8947,11 @@ present, or broken anywhere (its outer perimeter breached) -> NOT OK. In DryRun_
 Run (sandbox, dark-blob holes; values indicative): seated A07 / A08 (DOST), B12 / B13 (DOSTPLUS) complete - narrowest
 stretch 9.0 / 13.0 / 18.0 / 19.0 px; the 3 Dec tilted DOST bung (holes from the picture) broken at 40 of 315 rays
 (147 - 157, 163 - 191 deg) -> NOT OK; C05 (DOSTPLUS, pushed) broken at 1 ray (318 deg); C02 hub holes not found.
+
+## 365. Bung window: a short beep for a good bung, a longer grating buzz for a bad one (2026-12-04)
+
+Uddi, 11:18. `DryRun_Bung_Check_UI.py`: box "Sound" (ON) - per picture, on the final verdict (production's check and the
+annulus check of 364), `utils/VerdictSound.playVerdictSound(ok)`: OK = the camera server's beep (2700 Hz, 90 ms), NOT OK =
+the split pin study's grating buzz (110 Hz sawtooth + a little noise, 0.45 s, 50 %). Windows (winsound, in a daemon thread,
+the window not held up); elsewhere silent. Not switched by `camera.ok.sound`; the camera server is unchanged (OK beep
+only). Run: both WAVs build (4,012 / 19,888 bytes); the window module parses; no sound device in the sandbox.

@@ -52,6 +52,8 @@ round the same centre. One "[Bung] ..." log line per gamma.
   the prompts. Lines ANNULUS / FINAL / BUNGANNULUS per picture; at the end a "BUNG ANNULUS SUMMARY" (labelled pictures:
   how the annulus check and the final verdict judged them) and <folder>/bung_results/bung_annulus_<date-time>.csv
   (rewritten after every picture). Console version: Study_Bung_Annulus.py.
+  Sound (CHANGES 365, box "Sound", ON): per picture, on the final verdict - a short high beep OK, a longer grating buzz
+  NOT OK (utils/VerdictSound.playVerdictSound; Windows).
 
 Run from the project root:   python test/machine2_dryrun/DryRun_Bung_Check_UI.py   [--holes morphology] [--hub-image <hub picture>]
 """
@@ -132,6 +134,8 @@ class BungCheckWindow:
         ttk.Combobox(bar, textvariable=self.annulusGamma, values=("1.0", "1.5", "2.0", "2.5"), state="readonly",
                      width=4).pack(side="left", padx=(2, 10))
         self.annulusRows = []
+        self.soundOn = tk.BooleanVar(value=True)          # CHANGES 365: short beep OK, longer grating buzz NOT OK
+        ttk.Checkbutton(bar, text="Sound", variable=self.soundOn).pack(side="left", padx=(0, 10))
         self.startButton = ttk.Button(bar, text="Start", command=self.start, state="disabled")
         self.startButton.pack(side="left")
         self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
@@ -431,6 +435,9 @@ class BungCheckWindow:
                     shown = BA.draw(shown, annulus)
                 if save:
                     cv2.imwrite(str(outFolder / f"{'OK' if ok else 'NOTOK'}_{path.stem}_as_{asModel}.png"), shown)
+                if self.soundOn.get():                    # CHANGES 365: the final verdict's sound
+                    from utils.VerdictSound import playVerdictSound
+                    playVerdictSound(ok)
                 self.advance.clear()
                 self.results.put(("shown", (n, len(files), f"{path.name} as {asModel}", shown, ok,
                                             f"{len(holes)} holes - {reason}", seconds)))
