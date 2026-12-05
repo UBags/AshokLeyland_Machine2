@@ -19,6 +19,15 @@ brightening) are not run: these pictures already passed them.
     time go to the text box and the terminal; each picture's line also to <folder>/cap_annulus_close_results/
     cap_annulus_close_<time>.csv.
 
+Face / rim study (CHANGES 377, Uddi 2026-12-05; study only - the verdict above is not changed by it): MobileSAM on the
+picture as it is (no filter, no gamma), prompted at the cap's centre (Hough circle of the cap, r 90 - 120; else the hub
+centre from the holes) and 40 px round it; of its 3 masks the one with an ellipse of major radius 55 - 95 px is the cap's
+top face, 95 - 118 px the cap's rim. Values: both ellipses (radii, centre, angle, mask area), the face centre's offset
+from the rim centre (dx, dy, length), the offset / face major radius ("face ratio") and the other ratios; candidate rule:
+face ratio > FACE_RATIO_LIMIT (0.163, midway between 0.161 and 0.165) -> "tilted" (column face_rule; 5 Dec: the 5 tilted NOT OK caps 0.165 - 0.253, the
+tilted OK caps up to 0.161). On the picture: face ellipse magenta, rim ellipse cyan (outlines only). "Label" (none /
+good / tilted_OK / tilted_NOT_OK) is written to every csv row, for the study.
+
 Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Annulus_Close_UI.py [--sam <mobile_sam.pt>]
                                                                                        [--holes morphology] [--hub-image <hub picture>]
 (--holes morphology: the dark-blob hole finder, where the YOLO weights are missing - the sandbox; "Hub picture..." /
@@ -56,6 +65,19 @@ KERNELS = ("10", "15", "20", "25")
 BILATERAL = (9, 75, 75)                       # d, sigmaColor, sigmaSpace
 NARROW_SHARE = 0.7                            # rays drawn red where the ring is narrower than this x its mean
 VIEW_W, VIEW_H = 1120, 630
+FACE_RATIO_LIMIT = 0.163                      # study: face offset from the rim / face major radius above this = tilted
+FACE_MAJOR = (55.0, 95.0)                     # study: major radius of the top face's ellipse, px
+RIM_MAJOR = (95.0, 118.0)                     # study: major radius of the cap rim's ellipse, px
+LABELS = ("none", "good", "tilted_OK", "tilted_NOT_OK")
+CSV_COLUMNS = ["picture", "label", "bilateral_close", "kernel", "verdict", "time_s", "width_min_rel", "w_opp_max",
+               "width_min", "width_mean", "width_p90", "width_max", "offset", "score", "islands", "hub_cx", "hub_cy",
+               "hub_r", "reason",
+               # study (CHANGES 377)
+               "face_rule", "face_ratio", "face_minor", "face_major", "face_cx", "face_cy", "face_angle", "face_area",
+               "rim_minor", "rim_major", "rim_cx", "rim_cy", "rim_angle", "rim_area", "off_dx", "off_dy", "off",
+               "off_rim_major", "face_round", "rim_round", "face_rim_major", "face_rim_minor", "face_rim_area",
+               "gap_min", "face_hub_dx", "face_hub_dy", "rim_hub_dx", "rim_hub_dy", "prompt_x", "prompt_y",
+               "prompt_from", "mask_major_radii", "study_time_s"]
 
 _messages = []
 CheckCapModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -123,6 +145,64 @@ def checkSeating(image):
     return bool(result.get("seated")), result, holes
 
 
+def capCentre(image, fallback):
+    """(x, y, how): the cap's centre by a Hough circle (r 90 - 120 px) on the picture, else fallback (the hub centre)."""
+    grey = cv2.medianBlur(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), 5)
+    c = cv2.HoughCircles(grey, cv2.HOUGH_GRADIENT, 1.5, 200, param1=120, param2=60, minRadius=90, maxRadius=120)
+    if c is not None:
+        return float(c[0][0][0]), float(c[0][0][1]), "Hough"
+    if fallback is not None:
+        return float(fallback[0]), float(fallback[1]), "hub centre"
+    return float(CheckCap.CENTER[0]), float(CheckCap.CENTER[1]), "cap.center"
+
+
+def faceAndRim(image, fallback):
+    """Study (CHANGES 377): the cap's top face and rim ellipses by MobileSAM on the picture as it is. dict(face, rim,
+    prompt, values, seconds); face / rim = (minor r, major r, cx, cy, angle, area) or None."""
+    t0 = time.perf_counter()
+    px, py, how = capCentre(image, fallback)
+    predictor = CheckCap._sam_predictor()
+    predictor.set_image(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+    points = np.array([[px, py]] + [[px + 40 * math.cos(a), py + 40 * math.sin(a)]
+                                    for a in np.radians(range(0, 360, 90))], dtype=np.float32)
+    import torch
+    with torch.inference_mode():
+        masks, _, _ = predictor.predict(point_coords=points, point_labels=np.ones(len(points)), multimask_output=True)
+    fits = []
+    for m in masks:
+        m = np.asarray(m).astype(np.uint8)
+        contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if not contours:
+            continue
+        k = max(contours, key=cv2.contourArea)
+        if len(k) < 5:
+            continue
+        (ex, ey), (a, b), ang = cv2.fitEllipse(k)
+        fits.append((min(a, b) / 2, max(a, b) / 2, ex, ey, ang, int(m.sum())))
+    fits.sort(key=lambda f: f[1])
+    face = next((f for f in fits if FACE_MAJOR[0] <= f[1] <= FACE_MAJOR[1]), None)
+    rim = next((f for f in fits if RIM_MAJOR[0] < f[1] <= RIM_MAJOR[1]), None)
+    v = {}
+    if face is not None and rim is not None:
+        dx, dy = face[2] - rim[2], face[3] - rim[3]
+        off = math.hypot(dx, dy)
+        v = dict(off_dx=dx, off_dy=dy, off=off, face_ratio=off / face[1], off_rim_major=off / rim[1],
+                 face_round=face[0] / face[1], rim_round=rim[0] / rim[1], face_rim_major=face[1] / rim[1],
+                 face_rim_minor=face[0] / rim[0], face_rim_area=face[5] / max(rim[5], 1),
+                 gap_min=(rim[0] + rim[1]) / 2 - (face[0] + face[1]) / 2 - off,
+                 rule="tilted" if off / face[1] > FACE_RATIO_LIMIT else "level")
+    return dict(face=face, rim=rim, prompt=(px, py, how), values=v, seconds=time.perf_counter() - t0,
+                radii=[round(f[1], 1) for f in fits])
+
+
+def drawStudy(out, study):
+    """Face ellipse magenta, rim ellipse cyan (outlines only)."""
+    for f, colour in ((study.get("rim"), (255, 255, 0)), (study.get("face"), (255, 0, 255))):
+        if f is not None:
+            cv2.ellipse(out, ((f[2], f[3]), (2 * f[0], 2 * f[1]), f[4]), colour, 2)
+    return out
+
+
 def drawPicture(image, ok, result):
     """Outlines only: hole circle blue, annulus edges green / red, inner ellipse yellow, narrow rays red."""
     out = image.copy()
@@ -179,6 +259,9 @@ class Window:
         ttk.Label(bar2, textvariable=self.source).pack(side="left")
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar2, root, report=lambda line: self.log(line))
+        ttk.Label(bar2, text="Label (csv)").pack(side="left", padx=(12, 2))
+        self.label = tk.StringVar(master=root, value="none")
+        ttk.Combobox(bar2, textvariable=self.label, values=LABELS, state="readonly", width=14).pack(side="left")
 
         self.canvas = tk.Label(root, background="black", width=VIEW_W, height=VIEW_H)
         self.canvas.pack(padx=6)
@@ -205,9 +288,7 @@ class Window:
         self.csvPath = out / f"cap_annulus_close_{time.strftime('%Y%m%d_%H%M%S')}.csv"
         self.counts = {}
         with open(self.csvPath, "w", newline="") as f:
-            csv.writer(f).writerow(["picture", "bilateral_close", "kernel", "verdict", "time_s", "width_min_rel",
-                                    "w_opp_max", "width_min", "width_mean", "width_p90", "width_max", "offset",
-                                    "score", "islands", "hub_cx", "hub_cy", "hub_r", "reason"])
+            csv.writer(f).writerow(CSV_COLUMNS)
 
     def chooseFolder(self):
         folder = filedialog.askdirectory(title="Folder with silver cap pictures", parent=self.root)
@@ -284,21 +365,48 @@ class Window:
         self.counts[name] = verdict
         if self.sound.get():
             playVerdictSound(ok)
-        self.show(drawPicture(image, ok, result))
-        v = result.get("annulus_values") or {}
-        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict}  ({elapsed:.2f} s, {how})")
-        self.log(f"{name:40s} {verdict:7s} {elapsed:5.2f} s  [{how}]")
-        self.log(f"    {result.get('reason', '')}")
         hx, hy = (result.get("hub_target") or (None, None))
-        with open(self.csvPath, "a", newline="") as f:
+        try:
+            study = faceAndRim(image, None if hx is None else (hx, hy))
+        except Exception as e:
+            study = dict(face=None, rim=None, prompt=(None, None, "-"), values={}, seconds=0.0, radii=[], error=str(e))
+        self.show(drawStudy(drawPicture(image, ok, result), study))
+        v, sv, face, rim = result.get("annulus_values") or {}, study["values"], study["face"], study["rim"]
+        faceText = (f"face ratio {sv['face_ratio']:.3f} -> {sv['rule']} (limit {FACE_RATIO_LIMIT:g})" if sv
+                    else "face / rim not found")
+        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict}  ({elapsed:.2f} s, {how});  "
+                        f"study: {faceText}")
+        self.log(f"{name:40s} {verdict:7s} {elapsed:5.2f} s  [{how}]  label {self.label.get()}")
+        self.log(f"    {result.get('reason', '')}")
+        if sv:
+            self.log(f"    FACE {face[0]:.1f} / {face[1]:.1f} at ({face[2]:.1f}, {face[3]:.1f}), RIM {rim[0]:.1f} / {rim[1]:.1f} at "
+                     f"({rim[2]:.1f}, {rim[3]:.1f}); face - rim ({sv['off_dx']:+.1f}, {sv['off_dy']:+.1f}) = {sv['off']:.2f} px; "
+                     f"face ratio {sv['face_ratio']:.3f} -> {sv['rule']}; face round {sv['face_round']:.3f}, face / rim major "
+                     f"{sv['face_rim_major']:.3f}, gap min {sv['gap_min']:.1f}; {study['seconds']:.2f} s")
+        else:
+            self.log(f"    FACE / RIM not found (mask major radii {study['radii']}{'; ' + study['error'] if study.get('error') else ''})")
+        f3 = lambda x: "" if x is None else f"{x:.3f}"
+        f1 = lambda x: "" if x is None else f"{x:.1f}"
+        el = lambda e, k: "" if e is None else (f"{e[k]:.2f}" if k < 5 else str(e[k]))
+        px, py, pfrom = study["prompt"]
+        with open(self.csvPath, "a", newline="") as fh:
             g = lambda k, fmt="{:.3f}": fmt.format(v[k]) if v.get(k) is not None else ""
-            csv.writer(f).writerow([name, SETTINGS["on"], SETTINGS["kernel"] if SETTINGS["on"] else "", verdict,
-                                    f"{elapsed:.2f}", g("widthMinRel"), g("oppositeMax", "{:.2f}"), g("widthMin", "{:.2f}"),
-                                    g("widthMean", "{:.2f}"), g("widthP90", "{:.2f}"), g("widthMax", "{:.2f}"),
-                                    g("offset", "{:.2f}"), g("score"), v.get("islands", ""),
-                                    "" if hx is None else f"{hx:.1f}", "" if hy is None else f"{hy:.1f}",
-                                    f"{holes['radius']:.1f}" if holes and holes.get("found") else "",
-                                    result.get("reason", "").split(" | ")[0]])
+            csv.writer(fh).writerow(
+                [name, self.label.get(), SETTINGS["on"], SETTINGS["kernel"] if SETTINGS["on"] else "", verdict,
+                 f"{elapsed:.2f}", g("widthMinRel"), g("oppositeMax", "{:.2f}"), g("widthMin", "{:.2f}"),
+                 g("widthMean", "{:.2f}"), g("widthP90", "{:.2f}"), g("widthMax", "{:.2f}"),
+                 g("offset", "{:.2f}"), g("score"), v.get("islands", ""),
+                 f1(hx), f1(hy), f"{holes['radius']:.1f}" if holes and holes.get("found") else "",
+                 result.get("reason", "").split(" | ")[0],
+                 sv.get("rule", ""), f3(sv.get("face_ratio")),
+                 el(face, 0), el(face, 1), el(face, 2), el(face, 3), el(face, 4), el(face, 5),
+                 el(rim, 0), el(rim, 1), el(rim, 2), el(rim, 3), el(rim, 4), el(rim, 5),
+                 f3(sv.get("off_dx")), f3(sv.get("off_dy")), f3(sv.get("off")), f3(sv.get("off_rim_major")),
+                 f3(sv.get("face_round")), f3(sv.get("rim_round")), f3(sv.get("face_rim_major")),
+                 f3(sv.get("face_rim_minor")), f3(sv.get("face_rim_area")), f3(sv.get("gap_min")),
+                 "" if face is None or hx is None else f"{face[2] - hx:.2f}", "" if face is None or hy is None else f"{face[3] - hy:.2f}",
+                 "" if rim is None or hx is None else f"{rim[2] - hx:.2f}", "" if rim is None or hy is None else f"{rim[3] - hy:.2f}",
+                 f1(px), f1(py), pfrom, " ".join(str(r) for r in study["radii"]), f"{study['seconds']:.2f}"])
 
     def show(self, marked):
         rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)

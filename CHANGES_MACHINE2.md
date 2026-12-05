@@ -9181,3 +9181,30 @@ passes 1 of 4 of the same pictures; the laptop's SAM holes are production's.
 Run: the check and drawing functions on Python 3.13 (MobileSAM, the log's circle): 8 of 8 OK at bilateral + close 25; the
 window on 3.12 / Xvfb with the camera modules stood in (Picture -> index, Prev / Next at the ends, recheck on X and on the
 box, Run all, sounds, 7 csv rows).
+
+## 377. Silver cap study: top face and rim measured in the cap window, csv for labelled caps (2026-12-05)
+
+Uddi, 19:14: 14:36:31 (tilted, NOT OK) passed with bilateral + close (§376). Found: the annulus is the ring between the
+hole circle and the cap's rim; the tilted cap's rim sits round and centred in the bore (MobileSAM rim r 100.7 / 102.2,
+centre (-1.6, -5.4) from the hub centre, as the good caps), only its top face is tipped - so the annulus cannot see it
+(as DOST_skewed_03). Production had called it NOT OK by the broken ring the good caps share and by offset 9.2 (the mask
+running onto the cap's low north-east edge); the filter and the close remove both. It was in the 8 pictures of §376
+(d40cb2d4 / bde5719f = 14:36:31), so §376's "8 of 8 good pass" held a bad cap; 14:36:26 is OK (Uddi).
+Labelled sets (Uddi, 19:59): 5 tilted NOT OK (5 Dec 14:36:31 - 14:37:05), 19 tilted OK (16 of 3 Nov at another camera
+position, 2 of 17 Nov, 14:36:26). Measured in the sandbox (MobileSAM face and rim ellipses, prompts at the cap's Hough
+centre, no hole finder) with 2 good: 17 values and every ratio of two (289), each as one threshold. 4 separate the 26
+perfectly, all the face centre's offset from the rim centre over the face's size; best: offset / face major radius - bad
+0.165, 0.168, 0.176, 0.218, 0.253, OK up to 0.161 (14:36:26), 0.151 (17 Nov 18:44:05), then <= 0.102 - a 2.5 % gap, one
+of 289 tried. Face roundness overlaps (bad 0.82 - 0.98, OK 0.83 - 0.98). Leave-one-out models (logistic, SVM, tree,
+forest; 2 - 13 values): best 5 / 5 bad caught with 1 / 21 OK rejected, not to be trusted - 5 bad from one 4-minute
+session, the OK mostly 3 Nov at another camera position.
+New (Uddi, 20:24: add it to the study, detailed csv): `DryRun_Cap_Annulus_Close_UI.py` measures the face and the rim
+(`faceAndRim`: MobileSAM on the raw picture, 5 prompts at the Hough centre of the cap or else the hub centre; of its 3
+masks the ellipse of major r 55 - 95 = face, 95 - 118 = rim), draws them (magenta / cyan, outlines only), logs a FACE line
+and writes 33 more csv columns (both ellipses, offset dx / dy / length, face ratio, off / rim major, roundness of both,
+face / rim major, minor and area, gap, face and rim centre minus the hub centre, prompt, the masks' radii, study time) and
+the candidate `face_rule` (face ratio > 0.163 = midway between 0.161 and 0.165 -> tilted); a "Label" box (none / good /
+tilted_OK / tilted_NOT_OK) goes into every row. The verdict is unchanged. About 0.3 - 0.5 s more per picture on the GPU
+(1.3 - 1.8 s on the sandbox CPU).
+Run: faceAndRim on 3.13 (MobileSAM): 14:36:31 0.176 tilted, 14:36:26 0.161 level, a1de7079 0.030 level - as measured
+before; the window on 3.12 / Xvfb with stand-ins: FACE lines, 7 rows of 52 columns, the error path when no predictor.
