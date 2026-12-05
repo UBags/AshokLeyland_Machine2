@@ -9157,3 +9157,27 @@ and both vendors; `breach.margin` gone from the five properties files); the log 
 circle ... judged at r R - 3". Reference commit 7e24a98 (both manifests).
 Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271; both checks end to end with the
 segmenter stood in (DOSTPLUS B12, DOST 318158): OK, `Breach:` "judged at r 146.3" (r 149.3 - 3).
+
+## 376. Silver cap seating: dry-run window for a bilateral filter and a close of the annulus mask (2026-12-05)
+
+Uddi, 18:01: good silver (DOST) caps of 5 Dec NOT OK. Found (log 13:59, 8 cycles 14:35:58 - 14:37:19): steps 1 - 3 passed,
+hub holes found (SAM, 643.4 / 340.5 r 148.4); the annulus seating NOT OK on all 8 by width_min / mean 0.00 - 0.43 (< 0.7)
+and w_opp_max 18 - 44 (> 15); offset / score inside the limits on 7. Production's `CapAnnulus.measure` in the sandbox on
+the 8 pictures (the log's circle) gives the same: the mask is broken radially by rust (width 0 at the hole at 330 deg and
+at 0 deg) and stops at the boss edge east-south-east (10 - 20 deg, width 10 - 17 px against a mean of ~34). Also in the
+log: 14:37:01 / 14:37:06 NOT OK at step 3 (brightening 61.8 < 64, 47 < 50); 14:34 - 14:35 "no cap" (brightness 61 - 77).
+Tried in the sandbox (8 plant pictures, repo DOST 9 seated / 7 skewed): open 15 worse; close 15 / 21 / 25 -> 3 / 6 / 7 of
+8 plant OK; bilateral 9 / 75 / 75 alone 0 of 8 (breaks fewer, the notch stays); gamma 3 worse; bilateral 9 + close 25 ->
+8 of 8 plant OK (width_min / mean 0.71 - 0.75, w_opp_max up to 15.0), 9 of 9 seated OK, skewed 6 of 7 caught
+(DOST_skewed_03 the known miss) - skewed_01 / _02 also by the centre offset (7.8 / 8.9 > 7).
+New (Uddi, 18:42): `test/machine*_dryrun/DryRun_Cap_Annulus_Close_UI.py` - the seating step as production (step 0 holes,
+`silverSeatingByAnnulus`, MobileSAM, `CapAnnulus.verdict`) with production's `annulusMask` wrapped: bilateral (9, 75, 75)
+on the picture before it (before the gamma 2.0), then the mask closed with a circular kernel X (10 / 15 / 20 / 25,
+dropdown), clipped to the hole circle, the enclosed region found again. Folder / picture, Prev / Next, Run all, recheck on
+a change of X or of the box (off = production), OK beep / NOT OK buzz (`playVerdictSound`), csv per picture. Production
+not changed.
+Known: the verdict moves with the hole circle - with the sandbox's dark-blob holes (centre ~4.7 px north, r +3) close 25
+passes 1 of 4 of the same pictures; the laptop's SAM holes are production's.
+Run: the check and drawing functions on Python 3.13 (MobileSAM, the log's circle): 8 of 8 OK at bilateral + close 25; the
+window on 3.12 / Xvfb with the camera modules stood in (Picture -> index, Prev / Next at the ends, recheck on X and on the
+box, Run all, sounds, 7 csv rows).
