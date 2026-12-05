@@ -9262,3 +9262,32 @@ drawn green / red by the rule. Rule A stays on the 5-point rim: the outline's ce
 Run: capOutline + outlineRule on 3.13 on the 11 pictures: 5 / 5 NOT OK, 6 / 6 OK, the values above; 10 - 16 s per
 picture on the sandbox CPU (grid). Window on 3.12 / Xvfb with stand-ins: OUTLINE lines (found and not found), 72 csv
 columns.
+
+## 381. Silver cap seating: the annulus mask closed, ring widths to the inner ellipse; dry-run window (2026-12-06)
+
+Uddi, 01:14: step 4 to be - annulus mask (as before) -> white on a black copy -> morphological close, circular kernel 25
+-> inner ellipse = best fit of the inner points -> widths along each ray between the hole circle and the inner ellipse
+-> offset = |ellipse centre - H| -> the same NOT OK limits (offset > 7, score > 16, w_opp_max > 15, p90 > 55, max > 65,
+width_min / mean < 0.7); in production, with a dry-run window.
+Done: `camera/CapAnnulus.py` - `closeAnnulus` (close with a circular kernel, clipped to the hole circle, the enclosed
+region found again), `ellipseWidthAt` (R minus the distance from H to the inner ellipse), `widthsFrom`; `measure` closes
+the mask before the inner edge points when `vision.<vendor>.dost.cap.annulus.close.kernel` >= 2 and takes the widths
+from the ellipse when `vision.<vendor>.dost.cap.annulus.widths.from=ellipse` (no ellipse -> not found, NOT seated);
+`describe` adds "closed with a N px kernel; widths from the ...". Properties: siemens 25 / ellipse; allenbradley 0 / mask
+(= code defaults, the old behaviour) in the five files. Reference commit b0a0532 (both manifests); the verifier ALL
+EQUIVALENT on both machines.
+Window: `test/machine*_dryrun/DryRun_Cap_Seating_UI.py` - production's step 0 + `silverSeatingByAnnulus`; close kernel 0 /
+10 / 15 / 20 / 25 and widths mask / ellipse (start at the properties); folder / picture, Prev / Next, Run all, label, OK
+beep / NOT OK buzz, csv per picture. `DryRun_Cap_Annulus_Close_UI.py`: production's close set to 0 while its own
+"Bilateral + close" is on (the mask closed once).
+Measured (sandbox, MobileSAM CPU; 5 Dec pictures on the plant's SAM hole circle 643.4 / 340.5 r 148.4, repo pictures on
+the dark-blob holes), old -> new: 5 Dec good / OK (0d456ca0, 0f85fe7c, a1de7079, 14:36:26) NOT OK x 4 -> OK x 4 (width_min
+/ mean 0.75 - 0.95, w_opp_max 4.9 - 11.9); 5 Dec tilted NOT OK (14:36:31 - 14:37:05) NOT OK x 5 -> OK x 5 (0.77 - 0.96,
+2.4 - 11.1, offset 1.2 - 5.6); repo seated DOST_cap_01 - 09: 8 -> 9 OK; repo skewed 01 - 07: 6 -> 5 caught (DOST_skewed_02
+now OK: offset 6.3, w_opp_max 12.5; _03 OK as before). The inner ellipse lies on the bore's edge (the dark gap round the
+cap is not in the mask) for good and tilted caps alike, so the annulus measures the bore, not the cap: a cap tipped in
+the bore cannot be seen by it; the old rule rejected the 5 tilted caps only through the radial breaks that rejected the
+good caps too.
+Run: the window's check path on 3.13 (MobileSAM, dark-blob holes): properties read as 25 / ellipse, plant good OK; the
+window on 3.12 / Xvfb with stand-ins (picture, Prev / Next, kernel / widths change sets production's values, Run all,
+sounds, 31 csv columns); the verifier on both machines.

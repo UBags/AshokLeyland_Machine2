@@ -17,7 +17,7 @@
     "camera/CapMaskFinder.py": "c53b7c7",
     "camera/CheckSplitPinAndWasher.py": "81564d9",
     "camera/FindHubHoles.py": "96eb6db",
-    "camera/CapAnnulus.py": "96eb6db"
+    "camera/CapAnnulus.py": "b0a0532"
   },
   "extracted": {
     "vision.dostplus.bung.hole.pair.distance.max": {

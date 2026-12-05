@@ -143,6 +143,7 @@ if "--sam" in sys.argv:
 # The two changes, put round production's CapAnnulus.annulusMask (measure() calls it by its module name)
 SETTINGS = {"on": True, "kernel": 25}
 _productionAnnulusMask = CA.annulusMask
+_PRODUCTION_CLOSE = int(CA.CLOSE_KERNEL)                      # CHANGES 381: production's own close kernel
 
 
 def annulusMaskWithBilateralAndClose(img, hx, hy, R, holePoints, predictor, gamma=None):
@@ -498,6 +499,9 @@ class Window:
         self.index = i
         path = self.files[i]; name = os.path.basename(path)
         SETTINGS["on"], SETTINGS["kernel"] = bool(self.on.get()), int(self.kernel.get())
+        # CHANGES 381: production closes the mask itself (close.kernel); with this window's own close on, production's
+        # is switched off so the mask is closed once, with X; off = production as it is (its own close and widths)
+        CA.CLOSE_KERNEL = 0 if SETTINGS["on"] else _PRODUCTION_CLOSE
         how = f"bilateral {BILATERAL} + close {SETTINGS['kernel']}" if SETTINGS["on"] else "production (no bilateral, no close)"
         self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - checking ({how})...")
         self.root.update_idletasks()

@@ -253,11 +253,13 @@ DOST part (seating on, silver method annulus; `_holesRequired`) whose holes are 
 picture: the hub's 4 holes (`FindHubHoles.findHoles`, check cap; not found -> NOT seated) give the hub centre H and the
 hole circle R; MobileSAM (picture at gamma `vision.dost.cap.annulus.mask.gamma` 2.0, one mask) with positive prompts every 5° on a
 circle 5 px inside the hole circle (none within 28 px of a hole) and 17 negative prompts on the cap (H; r 30 / 60 every
-45°); annulus = that mask inside the hole circle, cap = the region it encloses round H. Inner ellipse = the ellipse with
+45°); annulus = that mask inside the hole circle, cap = the region it encloses round H. Since CHANGES §381 (Uddi 2026-12-06) the mask is first closed (morphological close, circular kernel
+`vision.dost.cap.annulus.close.kernel`, 25 on Machine 2, 0 = off = code default / Machine 1), clipped to the hole circle, the cap
+region found again. Inner ellipse = the ellipse with
 the most inner edge points within 2 px (1,500 RANSAC ellipses through 5 points, fixed seed, then a local search).
 Values: centre offset (ellipse centre - H), score (12 diameters through H, longer / shorter length between ellipse and
-hole circle, summed; 12 = centred), ring widths every 10° from the full hole circle (gaps within 45 px of it passed
-over) -> max, p90, sd, largest opposite-side difference; islands (mask pixels > 3 px inside the ellipse); inlier share.
+hole circle, summed; 12 = centred), ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed
+over; `ellipse`, Machine 2 since §381: R minus the distance from H to the inner ellipse) -> max, p90, sd, largest opposite-side difference; islands (mask pixels > 3 px inside the ellipse); inlier share.
 Verdict (CHANGES §362 - the study window's rule; `cap.annulus.*`): NOT OK if offset > 7 or score > 16 or opposite > 15
 (`notok.opposite`) or p90 > 55 or max > 65 or width_min / width_mean < 0.70 (`width.min.mode` rel; px: width_min <
 `notok.width.min` 28; off) - islands only with `islands.check` (False), stage 2 only with `stage2.check` (False): stage 1

@@ -284,6 +284,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 22 Bung checks: DOSTPLUS rule outside, annulus last step for both models, new result picture; window verdicts as CHANGES 367, check times (CHANGES 368) | Not reported yet |
 | 23 DOST bung: disc on checkHub()'s centre, breach check instead of the annulus; laptop verdicts, check times (CHANGES 372) | Laptop: working (Uddi, 2026-12-05) |
 | 24 Breach check on the circle inside the hub-hole circle (3 px since CHANGES 375), DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
+| 25 Silver cap seating with the closed annulus and widths to the inner ellipse: laptop `DryRun_Cap_Seating_UI.py` on good / tilted caps, check times; plant cap lines of a shift (CHANGES 381) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -307,6 +308,12 @@ No per-check times were recorded with the report; when they are, put them in the
   side and an empty fixture; hub, bearing, nut, bung, cap of the same parts).
 - PLC programmer: an address for `PC_PLC_CycleAborted` (optional tag, not written until it exists).
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
+- **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
+  annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and
+  takes the widths from the hole circle to the inner ellipse (`widths.from=ellipse`; `mask` = before). Reference commit
+  b0a0532. Sandbox: every good cap OK (plant 5 Dec 4 / 4, repo seated 9 / 9), but the 5 tilted 5 Dec caps OK too and
+  DOST_skewed_02 newly OK (offset 6.3): the inner ellipse lies on the bore's edge, not the cap, for tilted and good caps
+  alike - the annulus cannot see a cap tipped in the bore. Window: `DryRun_Cap_Seating_UI.py`.
 - **Silver (DOST) cap seating by the annulus** (CHANGES 212, Uddi 2026-11-27): `camera/CapAnnulus.py`, default
   `vision.dost.cap.seating.method=annulus` (`colour` = the rules below, kept); since CHANGES 362 the study window's rule
   (stage 1 only: offset 7, score 16, w_opp_max 15, p90 55, width_max 65, width_min / mean 0.70; islands and stage 2 off -
