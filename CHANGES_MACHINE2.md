@@ -9323,3 +9323,29 @@ verdict OK by "nothing to judge"); the face check's verdicts, mask counts and ti
 Run: the production path on 3.13 (properties read: check True, crop (632, 360), bilateral (21, 30, 30), gamma 0.5, yolo,
 10000 - 75000, north 7; the point fallback); the window on 3.12 / Xvfb with stand-ins (FACE lines, 43 csv columns, the box
 setting production's switch); the verifier on both machines.
+
+## 383. Silver cap face check: exactly as SAMSegmentation_v0.996, masks inside the annulus (2026-12-06)
+
+Uddi, 02:24: his laptop run of the window (7 pictures of 5 Dec) - every face check "1 mask (yolo) - nothing more to
+judge", where his SAMSegmentation_v0.996 gives 3 masks on the same picture (settings of 02:24: gamma 0.5, bilateral off,
+Conf 0.3, IoU 0.7, Area 1000, Max 75000, Grid+ on, crop 632 / 360 r 250, normalisations off, channel Blue, final
+bilateral off, no invert): the outer corners, the cap as a ring (red) and the face top (green). Asked: replicate the
+window exactly, cropping included; keep masks whose common area with the inside of the annulus's inner edge, over the
+smaller of the two areas, is above 80 %.
+Found: (1) the cap comes as a RING - CHANGES 382's `require.centre` (masks over the cap's centre) dropped it, leaving 1
+mask; (2) 382 prepared with bilateral 21/30/30 and no grid points, his window now runs bilateral off and Grid+ on.
+Changed (`camera/CapFaceCheck.py`): `prepare` = his `_run_full_pipeline` steps 1 - 9 (extract_annular_region, background
+normalisation off, bilateral `bilateral` (d 0 = off) then gamma LUT, contrast normalisation off -> grey, final bilateral
+`final.bilateral` (d 0 = off), channel `channel` of the grey (no change), no invert, grey -> RGB); `yoloMasks` = his
+generator with grid points (`grid`, `grid.points.per.side` 32) when under 5 masks; without YOLO the grid alone (the sandbox;
+points only with `prompts=points`); kept masks: 10000 - 75000 px and common area / smaller area > `overlap.min` (0.8)
+against the annulus's inside (`CapAnnulus.measure`'s "cap", passed by `CheckCap.silverSeatingByAnnulus`);
+`require.centre` default False; face / cap ordered by the area inside the outline (`extent`: the ring's own pixels can be
+fewer than the face's - his ring ~17000 px against the face ~17700); `dedupe.iou` 0.9 (was 0.5: a full-disc cap and its
+face overlap at IoU ~0.52, so 0.5 could have dropped the face). New keys bilateral (0,30,30), final.bilateral (0,30,40),
+channel (blue), grid (True), grid.points.per.side (32), overlap.min (0.8); require.centre False, dedupe.iou 0.9 - the same on
+both vendors, in the five properties files. Window: column `face_extents`. Reference commit 901ad15 (CheckCap.py,
+CapFaceCheck.py; both manifests); the verifier ALL EQUIVALENT on both machines (685 parameters in 18 files).
+Measured (sandbox, grid alone - no YOLO): every 5 Dec / 17 Nov picture gives the corner mask (overlap 0.00, dropped), 3
+hole masks (< 10000 px) and the whole cap (34000 - 35000 px inside the outline, overlap 0.99, kept) - 1 mask, OK; the face
+mask is never made by the grid, so the face check is to be judged on the laptop (YOLO boxes).

@@ -11,10 +11,11 @@ this machine's properties:
                                                                     "ellipse"; "mask" = walk the mask as before)
     NOT OK if offset > 7, score > 16, w_opp_max > 15, width_p90 > 55, width_max > 65 or width_min / mean < 0.7
 
-    then (CHANGES 382, vision.<vendor>.dost.cap.face.check) after SEATED: camera/CapFaceCheck.py - the picture cropped
-    r 250 round (632, 360), bilateral (21, 30, 30) -> gamma 0.5 -> grey; masks from the YOLO boxes (points round the
-    cap's centre where no YOLO model is loaded - the sandbox); masks of 10000 - 75000 px over the cap's centre;
-    0 / 1 mask -> OK; 2+ -> smallest = face top, largest = cap; the cap's rim refined (walk in up to 10 px to the first
+    then (CHANGES 382, 383, vision.<vendor>.dost.cap.face.check) after SEATED: camera/CapFaceCheck.py - the picture
+    exactly as SAMSegmentation_v0.996 (crop r 250 round (632, 360), gamma 0.5, grey, channel blue, no bilateral); masks
+    from the YOLO boxes + grid points when under 5 (the grid alone where no YOLO model is loaded - the sandbox); masks
+    of 10000 - 75000 px with common area / the smaller area > 0.8 against the inside of the annulus; 0 / 1 mask -> OK;
+    2+ -> ordered by the area inside their outline: smallest = face top, largest = cap (can be a ring); the cap's rim refined (walk in up to 10 px to the first
     of 3 pixels > 1.5 x the outline pixel); NOT OK if the face passes the rim east / south / west, or by more than
     7 px north.
 
@@ -77,7 +78,7 @@ CSV_COLUMNS = ["picture", "label", "verdict", "time_s", "close_kernel", "widths_
                "hub_cy", "hub_r", "hub_count", "hub_method",
                # face check (CHANGES 382)
                "face_check", "face_result", "face_prompts", "face_masks", "face_areas", "beyond_east", "beyond_south",
-               "beyond_west", "beyond_north", "rim_moved", "rim_points", "face_reason"]
+               "beyond_west", "beyond_north", "rim_moved", "rim_points", "face_reason", "face_extents"]
 
 _messages = []
 CheckCapModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -302,7 +303,8 @@ class Window:
                 ["" if fc is None or s_ not in fc.get("beyond", {}) else f"{fc['beyond'][s_]:.1f}"
                  for s_ in ("east", "south", "west", "north")] +
                 ["" if fc is None else fc.get("moved", ""), "" if fc is None else fc.get("rimPoints", ""),
-                 "" if fc is None else fc.get("reason", "")])
+                 "" if fc is None else fc.get("reason", ""),
+                 "" if fc is None else " ".join(str(a) for a in fc.get("extents", []))])
 
     def show(self, marked):
         rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)

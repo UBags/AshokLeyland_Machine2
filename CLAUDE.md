@@ -311,12 +311,15 @@ No per-check times were recorded with the report; when they are, put them in the
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
 - **Silver cap face check after the annulus** (CHANGES 382, Uddi 2026-12-06 01:57 / 02:08): `camera/CapFaceCheck.py`, called
   by `CheckCap.silverSeatingByAnnulus` only after SEATED (`vision.<vendor>.dost.cap.face.check` True on Machine 2,
-  False = code default / Machine 1; 21 `dost.cap.face.*` keys). Crop r 250 round (632, 360), bilateral 21/30/30 ->
-  gamma 0.5 -> grey; masks from the YOLO boxes (his window's settings, Grid+ off; point prompts r 30 every 45 deg only
-  without a YOLO model); masks of 10000 - 75000 px over the cap's centre; 0 / 1 -> OK; 2+ -> smallest = face top,
-  largest = cap; the cap's rim refined (walk in up to 10 px to the first of 3 pixels > 1.5 x the outline pixel); NOT
+  False = code default / Machine 1; 26 `dost.cap.face.*` keys). Since CHANGES 383 (Uddi 02:24) the picture exactly as
+  SAMSegmentation_v0.996 (crop r 250 round (632, 360), gamma 0.5, grey, channel blue, no bilateral) and its generator
+  (YOLO boxes conf 0.3 / IoU 0.7, area 1000 - 75000, grid points when under 5 masks; grid alone without YOLO); masks of
+  10000 - 75000 px with common area / the smaller area > 0.8 against the inside of the annulus (drops the corners; the cap
+  can be a ring, so `require.centre` off); 0 / 1 -> OK; 2+ -> ordered by the area inside the outline: smallest = face
+  top, largest = cap; the cap's rim refined (walk in up to 10 px to the first of 3 pixels > 1.5 x the outline pixel); NOT
   OK if the face passes the rim east / south / west (`side.tolerance` 0) or by more than 7 px north. Reference commit
-  f12368b. Not judged in the sandbox (no YOLO): the point fallback gave 0 - 1 mask on every 5 Dec picture.
+  901ad15 (383; f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
+  mask, never the face - the face comes from the YOLO boxes.
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
   annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and
   takes the widths from the hole circle to the inner ellipse (`widths.from=ellipse`; `mask` = before). Reference commit
