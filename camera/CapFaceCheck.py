@@ -5,16 +5,21 @@
 CapFaceCheck - the silver (DOST) cap's face against its rim, run after the annulus seating said SEATED
 (CHANGES 382, Uddi 2026-12-06 01:57).
 
-  1. The picture as Uddi's SAMSegmentation_v0.996 window prepares it (his Parameters of 01:57): a disc of CROP_RADIUS
-     round CROP_CENTRE, outside black, cropped to its box; bilateral (BILATERAL) -> gamma GAMMA (0.5: darker) -> grey
-     (no final bilateral, no normalisation).
+  1. The picture exactly as Uddi's SAMSegmentation_v0.996 window prepares it (_run_full_pipeline, steps 1 - 9; his
+     settings of 02:24): extract_annular_region (a disc of CROP_RADIUS round CROP_CENTRE, outside black, cropped to its
+     box; RGB); background normalisation off; bilateral (BILATERAL, d 0 = off) then gamma GAMMA (LUT (i/255)^(1/gamma)
+     x 255; 0.5 darkens); contrast normalisation off -> grey; final bilateral (FINAL_BILATERAL, d 0 = off); channel
+     CHANNEL of the grey as RGB (all channels equal, so the grey); no invert; grey -> RGB for MobileSAM.
   2. The masks (Uddi 02:08: from the YOLO boxes, as in his window - Grid+ off): production's
      MobileSAMv2AutomaticMaskGenerator on the prepared crop with the object-aware YOLO (YOLO_CONF, YOLO_IOU, generator
-     areas YOLO_AREA_MIN - AREA_MAX, no grid points). Without a YOLO model (the sandbox) the point prompts instead:
+     areas YOLO_AREA_MIN - AREA_MAX, grid points GRID / GRID_POINTS_PER_SIDE when under 5 masks - his window's
+     MobileSAMv2AutomaticMaskGenerator, line for line). Without a YOLO model (the sandbox) the point prompts instead:
      PROMPT_RADIUS px round the cap's centre every PROMPT_STEP_DEG, each prompt's best mask. Then masks of
-     AREA_MIN - AREA_MAX px kept, with REQUIRE_CENTRE only those covering the cap's centre (the face and the cap both
-     do; a ring of the hub face or a bolt does not), one of two overlapping by more than DEDUPE_IOU dropped.
-  3. 0 or 1 mask -> OK (nothing more to judge). 2 or more: the smallest = the face top, the largest = the cap.
+     AREA_MIN - AREA_MAX px kept that lie inside the annulus's inner edge (Uddi 02:24: common area / the smaller of the
+     two areas > OVERLAP_MIN - drops the corners outside the disc and the hub face; the cap can come as a ring);
+     with REQUIRE_CENTRE (off) also covering the cap's centre; one of two overlapping by more than DEDUPE_IOU dropped.
+  3. 0 or 1 mask -> OK (nothing more to judge). 2 or more: ordered by the area inside each mask's outline (the cap
+     can come as a ring whose own pixels are fewer than the face's) - the smallest = the face top, the largest = the cap.
   4. The cap's rim refined: from each point of the cap mask's outline, walking in (towards the centre) up to RIM_WALK
      px, the first of RIM_RUN consecutive pixels each brighter than RIM_BRIGHTER x the outline pixel (grey of the
      picture as taken) is the rim there; none found -> the outline point.
@@ -32,27 +37,32 @@ import numpy as np
 
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
-CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
-BILATERAL = vTuple("vision.dost.cap.face.bilateral", (21, 30, 30))  # d, sigmaColor, sigmaSpace
-GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
-PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
-YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
-YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", True)  # only masks covering the cap's centre
-PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
-PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
-AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
-AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
-DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.5)  # two masks overlapping more than this: one kept
-RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline
-RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
-RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.5)  # x the outline pixel's grey ("more than 50 % brighter")
-RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
-SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
+CHECK = False  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
+CROP_RADIUS = 250
+BILATERAL = (0, 30, 30)  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
+FINAL_BILATERAL = (0, 30, 40)  # on the grey after the gamma (d 0 = off)
+CHANNEL = "blue"  # his window's "Channel" (of the grey: no change)
+GRID = True  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
+GRID_POINTS_PER_SIDE = 32
+OVERLAP_MIN = 0.8  # common area with the inside of the annulus / smaller area
+GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
+PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = 0.3
+YOLO_IOU = 0.7
+YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = False  # only masks covering the cap's centre (off: the cap can be a ring)
+PROMPT_RADIUS = 30  # px round the cap's centre
+PROMPT_STEP_DEG = 45
+AREA_MIN = 10000
+AREA_MAX = 75000
+DEDUPE_IOU = 0.9  # two masks overlapping more than this: one kept (near-identical only)
+RIM_WALK = 10  # px walked in from the cap mask's outline
+RIM_RUN = 3  # consecutive brighter pixels needed
+RIM_BRIGHTER = 1.5  # x the outline pixel's grey ("more than 50 % brighter")
+RAY_STEP_DEG = 2
+SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 
@@ -65,13 +75,35 @@ def prepare(image_bgr: np.ndarray):
     inside = (xx - cx) ** 2 + (yy - cy) ** 2 <= R * R
     x0, x1, y0, y1 = max(0, cx - R), min(w, cx + R), max(0, cy - R), min(h, cy + R)
     rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
-    rgb = np.where(inside[..., None], rgb, 0).astype(np.uint8)[y0:y1, x0:x1]
-    grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    rgb = np.where(inside[..., None], rgb, 0).astype(np.uint8)[y0:y1, x0:x1]       # step 1 (extract_annular_region)
+    grey = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)                                  # the picture as taken, for the rim walk
+    x = rgb                                                                       # step 2: background normalisation off
     d, sc, ss = (int(v) for v in BILATERAL)
-    x = cv2.bilateralFilter(rgb, d, sc, ss)
+    if d > 0:                                                                     # step 3: bilateral (before the gamma)
+        x = cv2.bilateralFilter(x, d, sc, ss)
     lut = np.array([((i / 255.0) ** (1.0 / float(GAMMA))) * 255 for i in range(256)], dtype=np.uint8)
-    x = cv2.cvtColor(lut[x], cv2.COLOR_RGB2GRAY)
-    return cv2.cvtColor(x, cv2.COLOR_GRAY2RGB), grey, (x0, y0)
+    x = lut[x]                                                                    # step 4: gamma
+    x = cv2.cvtColor(x, cv2.COLOR_RGB2GRAY)                                       # step 5: contrast norm off -> grey
+    d, sc, ss = (int(v) for v in FINAL_BILATERAL)
+    if d > 0:                                                                     # step 6: final bilateral
+        x = cv2.bilateralFilter(x, d, sc, ss)
+    x = cv2.cvtColor(x, cv2.COLOR_GRAY2RGB)
+    ch = {"red": 0, "green": 1, "blue": 2}.get(str(CHANNEL).strip().lower())
+    if ch is not None:                                                            # step 7: channel (of the grey)
+        x = np.stack([x[:, :, ch]] * 3, axis=-1)
+    return x, grey, (x0, y0)                                                      # steps 8 (no invert), 9 (RGB)
+
+
+class _NoBoxes:
+    """A YOLO stand-in with no boxes: the generator then uses its grid points only."""
+    def predict(self, *args, **kwargs):
+        return []
+
+
+def extent(mask: np.ndarray) -> int:
+    """The area enclosed by a mask's largest outline (a ring's outer outline counts as a disc)."""
+    o = outline(mask)
+    return 0 if o is None else int(cv2.contourArea(o.astype(np.int32)))
 
 
 def promptsMode() -> str:
@@ -89,7 +121,8 @@ def yoloMasks(prepared: np.ndarray, predictor, yolo):
     import camera.HubAndBearingSegmenter as H
     gen = H.MobileSAMv2AutomaticMaskGenerator(
         sam_predictor=predictor, yolo_model=yolo, conf_threshold=float(YOLO_CONF), iou_threshold=float(YOLO_IOU),
-        min_mask_region_area=int(YOLO_AREA_MIN), max_mask_region_area=int(AREA_MAX), use_grid_points=False)
+        min_mask_region_area=int(YOLO_AREA_MIN), max_mask_region_area=int(AREA_MAX), use_grid_points=bool(GRID),
+        points_per_side=int(GRID_POINTS_PER_SIDE))
     with torch.inference_mode():
         masks = gen.generate(prepared)
     return [(np.asarray(m["segmentation"]).astype(bool), float(m.get("predicted_iou", 0.0))) for m in masks]
@@ -110,10 +143,13 @@ def pointMasks(prepared: np.ndarray, centre, predictor):
     return out
 
 
-def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None):
-    """Step 2: (kept masks with their scores, smallest first; "yolo" / "points" = how they were made)."""
+def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None):
+    """Step 2: (kept masks with their scores, smallest first; "yolo" / "points" = how they were made). inner: the
+    inside of the annulus (crop size, bool) - a mask is kept only when common area / the smaller area > OVERLAP_MIN."""
     if promptsMode() == "yolo" and yolo is not None:
         raw, how = yoloMasks(prepared, predictor, yolo), "yolo"
+    elif promptsMode() == "yolo" and GRID:          # no YOLO model (the sandbox): the generator's grid step alone
+        raw, how = yoloMasks(prepared, predictor, _NoBoxes()), "grid only (no YOLO)"
     else:
         raw, how = pointMasks(prepared, centre, predictor), "points"
     h, w = prepared.shape[:2]
@@ -123,12 +159,16 @@ def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None):
         area = int(m.sum())
         if not (AREA_MIN <= area <= AREA_MAX):
             continue
+        if inner is not None:
+            common = int((m & inner).sum())
+            if common / float(max(min(area, int(inner.sum())), 1)) <= OVERLAP_MIN:
+                continue
         if REQUIRE_CENTRE and not (0 <= cy < h and 0 <= cx < w and m[cy, cx]):
             continue
         if any((m & k).sum() / float(area + k.sum() - (m & k).sum() + 1e-6) > DEDUPE_IOU for k, _ in kept):
             continue
         kept.append((m, score))
-    kept.sort(key=lambda t: int(t[0].sum()))
+    kept.sort(key=lambda t: extent(t[0]))            # by the area inside the outline: the cap can come as a ring
     return kept, how
 
 
@@ -181,15 +221,19 @@ def rayReach(filled: np.ndarray, centre, phi: float, limit: float = 250.0) -> fl
     return last
 
 
-def check(image_bgr: np.ndarray, centre, predictor, yolo=None) -> Dict:
-    """The face check on one picture; centre = the cap's centre in the picture (the annulus's inner ellipse centre).
+def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None) -> Dict:
+    """The face check on one picture; centre = the cap's centre in the picture (the annulus's inner ellipse centre);
+    inner = the inside of the annulus's inner edge (picture size, bool; CapAnnulus.measure's "cap"), None = not used.
     -> dict(ok, reason, masks, face (contour, picture coords) or None, rim (contour) or None, beyond {sector: max px},
     moved, rimPoints)."""
     prepared, grey, (x0, y0) = prepare(image_bgr)
     c = (float(centre[0]) - x0, float(centre[1]) - y0)
-    kept, how = promptMasks(prepared, c, predictor, yolo)
+    innerCrop = None
+    if inner is not None:
+        innerCrop = np.asarray(inner, dtype=bool)[y0:y0 + prepared.shape[0], x0:x0 + prepared.shape[1]]
+    kept, how = promptMasks(prepared, c, predictor, yolo, innerCrop)
     res = dict(ok=True, masks=len(kept), face=None, rim=None, beyond={}, moved=0, rimPoints=0,
-               areas=[int(m.sum()) for m, _ in kept], prompts=how)
+               areas=[int(m.sum()) for m, _ in kept], extents=[extent(m) for m, _ in kept], prompts=how)
     if len(kept) <= 1:
         res["reason"] = (f"face check: {len(kept)} mask(s) of {AREA_MIN} - {AREA_MAX} px ({how}) - nothing more to "
                          f"judge, OK")
