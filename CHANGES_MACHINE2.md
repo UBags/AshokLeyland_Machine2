@@ -9349,3 +9349,27 @@ CapFaceCheck.py; both manifests); the verifier ALL EQUIVALENT on both machines (
 Measured (sandbox, grid alone - no YOLO): every 5 Dec / 17 Nov picture gives the corner mask (overlap 0.00, dropped), 3
 hole masks (< 10000 px) and the whole cap (34000 - 35000 px inside the outline, overlap 0.99, kept) - 1 mask, OK; the face
 mask is never made by the grid, so the face check is to be judged on the laptop (YOLO boxes).
+
+## 384. Silver cap face check: judged on fitted circles; the cap picture shows four outlines (2026-12-06)
+
+Uddi, 02:54: the rim's outer edge found by the threshold every 2 deg gives the rim points; drop those coinciding with
+the face top's original contour; fit the best circle to the rest; fit the best circle to the face top's contour; judge
+face against rim on the two circles. The final picture to show ONLY (a) the circle over the hub's holes, (b) the ellipse
+on the annulus's inner edge, (c) the ellipse fitted to the face top's outer boundary, (d) the edge of the cap rim.
+Changed (`camera/CapFaceCheck.py`): `rimPoints` - on rays from the cap's centre every `ray.step.deg` (2) the cap mask's
+outer edge (filled outline), walked in up to `rim.walk` (10) px to the first of `rim.run` (3) pixels > `rim.brighter`
+(1.5) x the edge pixel (else the edge point); points within `rim.coincident.px` (2.0) of the face contour dropped;
+`fitCircle` (algebraic least squares, then twice: points off by more than `circle.trim` (2.5) x the median residual
+dropped, fitted again) on the rest and on the face contour; under `circle.points.min` (10) rim points left -> OK (nothing
+to judge); per direction every 2 deg the face circle's reach beyond the rim circle ((cf - cr) . u + rf - rr), sectors
+E / S / W / N as before: NOT OK if > `side.tolerance` (0) E / S / W or > `north.allowance` (7) N. The face's fitted
+ellipse (cv2.fitEllipse) and the rim circle go to the picture (`face` / `rim`). `refineRim` (382's per-outline-point walk)
+kept, unused. `CheckCap._create_annotated_image`: a silver cap judged by the annulus shows ONLY the hole circle (blue),
+the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green OK / red NOT OK) - no comparison
+or brightness circle, no annulus edges, no hub cross; brass / colour pictures unchanged. Reading of (d): the rim circle
+the judgement uses. Window: the same four outlines. New keys rim.coincident.px, circle.trim, circle.points.min (five
+files, both vendors). Reference commit 8a08099 (CheckCap.py, CapFaceCheck.py); the verifier ALL EQUIVALENT on both machines
+(688 parameters in 18 files).
+Run (sandbox, no YOLO): the whole path with a stand-in face (a point-prompt mask, not the YOLO face top) on the 11
+pictures - rim points, dropping, both circle fits, the sector verdicts and the drawing run; the verdicts themselves are not
+meaningful without the YOLO face; the window on 3.12 / Xvfb with stand-ins (44 csv columns).
