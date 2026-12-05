@@ -648,6 +648,7 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `vision.<vendor>.nutwasher.bearing.ring.guard` | True (both machines) | 3 |
 | `vision.<vendor>.cap.seating.check` / `vision.<vendor>.<dost\|dostplus>.bung.seating.check` | True / True (Machine 1: False / False) | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.position.source` / `vision.<vendor>.<dost\|dostplus>.bung.seating.hub.offset` | hubholes / Machine 2 4.6,-16.8 and 4.7,-16.3 (SAM centres, §170; Machine 1: 0,0) | 3 |
+| `vision.<vendor>.<dost\|dostplus>.bung.seating.face.prompt` / `.prompt.radius` / `.prompt.step.deg` / `.prompt.hole.clearance` (CHANGES §371) | centre (Machine 2 DOST: points) / 70 / 45 / 28 | 3 |
 | `vision.<vendor>.dostplus.bung.hubcentre.rule` / `.hubcentre.outside.max` (CHANGES §368) | twostage (Machine 2: outside) / 0.14 | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.annulus.check` / `.gamma` / `.prompt.inset` / `.prompt.step.deg` / `.hole.clearance` / `.negative.radii` / `.area.min` / `.breach.step.deg` / `.breach.band` / `.breach.run.min` / `.hole.radius` / `.breach.hole.margin` (CHANGES §368) | False (Machine 2: True) / 1.0 / 5 / 5 / 28 / 0,30,60,90 / 5000 / 1 / 45 / 4 / 11 (DOSTPLUS 14) / 4 | 3 |
 | `vision.<vendor>.dostplus.bung.method` / `.hubcentre.region` / `.hubcentre.region.notok.above` / `.region.ok.below` / `.roundness.notok.below` / `.roundness.ok.above` / `.outside.notok.above` / `.outside.ok.below` (CHANGES §220) | fixed (Machine 2: hubcentre) / 27,33,11 / 1.0 / 0.7 / 0.945 / 0.955 / 0.11 / 0.07 | 3 |

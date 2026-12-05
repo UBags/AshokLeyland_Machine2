@@ -9047,3 +9047,29 @@ read (never skipped by accident), so if the frontend cannot write the key at sta
 note says "OFF again at every start" (kn / ta / hi updated). Docs: CLAUDE.md, HLD (key table), plant-pc-verification.
 Run: DryRun_Tuning_Keys 271 / 271; DryRun_SplitPin_Switch 32 passed, 2 skipped (as before); catalogues 268 texts, 0
 without a translation.
+
+## 371. Bung check: the top-face mask prompted on the face, not at its centre (2026-12-05)
+
+Uddi, plant log of 5 Dec 14:56 - 14:58 (Test mode, DOST LH, 4 pictures of one bung, all NOT OK): every picture
+`[CheckNoCapBung] Seating: NOT SEATED - holes centre ... 6 - 8 px from the seated position <= 20.0; no top-face mask of
+radius 100-145` - the holes and the position were fine, the face was not found. These bungs are new: a turned centre
+(concentric marks) and bright machined holes. Cause (reproduced on his 4 pictures, sandbox): the face mask was prompted
+by one point at the hole-pattern centre, which lies on the turning mark; MobileSAM's three masks were the mark (r 6 -
+24 px) and the whole hub (r 187 - 249), never the face (r ~116).
+- `BungSegmenter.face_prompt_points` and keys `vision.<vendor>.<dost|dostplus>.bung.seating.face.prompt` (`centre` = one
+  point at the holes centre, as before - code default, Machine 1; `points` = points on the face at `prompt.radius` 70 px
+  round the holes centre every `prompt.step.deg` 45, none within `prompt.hole.clearance` 28 px of a bung hole - 4
+  points between DOST's 4 holes; none clear -> the centre). Used by `check_bung_seating` (DOST) and
+  `check_bung_seating_on_hub_centre` (DOSTPLUS); the seating line names the prompt. Machine 2: DOST `points`, DOSTPLUS
+  `centre` (its 14% rule was tuned on centre-prompted masks; to be switched only after the labelled DOSTPLUS folders
+  give the same verdicts with `points`).
+- Reference commit d995384 (both manifests); 16 keys in the five properties files.
+Measured (sandbox; bung holes by Hough circles, hub holes dark-blob - not production's YOLO / SAM):
+- the 4 pictures of 5 Dec: centre prompt no face (as on the plant); points: face r 116 - 119, roundness 0.986 - 0.993,
+  0.0 - 1.8 % outside the oval -> SEATED;
+- the 13 Nov DOST pictures with 4 holes found (A01, A07, A08, A10 - A16): seated with both prompts, face r 118 - 120,
+  roundness within 0.01 of the centre prompt's, outside 0.1 - 1.2 %.
+- Annulus (the step after) on the 4 pictures with the plant's hub centres from the log: all complete, narrowest ring
+  stretch 4.5 / 7.0 / 7.5 / 5.5 px (limit 4) - the first is close; with the sandbox's dark-blob hub centres 2 of 4 broke at
+  one ray (207 - 210 deg). The ring mask also spreads onto the bung's face where the bung touches the ring (north).
+Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.

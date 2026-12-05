@@ -353,6 +353,14 @@ No per-check times were recorded with the report; when they are, put them in the
   =outside` (`.outside.max` 0.14; `twostage` = code default / Machine 1); result picture `CheckBung.drawBungPicture` (hub-hole
   circle blue, reference oval yellow, bung holes green with red centres, annulus green / red). The window's boxes set
   production's switches. Reference commit 9c4a94f.
+- **Bung top-face prompt** (CHANGES 371, 5 Dec 2026): new DOST bungs (turned centre, bright machined holes) were all NOT
+  OK - "no top-face mask": the one prompt point at the hole-pattern centre gave MobileSAM the centre's turning mark or
+  the whole hub. `vision.<vendor>.<model>.bung.seating.face.prompt=points` (Machine 2 DOST; `centre` = before, code
+  default, Machine 1, Machine 2 DOSTPLUS until checked on the labelled DOSTPLUS pictures): points on the face at
+  `prompt.radius` (70) px round the holes centre every `prompt.step.deg` (45), none within `prompt.hole.clearance`
+  (28) px of a bung hole (`BungSegmenter.face_prompt_points`). Reference commit d995384. Known: the annulus mask
+  spreads onto the bung's face where the bung touches the ring (north); the new bungs' narrowest ring stretch is
+  4.5 - 7.5 px (limit 4) with the plant's hub centres.
 
 ## 9. Testing
 
