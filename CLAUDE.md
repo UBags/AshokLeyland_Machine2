@@ -316,9 +316,12 @@ No per-check times were recorded with the report; when they are, put them in the
   (YOLO boxes conf 0.3 / IoU 0.7, area 1000 - 75000, grid points when under 5 masks; grid alone without YOLO); masks of
   10000 - 75000 px with common area / the smaller area > 0.8 against the inside of the annulus (drops the corners; the cap
   can be a ring, so `require.centre` off); 0 / 1 -> OK; 2+ -> ordered by the area inside the outline: smallest = face
-  top, largest = cap; the cap's rim refined (walk in up to 10 px to the first of 3 pixels > 1.5 x the outline pixel); NOT
-  OK if the face passes the rim east / south / west (`side.tolerance` 0) or by more than 7 px north. Reference commit
-  901ad15 (383; f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
+  top, largest = cap. Since CHANGES 384 (Uddi 02:54): rim points on rays every 2 deg (the cap's outer edge, walked in
+  up to 10 px to the first of 3 pixels > 1.5 x the edge pixel), those within 2 px of the face contour dropped, a circle
+  fitted to the rest and one to the face (least squares, trimmed twice); NOT OK if the face circle passes the rim circle
+  east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
+  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 8a08099 (384; 901ad15
+  for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes.
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
   annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and

@@ -15,9 +15,10 @@ this machine's properties:
     exactly as SAMSegmentation_v0.996 (crop r 250 round (632, 360), gamma 0.5, grey, channel blue, no bilateral); masks
     from the YOLO boxes + grid points when under 5 (the grid alone where no YOLO model is loaded - the sandbox); masks
     of 10000 - 75000 px with common area / the smaller area > 0.8 against the inside of the annulus; 0 / 1 mask -> OK;
-    2+ -> ordered by the area inside their outline: smallest = face top, largest = cap (can be a ring); the cap's rim refined (walk in up to 10 px to the first
-    of 3 pixels > 1.5 x the outline pixel); NOT OK if the face passes the rim east / south / west, or by more than
-    7 px north.
+    2+ -> ordered by the area inside their outline: smallest = face top, largest = cap (can be a ring); the cap rim:
+    points every 2 deg (the cap's outer edge, walked in up to 10 px to the first of 3 pixels > 1.5 x the edge pixel),
+    those on the face contour dropped, a circle fitted to the rest and one to the face (CHANGES 384); NOT OK if the
+    face circle passes the rim circle east / south / west, or by more than 7 px north.
 
 Steps 1 - 3 of the cap check (which cap, brightening) are not run.
 
@@ -26,9 +27,8 @@ Steps 1 - 3 of the cap check (which cap, brightening) are not run.
   - "Close kernel" (0 / 10 / 15 / 20 / 25) and "Widths from" (mask / ellipse) start at this machine's properties and
     set production's values for the window (a change checks the picture again). "Label" goes into every csv row.
   - Sound: OK = the short beep, NOT OK = the grating buzz (utils/VerdictSound.playVerdictSound; Windows only).
-  - Picture: outlines only - hole circle blue, the (closed) annulus's edges green (OK) / red (NOT OK), the inner
-    ellipse yellow, rays narrower than 0.7 x the mean width red (from the hole circle to the ellipse); with the face
-    check: the face top magenta, the refined rim green (OK) / red (NOT OK). "Face check" box: on / off for the window
+  - Picture (CHANGES 384, as production's): ONLY the hole circle (blue), the annulus's inner ellipse, the face top's
+    fitted ellipse (yellow) and the cap rim's circle - green (OK) / red (NOT OK). "Face check" box: on / off for the window
     (starts at the properties). The verdict,
     the values and the check time go to the text box, the terminal and <folder>/cap_seating_results/
     cap_seating_<time>.csv (one row per picture checked).
@@ -108,33 +108,13 @@ def checkSeating(image):
 
 
 def drawPicture(image, ok, result):
-    """Outlines only: hole circle blue, annulus edges green / red, inner ellipse yellow, narrow rays red."""
+    """CHANGES 384: ONLY the circle over the hub's holes (blue), the ellipse on the annulus's inner edge, the face top's
+    fitted ellipse (yellow) and the cap rim's circle (green = OK, red = NOT OK) - as production's cap picture."""
     out = image.copy()
-    hub = result.get("hub_holes")
-    if hub:
-        cv2.polylines(out, [hub["contour"]], True, (255, 0, 0), 2)
-    ann = result.get("annulus")
-    if ann:
-        cv2.drawContours(out, ann["contours"], -1, (0, 200, 0) if ok else (0, 0, 255), 2)
-    ell = result.get("cap_ellipse")
-    if ell:
-        cv2.polylines(out, [ell["contour"]], True, (0, 255, 255), 2)
-    if result.get("face") is not None:                        # CHANGES 382: face top magenta, refined rim green / red
-        cv2.drawContours(out, [result["face"]["contour"]], -1, (255, 0, 255), 2)
-    if result.get("cap") is not None:
-        cv2.drawContours(out, [result["cap"]["contour"]], -1, (0, 200, 0) if ok else (0, 0, 255), 2)
-    v = result.get("annulus_values") or {}
-    widths, target = v.get("widths"), result.get("hub_target")
-    if widths and target and hub:
-        hx, hy = target
-        R = float(np.mean(np.hypot(hub["contour"][:, 0, 0] - hx, hub["contour"][:, 0, 1] - hy)))
-        mean, step = float(np.mean(widths)), 360.0 / len(widths)
-        for i, wd in enumerate(widths):
-            if wd < NARROW_SHARE * mean:
-                a = math.radians(i * step)
-                p = (int(round(hx + R * math.cos(a))), int(round(hy + R * math.sin(a))))
-                q = (int(round(hx + (R - wd) * math.cos(a))), int(round(hy + (R - wd) * math.sin(a))))
-                cv2.line(out, p, q, (0, 0, 255), 2)
+    colour = (0, 200, 0) if ok else (0, 0, 255)
+    for key, col in (("hub_holes", (255, 128, 0)), ("cap_ellipse", colour), ("face", (0, 255, 255)), ("cap", colour)):
+        if result.get(key) is not None:
+            cv2.drawContours(out, [result[key]["contour"]], -1, col, 2)
     return out
 
 
