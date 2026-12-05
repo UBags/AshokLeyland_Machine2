@@ -9145,3 +9145,15 @@ both vendors), as DOST's. Reference commit 40ce7d8 (both manifests).
 Measured (sandbox, grid only): DOSTPLUS B12 OK as before; C03 (141 px past the north face) and C15 (937 px) now pass this
 step - they are NOT OK only if the hole step or the seating (face outside the oval on H > 14 %) rejects them.
 Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.
+
+## 375. Breach check: the inset from the hub-hole circle a property, 3 px (2026-12-05)
+
+Uddi, 17:38: port the check to checkBung() of the component press and the cap press; make the 5 px compression from the
+hub-hole circle configurable, 3 px. Found: both checks already run it - `CheckNoCapBung.checkNoCapBung` (state 13,
+component press) and `CheckBung.checkBung` (state 24, cap press) call `BungAnnulus_v2.check` since §372 / §373 - and the
+5 px was already a key, `breach.margin=-5` (negative = inside). Changed: the key is now
+`vision.<vendor>.<dost|dostplus>.bung.breach.circle.inset` = 3.0 (positive = px inside the hub-hole circle; code default
+and both vendors; `breach.margin` gone from the five properties files); the log says "the circle 3 px inside the red
+circle ... judged at r R - 3". Reference commit 7e24a98 (both manifests).
+Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271; both checks end to end with the
+segmenter stood in (DOSTPLUS B12, DOST 318158): OK, `Breach:` "judged at r 146.3" (r 149.3 - 3).

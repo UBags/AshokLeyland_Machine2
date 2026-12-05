@@ -283,7 +283,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 21 DOST cap as the study: holes searched from the hub check's centre, the window's annulus rule; laptop verdicts = the study's, seated repo caps (DOST_cap_01) OK, check times (CHANGES 362) | Not reported yet |
 | 22 Bung checks: DOSTPLUS rule outside, annulus last step for both models, new result picture; window verdicts as CHANGES 367, check times (CHANGES 368) | Not reported yet |
 | 23 DOST bung: disc on checkHub()'s centre, breach check instead of the annulus; laptop verdicts, check times (CHANGES 372) | Laptop: working (Uddi, 2026-12-05) |
-| 24 Breach check on the circle 5 px inside, DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
+| 24 Breach check on the circle inside the hub-hole circle (3 px since CHANGES 375), DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -380,6 +380,9 @@ No per-check times were recorded with the report; when they are, put them in the
   and C03 141 px past the north face -> NOT OK; with the north exception both would have passed this step.
   **CHANGES 374 (Uddi 17:24): north not checked for either model** - `dostplus.bung.breach.north.half.deg=45` as DOST's;
   only the east, west and south faces of the circle 5 px inside the red circle. Reference commit 40ce7d8.
+  **CHANGES 375 (Uddi 17:38):** the inset is `vision.<vendor>.<dost|dostplus>.bung.breach.circle.inset` = 3 px (replaces
+  `breach.margin=-5`); both checks (component press `CheckNoCapBung`, cap press `CheckBung`) already run it. Reference
+  commit 7e24a98.
 
 ## 9. Testing
 
