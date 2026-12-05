@@ -39,6 +39,12 @@ the sound and the csv column `verdict` follow the rule chosen; `annulus_verdict`
 caps tipped in the bore), B 19 / 24. Picture: rim ellipse green (rule OK) / red (rule NOT OK), the expected rim place (hub + RIM_EXPECTED)
 a thin cyan circle.
 
+"Move cap first" (CHANGES 379; study, off by default): for pictures taken with the part elsewhere in the frame (the
+3 Nov camera snapshots: the part ~65 px east, so the hub check round the fixed hub centre finds no holes). The whole
+picture is shifted (cv2.warpAffine, border replicated) so that the cap's Hough centre lands on CAP_TARGET (644, 338),
+where today's caps sit; then everything runs on the shifted picture as before. The shift is logged and written
+(`shift_dx`, `shift_dy`); the picture shown is the shifted one.
+
 Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Annulus_Close_UI.py [--sam <mobile_sam.pt>]
                                                                                        [--holes morphology] [--hub-image <hub picture>]
 (--holes morphology: the dark-blob hole finder, where the YOLO weights are missing - the sandbox; "Hub picture..." /
@@ -83,6 +89,7 @@ LABELS = ("none", "good", "tilted_OK", "tilted_NOT_OK")
 RIM_EXPECTED = (0.33, -5.13)                  # rule A: rim centre - hub centre on the OK caps (median, laptop, 5 Dec)
 RIM_DEV_MAX = 4.0                             # rule A: rim centre further than this from hub + RIM_EXPECTED -> NOT OK
 RULES = ("Rim (A)", "Rim + annulus (B)", "Annulus")
+CAP_TARGET = (644.0, 338.0)                   # "Move cap first": where today's caps sit (rim centre, laptop csvs of 5 Dec)
 CSV_COLUMNS = ["picture", "label", "rule", "verdict", "annulus_verdict", "rim_dev", "bilateral_close", "kernel", "time_s", "width_min_rel", "w_opp_max",
                "width_min", "width_mean", "width_p90", "width_max", "offset", "score", "islands", "hub_cx", "hub_cy",
                "hub_r", "reason",
@@ -91,7 +98,7 @@ CSV_COLUMNS = ["picture", "label", "rule", "verdict", "annulus_verdict", "rim_de
                "rim_minor", "rim_major", "rim_cx", "rim_cy", "rim_angle", "rim_area", "off_dx", "off_dy", "off",
                "off_rim_major", "face_round", "rim_round", "face_rim_major", "face_rim_minor", "face_rim_area",
                "gap_min", "face_hub_dx", "face_hub_dy", "rim_hub_dx", "rim_hub_dy", "prompt_x", "prompt_y",
-               "prompt_from", "mask_major_radii", "study_time_s"]
+               "prompt_from", "mask_major_radii", "study_time_s", "shift_dx", "shift_dy"]
 
 _messages = []
 CheckCapModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -209,6 +216,19 @@ def faceAndRim(image, fallback):
                 radii=[round(f[1], 1) for f in fits])
 
 
+def moveCapToTarget(image):
+    """(shifted image, dx, dy) with the cap's Hough centre moved onto CAP_TARGET; (image, 0, 0) when no cap circle."""
+    grey = cv2.medianBlur(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), 5)
+    c = cv2.HoughCircles(grey, cv2.HOUGH_GRADIENT, 1.5, 200, param1=120, param2=60, minRadius=90, maxRadius=120)
+    if c is None:
+        return image, 0.0, 0.0
+    dx, dy = CAP_TARGET[0] - float(c[0][0][0]), CAP_TARGET[1] - float(c[0][0][1])
+    m = np.float32([[1, 0, dx], [0, 1, dy]])
+    shifted = cv2.warpAffine(image, m, (image.shape[1], image.shape[0]), flags=cv2.INTER_LINEAR,
+                             borderMode=cv2.BORDER_REPLICATE)
+    return shifted, dx, dy
+
+
 def rimRule(hub, study):
     """Rule A (CHANGES 378): (ok, rim_dev or None, reason)."""
     rim = study.get("rim")
@@ -289,6 +309,8 @@ class Window:
         self.rule = tk.StringVar(master=root, value=RULES[0])
         rbox = ttk.Combobox(bar, textvariable=self.rule, values=RULES, state="readonly", width=17)
         rbox.pack(side="left"); rbox.bind("<<ComboboxSelected>>", lambda e: self.recheck())
+        self.move = tk.BooleanVar(master=root, value=False)
+        ttk.Checkbutton(bar, text="Move cap first", variable=self.move, command=self.recheck).pack(side="left", padx=(8, 0))
         self.sound = tk.BooleanVar(master=root, value=True)
         ttk.Checkbutton(bar, text="Sound", variable=self.sound).pack(side="left")
 
@@ -393,6 +415,9 @@ class Window:
         if image is None:
             self.log(f"{name}: could not be read"); return
         image = cv2.resize(image, (1280, 720))
+        shiftX = shiftY = 0.0
+        if self.move.get():
+            image, shiftX, shiftY = moveCapToTarget(image)
         t0 = time.perf_counter()
         try:
             ok, result, holes = checkSeating(image)
@@ -421,6 +446,8 @@ class Window:
         self.log(f"{name:40s} {verdict:7s} by {rule}  [rim: {rimWhy}; annulus {annulusVerdict}, {elapsed:.2f} s, {how}]  "
                  f"label {self.label.get()}")
         self.log(f"    {result.get('reason', '')}")
+        if self.move.get():
+            self.log(f"    MOVED by ({shiftX:+.1f}, {shiftY:+.1f}) px (cap's Hough centre -> {CAP_TARGET})")
         if sv:
             self.log(f"    FACE {face[0]:.1f} / {face[1]:.1f} at ({face[2]:.1f}, {face[3]:.1f}), RIM {rim[0]:.1f} / {rim[1]:.1f} at "
                      f"({rim[2]:.1f}, {rim[3]:.1f}); face - rim ({sv['off_dx']:+.1f}, {sv['off_dy']:+.1f}) = {sv['off']:.2f} px; "
@@ -449,7 +476,8 @@ class Window:
                  f3(sv.get("face_rim_minor")), f3(sv.get("face_rim_area")), f3(sv.get("gap_min")),
                  "" if face is None or hx is None else f"{face[2] - hx:.2f}", "" if face is None or hy is None else f"{face[3] - hy:.2f}",
                  "" if rim is None or hx is None else f"{rim[2] - hx:.2f}", "" if rim is None or hy is None else f"{rim[3] - hy:.2f}",
-                 f1(px), f1(py), pfrom, " ".join(str(r) for r in study["radii"]), f"{study['seconds']:.2f}"])
+                 f1(px), f1(py), pfrom, " ".join(str(r) for r in study["radii"]), f"{study['seconds']:.2f}",
+                 f"{shiftX:.1f}", f"{shiftY:.1f}"])
 
     def show(self, marked):
         rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)

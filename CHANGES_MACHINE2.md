@@ -9226,3 +9226,17 @@ by the rule, the expected rim place (hub + offset, the rim's mean radius) thin c
 Replayed through `rimRule` on the 4 csvs (a cycle NOT OK if any picture is): A 22 / 24 cycles right (46 / 52 pictures;
 wrong: 16:59:47, 16:59:51), B 19 / 24 (wrong: 16:59:51 and the OK 17 Nov 17:04:00, 3 Dec 17:33:07 / :12 / :18).
 Window on 3.12 / Xvfb with stand-ins: rule lines, 55 csv columns, sounds by the rule.
+
+## 379. Silver cap study: "Move cap first" for pictures with the part elsewhere in the frame (2026-12-05)
+
+Uddi, 22:05: the 16 tilted-OK pictures of 3 Nov all NOT OK under rule A. Found: in them the part sits ~65 px east (rim at
+705 - 710 / 347 - 354 against ~644 / 338 today - before the camera preset of §354 or another fixture place); the hub
+check round the fixed hub centre finds no hole set ("the hub's 4 holes round the cap not found", hub empty), so rule A's
+"no hub -> NOT OK" and the annulus both reject them; rim and face were found.
+New (Uddi, 22:06): a "Move cap first" box in `DryRun_Cap_Annulus_Close_UI.py` (off by default; study): the picture is
+shifted (`moveCapToTarget`, warpAffine, border replicated) so that the cap's Hough centre lands on CAP_TARGET (644, 338),
+then everything runs on it as before; the shift is logged (MOVED) and written (`shift_dx`, `shift_dy`).
+Run: on the 16 pictures in the sandbox (dark-blob holes at the fixed band): holes found 0 / 16 before, 12 / 16 after, the
+hub at 640.6 - 645.9 / 332.3 - 346.0. Their hole circles came at r ~145 and ~157 (two modes, as in §377) - the 3 Nov
+camera may also have had another zoom; the SAM finder on the laptop decides. Window on 3.12 / Xvfb with stand-ins:
+MOVED lines, 57 csv columns.
