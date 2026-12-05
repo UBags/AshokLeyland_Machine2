@@ -59,6 +59,7 @@ PRINT_SUCCESS_EVALUATION = CosThetaConfigurator.getTuning("debug.print.checknoca
 from camera.CheckBung import drawSeatingMarks, drawBungPicture  # noqa: E402
 if SAM_AVAILABLE:
     from camera import BungAnnulus  # noqa: E402
+    from camera import BungAnnulus_v2  # noqa: E402
 
 
 class CheckNoCapBung:
@@ -216,6 +217,17 @@ class CheckNoCapBung:
                         f"({hub.get('reason')}), bung not checked", MessageType.ISSUE)
                 return _maybe_crop(anImage), False, None
 
+        # CHANGES 372: DOST's disc on checkHub()'s hub centre (vision.dost.bung.disc.centre.source=hubcheck), else on
+        # the hub-hole circle of this picture; neither -> NOT OK
+        disc = None
+        if BS_MODULE.onHubCheckCentre(model):
+            disc = BS_MODULE.placeOnHubCheckCentre(anImage, model)
+            if not disc.get("found"):
+                logBoth('logError', _src, f"[CheckNoCapBung] summary: NOT OK - model {model}, {disc.get('reason')}, bung not "
+                        f"checked", MessageType.ISSUE)
+                return _maybe_crop(anImage), False, None
+            logBoth('logInfo', _src, f"[CheckNoCapBung] Disc: {disc['reason']}", MessageType.GENERAL)
+
         # Convert BGR to RGB (camera provides BGR, segmenter expects RGB)
         anImage_rgb = cv2.cvtColor(anImage, cv2.COLOR_BGR2RGB)
         if PRINT_IMAGE_PREPROCESSING:
@@ -343,7 +355,25 @@ class CheckNoCapBung:
                         # The annulus check (CHANGES 368, vision.<model>.bung.annulus.check): the last step for a
                         # bung OK till then - the ring between the bung and the hub's holes present and unbroken
                         annulus = None
-                        if success and BungAnnulus.annulusOn(model):
+                        breach = None
+                        if success and BungAnnulus_v2.breachOn(model):
+                            # CHANGES 372 (DOST): the bung's mask inside the hub-hole circle on its east / south /
+                            # west faces - in place of the annulus
+                            ox = BS_MODULE.OUTER_DISC_CENTER[0] - BS_MODULE.INNER_DISC_RADIUS
+                            oy = BS_MODULE.OUTER_DISC_CENTER[1] - BS_MODULE.INNER_DISC_RADIUS
+                            holePoints = [(float(c[0]) + ox, float(c[1]) + oy) for c, _ in components]
+                            centre = ((disc["cx"], disc["cy"]) if disc is not None else
+                                      (float(BS_MODULE.OUTER_DISC_CENTER[0]), float(BS_MODULE.OUTER_DISC_CENTER[1])))
+                            try:
+                                breach = BungAnnulus_v2.check(anImage, centre, holePoints, (seating or {}).get("hub"),
+                                                              model)
+                            except Exception as e:
+                                breach = dict(ok=False, reason=f"breach check error: {e}", bung=None, breach=None)
+                            success = bool(breach["ok"])
+                            logBoth('logInfo' if success else 'logError', _src,
+                                    f"[CheckNoCapBung] Breach: {'OK' if success else 'NOT OK'} - {breach['reason']}",
+                                    MessageType.SUCCESS if success else MessageType.ISSUE)
+                        elif success and BungAnnulus.annulusOn(model):
                             known = hub if hub is not None else (seating or {}).get("hub")
                             try:
                                 annulus = BungAnnulus.check(anImage, model, known)
@@ -357,11 +387,13 @@ class CheckNoCapBung:
                                 f"[CheckNoCapBung] summary: {'OK' if success else 'NOT OK'} - model {model}, {detected_count} holes "
                                 f"(expected {expected_count}), gamma {gamma}"
                                 + (f", seating: {seating['reason']}" if seating is not None else "")
-                                + (f", annulus: {annulus['reason']}" if annulus is not None else ""), MessageType.GENERAL)
+                                + (f", annulus: {annulus['reason']}" if annulus is not None else "")
+                                + (f", breach: {breach['reason']}" if breach is not None else ""), MessageType.GENERAL)
 
                         # The result picture (CHANGES 368): hub-hole circle blue, reference oval yellow, the bung's
                         # holes green with red centres, the annulus green / red
-                        result_image = drawBungPicture(anImage_rgb, components, seating, annulus, hub, model)
+                        result_image = drawBungPicture(anImage_rgb, components, seating, annulus, hub, model,
+                                                       breach=breach)
 
                         if PRINT_RESULT_PAINTING:
                             logBoth('logDebug', _src, f"[CheckNoCapBung] Painted {len(components)} masks on image", MessageType.GENERAL)

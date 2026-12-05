@@ -267,6 +267,20 @@ class BungCheckWindow:
 
             BungAnnulus.check = recordingAnnulus
             self.BA = BungAnnulus
+            from camera import BungAnnulus_v2           # CHANGES 372: production's DOST breach step, recorded
+            originalBreach = BungAnnulus_v2.check
+
+            def recordingBreach(image_bgr, centre, hole_points, circle, model="DOST", predictor=None, yolo=None):
+                t = time.perf_counter()
+                try:
+                    result = originalBreach(image_bgr, centre, hole_points, circle, model, predictor, yolo)
+                finally:
+                    add("breach", time.perf_counter() - t)
+                self.last["breach"] = result
+                return result
+
+            BungAnnulus_v2.check = recordingBreach
+            self.V2 = BungAnnulus_v2
             self.BS = BS
             from _bung_hubcentre_study import DostplusHubCentreStudy
             self.study = DostplusHubCentreStudy(BS)
@@ -334,6 +348,12 @@ class BungCheckWindow:
         self.BS.DOSTPLUS_HUBCENTRE_RULE = "outside" if self.tunedOn.get() else "twostage"
         for name in ("CHECK_DOST", "CHECK_DOSTPLUS"):
             setattr(self.BA, name, bool(self.annulusOn.get()))
+        if self.V2.breachOn("DOST"):                      # CHANGES 372: DOST's last step is the breach check
+            self.BA.CHECK_DOST = False
+        breachCsv = outFolder / f"bung_breach_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+        breachRows = []
+        print(f"DOST: disc centre {self.BS.DOST_DISC_CENTRE_SOURCE}, breach check {self.V2.breachOn('DOST')} (csv "
+              f"{breachCsv}, written after every picture)", flush=True)
         for name in ("GAMMA_DOST", "GAMMA_DOSTPLUS"):
             setattr(self.BA, name, float(self.annulusGamma.get()))
         print(f"PRODUCTION SWITCHES: DOSTPLUS hubcentre.rule={self.BS.DOSTPLUS_HUBCENTRE_RULE}, bung.annulus.check="
@@ -442,7 +462,30 @@ class BungCheckWindow:
                     if not studying:
                         print(f"TUNED    {path.name:28s} as DOSTPLUS  {'OK    ' if checkOK else 'NOT OK'}  rule "
                               f"{seat['rule']} (two stages {'OK' if productionOK else 'NOT OK'})", flush=True)
-                if self.annulusOn.get() and not studying:
+                prodBreach = self.last.get("breach")   # CHANGES 372: DOST's breach step, as production ran it
+                if prodBreach is not None or (asModel == "DOST" and self.V2.breachOn("DOST")):
+                    b = prodBreach or {}
+                    faces = b.get("faces") or {}
+                    verdict = "not run (NOT OK before it)" if prodBreach is None else ("OK" if b.get("ok") else "NOT OK")
+                    print(f"BREACH   {path.name:28s} as {asModel:8s}  {verdict}  {b.get('reason', '')}", flush=True)
+                    breachRows.append(dict(file=path.name, label=self.labelOf(path), final="OK" if ok else "NOT OK",
+                                           breach=verdict, ratio=b.get("ratio"), mean_b=b.get("mean_b"),
+                                           rest_b=b.get("rest_b"), east=faces.get("E"), south=faces.get("S"),
+                                           west=faces.get("W"), north_allowed=faces.get("N (allowed)"),
+                                           masks=b.get("masks"), shortlisted=b.get("shortlisted"),
+                                           circle=b.get("circle"), counts=b.get("counts"),
+                                           seconds=round(self.times.get("breach", 0.0), 2), reason=b.get("reason", "")))
+                    try:
+                        import csv
+                        outFolder.mkdir(exist_ok=True)
+                        with open(breachCsv, "w", newline="") as fh:
+                            writer = csv.DictWriter(fh, fieldnames=list(breachRows[0].keys()))
+                            writer.writeheader()
+                            writer.writerows(breachRows)
+                    except Exception as e:
+                        print(f"breach csv not written: {e}", flush=True)
+                    reason += f" | breach: {verdict} - {b.get('reason', '')}"
+                if self.annulusOn.get() and not studying and not (asModel == "DOST" and self.V2.breachOn("DOST")):
                     import _bung_annulus as BA
                     from camera.CheckCap import CheckCap
                     try:
@@ -523,11 +566,14 @@ class BungCheckWindow:
         holesSeat = t.get("hub holes (seating)", 0.0) - hubCheckSeat
         holesMarks = t.get("hub holes (marks only)", 0.0) - hubCheckMarks
         seatingRest = t.get("seating", 0.0) - t.get("hub holes (seating)", 0.0)
-        accounted = t.get("bung holes", 0.0) + t.get("seating", 0.0) + t.get("hub holes (marks only)", 0.0)
+        accounted = (t.get("bung holes", 0.0) + t.get("seating", 0.0) + t.get("hub holes (marks only)", 0.0)
+                     + t.get("annulus", 0.0) + t.get("breach", 0.0))
         return (f"total {total:.2f} s = bung holes {t.get('bung holes', 0.0):.2f} s ({t.get('gammas', 0)} gammas)"
                 f" + hub holes {holesSeat:.2f} s + seating face {seatingRest:.2f} s"
                 f" + hub holes for the marks only {holesMarks:.2f} s"
                 + (f" + hub holes first {t['hub holes (study)']:.2f} s" if "hub holes (study)" in t else "")
+                + (f" + annulus {t['annulus']:.2f} s" if "annulus" in t else "")
+                + (f" + breach {t['breach']:.2f} s" if "breach" in t else "")
                 + f" + other {total - accounted - t.get('hub holes (study)', 0.0):.2f} s"
                 f"  [dry run's own hub check, not in production: {hubCheckSeat + hubCheckMarks:.2f} s]")
 

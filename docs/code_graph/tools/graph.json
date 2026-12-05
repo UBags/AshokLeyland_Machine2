@@ -1,0 +1,1205 @@
+{
+ "reachable": [
+  "BaseUtils",
+  "Configuration",
+  "MainProgram",
+  "OtherServices",
+  "camera",
+  "camera.BungAnnulus",
+  "camera.BungAnnulus_v2",
+  "camera.BungSegmenter",
+  "camera.CameraPreset",
+  "camera.CameraProcessorServer",
+  "camera.CameraStateFile",
+  "camera.CapAnnulus",
+  "camera.CapMaskFinder",
+  "camera.CheckBung",
+  "camera.CheckCap",
+  "camera.CheckHubAndBottomBearing",
+  "camera.CheckKnuckle",
+  "camera.CheckNoBung",
+  "camera.CheckNoCapBung",
+  "camera.CheckNutAndPlateWasher",
+  "camera.CheckSplitPinAndWasher",
+  "camera.CheckTopBearing",
+  "camera.FindHubHoles",
+  "camera.HexagonNutDetector",
+  "camera.HubAndBearingSegmenter",
+  "camera.KnuckleLocator",
+  "camera.ModelManager",
+  "camera.RTSPCam",
+  "camera.VisionCheckWorker",
+  "camera.VisionConfig",
+  "camera.VisionFrame",
+  "costhetaio.allenbradley.AllenBradleyPLCDataIO",
+  "costhetaio.commonplc.MockPLC",
+  "costhetaio.commonplc.MockPLCDataIO",
+  "costhetaio.commonplc.PLCDataIO",
+  "costhetaio.commonplc.PLCDataIOFactory",
+  "costhetaio.commonplc.PLCIOServer",
+  "costhetaio.qrcodescanner.QRCodeScanningServer",
+  "costhetaio.siemens.SiemensPLCDataIO",
+  "costhetaio.siemens.plc_backend",
+  "endpoints",
+  "endpoints.AshokLeylandWebService",
+  "endpoints.AshokLeyland_MI_Light",
+  "endpoints.EndpointsDB",
+  "endpoints.ShowScreen",
+  "frontend",
+  "frontend.AshokLeylandFrontEnd",
+  "frontend.CosThetaMonitorDimensions",
+  "frontend.CosThetaStylesheets",
+  "frontend.FrontendI18n",
+  "frontend.FrontendNotices",
+  "frontend.QtMessages",
+  "frontend.SimplePopups",
+  "frontend.frontendutils.CosThetaImageUtils",
+  "frontend.frontendutils.CosThetaLabelUtils",
+  "frontend.frontendutils.FrontEndLogger",
+  "frontend.newwidgets.CosThetaOutcomeContainer",
+  "frontend.newwidgets.CosThetaResultsContainer",
+  "frontend.newwidgets.CosThetaSimpleMessageContainer",
+  "frontend.newwidgets.ToggleMessageContainer",
+  "frontend.widgets.CosThetaExitingSplashScreen",
+  "frontend.widgets.CosThetaInitialSplashScreen",
+  "frontend.widgets.CosThetaSeparators",
+  "logutils",
+  "logutils.AbstractSlaveLogger",
+  "logutils.CentralLoggers",
+  "logutils.LogSettings",
+  "logutils.Logger",
+  "logutils.SlaveLoggers",
+  "monitorAllConnections.HeartbeatAndAlarmServer",
+  "persistence",
+  "persistence.DBServer",
+  "persistence.Persistence",
+  "persistence.PostgresBackupUtility",
+  "processors.GenericQueueProcessor",
+  "statemachine.StateMachine",
+  "utils",
+  "utils.CameraReboot",
+  "utils.Constants",
+  "utils.CosThetaColors",
+  "utils.CosThetaFileUtils",
+  "utils.CosThetaPrintUtils",
+  "utils.IPUtils",
+  "utils.ImageNormalisationWithMask",
+  "utils.ModelsCheck",
+  "utils.PictureRetention",
+  "utils.ProcessSupervisor",
+  "utils.QRCodeHelper",
+  "utils.RedisUtils",
+  "utils.ShutdownWait",
+  "utils.StateSync",
+  "utils.SuppressedExceptions",
+  "utils.VerdictSound",
+  "utils.VisionKeyNames",
+  "utils.WindowsConsole",
+  "utils.WorkerHealth"
+ ],
+ "edges": {
+  "BaseUtils": [],
+  "Configuration": [
+   "BaseUtils",
+   "utils.CosThetaColors"
+  ],
+  "MainProgram": [
+   "Configuration",
+   "frontend.SimplePopups",
+   "persistence.Persistence",
+   "persistence.PostgresBackupUtility",
+   "utils.CosThetaPrintUtils",
+   "utils.IPUtils",
+   "utils.PictureRetention",
+   "utils.RedisUtils",
+   "utils.ShutdownWait",
+   "utils.SuppressedExceptions"
+  ],
+  "OtherServices": [
+   "Configuration",
+   "utils.CosThetaPrintUtils",
+   "utils.IPUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "camera": [],
+  "camera.BungAnnulus": [
+   "camera.VisionConfig"
+  ],
+  "camera.BungAnnulus_v2": [
+   "camera.VisionConfig"
+  ],
+  "camera.BungSegmenter": [
+   "BaseUtils",
+   "camera.ModelManager",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "camera.CameraPreset": [
+   "Configuration"
+  ],
+  "camera.CameraProcessorServer": [
+   "BaseUtils",
+   "Configuration",
+   "camera",
+   "camera.CheckBung",
+   "camera.CheckCap",
+   "camera.CheckHubAndBottomBearing",
+   "camera.CheckKnuckle",
+   "camera.CheckNoBung",
+   "camera.CheckNoCapBung",
+   "camera.CheckNutAndPlateWasher",
+   "camera.CheckSplitPinAndWasher",
+   "camera.CheckTopBearing",
+   "camera.FindHubHoles",
+   "camera.RTSPCam",
+   "camera.VisionFrame",
+   "logutils",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "processors.GenericQueueProcessor",
+   "statemachine.StateMachine",
+   "utils.CosThetaFileUtils",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions",
+   "utils.VerdictSound",
+   "utils.WorkerHealth"
+  ],
+  "camera.CameraStateFile": [],
+  "camera.CapAnnulus": [
+   "camera",
+   "camera.CapMaskFinder",
+   "camera.VisionConfig"
+  ],
+  "camera.CapMaskFinder": [
+   "camera.VisionConfig"
+  ],
+  "camera.CheckBung": [
+   "BaseUtils",
+   "Configuration",
+   "camera",
+   "camera.BungAnnulus",
+   "camera.BungAnnulus_v2",
+   "camera.BungSegmenter",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper"
+  ],
+  "camera.CheckCap": [
+   "BaseUtils",
+   "Configuration",
+   "camera.FindHubHoles",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.CheckHubAndBottomBearing": [
+   "BaseUtils",
+   "Configuration",
+   "camera.HubAndBearingSegmenter",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper"
+  ],
+  "camera.CheckKnuckle": [
+   "BaseUtils",
+   "Configuration",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.CosThetaFileUtils",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.CheckNoBung": [
+   "BaseUtils",
+   "Configuration",
+   "camera.HexagonNutDetector",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.CheckNoCapBung": [
+   "BaseUtils",
+   "Configuration",
+   "camera",
+   "camera.BungAnnulus",
+   "camera.BungAnnulus_v2",
+   "camera.BungSegmenter",
+   "camera.CheckBung",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper"
+  ],
+  "camera.CheckNutAndPlateWasher": [
+   "BaseUtils",
+   "Configuration",
+   "camera.CheckTopBearing",
+   "camera.HexagonNutDetector",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.CheckSplitPinAndWasher": [
+   "BaseUtils",
+   "Configuration",
+   "camera.FindHubHoles",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.ImageNormalisationWithMask",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.CheckTopBearing": [
+   "BaseUtils",
+   "Configuration",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.CosThetaFileUtils",
+   "utils.ImageNormalisationWithMask",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "camera.FindHubHoles": [
+   "camera.VisionConfig",
+   "utils.RedisUtils"
+  ],
+  "camera.HexagonNutDetector": [
+   "BaseUtils",
+   "camera.ModelManager",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.ImageNormalisationWithMask"
+  ],
+  "camera.HubAndBearingSegmenter": [
+   "BaseUtils",
+   "camera.ModelManager",
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.ImageNormalisationWithMask"
+  ],
+  "camera.KnuckleLocator": [
+   "camera",
+   "camera.VisionConfig",
+   "camera.VisionFrame"
+  ],
+  "camera.ModelManager": [
+   "BaseUtils",
+   "logutils.AbstractSlaveLogger",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.CosThetaPrintUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "camera.RTSPCam": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.AbstractSlaveLogger",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.IPUtils",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "camera.VisionCheckWorker": [
+   "Configuration"
+  ],
+  "camera.VisionConfig": [
+   "Configuration"
+  ],
+  "camera.VisionFrame": [
+   "camera.VisionConfig"
+  ],
+  "costhetaio.allenbradley.AllenBradleyPLCDataIO": [
+   "costhetaio.commonplc.PLCDataIO"
+  ],
+  "costhetaio.commonplc.MockPLC": [
+   "Configuration"
+  ],
+  "costhetaio.commonplc.MockPLCDataIO": [
+   "costhetaio.commonplc.MockPLC",
+   "costhetaio.commonplc.PLCDataIO"
+  ],
+  "costhetaio.commonplc.PLCDataIO": [],
+  "costhetaio.commonplc.PLCDataIOFactory": [
+   "Configuration",
+   "costhetaio.commonplc.PLCDataIO"
+  ],
+  "costhetaio.commonplc.PLCIOServer": [
+   "BaseUtils",
+   "Configuration",
+   "camera.CameraPreset",
+   "costhetaio.commonplc.PLCDataIO",
+   "costhetaio.commonplc.PLCDataIOFactory",
+   "logutils",
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "persistence.Persistence",
+   "processors.GenericQueueProcessor",
+   "statemachine.StateMachine",
+   "utils.CosThetaPrintUtils",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "costhetaio.qrcodescanner.QRCodeScanningServer": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "persistence.Persistence",
+   "processors.GenericQueueProcessor",
+   "utils.CosThetaFileUtils",
+   "utils.CosThetaPrintUtils",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "costhetaio.siemens.SiemensPLCDataIO": [
+   "costhetaio.commonplc.PLCDataIO",
+   "costhetaio.siemens.plc_backend"
+  ],
+  "costhetaio.siemens.plc_backend": [],
+  "endpoints": [],
+  "endpoints.AshokLeylandWebService": [
+   "Configuration",
+   "endpoints",
+   "endpoints.EndpointsDB"
+  ],
+  "endpoints.AshokLeyland_MI_Light": [
+   "Configuration",
+   "endpoints",
+   "endpoints.EndpointsDB"
+  ],
+  "endpoints.EndpointsDB": [
+   "persistence.Persistence"
+  ],
+  "endpoints.ShowScreen": [
+   "Configuration"
+  ],
+  "frontend": [],
+  "frontend.AshokLeylandFrontEnd": [
+   "BaseUtils",
+   "Configuration",
+   "frontend.CosThetaMonitorDimensions",
+   "frontend.CosThetaStylesheets",
+   "frontend.FrontendI18n",
+   "frontend.FrontendNotices",
+   "frontend.SimplePopups",
+   "frontend.frontendutils.CosThetaImageUtils",
+   "frontend.frontendutils.CosThetaLabelUtils",
+   "frontend.frontendutils.FrontEndLogger",
+   "frontend.newwidgets.CosThetaResultsContainer",
+   "frontend.newwidgets.CosThetaSimpleMessageContainer",
+   "frontend.newwidgets.ToggleMessageContainer",
+   "frontend.widgets.CosThetaExitingSplashScreen",
+   "frontend.widgets.CosThetaInitialSplashScreen",
+   "frontend.widgets.CosThetaSeparators",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "persistence.Persistence",
+   "statemachine.StateMachine",
+   "utils.CosThetaPrintUtils",
+   "utils.RedisUtils",
+   "utils.StateSync",
+   "utils.SuppressedExceptions"
+  ],
+  "frontend.CosThetaMonitorDimensions": [
+   "Configuration",
+   "utils",
+   "utils.CosThetaFileUtils"
+  ],
+  "frontend.CosThetaStylesheets": [],
+  "frontend.FrontendI18n": [
+   "BaseUtils"
+  ],
+  "frontend.FrontendNotices": [
+   "frontend.FrontendI18n"
+  ],
+  "frontend.QtMessages": [],
+  "frontend.SimplePopups": [
+   "BaseUtils",
+   "frontend.FrontendI18n",
+   "persistence.Persistence",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "frontend.frontendutils.CosThetaImageUtils": [
+   "frontend",
+   "frontend.CosThetaMonitorDimensions",
+   "utils.CosThetaFileUtils"
+  ],
+  "frontend.frontendutils.CosThetaLabelUtils": [
+   "Configuration",
+   "frontend.CosThetaStylesheets",
+   "frontend.frontendutils.CosThetaImageUtils"
+  ],
+  "frontend.frontendutils.FrontEndLogger": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.Logger",
+   "utils.RedisUtils"
+  ],
+  "frontend.newwidgets.CosThetaOutcomeContainer": [
+   "Configuration",
+   "frontend.CosThetaMonitorDimensions",
+   "frontend.CosThetaStylesheets",
+   "frontend.FrontendI18n",
+   "frontend.frontendutils.CosThetaImageUtils",
+   "frontend.frontendutils.CosThetaLabelUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "frontend.newwidgets.CosThetaResultsContainer": [
+   "Configuration",
+   "frontend.CosThetaMonitorDimensions",
+   "frontend.CosThetaStylesheets",
+   "frontend.FrontendI18n",
+   "frontend.frontendutils.CosThetaLabelUtils",
+   "frontend.newwidgets.CosThetaOutcomeContainer"
+  ],
+  "frontend.newwidgets.CosThetaSimpleMessageContainer": [
+   "frontend.CosThetaMonitorDimensions"
+  ],
+  "frontend.newwidgets.ToggleMessageContainer": [
+   "frontend.FrontendI18n"
+  ],
+  "frontend.widgets.CosThetaExitingSplashScreen": [
+   "frontend.CosThetaMonitorDimensions"
+  ],
+  "frontend.widgets.CosThetaInitialSplashScreen": [
+   "frontend.CosThetaMonitorDimensions"
+  ],
+  "frontend.widgets.CosThetaSeparators": [
+   "frontend.frontendutils.CosThetaImageUtils"
+  ],
+  "logutils": [
+   "logutils.CentralLoggers",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "logutils.AbstractSlaveLogger": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.Logger",
+   "utils.CosThetaPrintUtils",
+   "utils.RedisUtils"
+  ],
+  "logutils.CentralLoggers": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.CosThetaFileUtils",
+   "utils.CosThetaPrintUtils"
+  ],
+  "logutils.LogSettings": [],
+  "logutils.Logger": [
+   "Configuration"
+  ],
+  "logutils.SlaveLoggers": [
+   "Configuration",
+   "logutils.AbstractSlaveLogger",
+   "logutils.Logger",
+   "utils.CosThetaPrintUtils"
+  ],
+  "monitorAllConnections.HeartbeatAndAlarmServer": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "processors.GenericQueueProcessor",
+   "utils.CosThetaPrintUtils",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "persistence": [],
+  "persistence.DBServer": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.SlaveLoggers",
+   "persistence",
+   "persistence.Persistence",
+   "utils.CosThetaFileUtils",
+   "utils.CosThetaPrintUtils",
+   "utils.QRCodeHelper",
+   "utils.RedisUtils"
+  ],
+  "persistence.Persistence": [
+   "BaseUtils",
+   "Configuration",
+   "utils.CosThetaFileUtils",
+   "utils.CosThetaPrintUtils",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "persistence.PostgresBackupUtility": [
+   "Configuration",
+   "utils.CosThetaFileUtils",
+   "utils.CosThetaPrintUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "processors.GenericQueueProcessor": [
+   "Configuration",
+   "logutils.SlaveLoggers",
+   "utils",
+   "utils.RedisUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "statemachine.StateMachine": [
+   "Configuration",
+   "utils.SuppressedExceptions"
+  ],
+  "utils": [
+   "utils.Constants",
+   "utils.CosThetaColors",
+   "utils.CosThetaPrintUtils"
+  ],
+  "utils.CameraReboot": [
+   "Configuration"
+  ],
+  "utils.Constants": [],
+  "utils.CosThetaColors": [],
+  "utils.CosThetaFileUtils": [
+   "BaseUtils",
+   "utils.CosThetaColors",
+   "utils.SuppressedExceptions"
+  ],
+  "utils.CosThetaPrintUtils": [
+   "utils.CosThetaColors",
+   "utils.WindowsConsole"
+  ],
+  "utils.IPUtils": [
+   "utils.SuppressedExceptions"
+  ],
+  "utils.ImageNormalisationWithMask": [],
+  "utils.ModelsCheck": [
+   "Configuration"
+  ],
+  "utils.PictureRetention": [],
+  "utils.ProcessSupervisor": [
+   "Configuration"
+  ],
+  "utils.QRCodeHelper": [
+   "Configuration"
+  ],
+  "utils.RedisUtils": [
+   "BaseUtils",
+   "Configuration",
+   "statemachine.StateMachine",
+   "utils.CosThetaPrintUtils",
+   "utils.SuppressedExceptions"
+  ],
+  "utils.ShutdownWait": [],
+  "utils.StateSync": [
+   "statemachine.StateMachine"
+  ],
+  "utils.SuppressedExceptions": [],
+  "utils.VerdictSound": [
+   "Configuration"
+  ],
+  "utils.VisionKeyNames": [],
+  "utils.WindowsConsole": [],
+  "utils.WorkerHealth": []
+ },
+ "lazy": {
+  "Configuration": [
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.VisionKeyNames"
+  ],
+  "MainProgram": [
+   "BaseUtils",
+   "camera.CameraProcessorServer",
+   "camera.CameraStateFile",
+   "costhetaio.commonplc.PLCIOServer",
+   "costhetaio.qrcodescanner.QRCodeScanningServer",
+   "frontend.AshokLeylandFrontEnd",
+   "logutils.CentralLoggers",
+   "logutils.LogSettings",
+   "monitorAllConnections.HeartbeatAndAlarmServer",
+   "persistence.DBServer",
+   "utils.ModelsCheck",
+   "utils.ProcessSupervisor"
+  ],
+  "OtherServices": [
+   "endpoints.AshokLeylandWebService",
+   "endpoints.AshokLeyland_MI_Light",
+   "endpoints.ShowScreen"
+  ],
+  "camera.BungAnnulus": [
+   "camera.BungSegmenter",
+   "camera.CapMaskFinder",
+   "camera.FindHubHoles"
+  ],
+  "camera.BungAnnulus_v2": [
+   "camera.BungSegmenter",
+   "camera.FindHubHoles",
+   "camera.ModelManager"
+  ],
+  "camera.BungSegmenter": [
+   "camera.FindHubHoles"
+  ],
+  "camera.CameraPreset": [
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "camera.CameraProcessorServer": [
+   "camera",
+   "camera.CameraStateFile",
+   "camera.CheckBung",
+   "camera.CheckHubAndBottomBearing",
+   "camera.CheckNoCapBung",
+   "camera.ModelManager",
+   "camera.VisionCheckWorker",
+   "camera.VisionConfig"
+  ],
+  "camera.CameraStateFile": [
+   "BaseUtils"
+  ],
+  "camera.CheckBung": [
+   "camera.BungSegmenter"
+  ],
+  "camera.CheckCap": [
+   "camera",
+   "camera.CapAnnulus",
+   "camera.CapMaskFinder",
+   "camera.ModelManager"
+  ],
+  "camera.CheckKnuckle": [
+   "camera",
+   "camera.KnuckleLocator",
+   "camera.VisionFrame"
+  ],
+  "camera.CheckNoCapBung": [
+   "camera.BungSegmenter"
+  ],
+  "camera.CheckSplitPinAndWasher": [
+   "camera.ModelManager"
+  ],
+  "camera.FindHubHoles": [
+   "camera.CheckCap",
+   "camera.CheckHubAndBottomBearing",
+   "camera.HubAndBearingSegmenter",
+   "camera.ModelManager"
+  ],
+  "camera.KnuckleLocator": [
+   "camera.ModelManager"
+  ],
+  "camera.VisionCheckWorker": [
+   "camera.CameraProcessorServer",
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "statemachine.StateMachine"
+  ],
+  "camera.VisionConfig": [
+   "Configuration",
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "camera.VisionFrame": [
+   "camera.VisionConfig",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "costhetaio.commonplc.PLCDataIOFactory": [
+   "costhetaio.allenbradley.AllenBradleyPLCDataIO",
+   "costhetaio.commonplc.MockPLCDataIO",
+   "costhetaio.siemens.SiemensPLCDataIO"
+  ],
+  "costhetaio.commonplc.PLCIOServer": [
+   "logutils.AbstractSlaveLogger",
+   "utils.WorkerHealth"
+  ],
+  "costhetaio.qrcodescanner.QRCodeScanningServer": [
+   "utils.WorkerHealth"
+  ],
+  "frontend.AshokLeylandFrontEnd": [
+   "logutils.LogSettings",
+   "utils.WorkerHealth"
+  ],
+  "frontend.CosThetaMonitorDimensions": [
+   "frontend.QtMessages"
+  ],
+  "frontend.FrontendI18n": [
+   "Configuration"
+  ],
+  "frontend.QtMessages": [
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "frontend.SimplePopups": [
+   "logutils.Logger",
+   "logutils.SlaveLoggers",
+   "utils.CameraReboot"
+  ],
+  "logutils.AbstractSlaveLogger": [
+   "logutils.LogSettings"
+  ],
+  "logutils.CentralLoggers": [
+   "logutils.LogSettings",
+   "utils.RedisUtils"
+  ],
+  "logutils.LogSettings": [
+   "BaseUtils",
+   "Configuration",
+   "logutils.SlaveLoggers"
+  ],
+  "logutils.SlaveLoggers": [
+   "logutils.AbstractSlaveLogger"
+  ],
+  "persistence.DBServer": [
+   "logutils.LogSettings",
+   "utils.WorkerHealth"
+  ],
+  "persistence.Persistence": [
+   "BaseUtils",
+   "Configuration"
+  ],
+  "utils.CameraReboot": [
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "utils.CosThetaPrintUtils": [
+   "logutils.AbstractSlaveLogger",
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "utils.PictureRetention": [
+   "Configuration",
+   "utils.CosThetaPrintUtils"
+  ],
+  "utils.SuppressedExceptions": [
+   "Configuration",
+   "logutils.AbstractSlaveLogger",
+   "logutils.LogSettings",
+   "logutils.Logger",
+   "logutils.SlaveLoggers"
+  ],
+  "utils.WorkerHealth": [
+   "Configuration"
+  ]
+ },
+ "ext": {
+  "BaseUtils": [
+   "cv2",
+   "numpy",
+   "psutil"
+  ],
+  "Configuration": [
+   "numpy",
+   "pyjavaproperties"
+  ],
+  "MainProgram": [
+   "psutil",
+   "redis"
+  ],
+  "OtherServices": [],
+  "camera": [],
+  "camera.BungAnnulus": [
+   "cv2",
+   "numpy",
+   "torch"
+  ],
+  "camera.BungAnnulus_v2": [
+   "cv2",
+   "numpy",
+   "torch"
+  ],
+  "camera.BungSegmenter": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "torch"
+  ],
+  "camera.CameraPreset": [],
+  "camera.CameraProcessorServer": [
+   "cv2",
+   "numpy",
+   "redis"
+  ],
+  "camera.CameraStateFile": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CapAnnulus": [
+   "cv2",
+   "numpy",
+   "torch"
+  ],
+  "camera.CapMaskFinder": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "scipy",
+   "torch",
+   "torchvision"
+  ],
+  "camera.CheckBung": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CheckCap": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "torch"
+  ],
+  "camera.CheckHubAndBottomBearing": [
+   "cv2",
+   "numpy",
+   "torch"
+  ],
+  "camera.CheckKnuckle": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CheckNoBung": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CheckNoCapBung": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CheckNutAndPlateWasher": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.CheckSplitPinAndWasher": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "torch"
+  ],
+  "camera.CheckTopBearing": [
+   "cv2",
+   "numpy"
+  ],
+  "camera.FindHubHoles": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "torch"
+  ],
+  "camera.HexagonNutDetector": [
+   "cv2",
+   "mobile_sam",
+   "numpy",
+   "torch",
+   "ultralytics"
+  ],
+  "camera.HubAndBearingSegmenter": [
+   "cv2",
+   "numpy",
+   "scipy",
+   "torch"
+  ],
+  "camera.KnuckleLocator": [
+   "cv2",
+   "numpy",
+   "torch"
+  ],
+  "camera.ModelManager": [
+   "mobile_sam",
+   "torch",
+   "ultralytics"
+  ],
+  "camera.RTSPCam": [
+   "cv2",
+   "ffmpeg",
+   "imutils",
+   "numpy",
+   "redis",
+   "requests"
+  ],
+  "camera.VisionCheckWorker": [
+   "numpy"
+  ],
+  "camera.VisionConfig": [],
+  "camera.VisionFrame": [],
+  "costhetaio.allenbradley.AllenBradleyPLCDataIO": [
+   "pycomm3"
+  ],
+  "costhetaio.commonplc.MockPLC": [],
+  "costhetaio.commonplc.MockPLCDataIO": [],
+  "costhetaio.commonplc.PLCDataIO": [],
+  "costhetaio.commonplc.PLCDataIOFactory": [],
+  "costhetaio.commonplc.PLCIOServer": [
+   "psycopg2",
+   "redis"
+  ],
+  "costhetaio.qrcodescanner.QRCodeScanningServer": [
+   "redis",
+   "serial"
+  ],
+  "costhetaio.siemens.SiemensPLCDataIO": [],
+  "costhetaio.siemens.plc_backend": [
+   "pyS7",
+   "yaml"
+  ],
+  "endpoints": [],
+  "endpoints.AshokLeylandWebService": [
+   "flask",
+   "flask_cors"
+  ],
+  "endpoints.AshokLeyland_MI_Light": [
+   "pandas",
+   "plotly"
+  ],
+  "endpoints.EndpointsDB": [
+   "psycopg2"
+  ],
+  "endpoints.ShowScreen": [
+   "PIL",
+   "aiohttp",
+   "websockets"
+  ],
+  "frontend": [],
+  "frontend.AshokLeylandFrontEnd": [
+   "PySide6",
+   "numpy",
+   "redis"
+  ],
+  "frontend.CosThetaMonitorDimensions": [
+   "AppKit",
+   "PySide6",
+   "Xlib",
+   "win32api"
+  ],
+  "frontend.CosThetaStylesheets": [],
+  "frontend.FrontendI18n": [
+   "PySide6",
+   "babel"
+  ],
+  "frontend.FrontendNotices": [],
+  "frontend.QtMessages": [
+   "PySide6"
+  ],
+  "frontend.SimplePopups": [
+   "FreeSimpleGUI",
+   "PySide6"
+  ],
+  "frontend.frontendutils.CosThetaImageUtils": [
+   "PIL",
+   "PySide6",
+   "cv2",
+   "numpy",
+   "qimage2ndarray"
+  ],
+  "frontend.frontendutils.CosThetaLabelUtils": [
+   "PySide6"
+  ],
+  "frontend.frontendutils.FrontEndLogger": [
+   "redis"
+  ],
+  "frontend.newwidgets.CosThetaOutcomeContainer": [
+   "PySide6",
+   "cv2",
+   "multimethod",
+   "numpy"
+  ],
+  "frontend.newwidgets.CosThetaResultsContainer": [
+   "PySide6",
+   "numpy"
+  ],
+  "frontend.newwidgets.CosThetaSimpleMessageContainer": [
+   "PySide6"
+  ],
+  "frontend.newwidgets.ToggleMessageContainer": [
+   "PySide6"
+  ],
+  "frontend.widgets.CosThetaExitingSplashScreen": [
+   "PySide6"
+  ],
+  "frontend.widgets.CosThetaInitialSplashScreen": [
+   "PySide6"
+  ],
+  "frontend.widgets.CosThetaSeparators": [
+   "PySide6"
+  ],
+  "logutils": [],
+  "logutils.AbstractSlaveLogger": [
+   "redis"
+  ],
+  "logutils.CentralLoggers": [
+   "redis"
+  ],
+  "logutils.LogSettings": [],
+  "logutils.Logger": [],
+  "logutils.SlaveLoggers": [],
+  "monitorAllConnections.HeartbeatAndAlarmServer": [
+   "redis"
+  ],
+  "persistence": [],
+  "persistence.DBServer": [
+   "numpy",
+   "psycopg2",
+   "redis"
+  ],
+  "persistence.Persistence": [
+   "dateutil",
+   "psycopg2"
+  ],
+  "persistence.PostgresBackupUtility": [
+   "boto3",
+   "psycopg2"
+  ],
+  "processors.GenericQueueProcessor": [
+   "redis"
+  ],
+  "statemachine.StateMachine": [],
+  "utils": [],
+  "utils.CameraReboot": [
+   "requests"
+  ],
+  "utils.Constants": [],
+  "utils.CosThetaColors": [],
+  "utils.CosThetaFileUtils": [
+   "cv2",
+   "numpy"
+  ],
+  "utils.CosThetaPrintUtils": [],
+  "utils.IPUtils": [
+   "icmplib"
+  ],
+  "utils.ImageNormalisationWithMask": [
+   "cv2",
+   "numpy",
+   "scipy"
+  ],
+  "utils.ModelsCheck": [],
+  "utils.PictureRetention": [],
+  "utils.ProcessSupervisor": [],
+  "utils.QRCodeHelper": [],
+  "utils.RedisUtils": [
+   "cv2",
+   "numpy",
+   "redis"
+  ],
+  "utils.ShutdownWait": [],
+  "utils.StateSync": [],
+  "utils.SuppressedExceptions": [],
+  "utils.VerdictSound": [
+   "numpy"
+  ],
+  "utils.VisionKeyNames": [],
+  "utils.WindowsConsole": [],
+  "utils.WorkerHealth": []
+ },
+ "unreachable_count": 358,
+ "loc": {
+  "camera.BungAnnulus": 216,
+  "camera.CameraProcessorServer": 1763,
+  "costhetaio.allenbradley.AllenBradleyPLCDataIO": 106,
+  "camera.CheckBung": 596,
+  "OtherServices": 76,
+  "persistence.Persistence": 3072,
+  "frontend.widgets.CosThetaInitialSplashScreen": 43,
+  "camera.KnuckleLocator": 491,
+  "costhetaio.siemens.SiemensPLCDataIO": 73,
+  "utils.Constants": 6,
+  "frontend.CosThetaMonitorDimensions": 428,
+  "utils.IPUtils": 109,
+  "camera.CheckKnuckle": 1091,
+  "monitorAllConnections.HeartbeatAndAlarmServer": 329,
+  "utils.CameraReboot": 70,
+  "persistence": 0,
+  "frontend.AshokLeylandFrontEnd": 2491,
+  "camera.HubAndBearingSegmenter": 3734,
+  "camera.VisionConfig": 311,
+  "logutils.AbstractSlaveLogger": 320,
+  "costhetaio.commonplc.MockPLCDataIO": 42,
+  "camera.CameraStateFile": 97,
+  "MainProgram": 710,
+  "logutils.LogSettings": 211,
+  "frontend.FrontendNotices": 73,
+  "Configuration": 3542,
+  "frontend": 0,
+  "frontend.SimplePopups": 2180,
+  "utils.RedisUtils": 2972,
+  "frontend.newwidgets.CosThetaResultsContainer": 438,
+  "frontend.widgets.CosThetaExitingSplashScreen": 43,
+  "utils.SuppressedExceptions": 64,
+  "utils.VisionKeyNames": 140,
+  "utils.WindowsConsole": 57,
+  "camera.VisionCheckWorker": 384,
+  "frontend.FrontendI18n": 288,
+  "camera.CheckNoBung": 202,
+  "camera.CheckNutAndPlateWasher": 817,
+  "utils.ProcessSupervisor": 113,
+  "endpoints": 0,
+  "endpoints.AshokLeylandWebService": 385,
+  "camera.CapAnnulus": 352,
+  "camera.HexagonNutDetector": 2952,
+  "statemachine.StateMachine": 260,
+  "utils.VerdictSound": 100,
+  "BaseUtils": 557,
+  "logutils.CentralLoggers": 542,
+  "frontend.newwidgets.CosThetaOutcomeContainer": 458,
+  "frontend.widgets.CosThetaSeparators": 18,
+  "costhetaio.commonplc.PLCDataIO": 141,
+  "utils.PictureRetention": 100,
+  "costhetaio.commonplc.PLCDataIOFactory": 44,
+  "costhetaio.qrcodescanner.QRCodeScanningServer": 711,
+  "costhetaio.commonplc.PLCIOServer": 3360,
+  "utils.ShutdownWait": 47,
+  "camera.BungSegmenter": 2405,
+  "frontend.frontendutils.FrontEndLogger": 83,
+  "endpoints.ShowScreen": 156,
+  "frontend.frontendutils.CosThetaImageUtils": 496,
+  "camera.BungAnnulus_v2": 226,
+  "persistence.DBServer": 725,
+  "logutils.SlaveLoggers": 235,
+  "logutils": 42,
+  "camera.FindHubHoles": 868,
+  "persistence.PostgresBackupUtility": 1351,
+  "utils.QRCodeHelper": 106,
+  "utils.WorkerHealth": 76,
+  "costhetaio.siemens.plc_backend": 250,
+  "frontend.newwidgets.ToggleMessageContainer": 121,
+  "frontend.newwidgets.CosThetaSimpleMessageContainer": 124,
+  "camera.CheckTopBearing": 2216,
+  "logutils.Logger": 157,
+  "camera.CameraPreset": 205,
+  "camera.CheckNoCapBung": 542,
+  "utils": 52,
+  "camera.RTSPCam": 1239,
+  "camera.CheckCap": 1205,
+  "camera.ModelManager": 447,
+  "utils.CosThetaPrintUtils": 255,
+  "costhetaio.commonplc.MockPLC": 291,
+  "camera.VisionFrame": 358,
+  "endpoints.EndpointsDB": 240,
+  "utils.ImageNormalisationWithMask": 2800,
+  "frontend.CosThetaStylesheets": 138,
+  "utils.StateSync": 214,
+  "frontend.frontendutils.CosThetaLabelUtils": 120,
+  "utils.CosThetaFileUtils": 422,
+  "processors.GenericQueueProcessor": 241,
+  "camera": 0,
+  "camera.CheckHubAndBottomBearing": 613,
+  "utils.CosThetaColors": 62,
+  "frontend.QtMessages": 106,
+  "utils.ModelsCheck": 74,
+  "endpoints.AshokLeyland_MI_Light": 446,
+  "camera.CapMaskFinder": 289,
+  "camera.CheckSplitPinAndWasher": 1524
+ }
+}

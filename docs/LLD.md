@@ -392,6 +392,18 @@ checks): the bung's holes green with red centres, the reference oval yellow (whe
 (complete) / red with red marks where breached (when it ran), the hub-hole circle blue (2 px); the top-face outline,
 the hole-pattern cross and the DOSTPLUS region are no longer drawn (`drawSeatingMarks` kept).
 
+**DOST bung since CHANGES 372 (`camera/BungAnnulus_v2.py`, Uddi 2026-12-05).** With
+`vision.<vendor>.dost.bung.disc.centre.source=hubcheck` (Machine 2) `BungSegmenter.placeOnHubCheckCentre` centres the
+segmented disc on checkHub()'s hub centre of this cycle (`FindHubHoles.hubCentreProvider`), else on the hub-hole circle
+of the bung picture; neither -> NOT OK. Hole step and seating unchanged. The annulus is off for DOST
+(`dost.bung.annulus.check=False`); with `dost.bung.breach.check=True` the last step (only after holes and seating
+passed) is `BungAnnulus_v2.check`: a crop of radius 240 round the hub centre (outside black, no preprocessing); YOLO
+boxes (conf 0.3, IoU 0.7) -> one MobileSAM mask each, grid points (32 per side, every 4th) when under 5 masks, masks
+5000 - 90000 px (`generateMasks`, as `test/SAMSegmentation_v0.996.py`'s generator); the bung = the mask whose part over
+the hub centre, filled, holds every bung hole, the lowest mean blue among them; mean blue / the rest of the crop's
+<= 0.8; NOT OK if any filled-bung pixel lies beyond the hub-hole circle (radius + margin 0) on the east, south or west
+face (north within ±45° allowed). Picture: the bung's outline green / red, its pixels beyond the circle red.
+
 **Bung holes (`BungSegmenter`, both bung checks; since CHANGES 115).** Per gamma (2.0, 7.75, 4.0, 6.5, 1.0, until a
 definite answer), on the r250 disc round `bung.outer.disc.center`:
 1. masks: one per YOLO box, plus one per point of a grid every `hole.grid.step` (15) px in the band
@@ -648,6 +660,8 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `vision.<vendor>.nutwasher.bearing.ring.guard` | True (both machines) | 3 |
 | `vision.<vendor>.cap.seating.check` / `vision.<vendor>.<dost\|dostplus>.bung.seating.check` | True / True (Machine 1: False / False) | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.position.source` / `vision.<vendor>.<dost\|dostplus>.bung.seating.hub.offset` | hubholes / Machine 2 4.6,-16.8 and 4.7,-16.3 (SAM centres, §170; Machine 1: 0,0) | 3 |
+| `vision.<vendor>.dost.bung.disc.centre.source` (CHANGES §372) | fixed (Machine 2: hubcheck) | 3 |
+| `vision.<vendor>.dost.bung.breach.check` / `.crop.radius` / `.yolo.conf` / `.yolo.iou` / `.grid.below` / `.grid.points.per.side` / `.grid.step` / `.grid.overlap.iou` / `.mask.area.min` / `.mask.area.max` / `.darkness.ratio.max` / `.north.half.deg` / `.margin` / `.pixels.max` (CHANGES §372) | False (Machine 2: True) / 240 / 0.3 / 0.7 / 5 / 32 / 4 / 0.5 / 5000 / 90000 / 0.8 / 45 / 0 / 0 | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.face.prompt` / `.prompt.radius` / `.prompt.step.deg` / `.prompt.hole.clearance` (CHANGES §371) | centre (Machine 2 DOST: points) / 70 / 45 / 28 | 3 |
 | `vision.<vendor>.dostplus.bung.hubcentre.rule` / `.hubcentre.outside.max` (CHANGES §368) | twostage (Machine 2: outside) / 0.14 | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.annulus.check` / `.gamma` / `.prompt.inset` / `.prompt.step.deg` / `.hole.clearance` / `.negative.radii` / `.area.min` / `.breach.step.deg` / `.breach.band` / `.breach.run.min` / `.hole.radius` / `.breach.hole.margin` (CHANGES §368) | False (Machine 2: True) / 1.0 / 5 / 5 / 28 / 0,30,60,90 / 5000 / 1 / 45 / 4 / 11 (DOSTPLUS 14) / 4 | 3 |

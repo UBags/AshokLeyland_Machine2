@@ -9073,3 +9073,40 @@ Measured (sandbox; bung holes by Hough circles, hub holes dark-blob - not produc
   stretch 4.5 / 7.0 / 7.5 / 5.5 px (limit 4) - the first is close; with the sandbox's dark-blob hub centres 2 of 4 broke at
   one ray (207 - 210 deg). The ring mask also spreads onto the bung's face where the bung touches the ring (north).
 Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.
+
+## 372. DOST bung v2: the disc on checkHub()'s hub centre, the breach check instead of the annulus (2026-12-05)
+
+Uddi, 16:17 (after two new DOST bungs failed the annulus on one ray grazing a hub hole, §371): for DOST (1) centre the
+hole search on the hub centre from checkHub(); (2) bung holes and (3) seating as they are; (4) drop the annulus and use
+a bung-mask test - YOLO + MobileSAM on a radius-240 crop round the hub centre with test/SAMSegmentation_v0.996.py's
+YOLO / SAM settings and no preprocessing (his answers: no BgNorm / bilateral / gamma; masks 5000 - 90000; the bung = the
+mask holding the bung holes and overlapping the hub centre, darkness by the mean of the B channel; no checkHub() centre ->
+recalibrate from the hub holes; the red circle through the hub holes must not be crossed on its east, west and south
+faces - north is allowed; the test only after holes and seating passed). DOSTPLUS unchanged for now; the new file is v2.
+- `BungSegmenter.onHubCheckCentre` / `placeOnHubCheckCentre`, key `vision.<vendor>.dost.bung.disc.centre.source`
+  (`fixed` = before, code default, Machine 1; `hubcheck` = Machine 2): OUTER_DISC_CENTER = ImageProcessor.hubCentre (via
+  FindHubHoles.hubCentreProvider), else the hub-hole circle of the bung picture; neither -> NOT OK. Log line `Disc: ...`.
+- `camera/BungAnnulus_v2.py` (new), keys `vision.<vendor>.dost.bung.breach.*`: check (Machine 2 True), crop.radius 240,
+  yolo.conf 0.3, yolo.iou 0.7, grid.below 5, grid.points.per.side 32, grid.step 4, grid.overlap.iou 0.5, mask.area.min
+  5000, mask.area.max 90000, darkness.ratio.max 0.8, north.half.deg 45, margin 0, pixels.max 0. `generateMasks` = the
+  file's MobileSAMv2AutomaticMaskGenerator (boxes -> single mask; grid points when under 5 masks, best of 3, IoU > 0.5
+  with a kept mask dropped; points outside the crop circle skipped). The bung = among the masks whose part over the hub
+  centre, filled, holds every bung hole of the hole step, the lowest mean blue (stray bits of a mask elsewhere - on a
+  bolt - left out: they first showed as "south" breaches on good bungs); mean blue / rest of the crop <= 0.8; the red
+  circle = the seating step's hub-hole circle; NOT OK if any filled-bung pixel lies beyond it on the east (-45..45 deg),
+  south or west face. `dost.bung.annulus.check=False` on Machine 2 (the annulus stays for DOSTPLUS).
+- CheckBung / CheckNoCapBung: the disc step before the gammas; the breach step in place of the annulus for DOST
+  (`Breach: ...` line, in the summary); `drawBungPicture(..., breach=)`: the bung's outline green / red, its pixels past the
+  circle red (the hub-hole circle blue, reference oval yellow, holes green with red centres as before).
+- `DryRun_Bung_Check_UI.py` (both folders): records production's breach step - BREACH line, `bung_breach_<time>.csv`,
+  "breach" in TIMES; the annulus box applies to DOSTPLUS only while the DOST breach check is on.
+- Reference commit e81d384 (BungSegmenter, BungAnnulus_v2; both manifests); 40 keys and one changed value in the five
+  properties files.
+Measured (sandbox: no YOLO weights - grid points only; hub holes dark-blob; bung holes by Hough circles):
+- good DOST: the 4 pictures of 5 Dec and A01, A07, A08, A10 - A16 of 13 Nov: one mask each = the bung, blue ratio 0.57 -
+  0.63, nothing past the east / south / west faces -> OK; the tilted DOST of 3 Dec (749326): ratio 0.25, 138 px past the
+  west face -> NOT OK. The other 13 Nov pictures were not judged (hub or bung holes not found by the sandbox's finders).
+- both checks end to end with the segmenter stood in, with and without a checkHub() centre: OK; picture as above.
+- time: 5.5 - 6.5 s for the breach step on the sandbox CPU (64 grid points); on the laptop / plant GPU with YOLO not
+  measured - the window's TIMES line gives it.
+Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.

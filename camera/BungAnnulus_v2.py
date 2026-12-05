@@ -30,20 +30,20 @@ import numpy as np
 
 from camera.VisionConfig import vBool, vFloat, vInt
 
-CHECK_DOST = False
-CROP_RADIUS_DOST = 240
-YOLO_CONF_DOST = 0.3
-YOLO_IOU_DOST = 0.7
-GRID_BELOW_DOST = 5
-GRID_POINTS_PER_SIDE_DOST = 32
-GRID_STEP_DOST = 4
-GRID_OVERLAP_IOU_DOST = 0.5
-MASK_AREA_MIN_DOST = 5000
-MASK_AREA_MAX_DOST = 90000
-DARKNESS_RATIO_MAX_DOST = 0.8
-NORTH_HALF_DEG_DOST = 45.0
-MARGIN_DOST = 0.0
-PIXELS_MAX_DOST = 0
+CHECK_DOST = vBool("vision.dost.bung.breach.check", False)
+CROP_RADIUS_DOST = vInt("vision.dost.bung.breach.crop.radius", 240)
+YOLO_CONF_DOST = vFloat("vision.dost.bung.breach.yolo.conf", 0.3)
+YOLO_IOU_DOST = vFloat("vision.dost.bung.breach.yolo.iou", 0.7)
+GRID_BELOW_DOST = vInt("vision.dost.bung.breach.grid.below", 5)
+GRID_POINTS_PER_SIDE_DOST = vInt("vision.dost.bung.breach.grid.points.per.side", 32)
+GRID_STEP_DOST = vInt("vision.dost.bung.breach.grid.step", 4)
+GRID_OVERLAP_IOU_DOST = vFloat("vision.dost.bung.breach.grid.overlap.iou", 0.5)
+MASK_AREA_MIN_DOST = vInt("vision.dost.bung.breach.mask.area.min", 5000)
+MASK_AREA_MAX_DOST = vInt("vision.dost.bung.breach.mask.area.max", 90000)
+DARKNESS_RATIO_MAX_DOST = vFloat("vision.dost.bung.breach.darkness.ratio.max", 0.8)
+NORTH_HALF_DEG_DOST = vFloat("vision.dost.bung.breach.north.half.deg", 45.0)
+MARGIN_DOST = vFloat("vision.dost.bung.breach.margin", 0.0)
+PIXELS_MAX_DOST = vInt("vision.dost.bung.breach.pixels.max", 0)
 
 # Who supplies YOLO (dry runs without the weights set this to lambda: None - grid points only)
 yoloProvider = None

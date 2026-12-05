@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 95 of 452 Python modules are reachable from those two (imports at module level and inside functions).
+- **Live:** 96 of 454 Python modules are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -217,6 +217,8 @@ flowchart TB
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
   CB & NCB -->|"last step: annulus present + unbroken (CHANGES 368)"| BAN["BungAnnulus"] -.-> FH
   BAN -.-> MM
+  CB & NCB -->|"DOST last step: bung mask inside the hub-hole circle E/S/W (CHANGES 372)"| BAN2["BungAnnulus_v2"] -.-> FH
+  BAN2 -.-> MM
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
   FH -.->|"reuses checkHub() steps"| HS
@@ -390,18 +392,19 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
-    camera_BungSegmenter["BungSegmenter<br/><small>2312 lines</small>"]
+    camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>226 lines</small>"]
+    camera_BungSegmenter["BungSegmenter<br/><small>2405 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1763 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>352 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>561 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>596 lines</small>"]
     camera_CheckCap["CheckCap<br/><small>1205 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
-    camera_CheckNoCapBung["CheckNoCapBung<br/><small>510 lines</small>"]
+    camera_CheckNoCapBung["CheckNoCapBung<br/><small>542 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
@@ -438,13 +441,13 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2486 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2491 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>138 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
-    frontend_SimplePopups["SimplePopups<br/><small>2157 lines</small>"]
+    frontend_SimplePopups["SimplePopups<br/><small>2180 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
     frontend_frontendutils_CosThetaImageUtils["CosThetaImageUtils<br/><small>496 lines</small>"]
@@ -508,6 +511,9 @@ flowchart LR
   camera_BungAnnulus -.-> camera_BungSegmenter
   camera_BungAnnulus -.-> camera_CapMaskFinder
   camera_BungAnnulus -.-> camera_FindHubHoles
+  camera_BungAnnulus_v2 -.-> camera_BungSegmenter
+  camera_BungAnnulus_v2 -.-> camera_FindHubHoles
+  camera_BungAnnulus_v2 -.-> camera_ModelManager
   camera_BungSegmenter --> camera_ModelManager
   camera_BungSegmenter -.-> camera_FindHubHoles
   camera_CameraProcessorServer --> camera_CheckBung
@@ -528,6 +534,7 @@ flowchart LR
   camera_CameraProcessorServer -.-> camera_VisionCheckWorker
   camera_CapAnnulus --> camera_CapMaskFinder
   camera_CheckBung --> camera_BungAnnulus
+  camera_CheckBung --> camera_BungAnnulus_v2
   camera_CheckBung --> camera_BungSegmenter
   camera_CheckCap --> camera_FindHubHoles
   camera_CheckCap -.-> camera_CapAnnulus
@@ -538,6 +545,7 @@ flowchart LR
   camera_CheckKnuckle -.-> camera_VisionFrame
   camera_CheckNoBung --> camera_HexagonNutDetector
   camera_CheckNoCapBung --> camera_BungAnnulus
+  camera_CheckNoCapBung --> camera_BungAnnulus_v2
   camera_CheckNoCapBung --> camera_BungSegmenter
   camera_CheckNoCapBung --> camera_CheckBung
   camera_CheckNutAndPlateWasher --> camera_CheckTopBearing

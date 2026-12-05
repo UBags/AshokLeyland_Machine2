@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 95 live modules (of 452; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 96 live modules (of 454; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -282,6 +282,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 20 Cap check: hub holes first, every circle on the cap's place; brass cap-to-bore values as before (CHANGES 358) | Not reported yet |
 | 21 DOST cap as the study: holes searched from the hub check's centre, the window's annulus rule; laptop verdicts = the study's, seated repo caps (DOST_cap_01) OK, check times (CHANGES 362) | Not reported yet |
 | 22 Bung checks: DOSTPLUS rule outside, annulus last step for both models, new result picture; window verdicts as CHANGES 367, check times (CHANGES 368) | Not reported yet |
+| 23 DOST bung: disc on checkHub()'s centre, breach check instead of the annulus; laptop verdicts, check times (CHANGES 372) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -361,6 +362,15 @@ No per-check times were recorded with the report; when they are, put them in the
   (28) px of a bung hole (`BungSegmenter.face_prompt_points`). Reference commit d995384. Known: the annulus mask
   spreads onto the bung's face where the bung touches the ring (north); the new bungs' narrowest ring stretch is
   4.5 - 7.5 px (limit 4) with the plant's hub centres.
+- **DOST bung v2** (CHANGES 372, Uddi 2026-12-05; DOSTPLUS to follow once DOST works): `vision.<vendor>.dost.bung.disc.centre.source=hubcheck`
+  (Machine 2; `fixed` = code default / Machine 1) - the disc on checkHub()'s hub centre of this cycle, none -> the
+  hub-hole circle of the bung picture ("recalibrated"), neither -> NOT OK; holes and seating unchanged; the annulus off for
+  DOST, replaced by `camera/BungAnnulus_v2.py` (`dost.bung.breach.*`, run only after holes and seating passed): YOLO +
+  MobileSAM on a radius-240 crop round the hub centre, no preprocessing (conf 0.3 / IoU 0.7, grid when under 5 masks,
+  masks 5000 - 90000 px); the bung = the mask over the hub centre holding the bung holes, lowest mean blue, ratio to the
+  rest <= 0.8; NOT OK if any bung pixel is beyond the hub-hole circle on the east / south / west face (north allowed).
+  Reference commit e81d384. Sandbox (grid only - no YOLO): good DOST 0.57 - 0.63 blue ratio, all inside; the tilted 3 Dec
+  bung 0.25, 138 px past the west face.
 
 ## 9. Testing
 

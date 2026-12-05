@@ -401,6 +401,13 @@ way and a `[Configuration]` line names the missing keys.
 3. Plant: `[CheckBung] Annulus: ...` / `[CheckNoCapBung] Annulus: ...` lines of a shift; DOSTPLUS seating lines say
    "rule outside"; no `[Configuration]` lines for the new keys.
 
+## 23. DOST bung: disc on the hub-check centre, breach check instead of the annulus (CHANGES 372)
+1. Laptop: `DryRun_Bung_Check_UI.py` on DOST folders (good and bad, the 5 Dec and 3 Dec pictures): BREACH lines and the
+   bung_breach csv - good bungs OK, the tilted 3 Dec bung (749326) NOT OK; the "breach" time in the TIMES lines against
+   1.5 s / 2 s (YOLO runs here, unlike the sandbox).
+2. Plant: `[CheckNoCapBung] Disc: ...` (from checkHub() of this cycle) and `Breach: ...` lines of a shift; the picture: the
+   bung's outline green / red, no annulus.
+
 ## Results
 
 | Step | Date | Exe build | Result | Notes |
@@ -428,4 +435,5 @@ way and a `[Configuration]` line names the missing keys.
 | 20 Cap check: holes first (circles from hub holes in the summary lines), brass cap-to-bore values as before, no holes-not-found warnings (CHANGES 358) | | | | |
 | 21 DOST cap as the study: search from the hub check's centre, the window's rule; seated caps OK (DOST_cap_01), study = production, check times (CHANGES 362) | | | | |
 | 22 Bung checks: DOSTPLUS rule outside, annulus last step (both models), new picture; window verdicts as CHANGES 367, check times (CHANGES 368) | | | | |
+| 23 DOST bung: disc on checkHub()'s centre, breach check (YOLO + MobileSAM bung mask inside the hub-hole circle E/S/W) instead of the annulus; laptop verdicts, check times (CHANGES 372) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |
