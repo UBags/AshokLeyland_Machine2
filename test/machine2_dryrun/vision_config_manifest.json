@@ -8,7 +8,7 @@
     "camera/HexagonNutDetector.py": "7296694",
     "camera/CheckCap.py": "96eb6db",
     "camera/BungSegmenter.py": "e81d384",
-    "camera/BungAnnulus_v2.py": "a1dc081",
+    "camera/BungAnnulus_v2.py": "40ce7d8",
     "camera/BungAnnulus.py": "9c4a94f",
     "camera/HubAndBearingSegmenter.py": "da41733",
     "camera/KnuckleLocator.py": "5f2fa1d",

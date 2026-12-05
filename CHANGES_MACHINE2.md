@@ -9136,3 +9136,12 @@ Measured (sandbox: grid only, no YOLO; hub holes dark-blob; bung holes by Hough)
 - Both checks end to end (segmenter stood in): DOSTPLUS B12 and DOST 318158 OK; `Breach:` lines "judged at r 143.5" / "144.3".
 Not run here: the 3 Dec bad DOSTPLUS bungs that only the annulus caught (858141, 693850) - not in the sandbox.
 Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.
+
+## 374. Breach check: the north face not checked for DOSTPLUS either (2026-12-05)
+
+Uddi, 17:24: for both DOST and DOSTPLUS the north breach is not checked - only east, west and south. §373 had judged every
+face for DOSTPLUS (`north.half.deg` 0); now `vision.<vendor>.dostplus.bung.breach.north.half.deg=45` (code default and
+both vendors), as DOST's. Reference commit 40ce7d8 (both manifests).
+Measured (sandbox, grid only): DOSTPLUS B12 OK as before; C03 (141 px past the north face) and C15 (937 px) now pass this
+step - they are NOT OK only if the hole step or the seating (face outside the oval on H > 14 %) rejects them.
+Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.

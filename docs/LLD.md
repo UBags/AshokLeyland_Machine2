@@ -404,7 +404,8 @@ the hub centre, filled, holds every bung hole, the lowest mean blue among them; 
 <= 0.8; NOT OK if any filled-bung pixel lies beyond the hub-hole circle (radius + margin 0) on the east, south or west
 face (north within ±45° allowed). Picture: the bung's outline green / red, its pixels beyond the circle red.
 Since CHANGES 373: the circle judged is 5 px inside the hub-hole circle (`breach.margin=-5`, both models); DOSTPLUS too
-(`dostplus.bung.breach.*`, crop round its hub-hole centre H, the 2 bung holes, every face judged - `north.half.deg=0`);
+(`dostplus.bung.breach.*`, crop round its hub-hole centre H, the 2 bung holes; since CHANGES 374 the north face is not
+checked for either model - `north.half.deg=45` - only east, west and south);
 the annulus call in both checks is commented out (`camera/BungAnnulus.py` kept; `annulus.check=False` on Machine 2).
 
 **Bung holes (`BungSegmenter`, both bung checks; since CHANGES 115).** Per gamma (2.0, 7.75, 4.0, 6.5, 1.0, until a
@@ -664,7 +665,7 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `vision.<vendor>.cap.seating.check` / `vision.<vendor>.<dost\|dostplus>.bung.seating.check` | True / True (Machine 1: False / False) | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.position.source` / `vision.<vendor>.<dost\|dostplus>.bung.seating.hub.offset` | hubholes / Machine 2 4.6,-16.8 and 4.7,-16.3 (SAM centres, §170; Machine 1: 0,0) | 3 |
 | `vision.<vendor>.dost.bung.disc.centre.source` (CHANGES §372) | fixed (Machine 2: hubcheck) | 3 |
-| `vision.<vendor>.dostplus.bung.breach.*` (CHANGES §373; the same 14 keys as DOST's) | as DOST, but north.half.deg 0 (every face judged) | 3 |
+| `vision.<vendor>.dostplus.bung.breach.*` (CHANGES §373; the same 14 keys as DOST's) | as DOST (north.half.deg 45 since §374: east, west, south only) | 3 |
 | `vision.<vendor>.dost.bung.breach.check` / `.crop.radius` / `.yolo.conf` / `.yolo.iou` / `.grid.below` / `.grid.points.per.side` / `.grid.step` / `.grid.overlap.iou` / `.mask.area.min` / `.mask.area.max` / `.darkness.ratio.max` / `.north.half.deg` / `.margin` / `.pixels.max` (CHANGES §372) | False (Machine 2: True) / 240 / 0.3 / 0.7 / 5 / 32 / 4 / 0.5 / 5000 / 90000 / 0.8 / 45 / 0 / 0 | 3 |
 | `vision.<vendor>.<dost\|dostplus>.bung.seating.face.prompt` / `.prompt.radius` / `.prompt.step.deg` / `.prompt.hole.clearance` (CHANGES §371) | centre (Machine 2 DOST: points) / 70 / 45 / 28 | 3 |
 | `vision.<vendor>.dostplus.bung.hubcentre.rule` / `.hubcentre.outside.max` (CHANGES §368) | twostage (Machine 2: outside) / 0.14 | 3 |

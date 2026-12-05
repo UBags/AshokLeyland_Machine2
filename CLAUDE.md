@@ -378,6 +378,8 @@ No per-check times were recorded with the report; when they are, put them in the
   DOSTPLUS). Both models: the circle judged is 5 px inside the red (hub-hole) circle (`breach.margin=-5`). Reference
   commit a1dc081. Sandbox (grid only): 11 13-Nov DOSTPLUS pictures OK (blue 0.47 - 0.53, nothing past), C15 (bad) 937 px
   and C03 141 px past the north face -> NOT OK; with the north exception both would have passed this step.
+  **CHANGES 374 (Uddi 17:24): north not checked for either model** - `dostplus.bung.breach.north.half.deg=45` as DOST's;
+  only the east, west and south faces of the circle 5 px inside the red circle. Reference commit 40ce7d8.
 
 ## 9. Testing
 
