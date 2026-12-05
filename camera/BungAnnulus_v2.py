@@ -1,8 +1,8 @@
 """
 BungAnnulus_v2 - the bung's last step (DOST since CHANGES 372, DOSTPLUS since CHANGES 373; Uddi 2026-12-05), in place
 of the annulus check (camera/BungAnnulus.py, kept; its call in the checks commented out since CHANGES 373): the bung's
-own mask must not cross, on its east, west or south face, the circle breach.margin (-5) px from the circle through the
-hub's holes. Run by CheckBung.checkBung (state 24) and CheckNoCapBung.checkNoCapBung (state 13) only
+own mask must not cross, on its east, west or south face, the circle breach.circle.inset (3; CHANGES 375) px inside the
+circle through the hub's holes. Run by CheckBung.checkBung (state 24) and CheckNoCapBung.checkNoCapBung (state 13) only
 for a bung whose hole pattern and seating passed.
 
   a. a crop round the hub centre (the disc centre of the bung check - DOST: checkHub()'s centre of this cycle, else the
@@ -17,8 +17,8 @@ for a bung whose hole pattern and seating passed.
      hole found by the hole step, the one with the lowest mean blue (B channel) - the bung is darker, its brown / copper face has little blue; its mean
      blue / the rest of the crop's must be <= breach.darkness.ratio.max; no such mask -> NOT OK;
   e. the red circle = the circle through the hub's holes in this picture (the seating step's), centre C, radius R: no
-     pixel of the bung's filled mask farther than R + breach.margin (-5 since CHANGES 373: 5 px inside R) from C on the
-     east, west or south face; the north
+     pixel of the bung's filled mask farther than R - breach.circle.inset (3 px since CHANGES 375; 5 in CHANGES 373) from
+     C on the east, west or south face; the north
      face (within breach.north.half.deg of north, as seen from C) may be crossed - 45 for both models (CHANGES 374, Uddi
      2026-12-05: only the east, west and south faces are checked; a seated bung sits north of the hub centre). More than breach.pixels.max (0) such pixels -> NOT OK.
 
@@ -32,36 +32,36 @@ import numpy as np
 
 from camera.VisionConfig import vBool, vFloat, vInt
 
-CHECK_DOST = vBool("vision.dost.bung.breach.check", False)
-CHECK_DOSTPLUS = vBool("vision.dostplus.bung.breach.check", False)
-CROP_RADIUS_DOST = vInt("vision.dost.bung.breach.crop.radius", 240)
-CROP_RADIUS_DOSTPLUS = vInt("vision.dostplus.bung.breach.crop.radius", 240)
-YOLO_CONF_DOST = vFloat("vision.dost.bung.breach.yolo.conf", 0.3)
-YOLO_CONF_DOSTPLUS = vFloat("vision.dostplus.bung.breach.yolo.conf", 0.3)
-YOLO_IOU_DOST = vFloat("vision.dost.bung.breach.yolo.iou", 0.7)
-YOLO_IOU_DOSTPLUS = vFloat("vision.dostplus.bung.breach.yolo.iou", 0.7)
-GRID_BELOW_DOST = vInt("vision.dost.bung.breach.grid.below", 5)
-GRID_BELOW_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.below", 5)
-GRID_POINTS_PER_SIDE_DOST = vInt("vision.dost.bung.breach.grid.points.per.side", 32)
-GRID_POINTS_PER_SIDE_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.points.per.side", 32)
-GRID_STEP_DOST = vInt("vision.dost.bung.breach.grid.step", 4)
-GRID_STEP_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.step", 4)
-GRID_OVERLAP_IOU_DOST = vFloat("vision.dost.bung.breach.grid.overlap.iou", 0.5)
-GRID_OVERLAP_IOU_DOSTPLUS = vFloat("vision.dostplus.bung.breach.grid.overlap.iou", 0.5)
-MASK_AREA_MIN_DOST = vInt("vision.dost.bung.breach.mask.area.min", 5000)
-MASK_AREA_MIN_DOSTPLUS = vInt("vision.dostplus.bung.breach.mask.area.min", 5000)
-MASK_AREA_MAX_DOST = vInt("vision.dost.bung.breach.mask.area.max", 90000)
-MASK_AREA_MAX_DOSTPLUS = vInt("vision.dostplus.bung.breach.mask.area.max", 90000)
-DARKNESS_RATIO_MAX_DOST = vFloat("vision.dost.bung.breach.darkness.ratio.max", 0.8)
-DARKNESS_RATIO_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.breach.darkness.ratio.max", 0.8)
-NORTH_HALF_DEG_DOST = vFloat("vision.dost.bung.breach.north.half.deg", 45.0)
-NORTH_HALF_DEG_DOSTPLUS = vFloat("vision.dostplus.bung.breach.north.half.deg", 45.0)
-MARGIN_DOST = vFloat("vision.dost.bung.breach.margin", -5.0)
-MARGIN_DOSTPLUS = vFloat("vision.dostplus.bung.breach.margin", -5.0)
-PIXELS_MAX_DOST = vInt("vision.dost.bung.breach.pixels.max", 0)
-PIXELS_MAX_DOSTPLUS = vInt("vision.dostplus.bung.breach.pixels.max", 0)
+CHECK_DOST = False
+CHECK_DOSTPLUS = False
+CROP_RADIUS_DOST = 240
+CROP_RADIUS_DOSTPLUS = 240
+YOLO_CONF_DOST = 0.3
+YOLO_CONF_DOSTPLUS = 0.3
+YOLO_IOU_DOST = 0.7
+YOLO_IOU_DOSTPLUS = 0.7
+GRID_BELOW_DOST = 5
+GRID_BELOW_DOSTPLUS = 5
+GRID_POINTS_PER_SIDE_DOST = 32
+GRID_POINTS_PER_SIDE_DOSTPLUS = 32
+GRID_STEP_DOST = 4
+GRID_STEP_DOSTPLUS = 4
+GRID_OVERLAP_IOU_DOST = 0.5
+GRID_OVERLAP_IOU_DOSTPLUS = 0.5
+MASK_AREA_MIN_DOST = 5000
+MASK_AREA_MIN_DOSTPLUS = 5000
+MASK_AREA_MAX_DOST = 90000
+MASK_AREA_MAX_DOSTPLUS = 90000
+DARKNESS_RATIO_MAX_DOST = 0.8
+DARKNESS_RATIO_MAX_DOSTPLUS = 0.8
+NORTH_HALF_DEG_DOST = 45.0
+NORTH_HALF_DEG_DOSTPLUS = 45.0
+INSET_DOST = 3.0        # px inside the hub-hole circle (CHANGES 375)
+INSET_DOSTPLUS = 3.0
+PIXELS_MAX_DOST = 0
+PIXELS_MAX_DOSTPLUS = 0
 
-PER_MODEL_NAMES = ("CHECK", "CROP_RADIUS", "YOLO_CONF", "YOLO_IOU", "GRID_BELOW", "GRID_POINTS_PER_SIDE", "GRID_STEP", "GRID_OVERLAP_IOU", "MASK_AREA_MIN", "MASK_AREA_MAX", "DARKNESS_RATIO_MAX", "NORTH_HALF_DEG", "MARGIN", "PIXELS_MAX")
+PER_MODEL_NAMES = ("CHECK", "CROP_RADIUS", "YOLO_CONF", "YOLO_IOU", "GRID_BELOW", "GRID_POINTS_PER_SIDE", "GRID_STEP", "GRID_OVERLAP_IOU", "MASK_AREA_MIN", "MASK_AREA_MAX", "DARKNESS_RATIO_MAX", "NORTH_HALF_DEG", "INSET", "PIXELS_MAX")
 
 
 def values(model: str) -> Dict[str, Any]:
@@ -222,7 +222,7 @@ def check(image_bgr: np.ndarray, centre: Tuple[float, float], hole_points: List[
     # e. the breach of the red circle on the east, west and south faces
     ys_, xs_ = np.nonzero(bung)
     dx, dy = xs_ - C[0], ys_ - C[1]
-    beyond = np.hypot(dx, dy) > C[2] + float(v["MARGIN"])
+    beyond = np.hypot(dx, dy) > C[2] - float(v["INSET"])
     ang = (np.degrees(np.arctan2(dy, dx)) + 360.0) % 360.0          # 0 = east, 90 = south (picture y down)
     north = (np.abs(ang - 270.0) <= float(v["NORTH_HALF_DEG"])) if float(v["NORTH_HALF_DEG"]) > 0 else np.zeros_like(beyond)
     out_px = beyond & ~north
@@ -232,15 +232,15 @@ def check(image_bgr: np.ndarray, centre: Tuple[float, float], hole_points: List[
     breach = np.zeros((h, w), bool)
     breach[ys_[out_px], xs_[out_px]] = True
     out.update(breach=breach, faces=faces)
-    where = (f"red circle ({C[0]:.1f}, {C[1]:.1f}) r {C[2]:.1f}, judged at r {C[2] + float(v['MARGIN']):.1f}; "
+    where = (f"red circle ({C[0]:.1f}, {C[1]:.1f}) r {C[2]:.1f}, judged at r {C[2] - float(v['INSET']):.1f}; "
              f"bung mask {int(bung.sum())} px, {dark}; "
              f"{shortlisted} of {len(masks)} masks held the holes and the hub centre")
     total = faces["E"] + faces["S"] + faces["W"] + faces["N"]
     if total > int(v["PIXELS_MAX"]):
-        out["reason"] = (f"bung crosses the circle {float(v['MARGIN']):+g} px from the red circle: east {faces['E']} / south {faces['S']} / west {faces['W']} / north {faces['N']} px "
+        out["reason"] = (f"bung crosses the circle {float(v['INSET']):g} px inside the red circle: east {faces['E']} / south {faces['S']} / west {faces['W']} / north {faces['N']} px "
                          f"(> {v['PIXELS_MAX']}; north within {float(v['NORTH_HALF_DEG']):g} deg not judged: {faces['N (allowed)']} px); {where}")
         return out
-    out.update(ok=True, reason=f"bung inside the circle {float(v['MARGIN']):+g} px from the red circle (north within {float(v['NORTH_HALF_DEG']):g} deg not judged: {faces['N (allowed)']} px "
+    out.update(ok=True, reason=f"bung inside the circle {float(v['INSET']):g} px inside the red circle (north within {float(v['NORTH_HALF_DEG']):g} deg not judged: {faces['N (allowed)']} px "
                                f"there); {where}")
     return out
 
