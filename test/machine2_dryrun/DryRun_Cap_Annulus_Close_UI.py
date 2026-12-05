@@ -28,6 +28,17 @@ face ratio > FACE_RATIO_LIMIT (0.163, midway between 0.161 and 0.165) -> "tilted
 tilted OK caps up to 0.161). On the picture: face ellipse magenta, rim ellipse cyan (outlines only). "Label" (none /
 good / tilted_OK / tilted_NOT_OK) is written to every csv row, for the study.
 
+Rim rule (CHANGES 378, Uddi 2026-12-05 21:57; study - production not changed). "Rule" box, default "Rim (A)":
+    hub = hub-hole circle centre (production step 0); rim = the rim ellipse above
+    no hub or no rim                                   -> NOT OK
+    |rim - hub - RIM_EXPECTED (0.33, -5.13)| > 4 px    -> NOT OK   (cap off its place)
+    else                                               -> OK
+"Rim + annulus (B)" adds: annulus NOT OK -> NOT OK; "Annulus" = the annulus verdict alone (as before). The verdict,
+the sound and the csv column `verdict` follow the rule chosen; `annulus_verdict` and `rim_dev` are written too. On
+4 laptop csvs of 5 Dec (24 cycles, a cycle NOT OK if any picture is): A 22 / 24 right (misses 3 Dec 16:59:47 / 16:59:51,
+caps tipped in the bore), B 19 / 24. Picture: rim ellipse green (rule OK) / red (rule NOT OK), the expected rim place (hub + RIM_EXPECTED)
+a thin cyan circle.
+
 Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Annulus_Close_UI.py [--sam <mobile_sam.pt>]
                                                                                        [--holes morphology] [--hub-image <hub picture>]
 (--holes morphology: the dark-blob hole finder, where the YOLO weights are missing - the sandbox; "Hub picture..." /
@@ -69,7 +80,10 @@ FACE_RATIO_LIMIT = 0.163                      # study: face offset from the rim 
 FACE_MAJOR = (55.0, 95.0)                     # study: major radius of the top face's ellipse, px
 RIM_MAJOR = (95.0, 118.0)                     # study: major radius of the cap rim's ellipse, px
 LABELS = ("none", "good", "tilted_OK", "tilted_NOT_OK")
-CSV_COLUMNS = ["picture", "label", "bilateral_close", "kernel", "verdict", "time_s", "width_min_rel", "w_opp_max",
+RIM_EXPECTED = (0.33, -5.13)                  # rule A: rim centre - hub centre on the OK caps (median, laptop, 5 Dec)
+RIM_DEV_MAX = 4.0                             # rule A: rim centre further than this from hub + RIM_EXPECTED -> NOT OK
+RULES = ("Rim (A)", "Rim + annulus (B)", "Annulus")
+CSV_COLUMNS = ["picture", "label", "rule", "verdict", "annulus_verdict", "rim_dev", "bilateral_close", "kernel", "time_s", "width_min_rel", "w_opp_max",
                "width_min", "width_mean", "width_p90", "width_max", "offset", "score", "islands", "hub_cx", "hub_cy",
                "hub_r", "reason",
                # study (CHANGES 377)
@@ -195,11 +209,31 @@ def faceAndRim(image, fallback):
                 radii=[round(f[1], 1) for f in fits])
 
 
-def drawStudy(out, study):
-    """Face ellipse magenta, rim ellipse cyan (outlines only)."""
-    for f, colour in ((study.get("rim"), (255, 255, 0)), (study.get("face"), (255, 0, 255))):
-        if f is not None:
-            cv2.ellipse(out, ((f[2], f[3]), (2 * f[0], 2 * f[1]), f[4]), colour, 2)
+def rimRule(hub, study):
+    """Rule A (CHANGES 378): (ok, rim_dev or None, reason)."""
+    rim = study.get("rim")
+    if hub is None or hub[0] is None:
+        return False, None, "no hub centre (holes not found)"
+    if rim is None:
+        return False, None, "no rim found"
+    dev = math.hypot(rim[2] - hub[0] - RIM_EXPECTED[0], rim[3] - hub[1] - RIM_EXPECTED[1])
+    if dev > RIM_DEV_MAX:
+        return False, dev, f"rim {dev:.2f} px from its place > {RIM_DEV_MAX:g}"
+    return True, dev, f"rim {dev:.2f} px from its place <= {RIM_DEV_MAX:g}"
+
+
+def drawStudy(out, study, hub=None, ruleOk=None):
+    """Face ellipse magenta; rim ellipse green / red by the rim rule (cyan when no rule); the expected rim place
+    (hub + RIM_EXPECTED, the rim's mean radius) thin cyan. Outlines only."""
+    rim, face = study.get("rim"), study.get("face")
+    if rim is not None and hub is not None and hub[0] is not None:
+        cv2.circle(out, (int(round(hub[0] + RIM_EXPECTED[0])), int(round(hub[1] + RIM_EXPECTED[1]))),
+                   int(round((rim[0] + rim[1]) / 2)), (255, 255, 0), 1)
+    colour = (255, 255, 0) if ruleOk is None else ((0, 200, 0) if ruleOk else (0, 0, 255))
+    if rim is not None:
+        cv2.ellipse(out, ((rim[2], rim[3]), (2 * rim[0], 2 * rim[1]), rim[4]), colour, 2)
+    if face is not None:
+        cv2.ellipse(out, ((face[2], face[3]), (2 * face[0], 2 * face[1]), face[4]), (255, 0, 255), 2)
     return out
 
 
@@ -235,7 +269,7 @@ class Window:
         self.root = root
         self.files, self.index, self.running, self.photo = [], -1, False, None
         self.csvPath, self.counts, self.modelError = None, {}, ""
-        root.title(f"Cap annulus: bilateral {BILATERAL} + close - {os.environ['COSTHETA_PLC_VENDOR']} settings")
+        root.title(f"Cap seating study (rim rule, annulus with bilateral {BILATERAL} + close) - {os.environ['COSTHETA_PLC_VENDOR']} settings")
 
         bar = ttk.Frame(root); bar.pack(fill="x", padx=6, pady=4)
         ttk.Button(bar, text="Folder...", command=self.chooseFolder).pack(side="left")
@@ -251,6 +285,10 @@ class Window:
         self.on = tk.BooleanVar(master=root, value=True)
         ttk.Checkbutton(bar, text="Bilateral + close (off = production now)", variable=self.on,
                         command=self.recheck).pack(side="left", padx=10)
+        ttk.Label(bar, text="Rule").pack(side="left", padx=(10, 2))
+        self.rule = tk.StringVar(master=root, value=RULES[0])
+        rbox = ttk.Combobox(bar, textvariable=self.rule, values=RULES, state="readonly", width=17)
+        rbox.pack(side="left"); rbox.bind("<<ComboboxSelected>>", lambda e: self.recheck())
         self.sound = tk.BooleanVar(master=root, value=True)
         ttk.Checkbutton(bar, text="Sound", variable=self.sound).pack(side="left")
 
@@ -361,22 +399,27 @@ class Window:
         except Exception as e:
             self.log(f"{name}: error {e}"); return
         elapsed = time.perf_counter() - t0
-        verdict = "OK" if ok else "NOT OK"
-        self.counts[name] = verdict
-        if self.sound.get():
-            playVerdictSound(ok)
+        annulusVerdict = "OK" if ok else "NOT OK"
         hx, hy = (result.get("hub_target") or (None, None))
         try:
             study = faceAndRim(image, None if hx is None else (hx, hy))
         except Exception as e:
             study = dict(face=None, rim=None, prompt=(None, None, "-"), values={}, seconds=0.0, radii=[], error=str(e))
-        self.show(drawStudy(drawPicture(image, ok, result), study))
+        rule = self.rule.get()
+        rimOk, rimDev, rimWhy = rimRule((hx, hy), study)
+        final = ok if rule == "Annulus" else (rimOk if rule == "Rim (A)" else (rimOk and ok))
+        verdict = "OK" if final else "NOT OK"
+        self.counts[name] = verdict
+        if self.sound.get():
+            playVerdictSound(final)
+        self.show(drawStudy(drawPicture(image, ok, result), study, (hx, hy), None if rule == "Annulus" else rimOk))
         v, sv, face, rim = result.get("annulus_values") or {}, study["values"], study["face"], study["rim"]
         faceText = (f"face ratio {sv['face_ratio']:.3f} -> {sv['rule']} (limit {FACE_RATIO_LIMIT:g})" if sv
                     else "face / rim not found")
-        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict}  ({elapsed:.2f} s, {how});  "
-                        f"study: {faceText}")
-        self.log(f"{name:40s} {verdict:7s} {elapsed:5.2f} s  [{how}]  label {self.label.get()}")
+        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict} by {rule}  (annulus {annulusVerdict}, "
+                        f"{rimWhy}; {elapsed:.2f} s)")
+        self.log(f"{name:40s} {verdict:7s} by {rule}  [rim: {rimWhy}; annulus {annulusVerdict}, {elapsed:.2f} s, {how}]  "
+                 f"label {self.label.get()}")
         self.log(f"    {result.get('reason', '')}")
         if sv:
             self.log(f"    FACE {face[0]:.1f} / {face[1]:.1f} at ({face[2]:.1f}, {face[3]:.1f}), RIM {rim[0]:.1f} / {rim[1]:.1f} at "
@@ -392,8 +435,8 @@ class Window:
         with open(self.csvPath, "a", newline="") as fh:
             g = lambda k, fmt="{:.3f}": fmt.format(v[k]) if v.get(k) is not None else ""
             csv.writer(fh).writerow(
-                [name, self.label.get(), SETTINGS["on"], SETTINGS["kernel"] if SETTINGS["on"] else "", verdict,
-                 f"{elapsed:.2f}", g("widthMinRel"), g("oppositeMax", "{:.2f}"), g("widthMin", "{:.2f}"),
+                [name, self.label.get(), rule, verdict, annulusVerdict, "" if rimDev is None else f"{rimDev:.3f}",
+                 SETTINGS["on"], SETTINGS["kernel"] if SETTINGS["on"] else "", f"{elapsed:.2f}", g("widthMinRel"), g("oppositeMax", "{:.2f}"), g("widthMin", "{:.2f}"),
                  g("widthMean", "{:.2f}"), g("widthP90", "{:.2f}"), g("widthMax", "{:.2f}"),
                  g("offset", "{:.2f}"), g("score"), v.get("islands", ""),
                  f1(hx), f1(hy), f"{holes['radius']:.1f}" if holes and holes.get("found") else "",

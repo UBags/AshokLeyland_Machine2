@@ -9208,3 +9208,21 @@ tilted_OK / tilted_NOT_OK) goes into every row. The verdict is unchanged. About 
 (1.3 - 1.8 s on the sandbox CPU).
 Run: faceAndRim on 3.13 (MobileSAM): 14:36:31 0.176 tilted, 14:36:26 0.161 level, a1de7079 0.030 level - as measured
 before; the window on 3.12 / Xvfb with stand-ins: FACE lines, 7 rows of 52 columns, the error path when no predictor.
+
+## 378. Silver cap study: the rim rule in the cap window (2026-12-05)
+
+Uddi, 21:47: 4 laptop csvs of §377 (dost_ok x 2, dost_notok x 2: 52 pictures after the repeated rows, 24 cycles - 11 OK,
+13 NOT OK; labels from the file names). He sees the rim drawn accurately, the face not. Found: the rim centre minus the
+hub centre (production's SAM holes) on the OK caps is (+0.33, -5.13) median (production's cap offset 0.3, -4.7); its
+distance from there: OK cycles 0.3 - 2.2 px, the 13 Nov NOT OK caps (cap off its place) 5.9 - 62 px. Rim-centred NOT OK
+caps (3 Dec 16:59:47 / 16:59:51, tipped in the bore) 1.7 / 2.4 px - not separable. A zero-error pair on the 52 (rim
+deviation > 2.2 or rim major > 104.32) was checked on the 26 sandbox pictures of §377: rim major catches 1 of 5 tilted
+NOT OK and rejects a1de7079 and 6 of 16 3 Nov OK caps - fitted to two cycles, not used.
+New (Uddi, 21:57): rule A in `DryRun_Cap_Annulus_Close_UI.py` (`rimRule`; study - production not changed):
+    no hub or no rim -> NOT OK; |rim - hub - (0.33, -5.13)| > 4 px -> NOT OK; else OK
+"Rule" box: Rim (A, default) / Rim + annulus (B: also NOT OK when the annulus is) / Annulus (as before). The verdict, the
+sound and the csv `verdict` follow it; new columns `rule`, `annulus_verdict`, `rim_dev`. Picture: rim ellipse green / red
+by the rule, the expected rim place (hub + offset, the rim's mean radius) thin cyan.
+Replayed through `rimRule` on the 4 csvs (a cycle NOT OK if any picture is): A 22 / 24 cycles right (46 / 52 pictures;
+wrong: 16:59:47, 16:59:51), B 19 / 24 (wrong: 16:59:51 and the OK 17 Nov 17:04:00, 3 Dec 17:33:07 / :12 / :18).
+Window on 3.12 / Xvfb with stand-ins: rule lines, 55 csv columns, sounds by the rule.
