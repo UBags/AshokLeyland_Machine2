@@ -32,27 +32,27 @@ import numpy as np
 
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = False  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
-CROP_RADIUS = 250
-BILATERAL = (21, 30, 30)  # d, sigmaColor, sigmaSpace
-GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
-PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = 0.3
-YOLO_IOU = 0.7
-YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = True  # only masks covering the cap's centre
-PROMPT_RADIUS = 30  # px round the cap's centre
-PROMPT_STEP_DEG = 45
-AREA_MIN = 10000
-AREA_MAX = 75000
-DEDUPE_IOU = 0.5  # two masks overlapping more than this: one kept
-RIM_WALK = 10  # px walked in from the cap mask's outline
-RIM_RUN = 3  # consecutive brighter pixels needed
-RIM_BRIGHTER = 1.5  # x the outline pixel's grey ("more than 50 % brighter")
-RAY_STEP_DEG = 2
-SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
+CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
+CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
+BILATERAL = vTuple("vision.dost.cap.face.bilateral", (21, 30, 30))  # d, sigmaColor, sigmaSpace
+GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
+PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
+YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
+YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", True)  # only masks covering the cap's centre
+PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
+PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
+AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
+AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
+DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.5)  # two masks overlapping more than this: one kept
+RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline
+RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
+RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.5)  # x the outline pixel's grey ("more than 50 % brighter")
+RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
+SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 

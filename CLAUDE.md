@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 96 live modules (of 454; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 97 live modules (of 459; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -285,6 +285,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 23 DOST bung: disc on checkHub()'s centre, breach check instead of the annulus; laptop verdicts, check times (CHANGES 372) | Laptop: working (Uddi, 2026-12-05) |
 | 24 Breach check on the circle inside the hub-hole circle (3 px since CHANGES 375), DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
 | 25 Silver cap seating with the closed annulus and widths to the inner ellipse: laptop `DryRun_Cap_Seating_UI.py` on good / tilted caps, check times; plant cap lines of a shift (CHANGES 381) | Not reported yet |
+| 26 Silver cap face check after SEATED (YOLO masks, refined rim, E / S / W inside, N <= 7 px): laptop `DryRun_Cap_Seating_UI.py` (Face check on) on good / tilted caps - the FACE lines, mask counts (yolo), check times (CHANGES 382) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -308,6 +309,14 @@ No per-check times were recorded with the report; when they are, put them in the
   side and an empty fixture; hub, bearing, nut, bung, cap of the same parts).
 - PLC programmer: an address for `PC_PLC_CycleAborted` (optional tag, not written until it exists).
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
+- **Silver cap face check after the annulus** (CHANGES 382, Uddi 2026-12-06 01:57 / 02:08): `camera/CapFaceCheck.py`, called
+  by `CheckCap.silverSeatingByAnnulus` only after SEATED (`vision.<vendor>.dost.cap.face.check` True on Machine 2,
+  False = code default / Machine 1; 21 `dost.cap.face.*` keys). Crop r 250 round (632, 360), bilateral 21/30/30 ->
+  gamma 0.5 -> grey; masks from the YOLO boxes (his window's settings, Grid+ off; point prompts r 30 every 45 deg only
+  without a YOLO model); masks of 10000 - 75000 px over the cap's centre; 0 / 1 -> OK; 2+ -> smallest = face top,
+  largest = cap; the cap's rim refined (walk in up to 10 px to the first of 3 pixels > 1.5 x the outline pixel); NOT
+  OK if the face passes the rim east / south / west (`side.tolerance` 0) or by more than 7 px north. Reference commit
+  f12368b. Not judged in the sandbox (no YOLO): the point fallback gave 0 - 1 mask on every 5 Dec picture.
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
   annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and
   takes the widths from the hole circle to the inner ellipse (`widths.from=ellipse`; `mask` = before). Reference commit

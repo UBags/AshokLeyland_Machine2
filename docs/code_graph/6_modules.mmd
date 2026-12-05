@@ -5,19 +5,20 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
-    camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>226 lines</small>"]
+    camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>256 lines</small>"]
     camera_BungSegmenter["BungSegmenter<br/><small>2405 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1763 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
-    camera_CapAnnulus["CapAnnulus<br/><small>352 lines</small>"]
+    camera_CapAnnulus["CapAnnulus<br/><small>408 lines</small>"]
+    camera_CapFaceCheck["CapFaceCheck<br/><small>224 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>596 lines</small>"]
-    camera_CheckCap["CheckCap<br/><small>1205 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>598 lines</small>"]
+    camera_CheckCap["CheckCap<br/><small>1220 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
-    camera_CheckNoCapBung["CheckNoCapBung<br/><small>542 lines</small>"]
+    camera_CheckNoCapBung["CheckNoCapBung<br/><small>544 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
@@ -146,11 +147,13 @@ flowchart LR
   camera_CameraProcessorServer -.-> camera_ModelManager
   camera_CameraProcessorServer -.-> camera_VisionCheckWorker
   camera_CapAnnulus --> camera_CapMaskFinder
+  camera_CapFaceCheck -.-> camera_HubAndBearingSegmenter
   camera_CheckBung --> camera_BungAnnulus
   camera_CheckBung --> camera_BungAnnulus_v2
   camera_CheckBung --> camera_BungSegmenter
   camera_CheckCap --> camera_FindHubHoles
   camera_CheckCap -.-> camera_CapAnnulus
+  camera_CheckCap -.-> camera_CapFaceCheck
   camera_CheckCap -.-> camera_CapMaskFinder
   camera_CheckCap -.-> camera_ModelManager
   camera_CheckHubAndBottomBearing --> camera_HubAndBearingSegmenter

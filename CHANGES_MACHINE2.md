@@ -9291,3 +9291,35 @@ good caps too.
 Run: the window's check path on 3.13 (MobileSAM, dark-blob holes): properties read as 25 / ellipse, plant good OK; the
 window on 3.12 / Xvfb with stand-ins (picture, Prev / Next, kernel / widths change sets production's values, Run all,
 sounds, 31 csv columns); the verifier on both machines.
+
+## 382. Silver cap: face check after the annulus said SEATED (2026-12-06)
+
+Uddi, 01:57: after the seating step, if still OK, a further segmentation with his window's settings (Parameters of
+01:57: crop r 250 round (632, 360), bilateral 21/30/30 -> gamma 0.5, Conf 0.3, IoU 0.7, Area 1000, Max 75000, Grid+ off,
+no normalisation, no final bilateral); masks of 10000 - 75000 px; 1 mask -> OK; 2 -> the face top (smaller) and the cap
+(larger); the cap's rim refined by walking in up to 10 px from the mask's outline to the first of 3 consecutive pixels
+more than 50 % brighter than the outline pixel (else the outline point); OK only if the face is within the rim east /
+west / south and no more than 7 px beyond it north. He suggested prompts r 30 round the cap's centre every 45 deg.
+First try (prompts, sandbox): each prompt's best mask gave 1 mask on all 11 pictures (6 OK, 5 tilted) - OK by "nothing to
+judge"; all 3 masks per prompt gave a second mask on 4, not the face top but a patch round the emblem (10600 - 14500 px),
+and a spiky rim (the walk landing on reflections at about half the outline points). Uddi, 02:08: his masks came from the
+YOLO boxes - use those.
+New: `camera/CapFaceCheck.py` (`prepare`, `promptMasks` = `yoloMasks` (production's MobileSAMv2AutomaticMaskGenerator,
+YOLO conf 0.3 / IoU 0.7, generator areas 1000 - 75000, no grid) or `pointMasks` (r 30 every 45 deg, each prompt's best -
+only without a YOLO model), `refineRim`, `check`); kept masks 10000 - 75000 px covering the cap's centre (`require.centre`,
+so that a ring of the hub face or a bolt cannot count as the face or the cap), one of two overlapping > 0.5 dropped;
+0 / 1 mask -> OK; 2+ -> smallest = face, largest = cap; rays every 2 deg from the cap's centre (the annulus's inner ellipse
+centre), sectors of 90 deg round E / S / W / N; NOT OK if the face's reach passes the refined rim's on any E / S / W ray
+(`side.tolerance` 0) or by more than 7 px on any N ray. The brightness for the rim walk is the grey of the picture as taken
+(the crop before the filter and gamma). `CheckCap.silverSeatingByAnnulus` runs it after SEATED when
+`vision.<vendor>.dost.cap.face.check` (True on Machine 2; False = code default / Machine 1): its verdict becomes the
+seating verdict, its line is added to the reason ("face check: ..."), the face (yellow) and the refined rim (green / red)
+go on the cap picture (`face` / `cap` contours). 21 keys `vision.<vendor>.dost.cap.face.*` in the five properties files.
+Reference commit f12368b (CheckCap.py, CapFaceCheck.py; CapFaceCheck added to both manifests); the verifier ALL EQUIVALENT
+on both machines (680 parameters in 18 files). Code graph: CapFaceCheck in 3_camera / 6_modules; live modules 97 of 459.
+`DryRun_Cap_Seating_UI.py`: "Face check" box, FACE line, face magenta / refined rim green-red, 12 more csv columns.
+Not judged: the sandbox has no YOLO weights, so only the point fallback ran (0 - 1 mask on every 5 Dec picture, every
+verdict OK by "nothing to judge"); the face check's verdicts, mask counts and time are for the laptop.
+Run: the production path on 3.13 (properties read: check True, crop (632, 360), bilateral (21, 30, 30), gamma 0.5, yolo,
+10000 - 75000, north 7; the point fallback); the window on 3.12 / Xvfb with stand-ins (FACE lines, 43 csv columns, the box
+setting production's switch); the verifier on both machines.

@@ -258,7 +258,11 @@ circle 5 px inside the hole circle (none within 28 px of a hole) and 17 negative
 region found again. Inner ellipse = the ellipse with
 the most inner edge points within 2 px (1,500 RANSAC ellipses through 5 points, fixed seed, then a local search).
 Values: centre offset (ellipse centre - H), score (12 diameters through H, longer / shorter length between ellipse and
-hole circle, summed; 12 = centred), ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed
+hole circle, summed; 12 = centred), [Since CHANGES §382, after SEATED: `camera/CapFaceCheck.py` with `dost.cap.face.check` (Machine 2) - the picture cropped r 250
+round (632, 360), bilateral 21/30/30 -> gamma 0.5 -> grey; masks of the YOLO boxes (production's MobileSAMv2 generator, no grid;
+point prompts r 30 every 45° without YOLO), 10000 - 75000 px, over the cap's centre; 0 / 1 mask -> OK; else smallest = face top,
+largest = cap, the cap's rim refined by walking in up to 10 px to the first of 3 pixels > 1.5 x the outline pixel; NOT OK if
+the face passes the rim east / south / west or by > 7 px north; the face (yellow) and the refined rim drawn.] ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed
 over; `ellipse`, Machine 2 since §381: R minus the distance from H to the inner ellipse) -> max, p90, sd, largest opposite-side difference; islands (mask pixels > 3 px inside the ellipse); inlier share.
 Verdict (CHANGES §362 - the study window's rule; `cap.annulus.*`): NOT OK if offset > 7 or score > 16 or opposite > 15
 (`notok.opposite`) or p90 > 55 or max > 65 or width_min / width_mean < 0.70 (`width.min.mode` rel; px: width_min <

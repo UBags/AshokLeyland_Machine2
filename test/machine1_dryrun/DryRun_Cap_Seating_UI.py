@@ -11,6 +11,13 @@ this machine's properties:
                                                                     "ellipse"; "mask" = walk the mask as before)
     NOT OK if offset > 7, score > 16, w_opp_max > 15, width_p90 > 55, width_max > 65 or width_min / mean < 0.7
 
+    then (CHANGES 382, vision.<vendor>.dost.cap.face.check) after SEATED: camera/CapFaceCheck.py - the picture cropped
+    r 250 round (632, 360), bilateral (21, 30, 30) -> gamma 0.5 -> grey; masks from the YOLO boxes (points round the
+    cap's centre where no YOLO model is loaded - the sandbox); masks of 10000 - 75000 px over the cap's centre;
+    0 / 1 mask -> OK; 2+ -> smallest = face top, largest = cap; the cap's rim refined (walk in up to 10 px to the first
+    of 3 pixels > 1.5 x the outline pixel); NOT OK if the face passes the rim east / south / west, or by more than
+    7 px north.
+
 Steps 1 - 3 of the cap check (which cap, brightening) are not run.
 
   - "Folder..." (every jpg / jpeg / png / bmp in it; the first is checked) or "Picture..." (that picture; Prev / Next
@@ -19,7 +26,9 @@ Steps 1 - 3 of the cap check (which cap, brightening) are not run.
     set production's values for the window (a change checks the picture again). "Label" goes into every csv row.
   - Sound: OK = the short beep, NOT OK = the grating buzz (utils/VerdictSound.playVerdictSound; Windows only).
   - Picture: outlines only - hole circle blue, the (closed) annulus's edges green (OK) / red (NOT OK), the inner
-    ellipse yellow, rays narrower than 0.7 x the mean width red (from the hole circle to the ellipse). The verdict,
+    ellipse yellow, rays narrower than 0.7 x the mean width red (from the hole circle to the ellipse); with the face
+    check: the face top magenta, the refined rim green (OK) / red (NOT OK). "Face check" box: on / off for the window
+    (starts at the properties). The verdict,
     the values and the check time go to the text box, the terminal and <folder>/cap_seating_results/
     cap_seating_<time>.csv (one row per picture checked).
 
@@ -50,6 +59,7 @@ import numpy as np                                                            # 
 from PIL import Image, ImageTk                                                # noqa: E402
 
 import camera.CapAnnulus as CA                                                # noqa: E402
+import camera.CapFaceCheck as CFC                                             # noqa: E402
 import camera.CheckCap as CheckCapModule                                      # noqa: E402
 from camera.CheckCap import CheckCap                                          # noqa: E402
 from utils.VerdictSound import playVerdictSound                               # noqa: E402
@@ -64,7 +74,10 @@ VIEW_W, VIEW_H = 1120, 630
 CSV_COLUMNS = ["picture", "label", "verdict", "time_s", "close_kernel", "widths_from", "reason", "offset", "dx", "dy",
                "score", "w_opp_max", "width_min", "width_mean", "width_min_rel", "width_p90", "width_max", "width_sd",
                "inlier_share", "islands", "ann_area", "ell_cx", "ell_cy", "ell_a", "ell_b", "ell_angle", "hub_cx",
-               "hub_cy", "hub_r", "hub_count", "hub_method"]
+               "hub_cy", "hub_r", "hub_count", "hub_method",
+               # face check (CHANGES 382)
+               "face_check", "face_result", "face_prompts", "face_masks", "face_areas", "beyond_east", "beyond_south",
+               "beyond_west", "beyond_north", "rim_moved", "rim_points", "face_reason"]
 
 _messages = []
 CheckCapModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -105,6 +118,10 @@ def drawPicture(image, ok, result):
     ell = result.get("cap_ellipse")
     if ell:
         cv2.polylines(out, [ell["contour"]], True, (0, 255, 255), 2)
+    if result.get("face") is not None:                        # CHANGES 382: face top magenta, refined rim green / red
+        cv2.drawContours(out, [result["face"]["contour"]], -1, (255, 0, 255), 2)
+    if result.get("cap") is not None:
+        cv2.drawContours(out, [result["cap"]["contour"]], -1, (0, 200, 0) if ok else (0, 0, 255), 2)
     v = result.get("annulus_values") or {}
     widths, target = v.get("widths"), result.get("hub_target")
     if widths and target and hub:
@@ -142,6 +159,8 @@ class Window:
         self.widths = tk.StringVar(master=root, value=CA.widthsFrom())
         wbox = ttk.Combobox(bar, textvariable=self.widths, values=WIDTHS, state="readonly", width=8)
         wbox.pack(side="left"); wbox.bind("<<ComboboxSelected>>", lambda e: self.recheck())
+        self.face = tk.BooleanVar(master=root, value=bool(CFC.CHECK))
+        ttk.Checkbutton(bar, text="Face check", variable=self.face, command=self.recheck).pack(side="left", padx=(10, 0))
         self.sound = tk.BooleanVar(master=root, value=True)
         ttk.Checkbutton(bar, text="Sound", variable=self.sound).pack(side="left", padx=10)
 
@@ -239,7 +258,8 @@ class Window:
         self.index = i
         path = self.files[i]; name = os.path.basename(path)
         CA.CLOSE_KERNEL, CA.WIDTHS_FROM = int(self.kernel.get()), self.widths.get()
-        how = f"close {CA.CLOSE_KERNEL}, widths from the {CA.WIDTHS_FROM}"
+        CFC.CHECK = bool(self.face.get())
+        how = f"close {CA.CLOSE_KERNEL}, widths from the {CA.WIDTHS_FROM}, face check {'on' if CFC.CHECK else 'off'}"
         self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - checking ({how})...")
         self.root.update_idletasks()
         image = cv2.imread(path)
@@ -261,6 +281,9 @@ class Window:
         self.log(f"{name:40s} {verdict:7s} {elapsed:5.2f} s  [{how}]  label {self.label.get()}")
         self.log(f"    {result.get('reason', '')}")
         v = result.get("annulus_values") or {}
+        fc = result.get("face_check")
+        if fc is not None:
+            self.log(f"    FACE {fc['reason']}")
         e = v.get("ellipse")
         g = lambda k, fmt="{:.3f}": fmt.format(v[k]) if v.get(k) is not None else ""
         hub = holes if holes and holes.get("found") else {}
@@ -273,7 +296,13 @@ class Window:
                  v.get("islands", ""), v.get("annArea", "")] +
                 (["", "", "", "", ""] if e is None else [f"{x:.2f}" for x in e]) +
                 ([f"{hub['cx']:.1f}", f"{hub['cy']:.1f}", f"{hub['radius']:.1f}", hub.get("count", ""),
-                  hub.get("method", "")] if hub else ["", "", "", "", ""]))
+                  hub.get("method", "")] if hub else ["", "", "", "", ""]) +
+                [CFC.CHECK, "" if fc is None else ("OK" if fc["ok"] else "NOT OK"), "" if fc is None else fc.get("prompts", ""),
+                 "" if fc is None else fc["masks"], "" if fc is None else " ".join(str(a) for a in fc.get("areas", []))] +
+                ["" if fc is None or s_ not in fc.get("beyond", {}) else f"{fc['beyond'][s_]:.1f}"
+                 for s_ in ("east", "south", "west", "north")] +
+                ["" if fc is None else fc.get("moved", ""), "" if fc is None else fc.get("rimPoints", ""),
+                 "" if fc is None else fc.get("reason", "")])
 
     def show(self, marked):
         rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)
