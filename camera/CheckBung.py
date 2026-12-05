@@ -96,7 +96,7 @@ def drawBungPicture(image_rgb: np.ndarray, components, seating: Optional[Dict[st
     seating ran), the annulus (when the annulus check ran) green complete / red broken or too small with red marks where
     it is breached, the circle through the hub's holes blue (the first found of the annulus check's, the seating's, the
     hub-centre step's). Returns a new picture. (Until CHANGES 367: drawSeatingMarks - also the top-face outline, the
-    hole-pattern centre's cross and the DOSTPLUS region.) Since CHANGES 372, for DOST with the breach check: the bung's
+    hole-pattern centre's cross and the DOSTPLUS region.) Since CHANGES 372 / 373, with the breach check (both models): the bung's
     outline green / red and its pixels beyond the hub-hole circle on the east / south / west faces red, no annulus."""
     result = paint_bung_masks_on_image(image_rgb, components, color=(0, 255, 0)) if components else image_rgb.copy()
     dostplus = model == "DOSTPLUS"
@@ -106,7 +106,7 @@ def drawBungPicture(image_rgb: np.ndarray, components, seating: Optional[Dict[st
         cv2.ellipse(result, ((float(seated_at[0]), float(seated_at[1])), (float(oval[0]), float(oval[1])),
                              float(oval[2])), (255, 255, 0), 3)
     BungAnnulus.draw(result, annulus)
-    BungAnnulus_v2.draw(result, breach)             # CHANGES 372 (DOST): the bung outline, its pixels beyond the circle
+    BungAnnulus_v2.draw(result, breach)             # CHANGES 372 / 373: the bung outline, its pixels beyond the circle
     circle = next((h for h in ((annulus or {}).get("holes"), (seating or {}).get("hub"), hub, (breach or {}).get("holes"))
                    if h is not None and h.get("found")), None)
     if circle is not None:
@@ -412,7 +412,7 @@ class CheckBung:
                         annulus = None
                         breach = None
                         if success and BungAnnulus_v2.breachOn(model):
-                            # CHANGES 372 (DOST): the bung's mask inside the hub-hole circle on its east / south /
+                            # CHANGES 372 / 373: the bung's mask inside the circle 5 px within the hub-hole circle on its east / south /
                             # west faces - in place of the annulus
                             ox = BS_MODULE.OUTER_DISC_CENTER[0] - BS_MODULE.INNER_DISC_RADIUS
                             oy = BS_MODULE.OUTER_DISC_CENTER[1] - BS_MODULE.INNER_DISC_RADIUS
@@ -428,16 +428,18 @@ class CheckBung:
                             logBoth('logInfo' if success else 'logError', _src,
                                     f"[CheckBung] Breach: {'OK' if success else 'NOT OK'} - {breach['reason']}",
                                     MessageType.SUCCESS if success else MessageType.ISSUE)
-                        elif success and BungAnnulus.annulusOn(model):
-                            known = hub if hub is not None else (seating or {}).get("hub")
-                            try:
-                                annulus = BungAnnulus.check(anImage, model, known)
-                            except Exception as e:
-                                annulus = dict(ok=False, reason=f"annulus error: {e}", annulus=None, hub=None)
-                            success = bool(annulus["ok"])
-                            logBoth('logInfo' if success else 'logError', _src,
-                                    f"[CheckBung] Annulus: {'OK' if success else 'NOT OK'} - {annulus['reason']}",
-                                    MessageType.SUCCESS if success else MessageType.ISSUE)
+                        # CHANGES 373 (Uddi 2026-12-05): the annulus check is not run for either model - the breach check above
+                        # (BungAnnulus_v2) replaces it. Kept, commented out:
+                        # elif success and BungAnnulus.annulusOn(model):
+                        #     known = hub if hub is not None else (seating or {}).get("hub")
+                        #     try:
+                        #         annulus = BungAnnulus.check(anImage, model, known)
+                        #     except Exception as e:
+                        #         annulus = dict(ok=False, reason=f"annulus error: {e}", annulus=None, hub=None)
+                        #     success = bool(annulus["ok"])
+                        #     logBoth('logInfo' if success else 'logError', _src,
+                        #             f"[CheckBung] Annulus: {'OK' if success else 'NOT OK'} - {annulus['reason']}",
+                        #             MessageType.SUCCESS if success else MessageType.ISSUE)
                         logBoth('logInfo', _src,
                                 f"[CheckBung] summary: {'OK' if success else 'NOT OK'} - model {model}, {detected_count} holes "
                                 f"(expected {expected_count}), gamma {gamma}"

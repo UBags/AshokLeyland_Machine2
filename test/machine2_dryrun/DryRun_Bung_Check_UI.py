@@ -130,7 +130,7 @@ class BungCheckWindow:
         ttk.Checkbutton(bar, text="DOSTPLUS: hub-centre study (old)", variable=self.studyOn).pack(side="left", padx=(0, 10))
         self.study = None
         # CHANGES 363 / 364: the bung annulus check (_bung_annulus.py) - the last step for a bung OK till then
-        self.annulusOn = tk.BooleanVar(value=True)
+        self.annulusOn = tk.BooleanVar(value=False)   # CHANGES 373: off - production no longer runs the annulus
         ttk.Checkbutton(bar, text="Annulus check (last step)", variable=self.annulusOn).pack(side="left")
         ttk.Label(bar, text="gamma").pack(side="left", padx=(4, 0))
         self.annulusGamma = tk.StringVar(value="1.0")
@@ -348,11 +348,12 @@ class BungCheckWindow:
         self.BS.DOSTPLUS_HUBCENTRE_RULE = "outside" if self.tunedOn.get() else "twostage"
         for name in ("CHECK_DOST", "CHECK_DOSTPLUS"):
             setattr(self.BA, name, bool(self.annulusOn.get()))
-        if self.V2.breachOn("DOST"):                      # CHANGES 372: DOST's last step is the breach check
-            self.BA.CHECK_DOST = False
+        # CHANGES 373: production no longer calls the annulus (commented out); the box only adds the window's own annulus
+        # measurement for a model without the breach check
         breachCsv = outFolder / f"bung_breach_{time.strftime('%Y%m%d_%H%M%S')}.csv"
         breachRows = []
-        print(f"DOST: disc centre {self.BS.DOST_DISC_CENTRE_SOURCE}, breach check {self.V2.breachOn('DOST')} (csv "
+        print(f"DOST: disc centre {self.BS.DOST_DISC_CENTRE_SOURCE}, breach check DOST {self.V2.breachOn('DOST')} / DOSTPLUS "
+              f"{self.V2.breachOn('DOSTPLUS')} (csv "
               f"{breachCsv}, written after every picture)", flush=True)
         for name in ("GAMMA_DOST", "GAMMA_DOSTPLUS"):
             setattr(self.BA, name, float(self.annulusGamma.get()))
@@ -463,7 +464,7 @@ class BungCheckWindow:
                         print(f"TUNED    {path.name:28s} as DOSTPLUS  {'OK    ' if checkOK else 'NOT OK'}  rule "
                               f"{seat['rule']} (two stages {'OK' if productionOK else 'NOT OK'})", flush=True)
                 prodBreach = self.last.get("breach")   # CHANGES 372: DOST's breach step, as production ran it
-                if prodBreach is not None or (asModel == "DOST" and self.V2.breachOn("DOST")):
+                if prodBreach is not None or self.V2.breachOn(asModel):
                     b = prodBreach or {}
                     faces = b.get("faces") or {}
                     verdict = "not run (NOT OK before it)" if prodBreach is None else ("OK" if b.get("ok") else "NOT OK")
@@ -485,7 +486,7 @@ class BungCheckWindow:
                     except Exception as e:
                         print(f"breach csv not written: {e}", flush=True)
                     reason += f" | breach: {verdict} - {b.get('reason', '')}"
-                if self.annulusOn.get() and not studying and not (asModel == "DOST" and self.V2.breachOn("DOST")):
+                if self.annulusOn.get() and not studying and not self.V2.breachOn(asModel):
                     import _bung_annulus as BA
                     from camera.CheckCap import CheckCap
                     try:

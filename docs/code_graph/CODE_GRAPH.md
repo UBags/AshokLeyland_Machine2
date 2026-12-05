@@ -215,9 +215,9 @@ flowchart TB
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
   CP -.->|"step 0: holes first (from checkHub()'s centre, 362), circles on H + cap offset (358)"| FH
   A -->|"S24 bung for cap press"| CB["CheckBung"] --> BS
-  CB & NCB -->|"last step: annulus present + unbroken (CHANGES 368)"| BAN["BungAnnulus"] -.-> FH
+  CB & NCB -.->|"annulus (CHANGES 368) - call commented out since CHANGES 373"| BAN["BungAnnulus"] -.-> FH
   BAN -.-> MM
-  CB & NCB -->|"DOST last step: bung mask inside the hub-hole circle E/S/W (CHANGES 372)"| BAN2["BungAnnulus_v2"] -.-> FH
+  CB & NCB -->|"last step, both models: bung mask inside the hub-hole circle - 5 px (CHANGES 372, 373)"| BAN2["BungAnnulus_v2"] -.-> FH
   BAN2 -.-> MM
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH

@@ -9110,3 +9110,29 @@ Measured (sandbox: no YOLO weights - grid points only; hub holes dark-blob; bung
 - time: 5.5 - 6.5 s for the breach step on the sandbox CPU (64 grid points); on the laptop / plant GPU with YOLO not
   measured - the window's TIMES line gives it.
 Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.
+
+## 373. DOSTPLUS bung v2: the breach check instead of the annulus; both models judged 5 px inside the red circle (2026-12-05)
+
+Uddi, 16:52: DOST v2 (§372) works on the laptop. 17:02: DOSTPLUS - hub centre first, the bung holes and the seating
+exactly as they are; the annulus: keep the code but comment it out fully, replace it with the full bung's mask, and
+ensure a circle of 5 px less radius than the red circle is not breached; for DOST too, judge the circle 5 px inside.
+- CheckBung / CheckNoCapBung: the annulus call (`elif ... BungAnnulus.annulusOn(model)` block) commented out in full,
+  in place; `camera/BungAnnulus.py` unchanged. `vision.siemens.dostplus.bung.annulus.check=False` (no longer read).
+- `camera/BungAnnulus_v2.py` per model (`values(model)`, `vision.<vendor>.<dost|dostplus>.bung.breach.*`, the same 14
+  keys; DOSTPLUS check True on Machine 2): for DOSTPLUS the crop is centred on H of the hub-centre step and the circle is
+  the same hub-hole circle; the bung mask must hold its 2 bung holes and H.
+- Both models: `breach.margin` -5 (0 in §372) - a bung pixel beyond R - 5 counts.
+- North: DOST keeps `north.half.deg` 45 (the north face may be crossed, §372); DOSTPLUS `north.half.deg` 0 - every face
+  judged, as his rule for DOSTPLUS names no exception (13 Nov: the bad C15 crossed only the north face, 937 px; C03 141
+  px - with the exception both would have passed this step). The faces now count north too ("N"), so a north-half
+  smaller than 45 judges the rest of the north quarter.
+- Reference commit a1dc081 (both manifests); 16 new keys, margin changed, one annulus switch in the five properties files.
+- Window: BREACH line / csv for DOSTPLUS too; the "Annulus check" box OFF by default (production no longer runs it).
+Measured (sandbox: grid only, no YOLO; hub holes dark-blob; bung holes by Hough):
+- DOST at margin -5: the 4 pictures of 5 Dec and A01, A07, A08, A10 - A16: OK, nothing past the circle (as at margin 0).
+- DOSTPLUS, 13 Nov: B11 - B13, B15 - B20, C11: OK (blue ratio 0.47 - 0.53, nothing past); C03: 141 px past the north face,
+  C15: 937 px -> NOT OK; C05: no bung mask (none of the grid masks held the 2 holes) -> NOT OK; the others not judged
+  (the sandbox's finders found no hub or bung holes). Labels of the B / C pictures not known here apart from C15 (bad).
+- Both checks end to end (segmenter stood in): DOSTPLUS B12 and DOST 318158 OK; `Breach:` lines "judged at r 143.5" / "144.3".
+Not run here: the 3 Dec bad DOSTPLUS bungs that only the annulus caught (858141, 693850) - not in the sandbox.
+Run: Verify_Vision_Config_Equivalence ALL EQUIVALENT (both); DryRun_Tuning_Keys 271 / 271.

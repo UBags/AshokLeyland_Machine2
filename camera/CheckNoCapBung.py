@@ -357,7 +357,7 @@ class CheckNoCapBung:
                         annulus = None
                         breach = None
                         if success and BungAnnulus_v2.breachOn(model):
-                            # CHANGES 372 (DOST): the bung's mask inside the hub-hole circle on its east / south /
+                            # CHANGES 372 / 373: the bung's mask inside the circle 5 px within the hub-hole circle on its east / south /
                             # west faces - in place of the annulus
                             ox = BS_MODULE.OUTER_DISC_CENTER[0] - BS_MODULE.INNER_DISC_RADIUS
                             oy = BS_MODULE.OUTER_DISC_CENTER[1] - BS_MODULE.INNER_DISC_RADIUS
@@ -373,16 +373,18 @@ class CheckNoCapBung:
                             logBoth('logInfo' if success else 'logError', _src,
                                     f"[CheckNoCapBung] Breach: {'OK' if success else 'NOT OK'} - {breach['reason']}",
                                     MessageType.SUCCESS if success else MessageType.ISSUE)
-                        elif success and BungAnnulus.annulusOn(model):
-                            known = hub if hub is not None else (seating or {}).get("hub")
-                            try:
-                                annulus = BungAnnulus.check(anImage, model, known)
-                            except Exception as e:
-                                annulus = dict(ok=False, reason=f"annulus error: {e}", annulus=None, hub=None)
-                            success = bool(annulus["ok"])
-                            logBoth('logInfo' if success else 'logError', _src,
-                                    f"[CheckNoCapBung] Annulus: {'OK' if success else 'NOT OK'} - {annulus['reason']}",
-                                    MessageType.SUCCESS if success else MessageType.ISSUE)
+                        # CHANGES 373 (Uddi 2026-12-05): the annulus check is not run for either model - the breach check above
+                        # (BungAnnulus_v2) replaces it. Kept, commented out:
+                        # elif success and BungAnnulus.annulusOn(model):
+                        #     known = hub if hub is not None else (seating or {}).get("hub")
+                        #     try:
+                        #         annulus = BungAnnulus.check(anImage, model, known)
+                        #     except Exception as e:
+                        #         annulus = dict(ok=False, reason=f"annulus error: {e}", annulus=None, hub=None)
+                        #     success = bool(annulus["ok"])
+                        #     logBoth('logInfo' if success else 'logError', _src,
+                        #             f"[CheckNoCapBung] Annulus: {'OK' if success else 'NOT OK'} - {annulus['reason']}",
+                        #             MessageType.SUCCESS if success else MessageType.ISSUE)
                         logBoth('logInfo', _src,
                                 f"[CheckNoCapBung] summary: {'OK' if success else 'NOT OK'} - model {model}, {detected_count} holes "
                                 f"(expected {expected_count}), gamma {gamma}"
