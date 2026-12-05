@@ -9240,3 +9240,25 @@ Run: on the 16 pictures in the sandbox (dark-blob holes at the fixed band): hole
 hub at 640.6 - 645.9 / 332.3 - 346.0. Their hole circles came at r ~145 and ~157 (two modes, as in §377) - the 3 Nov
 camera may also have had another zoom; the SAM finder on the laptop decides. Window on 3.12 / Xvfb with stand-ins:
 MOVED lines, 57 csv columns.
+
+## 380. Silver cap study: the whole cap's outline by Uddi's SAMSegmentation settings, rule C (2026-12-06)
+
+Uddi, 00:19: his SAMSegmentation_v0.996 settings (Parameters.png: crop r 250 round (632, 360); bilateral 21/30/30 ->
+gamma 0.5 -> grey -> bilateral 15/30/40; MobileSAMv2 conf 0.3, IoU 0.7, area 500 - 75000, grid; no background /
+contrast normalisation) segment the rim and face better. Run in the sandbox (grid prompts only - no YOLO weights) on
+the 11 pictures of the current camera position: one cap mask each (r 100 - 108) - the whole cap's outline, side wall of a
+tipped cap included, no separate face mask. Tilted NOT OK (5 Dec 14:36:31 - 14:37:05): major 104.29 - 107.74, roundness
+0.926 - 0.967; OK (14:36:26 x 2, 17 Nov 18:44:00 / :05, 0f85fe7c, a1de7079): major 102.60 - 104.34, roundness 0.967 -
+0.990. Rule C: major > 104.5 or roundness < 0.95 -> NOT OK: 5 / 5 and 6 / 6 (margins 0.7 px on the major, 14:37:01 by
+roundness 0.933). The 5 bad from one session.
+New (Uddi, 00:36): `DryRun_Cap_Annulus_Close_UI.py` - `capOutline` (those settings as OUTLINE, production's
+MobileSAMv2AutomaticMaskGenerator with CheckCap's MobileSAM and YOLO, a no-box stand-in where YOLO is missing; the mask
+with an ellipse of major r 95 - 125 nearest hub + RIM_EXPECTED, within 40 px), `outlineRule` (rule C); rules "Rim + outline
+(A + C)" (default), "Rim (A)", "Outline (C)", "Rim + annulus (B)", "Annulus"; OUTLINE line; columns rule_c, out_minor /
+major / round / cx / cy / angle / area, out_hub_dx / dy, out_dev, rim5_dev, out_masks, out_yolo, out_time_s; the outline
+drawn green / red by the rule. Rule A stays on the 5-point rim: the outline's centre sits ~2 px lower against the hub
+(sandbox, 5 Dec good caps (+1.0, -2.5) against the rim's (+0.33, -5.13); with the old offset 14:36:26 would read 4.1 px)
+- its own offset to be measured from the csv first.
+Run: capOutline + outlineRule on 3.13 on the 11 pictures: 5 / 5 NOT OK, 6 / 6 OK, the values above; 10 - 16 s per
+picture on the sandbox CPU (grid). Window on 3.12 / Xvfb with stand-ins: OUTLINE lines (found and not found), 72 csv
+columns.

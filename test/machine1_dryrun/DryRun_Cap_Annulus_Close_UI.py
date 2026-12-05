@@ -45,6 +45,19 @@ picture is shifted (cv2.warpAffine, border replicated) so that the cap's Hough c
 where today's caps sit; then everything runs on the shifted picture as before. The shift is logged and written
 (`shift_dx`, `shift_dy`); the picture shown is the shifted one.
 
+Cap outline (CHANGES 380, Uddi 2026-12-06; study): Uddi's SAMSegmentation_v0.996 settings (Parameters.png) give one
+clean mask of the whole cap - rim and any side wall a tipped cap shows. OUTLINE: crop r 250 round (632, 360), outside
+black; bilateral (21, 30, 30) -> gamma 0.5 -> grey -> bilateral (15, 30, 40); MobileSAMv2 (production's
+MobileSAMv2AutomaticMaskGenerator: YOLO boxes conf 0.3 / IoU 0.7, grid points when under 5 masks, area 500 - 75000). The
+outline = the mask whose ellipse has major radius 95 - 125 px and centre nearest the expected cap place (hub +
+RIM_EXPECTED, else CAP_TARGET), within 40 px. Rule A stays on the 5-point rim: the outline's centre sits ~2 px lower
+against the hub than the 5-point rim's (5 Dec, sandbox: good caps (+1.0, -2.5) against (+0.33, -5.13)), so its own
+offset is to be measured from the csv (out_hub_dx / out_hub_dy) before A moves to it; out_dev = the outline against
+RIM_EXPECTED, for comparison. Rule C: outline major radius > 104.5 or roundness (minor / major) < 0.95 -> NOT OK (5 Dec,
+sandbox, grid only: tilted NOT OK major 104.3 - 107.7 / roundness 0.926 - 0.967, OK 102.6 - 104.3 / 0.967 - 0.990).
+Rules: "Rim + outline (A + C)" (default), "Rim (A)", "Outline (C)", "Rim + annulus (B)", "Annulus". Picture: outline
+ellipse green / red by the rule. Columns out_*, out_dev, rule_c.
+
 Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Annulus_Close_UI.py [--sam <mobile_sam.pt>]
                                                                                        [--holes morphology] [--hub-image <hub picture>]
 (--holes morphology: the dark-blob hole finder, where the YOLO weights are missing - the sandbox; "Hub picture..." /
@@ -88,7 +101,12 @@ RIM_MAJOR = (95.0, 118.0)                     # study: major radius of the cap r
 LABELS = ("none", "good", "tilted_OK", "tilted_NOT_OK")
 RIM_EXPECTED = (0.33, -5.13)                  # rule A: rim centre - hub centre on the OK caps (median, laptop, 5 Dec)
 RIM_DEV_MAX = 4.0                             # rule A: rim centre further than this from hub + RIM_EXPECTED -> NOT OK
-RULES = ("Rim (A)", "Rim + annulus (B)", "Annulus")
+RULES = ("Rim + outline (A + C)", "Rim (A)", "Outline (C)", "Rim + annulus (B)", "Annulus")
+OUTLINE = dict(centre=(632, 360), radius=250, bilateral1=(21, 30, 30), gamma=0.5, bilateral2=(15, 30, 40),
+               conf=0.3, iou=0.7, area=(500, 75000), grid=True, points_per_side=32,
+               major=(95.0, 125.0), near=40.0)        # Uddi's SAMSegmentation_v0.996 settings (CHANGES 380)
+OUTLINE_MAJOR_MAX = 104.5                     # rule C: outline major radius above this -> NOT OK
+OUTLINE_ROUND_MIN = 0.95                      # rule C: outline minor / major below this -> NOT OK
 CAP_TARGET = (644.0, 338.0)                   # "Move cap first": where today's caps sit (rim centre, laptop csvs of 5 Dec)
 CSV_COLUMNS = ["picture", "label", "rule", "verdict", "annulus_verdict", "rim_dev", "bilateral_close", "kernel", "time_s", "width_min_rel", "w_opp_max",
                "width_min", "width_mean", "width_p90", "width_max", "offset", "score", "islands", "hub_cx", "hub_cy",
@@ -98,7 +116,10 @@ CSV_COLUMNS = ["picture", "label", "rule", "verdict", "annulus_verdict", "rim_de
                "rim_minor", "rim_major", "rim_cx", "rim_cy", "rim_angle", "rim_area", "off_dx", "off_dy", "off",
                "off_rim_major", "face_round", "rim_round", "face_rim_major", "face_rim_minor", "face_rim_area",
                "gap_min", "face_hub_dx", "face_hub_dy", "rim_hub_dx", "rim_hub_dy", "prompt_x", "prompt_y",
-               "prompt_from", "mask_major_radii", "study_time_s", "shift_dx", "shift_dy"]
+               "prompt_from", "mask_major_radii", "study_time_s", "shift_dx", "shift_dy",
+               # cap outline (CHANGES 380)
+               "rule_c", "out_minor", "out_major", "out_round", "out_cx", "out_cy", "out_angle", "out_area",
+               "out_hub_dx", "out_hub_dy", "out_dev", "rim5_dev", "out_masks", "out_yolo", "out_time_s"]
 
 _messages = []
 CheckCapModule.logBoth = lambda level, source, message, *args, **kwargs: _messages.append((level, message))
@@ -227,6 +248,75 @@ def moveCapToTarget(image):
     shifted = cv2.warpAffine(image, m, (image.shape[1], image.shape[0]), flags=cv2.INTER_LINEAR,
                              borderMode=cv2.BORDER_REPLICATE)
     return shifted, dx, dy
+
+
+class _NoBoxes:
+    """YOLO stand-in where the object-aware weights are missing (the sandbox): no boxes, so grid points only."""
+    def predict(self, *args, **kwargs):
+        return []
+
+
+_outlineLut = np.array([((i / 255.0) ** (1.0 / OUTLINE["gamma"])) * 255 for i in range(256)], dtype=np.uint8)
+
+
+def capOutline(image, expected):
+    """CHANGES 380: the whole cap's outline by Uddi's SAMSegmentation_v0.996 settings (OUTLINE). Returns dict(fit =
+    (minor r, major r, cx, cy, angle, area) in picture coordinates or None, masks, yolo, seconds)."""
+    t0 = time.perf_counter()
+    from utils.ImageNormalisationWithMask import extract_annular_region
+    import camera.HubAndBearingSegmenter as H
+    import torch
+    cx, cy, R = OUTLINE["centre"][0], OUTLINE["centre"][1], OUTLINE["radius"]
+    rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    crop, _ = extract_annular_region(rgb, center=(cx, cy), outer_radius=R, inner_radius=0, fill_color=0)
+    x = cv2.bilateralFilter(crop, *OUTLINE["bilateral1"])
+    x = _outlineLut[x]
+    g = cv2.bilateralFilter(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), *OUTLINE["bilateral2"])
+    prepared = cv2.cvtColor(g, cv2.COLOR_GRAY2RGB)
+    try:
+        yolo, usedYolo = CheckCap._yolo_model(), True
+        if yolo is None:
+            raise RuntimeError("no YOLO")
+    except Exception:
+        yolo, usedYolo = _NoBoxes(), False
+    gen = H.MobileSAMv2AutomaticMaskGenerator(
+        sam_predictor=CheckCap._sam_predictor(), yolo_model=yolo, conf_threshold=OUTLINE["conf"],
+        iou_threshold=OUTLINE["iou"], min_mask_region_area=OUTLINE["area"][0],
+        max_mask_region_area=OUTLINE["area"][1], use_grid_points=OUTLINE["grid"],
+        points_per_side=OUTLINE["points_per_side"])
+    with torch.inference_mode():
+        masks = gen.generate(prepared)
+    ox, oy = max(0, cx - R), max(0, cy - R)    # crop origin (extract_annular_region crops the circle's box, clipped)
+    ex, ey = expected
+    best = None
+    for m in masks:
+        seg = np.asarray(m["segmentation"]).astype(np.uint8)
+        contours, _ = cv2.findContours(seg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if not contours:
+            continue
+        k = max(contours, key=cv2.contourArea)
+        if len(k) < 5:
+            continue
+        (fx, fy), (a, b), ang = cv2.fitEllipse(k)
+        fit = (min(a, b) / 2, max(a, b) / 2, fx + ox, fy + oy, ang, int(seg.sum()))
+        d = math.hypot(fit[2] - ex, fit[3] - ey)
+        if OUTLINE["major"][0] <= fit[1] <= OUTLINE["major"][1] and d <= OUTLINE["near"] and (best is None or d < best[0]):
+            best = (d, fit)
+    return dict(fit=None if best is None else best[1], masks=len(masks), yolo=usedYolo,
+                seconds=time.perf_counter() - t0)
+
+
+def outlineRule(outline):
+    """Rule C (CHANGES 380): (ok, reason)."""
+    f = outline.get("fit")
+    if f is None:
+        return False, "no cap outline found"
+    r = f[0] / f[1]
+    if f[1] > OUTLINE_MAJOR_MAX:
+        return False, f"outline major {f[1]:.2f} > {OUTLINE_MAJOR_MAX:g}"
+    if r < OUTLINE_ROUND_MIN:
+        return False, f"outline roundness {r:.3f} < {OUTLINE_ROUND_MIN:g}"
+    return True, f"outline major {f[1]:.2f}, roundness {r:.3f}"
 
 
 def rimRule(hub, study):
@@ -431,20 +521,33 @@ class Window:
         except Exception as e:
             study = dict(face=None, rim=None, prompt=(None, None, "-"), values={}, seconds=0.0, radii=[], error=str(e))
         rule = self.rule.get()
-        rimOk, rimDev, rimWhy = rimRule((hx, hy), study)
-        final = ok if rule == "Annulus" else (rimOk if rule == "Rim (A)" else (rimOk and ok))
+        rimOk, rimDev, rimWhy = rimRule((hx, hy), study)                  # rule A on the 5-point rim (as before)
+        expected = CAP_TARGET if hx is None else (hx + RIM_EXPECTED[0], hy + RIM_EXPECTED[1])
+        try:
+            outline = capOutline(image, expected)
+        except Exception as e:
+            outline = dict(fit=None, masks=0, yolo=False, seconds=0.0, error=str(e))
+        of = outline["fit"]
+        _, outDev, _ = rimRule((hx, hy), {"rim": of})                     # the outline against the same offset (csv only)
+        cOk, cWhy = outlineRule(outline)
+        final = {"Annulus": ok, "Rim (A)": rimOk, "Outline (C)": cOk, "Rim + annulus (B)": rimOk and ok}.get(rule, rimOk and cOk)
         verdict = "OK" if final else "NOT OK"
         self.counts[name] = verdict
         if self.sound.get():
             playVerdictSound(final)
-        self.show(drawStudy(drawPicture(image, ok, result), study, (hx, hy), None if rule == "Annulus" else rimOk))
+        self.show(drawStudy(drawPicture(image, ok, result), dict(study, rim=of), (hx, hy), None if rule == "Annulus" else final))
         v, sv, face, rim = result.get("annulus_values") or {}, study["values"], study["face"], study["rim"]
         faceText = (f"face ratio {sv['face_ratio']:.3f} -> {sv['rule']} (limit {FACE_RATIO_LIMIT:g})" if sv
                     else "face / rim not found")
-        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict} by {rule}  (annulus {annulusVerdict}, "
-                        f"{rimWhy}; {elapsed:.2f} s)")
-        self.log(f"{name:40s} {verdict:7s} by {rule}  [rim: {rimWhy}; annulus {annulusVerdict}, {elapsed:.2f} s, {how}]  "
-                 f"label {self.label.get()}")
+        self.status.set(f"Picture {i + 1} of {len(self.files)}: {name} - {verdict} by {rule}  (A: {rimWhy}; C: {cWhy}; "
+                        f"annulus {annulusVerdict})")
+        self.log(f"{name:40s} {verdict:7s} by {rule}  [A: {rimWhy}; C: {cWhy}; annulus {annulusVerdict}, {elapsed:.2f} s, "
+                 f"{how}]  label {self.label.get()}")
+        if of is not None:
+            self.log(f"    OUTLINE {of[0]:.2f} / {of[1]:.2f} at ({of[2]:.1f}, {of[3]:.1f}), roundness {of[0] / of[1]:.3f}; "
+                     f"{outline['masks']} masks ({'YOLO + grid' if outline['yolo'] else 'grid only'}), {outline['seconds']:.2f} s")
+        else:
+            self.log(f"    OUTLINE not found ({outline['masks']} masks{'; ' + outline['error'] if outline.get('error') else ''})")
         self.log(f"    {result.get('reason', '')}")
         if self.move.get():
             self.log(f"    MOVED by ({shiftX:+.1f}, {shiftY:+.1f}) px (cap's Hough centre -> {CAP_TARGET})")
@@ -477,7 +580,13 @@ class Window:
                  "" if face is None or hx is None else f"{face[2] - hx:.2f}", "" if face is None or hy is None else f"{face[3] - hy:.2f}",
                  "" if rim is None or hx is None else f"{rim[2] - hx:.2f}", "" if rim is None or hy is None else f"{rim[3] - hy:.2f}",
                  f1(px), f1(py), pfrom, " ".join(str(r) for r in study["radii"]), f"{study['seconds']:.2f}",
-                 f"{shiftX:.1f}", f"{shiftY:.1f}"])
+                 f"{shiftX:.1f}", f"{shiftY:.1f}",
+                 "OK" if cOk else "NOT OK"] +
+                (["", "", "", "", "", "", ""] if of is None else
+                 [f"{of[0]:.2f}", f"{of[1]:.2f}", f"{of[0] / of[1]:.4f}", f"{of[2]:.2f}", f"{of[3]:.2f}", f"{of[4]:.2f}", str(of[5])]) +
+                ["" if of is None or hx is None else f"{of[2] - hx:.2f}", "" if of is None or hy is None else f"{of[3] - hy:.2f}",
+                 "" if outDev is None else f"{outDev:.3f}", "" if rimDev is None else f"{rimDev:.3f}",
+                 outline["masks"], outline["yolo"], f"{outline['seconds']:.2f}"])
 
     def show(self, marked):
         rgb = cv2.cvtColor(marked, cv2.COLOR_BGR2RGB); h, w = rgb.shape[:2]; s = min(VIEW_W / w, VIEW_H / h)
