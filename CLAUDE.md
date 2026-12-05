@@ -283,7 +283,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 21 DOST cap as the study: holes searched from the hub check's centre, the window's annulus rule; laptop verdicts = the study's, seated repo caps (DOST_cap_01) OK, check times (CHANGES 362) | Not reported yet |
 | 22 Bung checks: DOSTPLUS rule outside, annulus last step for both models, new result picture; window verdicts as CHANGES 367, check times (CHANGES 368) | Not reported yet |
 | 23 DOST bung: disc on checkHub()'s centre, breach check instead of the annulus; laptop verdicts, check times (CHANGES 372) | Laptop: working (Uddi, 2026-12-05) |
-| 24 Breach check on the circle 5 px inside, DOSTPLUS too (every face), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373) | Not reported yet |
+| 24 Breach check on the circle 5 px inside, DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
