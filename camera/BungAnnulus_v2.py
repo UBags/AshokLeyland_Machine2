@@ -19,8 +19,8 @@ for a bung whose hole pattern and seating passed.
   e. the red circle = the circle through the hub's holes in this picture (the seating step's), centre C, radius R: no
      pixel of the bung's filled mask farther than R + breach.margin (-5 since CHANGES 373: 5 px inside R) from C on the
      east, west or south face; the north
-     face (within breach.north.half.deg of north, as seen from C) may be crossed - DOST 45: a seated DOST bung sits
-     north of the hub centre against its north holes; DOSTPLUS 0 (CHANGES 373): every face judged. More than breach.pixels.max (0) such pixels -> NOT OK.
+     face (within breach.north.half.deg of north, as seen from C) may be crossed - 45 for both models (CHANGES 374, Uddi
+     2026-12-05: only the east, west and south faces are checked; a seated bung sits north of the hub centre). More than breach.pixels.max (0) such pixels -> NOT OK.
 
 Every value is a vision.<vendor>.<dost|dostplus>.bung.breach.* key (code defaults = Machine 1: check off).
 """
@@ -32,34 +32,34 @@ import numpy as np
 
 from camera.VisionConfig import vBool, vFloat, vInt
 
-CHECK_DOST = vBool("vision.dost.bung.breach.check", False)
-CHECK_DOSTPLUS = vBool("vision.dostplus.bung.breach.check", False)
-CROP_RADIUS_DOST = vInt("vision.dost.bung.breach.crop.radius", 240)
-CROP_RADIUS_DOSTPLUS = vInt("vision.dostplus.bung.breach.crop.radius", 240)
-YOLO_CONF_DOST = vFloat("vision.dost.bung.breach.yolo.conf", 0.3)
-YOLO_CONF_DOSTPLUS = vFloat("vision.dostplus.bung.breach.yolo.conf", 0.3)
-YOLO_IOU_DOST = vFloat("vision.dost.bung.breach.yolo.iou", 0.7)
-YOLO_IOU_DOSTPLUS = vFloat("vision.dostplus.bung.breach.yolo.iou", 0.7)
-GRID_BELOW_DOST = vInt("vision.dost.bung.breach.grid.below", 5)
-GRID_BELOW_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.below", 5)
-GRID_POINTS_PER_SIDE_DOST = vInt("vision.dost.bung.breach.grid.points.per.side", 32)
-GRID_POINTS_PER_SIDE_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.points.per.side", 32)
-GRID_STEP_DOST = vInt("vision.dost.bung.breach.grid.step", 4)
-GRID_STEP_DOSTPLUS = vInt("vision.dostplus.bung.breach.grid.step", 4)
-GRID_OVERLAP_IOU_DOST = vFloat("vision.dost.bung.breach.grid.overlap.iou", 0.5)
-GRID_OVERLAP_IOU_DOSTPLUS = vFloat("vision.dostplus.bung.breach.grid.overlap.iou", 0.5)
-MASK_AREA_MIN_DOST = vInt("vision.dost.bung.breach.mask.area.min", 5000)
-MASK_AREA_MIN_DOSTPLUS = vInt("vision.dostplus.bung.breach.mask.area.min", 5000)
-MASK_AREA_MAX_DOST = vInt("vision.dost.bung.breach.mask.area.max", 90000)
-MASK_AREA_MAX_DOSTPLUS = vInt("vision.dostplus.bung.breach.mask.area.max", 90000)
-DARKNESS_RATIO_MAX_DOST = vFloat("vision.dost.bung.breach.darkness.ratio.max", 0.8)
-DARKNESS_RATIO_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.breach.darkness.ratio.max", 0.8)
-NORTH_HALF_DEG_DOST = vFloat("vision.dost.bung.breach.north.half.deg", 45.0)
-NORTH_HALF_DEG_DOSTPLUS = vFloat("vision.dostplus.bung.breach.north.half.deg", 0.0)
-MARGIN_DOST = vFloat("vision.dost.bung.breach.margin", -5.0)
-MARGIN_DOSTPLUS = vFloat("vision.dostplus.bung.breach.margin", -5.0)
-PIXELS_MAX_DOST = vInt("vision.dost.bung.breach.pixels.max", 0)
-PIXELS_MAX_DOSTPLUS = vInt("vision.dostplus.bung.breach.pixels.max", 0)
+CHECK_DOST = False
+CHECK_DOSTPLUS = False
+CROP_RADIUS_DOST = 240
+CROP_RADIUS_DOSTPLUS = 240
+YOLO_CONF_DOST = 0.3
+YOLO_CONF_DOSTPLUS = 0.3
+YOLO_IOU_DOST = 0.7
+YOLO_IOU_DOSTPLUS = 0.7
+GRID_BELOW_DOST = 5
+GRID_BELOW_DOSTPLUS = 5
+GRID_POINTS_PER_SIDE_DOST = 32
+GRID_POINTS_PER_SIDE_DOSTPLUS = 32
+GRID_STEP_DOST = 4
+GRID_STEP_DOSTPLUS = 4
+GRID_OVERLAP_IOU_DOST = 0.5
+GRID_OVERLAP_IOU_DOSTPLUS = 0.5
+MASK_AREA_MIN_DOST = 5000
+MASK_AREA_MIN_DOSTPLUS = 5000
+MASK_AREA_MAX_DOST = 90000
+MASK_AREA_MAX_DOSTPLUS = 90000
+DARKNESS_RATIO_MAX_DOST = 0.8
+DARKNESS_RATIO_MAX_DOSTPLUS = 0.8
+NORTH_HALF_DEG_DOST = 45.0
+NORTH_HALF_DEG_DOSTPLUS = 45.0
+MARGIN_DOST = -5.0
+MARGIN_DOSTPLUS = -5.0
+PIXELS_MAX_DOST = 0
+PIXELS_MAX_DOSTPLUS = 0
 
 PER_MODEL_NAMES = ("CHECK", "CROP_RADIUS", "YOLO_CONF", "YOLO_IOU", "GRID_BELOW", "GRID_POINTS_PER_SIDE", "GRID_STEP", "GRID_OVERLAP_IOU", "MASK_AREA_MIN", "MASK_AREA_MAX", "DARKNESS_RATIO_MAX", "NORTH_HALF_DEG", "MARGIN", "PIXELS_MAX")
 
