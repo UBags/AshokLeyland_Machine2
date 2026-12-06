@@ -9581,3 +9581,13 @@ next picture starts after the sound. A picture with no verdict step (no holes / 
 and check time and the counts. No vision logic changed, so no reference commit.
 Run (sandbox, 3.12 / Xvfb, the checks and the sound stood in, alternating OK / NOT OK verdicts): a folder of 3 pictures ->
 3 verdicts, sounds OK, NOT OK, OK in order, summary 2 OK / 1 NOT OK; one picture -> 1 verdict, 1 sound.
+
+## 397. Cap steps window: "Load next picture and run all" (2026-12-06)
+
+Uddi, 13:08: a button that loads the next picture and runs all the steps.
+Changed (`test/machine*_dryrun/DryRun_Cap_Steps_UI.py` only): "Load next picture and run all" - the picture after the one
+shown (same folder), checked, its steps shown one after the other as in Run all, the OK beep / NOT OK grating sound at its
+verdict, the summary line; at the last picture it says so and does nothing; ignored while a run is going. Run all's start
+moved into `_startRun(order)`, shared by both buttons. No vision logic changed.
+Run (sandbox, 3.12 / Xvfb, checks and sound stood in): from picture 1 of 3, pressed three times -> pictures 2 and 3 run
+(sounds OK, NOT OK), then "This is the last picture of the folder."

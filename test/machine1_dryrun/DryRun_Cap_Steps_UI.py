@@ -22,6 +22,7 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
   - "Run all" (CHANGES 396): after "Folder..." every picture of the folder, after "Picture..." that picture, through all
     the steps one after the other (each shown 0.25 s); the OK beep / NOT OK grating sound at each verdict (Windows);
     a summary with the check times at the end. Pressed again ("Stop") it stops after the current picture.
+  - "Load next picture and run all" (CHANGES 397): the next picture of the folder, through all the steps, with its sound.
   - The values of every step also go to the terminal.
 
 Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Steps_UI.py [--sam <mobile_sam.pt>] [--holes morphology]
@@ -358,6 +359,7 @@ class Window:
         ttk.Button(bar, text="Reset", command=lambda: self.show(0)).pack(side="left", padx=2)
         self.runButton = ttk.Button(bar, text="Run all", command=self.runAll)
         self.runButton.pack(side="left", padx=(20, 2))
+        ttk.Button(bar, text="Load next picture and run all", command=self.loadNextAndRunAll).pack(side="left", padx=2)
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar, root, report=lambda line: self.log(line))
         self.title = tk.StringVar(master=root, value="Choose a folder or a picture.")
@@ -405,6 +407,19 @@ class Window:
         if not self.files or self.source is None:
             messagebox.showinfo("Cap steps", "Choose a folder or a picture first.", parent=self.root); return
         order = list(range(len(self.files))) if self.source == "folder" else [max(self.index, 0)]
+        self._startRun(order)
+
+    def loadNextAndRunAll(self):
+        """CHANGES 397: the next picture of the folder (after the one shown) through all the steps, with its sound."""
+        if self.running:
+            return
+        if not self.files:
+            messagebox.showinfo("Cap steps", "Choose a folder or a picture first.", parent=self.root); return
+        if self.index + 1 >= len(self.files):
+            messagebox.showinfo("Cap steps", "This is the last picture of the folder.", parent=self.root); return
+        self._startRun([self.index + 1])
+
+    def _startRun(self, order):
         self.running, self.summary = True, []
         self.runButton.configure(text="Stop")
         self._runNext(order, 0)
