@@ -9699,3 +9699,15 @@ Uddi, 02:38: how to check OtherServices on the plant PC, and how to start it in 
 - `runNuitkaForOtherServices.bat`: `--python-flag=unbuffered`, so the print lines reach the log as they happen (block
   buffering otherwise, when the output goes to a file).
 Not run: Windows only (VBScript, Nuitka).
+
+## 403. Start-Hub-And-Disc-application-as-BackgroundService - Production.vbs (2026-12-07)
+
+Uddi, 03:02: a copy of the production launcher, to run in the background.
+- A copy of `Start-Hub-And-Disc-application - Production.vbs`, with one change: MainProgram starts with its console
+  hidden (`cmd /c`, window style 0; was `cmd /k`, minimised). Its output is appended to `D:\AshokLeyland\MainProgram.log`.
+- Everything else is the same: the Redis / PostgreSQL waits, the `StartupLauncher.log` lines, and the OtherServices start.
+- The program's own windows (mode dialog, frontend) still show.
+- MainProgram.exe is not built unbuffered, so its print lines reach `MainProgram.log` in blocks. The application log
+  (logutils) is unchanged.
+- Use one of the two launchers in `shell:startup`, not both: the second finds MainProgram running and does nothing.
+Not run: VBScript (Windows only).
