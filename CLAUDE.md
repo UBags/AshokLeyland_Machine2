@@ -286,6 +286,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 24 Breach check on the circle inside the hub-hole circle (3 px since CHANGES 375), DOSTPLUS too (east / west / south only since CHANGES 374), annulus call commented out; laptop verdicts as labelled, check times (CHANGES 373, 374) | Not reported yet |
 | 25 Silver cap seating with the closed annulus and widths to the inner ellipse: laptop `DryRun_Cap_Seating_UI.py` on good / tilted caps, check times; plant cap lines of a shift (CHANGES 381) | Not reported yet |
 | 26 Silver cap face check after SEATED (YOLO masks, refined rim, E / S / W inside, N <= 7 px): laptop `DryRun_Cap_Seating_UI.py` (Face check on) on good / tilted caps - the FACE lines, mask counts (yolo), check times (CHANGES 382) | Not reported yet |
+| 27 Cap steps window: laptop `DryRun_Cap_Steps_UI.py` on the face-check failures - which step goes wrong (masks kept, face / cap, rim walk, circles) (CHANGES 385) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -322,7 +323,7 @@ No per-check times were recorded with the report; when they are, put them in the
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
   the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 8a08099 (384; 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
-  mask, never the face - the face comes from the YOLO boxes.
+  mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
   annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and
   takes the widths from the hole circle to the inner ellipse (`widths.from=ellipse`; `mask` = before). Reference commit

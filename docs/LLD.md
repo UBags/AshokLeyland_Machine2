@@ -265,7 +265,10 @@ common area / smaller area > 0.8 against the inside of the annulus; 0 / 1 mask -
 smallest = face top, largest = cap (can be a ring), since §384 rim points on rays every 2° (the cap's outer edge walked in up to 10 px to the first of 3 pixels
 > 1.5 x the edge pixel), those within 2 px of the face contour dropped, circles fitted to the rest and to the face; NOT OK if
 the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture: ONLY the hole circle,
-the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green / red).] ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed
+the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green / red). Since §385 `CapAnnulus.measure` and
+`CapFaceCheck.check` / `promptMasks` / `rimPoints` take an optional `trace` dict that receives the intermediate results
+(raw / closed annulus, inner edge points; prepared crop, every generator mask with its keep / drop reason, face and cap masks,
+edge and walked rim points, kept rim points, both circles) for `DryRun_Cap_Steps_UI.py`; unused = no change.] ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed
 over; `ellipse`, Machine 2 since §381: R minus the distance from H to the inner ellipse) -> max, p90, sd, largest opposite-side difference; islands (mask pixels > 3 px inside the ellipse); inlier share.
 Verdict (CHANGES §362 - the study window's rule; `cap.annulus.*`): NOT OK if offset > 7 or score > 16 or opposite > 15
 (`notok.opposite`) or p90 > 55 or max > 65 or width_min / width_mean < 0.70 (`width.min.mode` rel; px: width_min <

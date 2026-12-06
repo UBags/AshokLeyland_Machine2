@@ -9373,3 +9373,25 @@ files, both vendors). Reference commit 8a08099 (CheckCap.py, CapFaceCheck.py); t
 Run (sandbox, no YOLO): the whole path with a stand-in face (a point-prompt mask, not the YOLO face top) on the 11
 pictures - rim points, dropping, both circle fits, the sector verdicts and the drawing run; the verdicts themselves are not
 meaningful without the YOLO face; the window on 3.12 / Xvfb with stand-ins (44 csv columns).
+
+## 385. Cap seating step by step: a window with before / after panels (2026-12-06)
+
+Uddi, 08:08: the face check's refinements go wrong somewhere; he wants to follow every step, with a "Next step" button and
+two panels side by side - the state before the step (left) and after it (right).
+Changed: `CapAnnulus.measure(..., trace=None)` records the annulus mask before the close (`rawAnnulus`, `rawCap`) and the
+inner edge points (`innerEdge`); `CapFaceCheck.check(..., trace=None)`, `promptMasks(..., trace=None)`,
+`rimPoints(..., trace=None)` record the prepared crop, grey, origin, centre, the inside of the annulus in the crop, every
+generator mask with its area, overlap and the reason it was kept or dropped (`rawMasks`; the drop rules and their order
+unchanged), the face / cap masks and outlines, the cap's outer edge points and which moved in the walk, all / kept rim
+points, both fitted circles and the face's fitted ellipse. trace None = exactly as before. New window
+`test/machine*_dryrun/DryRun_Cap_Steps_UI.py`: 13 steps (holes; raw annulus + prompts; closed annulus; inner ellipse,
+narrow widths, annulus verdict; face-check input; every generator mask; masks kept; face / cap; edge points; rim after the
+walk; rim points on the face dropped; circles; production's picture and verdict), panels the 500 x 500 crop round
+(632, 360), Next step / Back / Reset, Folder / Picture, Prev / Next picture; the face check shown even after an annulus
+NOT OK (production stops there; the text says so). Reference commit 8a85bfb (CapAnnulus.py, CapFaceCheck.py; both
+manifests); the verifier ALL EQUIVALENT on both machines (688 parameters in 18 files).
+Run (sandbox, no YOLO, `--holes morphology`): the 3 plant 5 Dec pictures through steps 1 - 8 and 13 (grid only: the
+corner mask dropped for overlap 0.00, 3 hole masks for area, the whole cap kept -> 1 mask, OK); steps 9 - 12 driven with
+a stand-in face disc added to the generator's masks (180 edge points, 91 moved by the walk, both circles fitted). The
+window driven on 3.12 / Xvfb with the camera modules stood in (panels 560 px, Next / Back / clamping); the real
+step pictures (3.13) written to a contact sheet and looked at.
