@@ -10,9 +10,10 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
    2  annulus mask (MobileSAM, gamma 2.0), prompts   9  cap perimeter minus the points common with the face's
    3  annulus closed (close.kernel)                 10  residual rim refined on rays every 2 deg (walk in 10 px)
    4  inner ellipse, ring widths, annulus verdict   11  fresh rim points within 2 px of the face dropped
-   5  face check input (gamma 0.5, grey)            12  face circle fitted to the face top's contour
-   6  every mask of the generator (YOLO / grid)     13  rim circle with the most points on it (CHANGES 387)
-                                                    14  the verdict - the picture production shows
+   5  face check input (gamma 0.5, grey)            12  only the points the rim ellipse is fitted to
+   6  every mask of the generator (YOLO / grid)     13  face circle fitted to the face top's contour
+                                                    14  rim ellipse with the most points on it (CHANGES 389)
+                                                    15  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 
   - "Folder..." / "Picture..." (its folder for Prev / Next), "< Prev picture" / "Next picture >" (checks the picture and
@@ -268,10 +269,15 @@ def runSteps(image):
         dots(p11, allr[~near], GREEN, 2)
     steps.append((f"11 Fresh rim points within {CFC.FACE_DROP_PX:g} px of the face contour dropped (grey)", p11,
                   f"{0 if kept_rim is None else len(kept_rim)} kept, {0 if near is None else int(near.sum())} dropped"))
+    p11b = prepared.copy()
+    if kept_rim is not None and len(kept_rim):
+        dots(p11b, kept_rim, GREEN, 2)
+    steps.append(("12 Only the points the rim ellipse is fitted to", p11b,
+                  f"{0 if kept_rim is None else len(kept_rim)} points"))
     p12 = prepared.copy()
     cv2.drawContours(p12, [fo], -1, YELLOW, 1)
     circle(p12, fc, YELLOW, 2)
-    steps.append(("12 Face circle fitted to the face top's contour", p12,
+    steps.append(("13 Face circle fitted to the face top's contour", p12,
                   "face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f} from {fc[3]} points")))
     inl = tf.get("rimInliers")
     p13a = prepared.copy()
@@ -281,11 +287,14 @@ def runSteps(image):
             dots(p13a, kept_rim[inl], GREEN, 2)
         else:
             dots(p13a, kept_rim, GREEN, 2)
-    circle(p13a, rc, GREEN)
+    re = tf.get("rimEllipseCrop")
+    if re is not None:
+        ellipse(p13a, re[:5], GREEN)
     circle(p13a, fc, YELLOW)
-    steps.append((f"13 Rim circle ({CFC.CIRCLE_METHOD}): points on it green, off it red; face circle yellow", p13a,
-                  ("rim circle " + ("-" if rc is None else f"({rc[0] + x0:.1f}, {rc[1] + y0:.1f}) r {rc[2]:.1f}: {rc[3]} of "
-                                    f"{len(kept_rim)} points within {CFC.CIRCLE_INLIER_PX:g} px")
+    tol = CFC.ELLIPSE_INLIER_PX if str(CFC.CIRCLE_METHOD).strip().lower() == "ellipse" else CFC.CIRCLE_INLIER_PX
+    steps.append((f"14 Rim ({CFC.CIRCLE_METHOD}): points on it green, off it red; face circle yellow", p13a,
+                  ("rim " + ("-" if re is None else f"({re[0] + x0:.1f}, {re[1] + y0:.1f}) a {re[2]:.1f} b {re[3]:.1f} "
+                             f"angle {re[4]:.0f}: {re[5]} of {len(kept_rim)} points within {tol:g} px")
                    + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}"))))
     ok = seated and r["ok"]
     p13 = base.copy()
@@ -294,8 +303,9 @@ def runSteps(image):
     ellipse(p13, (e[0] - x0, e[1] - y0, e[2], e[3], e[4]), col)
     if tf.get("faceEllipseCrop") is not None:
         ellipse(p13, tf["faceEllipseCrop"], YELLOW)
-    circle(p13, rc, col)
-    steps.append(("14 Verdict - the picture production shows", p13,
+    if re is not None:
+        ellipse(p13, (re[0], re[1], re[2], re[3], re[4]), col)
+    steps.append(("15 Verdict - the picture production shows", p13,
                   f"{'OK' if ok else 'NOT OK'} (annulus {'SEATED' if seated else 'NOT SEATED'}; face check "
                   f"{'OK' if r['ok'] else 'NOT OK'}) | {r['reason']}; face check {time.perf_counter() - t0:.2f} s"))
     return steps

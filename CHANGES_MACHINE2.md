@@ -9445,3 +9445,24 @@ the verifier ALL EQUIVALENT on both machines.
 Run (sandbox, stand-in face cut by the cap mask, north): 140 rays, 0 fresh points within 2 px of the face, rim circle r 100.7
 (r 101.7 with the 8 px walk) with 70 of 140 points on it; north now under 7 px -> OK (NOT OK at 7.5 px in 387) - the
 walk's length moves the rim circle by about 1 px here. Real face masks need the laptop (YOLO).
+
+## 389. Silver cap face check: the rim is an ellipse with the most points on it; a frame of only those points (2026-12-06)
+
+Uddi, 11:02: step 5 fits the best ellipse (not circle) to the remaining rim points, the stress on the most points lying on
+it, NOT the least squares; the step window gets one frame showing ONLY the points the ellipse is fitted to (after step 3).
+Changed (`camera/CapFaceCheck.py`): `rim.circle.method` = `ellipse` (new, default): `CapAnnulus.maxInliersEllipse` - the
+consensus fit already used for the annulus's inner edge (the least-squares ellipse and `rim.ellipse.tries` (1500)
+ellipses through 5 points with a fixed seed, then a local search on centre, axes and angle, each move kept only when more
+points lie within `rim.ellipse.inlier.px` (1.0) of it) - on the points left after step 3; `inliers` (387's circle) and
+`lsq` kept. The judgement: along each ray every 2 deg from the rim ellipse's centre, the face circle's reach minus the
+ellipse's radius on that ray, the sectors and limits unchanged. Result: `rimEllipse` (cx, cy, a, b, angle; picture
+coordinates), `rimCircle` only for the circle methods; the rim drawn as the ellipse (production picture and window).
+Window `DryRun_Cap_Steps_UI.py`: 15 steps - new 12 "only the points the rim ellipse is fitted to" (green dots, nothing
+else), 13 face circle, 14 rim ellipse with its points on (green) / off (red), 15 verdict. Keys in the 5 properties files
+(both vendors): `rim.circle.method=ellipse`, `rim.ellipse.inlier.px=1.0`, `rim.ellipse.tries=1500`. Reference commit
+ad70dc4; the verifier ALL EQUIVALENT on both machines.
+Run (sandbox, no YOLO): synthetic rim (a 103 / b 100, every 7th point off by ~6 px): ellipse (200.0, 149.8) a 102.8 b 100.2,
+121 of 140 points on it, 0.30 s on the sandbox CPU (adds to the DOST cap check, already over the 2 s target). Stand-in face
+cut by the cap mask (north): 140 points to fit, rim ellipse a 103.2 b 100.2 with 83 of 140 on it (the circle of 388: 70),
+face beyond the rim east -3.7 / south -43.0 / west -2.3 / north +4.8 -> OK. The 3 plant 5 Dec pictures: 1 mask (grid only),
+OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
