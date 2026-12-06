@@ -263,10 +263,13 @@ def runSteps(image):
                 cv2.line(p10, (int(round(ex)), int(round(ey))), (int(round(rx)), int(round(ry))), GREY, 1)
         dots(p10, allr[moved], GREEN, 2)
         dots(p10, allr[~moved], RED, 2)
-    steps.append((f"11 Residual rim refined on rays every {CFC.RAY_STEP_DEG} deg (moved green, kept at the edge red)", p10,
+    wc = tf.get("walkCentre")
+    if wc is not None:
+        cv2.drawMarker(p10, (int(round(wc[0])), int(round(wc[1]))), CYAN, cv2.MARKER_CROSS, 12, 2)
+    steps.append((f"11 Residual rim refined on rays every {CFC.RAY_STEP_DEG} deg (moved green, kept at the edge red; cyan cross: the walk's centre)", p10,
                   f"{0 if edges is None else len(edges)} rays met the residual perimeter (rays in the removed chunk skipped); "
-                  f"walk up to {CFC.RIM_WALK} px on the walk picture for {CFC.RIM_RUN} pixels > {CFC.RIM_BRIGHTER} x "
-                  f"the edge pixel: {0 if moved is None else int(moved.sum())} moved"))
+                  f"walk up to {CFC.RIM_WALK} px on the walk picture towards the {CFC.RIM_WALK_CENTRE} centre for the nearest pixel >= "
+                  f"{CFC.RIM_BRIGHTER} x the edge pixel with the next {int(CFC.RIM_RUN) - 1} also >=: {0 if moved is None else int(moved.sum())} moved"))
     near, kept_rim = tf.get("rimNearFace"), tf.get("rimKept")
     p11 = prepared.copy()
     cv2.drawContours(p11, [fo], -1, YELLOW, 1)

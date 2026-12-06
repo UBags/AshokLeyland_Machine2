@@ -9482,3 +9482,19 @@ Run (sandbox): normalisation 0.017 s on the 500 x 500 crop (looked at: the uneve
 evened out). Stand-in face cut by the cap mask (north): 73 of 140 rim points moved by the walk (70 before), rim ellipse
 a 103.2 b 100.3 with 84 of 140 on it, face beyond the rim north +4.7 / east -3.6 / west -2.3 -> OK. The 3 plant pictures:
 1 mask (grid only), OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
+
+## 391. Silver cap face check: the walk takes the nearest pixel >= 1.25 x, towards the cap mask's centre (2026-12-06)
+
+Uddi, 11:31, on 390's step 2: edge pixel 100 on the background-normalised picture -> going inwards towards the centre of
+the mask, the nearest pixel >= 125 with the 2 pixels after it also >= 125.
+Found: 390 already took the nearest such pixel (the first k in 1 - 10 with pixels k, k+1, k+2 all above the level), but
+(1) compared strictly (> 1.25 x, so 125 against an edge of 100 did not count) and (2) walked towards the annulus's inner
+ellipse centre, not the cap mask's.
+Changed (`camera/CapFaceCheck.py`): `residualRimPoints` compares `>=`; new `rim.walk.centre` (`mask`: the centroid of the
+cap mask's outline - the rays every 2 deg and the walk both from / towards it; `ellipse` = 386 - 390). Keys in the 5
+properties files. Window `DryRun_Cap_Steps_UI.py` step 11 marks the walk's centre (cyan cross) and states the rule.
+Reference commit 4afa056; the verifier ALL EQUIVALENT on both machines.
+Run (sandbox): synthetic profile edge 100, inwards 110 125 125 124 125 125 125 -> the rim at the first of the last three
+125s (5 px in); with 124 124 124 before them, the same. Stand-in face (north): 139 rays on the residual, 75 moved, rim
+ellipse a 103.4 b 100.2 with 88 of 139 on it, north +4.3 -> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face
+masks need the laptop (YOLO).
