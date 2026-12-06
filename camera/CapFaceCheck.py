@@ -43,45 +43,50 @@ from camera import CapAnnulus, CapMaskFinder
 from utils.ImageNormalisationWithMask import pixBackgroundNorm_masked
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
-CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
-BILATERAL = vTuple("vision.dost.cap.face.bilateral", (0, 30, 30))  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
-FINAL_BILATERAL = vTuple("vision.dost.cap.face.final.bilateral", (0, 30, 40))  # on the grey after the gamma (d 0 = off)
-CHANNEL = vStr("vision.dost.cap.face.channel", "blue")  # his window's "Channel" (of the grey: no change)
-GRID = vBool("vision.dost.cap.face.grid", True)  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
-GRID_POINTS_PER_SIDE = vInt("vision.dost.cap.face.grid.points.per.side", 32)
-OVERLAP_MIN = vFloat("vision.dost.cap.face.overlap.min", 0.8)  # common area with the inside of the annulus / smaller area
-GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
-PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
-YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
-YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", False)  # only masks covering the cap's centre (off: the cap can be a ring)
-PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
-PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
-AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
-AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
-DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.9)  # two masks overlapping more than this: one kept (near-identical only)
-RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline (on the picture as taken; 8 in CHANGES 387)
-RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
-RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.25)  # x the outline pixel's grey ("brighter by > 25 %"; 1.5 until CHANGES 390)
-RIM_IMAGE = vStr("vision.dost.cap.face.rim.image", "bgnorm")  # the walk's picture: "bgnorm" = background normalised (390); "original" = 384 - 389
-RIM_WALK_CENTRE = vStr("vision.dost.cap.face.rim.walk.centre", "mask")  # rays and walk towards: "mask" = the cap mask's centre (391); "ellipse" = the annulus's inner ellipse (386 - 390)
-RIM_BGNORM_SIZE = vTuple("vision.dost.cap.face.rim.bgnorm.size", (10, 10))  # sx, sy of pixBackgroundNorm_masked (SAMSegmentation's step 2)
-COINCIDENT_PX = vFloat("vision.dost.cap.face.rim.coincident.px", 2.0)  # cap perimeter points this close to the face perimeter dropped (CHANGES 386)
-FACE_DROP_PX = vFloat("vision.dost.cap.face.rim.face.drop.px", 2.0)  # fresh rim points this close to the face contour dropped (CHANGES 387; 2 since 388)
-CIRCLE_METHOD = vStr("vision.dost.cap.face.rim.circle.method", "inliers")  # rim: "inliers" = the circle with most points on it (387, again since 392); "ellipse" = 389 - 391; "lsq" = 384 - 386
-ELLIPSE_INLIER_PX = vFloat("vision.dost.cap.face.rim.ellipse.inlier.px", 1.0)  # a point within this of the ellipse lies on it (CHANGES 389)
-ELLIPSE_TRIES = vInt("vision.dost.cap.face.rim.ellipse.tries", 1500)  # ellipses through 5 points tried (fixed seed), then a local search
-CIRCLE_INLIER_PX = vFloat("vision.dost.cap.face.rim.circle.inlier.px", 1.0)  # a point within this of the circle lies on it
-CIRCLE_TRIALS = vInt("vision.dost.cap.face.rim.circle.trials", 3000)  # point triples tried when not all can be (fixed seed)
-CIRCLE_TRIPLE_SPREAD = vFloat("vision.dost.cap.face.rim.circle.triple.spread", 10.0)  # px: triples with two points closer skipped
-CIRCLE_TRIM = vFloat("vision.dost.cap.face.circle.trim", 2.5)  # points off the circle by more than this x the median residual dropped
-CIRCLE_POINTS_MIN = vInt("vision.dost.cap.face.circle.points.min", 10)  # fewer rim points left -> nothing to judge (OK)
-RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
-SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
+CHECK = False  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
+CROP_RADIUS = 250
+BILATERAL = (0, 30, 30)  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
+FINAL_BILATERAL = (0, 30, 40)  # on the grey after the gamma (d 0 = off)
+CHANNEL = "blue"  # his window's "Channel" (of the grey: no change)
+GRID = True  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
+GRID_POINTS_PER_SIDE = 32
+OVERLAP_MIN = 0.8  # common area with the inside of the annulus / smaller area
+GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
+PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = 0.3
+YOLO_IOU = 0.7
+YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = False  # only masks covering the cap's centre (off: the cap can be a ring)
+PROMPT_RADIUS = 30  # px round the cap's centre
+PROMPT_STEP_DEG = 45
+AREA_MIN = 10000
+AREA_MAX = 75000
+DEDUPE_IOU = 0.9  # two masks overlapping more than this: one kept (near-identical only)
+RIM_WALK = 10  # px walked in from the cap mask's outline (on the picture as taken; 8 in CHANGES 387)
+RIM_RUN = 3  # consecutive brighter pixels needed
+RIM_BRIGHTER = 1.25  # x the outline pixel's grey ("brighter by > 25 %"; 1.5 until CHANGES 390)
+RIM_IMAGE = "bgnorm"  # the walk's picture: "bgnorm" = background normalised (390); "original" = 384 - 389
+RIM_WALK_CENTRE = "mask"  # rays and walk towards: "mask" = the cap mask's centre (391); "ellipse" = the annulus's inner ellipse (386 - 390)
+RIM_BGNORM_SIZE = (10, 10)  # sx, sy of pixBackgroundNorm_masked (SAMSegmentation's step 2)
+COINCIDENT_PX = 2.0  # cap perimeter points this close to the face perimeter dropped (CHANGES 386)
+FACE_DROP_PX = 2.0  # fresh rim points this close to the face contour dropped (CHANGES 387; 2 since 388)
+CIRCLE_METHOD = "hough"  # rim: "hough" = smallest circle holding nearly the most points (393); "inliers" = 387 / 392; "ellipse" = 389 - 391; "lsq" = 384 - 386
+HOUGH_WINDOW = 25.0  # px: centres searched +- this round the walk's centre (CHANGES 393)
+HOUGH_CENTRE_STEP = 1.0  # px between the centres of the coarse grid
+HOUGH_R_RANGE = (70, 140)  # px: the radii tried
+HOUGH_R_STEP = 0.5  # px between the radii of the coarse grid
+HOUGH_KEEP_SHARE = 0.9  # circles holding >= this x the most points: the smallest taken
+ELLIPSE_INLIER_PX = 1.0  # a point within this of the ellipse lies on it (CHANGES 389)
+ELLIPSE_TRIES = 1500  # ellipses through 5 points tried (fixed seed), then a local search
+CIRCLE_INLIER_PX = 1.0  # a point within this of the circle lies on it
+CIRCLE_TRIALS = 3000  # point triples tried when not all can be (fixed seed)
+CIRCLE_TRIPLE_SPREAD = 10.0  # px: triples with two points closer skipped
+CIRCLE_TRIM = 2.5  # points off the circle by more than this x the median residual dropped
+CIRCLE_POINTS_MIN = 10  # fewer rim points left -> nothing to judge (OK)
+RAY_STEP_DEG = 2
+SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 
@@ -308,6 +313,59 @@ def fitCircleMaxInliers(points: np.ndarray):
     return (cx, cy, rr, int(mask.sum())), mask
 
 
+def fitCircleHoughSmallest(points: np.ndarray, centre):
+    """CHANGES 393 (Uddi 2026-12-06 11:54): "the smallest possible circle that reasonably maximises the number of points
+    on the circle". The Hough circle transform (Duda & Hart 1972) with an exact vote: every circle of a grid of centres
+    (+- HOUGH_WINDOW round centre, HOUGH_CENTRE_STEP apart) and radii (HOUGH_R_RANGE, HOUGH_R_STEP apart) gets as votes
+    the points within CIRCLE_INLIER_PX of it - the true best of the grid, not a random sample (387's RANSAC tried 3000
+    triples). Then, of the circles with >= HOUGH_KEEP_SHARE x the most votes, the smallest radius (ties: more votes, then
+    the smaller sum of the voters' distances). Then the same rule on a fine grid round it (centre +- 1 px every 0.25 px,
+    radius +- 1 px every 0.1 px) with the keep share 1 (the most votes, the smallest of those).
+    -> ((cx, cy, r, points on it), inlier mask) or (None, None)."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    if len(pts) < 3:
+        return None, None
+    tol = float(CIRCLE_INLIER_PX)
+
+    def best(cxs, cys, rs, share):
+        gx, gy = np.meshgrid(cxs, cys)
+        gx, gy = gx.ravel(), gy.ravel()
+        d = np.hypot(pts[None, :, 0] - gx[:, None], pts[None, :, 1] - gy[:, None])     # centres x points
+        ds = np.sort(d, axis=1)
+        lo = np.stack([np.searchsorted(row, rs - tol, "left") for row in ds])            # centres x radii
+        hi = np.stack([np.searchsorted(row, rs + tol, "right") for row in ds])
+        votes = hi - lo
+        top = int(votes.max())
+        if top < 3:
+            return None
+        ok = votes >= max(3, int(math.ceil(float(share) * top)))
+        ci, ri = np.nonzero(ok)
+        order = np.lexsort((-votes[ci, ri], rs[ri]))                                      # smallest r, then most votes
+        r0 = rs[ri[order[0]]]
+        tied = [k for k in order if rs[ri[k]] == r0 and votes[ci[k], ri[k]] == votes[ci[order[0]], ri[order[0]]]]
+        if len(tied) > 1:                                                                 # then the smaller distance sum
+            cost = [np.abs(d[ci[k]] - r0)[np.abs(d[ci[k]] - r0) <= tol].sum() for k in tied]
+            k = tied[int(np.argmin(cost))]
+        else:
+            k = order[0]
+        return float(gx[ci[k]]), float(gy[ci[k]]), float(rs[ri[k]])
+
+    w, st = float(HOUGH_WINDOW), float(HOUGH_CENTRE_STEP)
+    cxs = np.arange(centre[0] - w, centre[0] + w + 1e-9, st)
+    cys = np.arange(centre[1] - w, centre[1] + w + 1e-9, st)
+    rs = np.arange(float(HOUGH_R_RANGE[0]), float(HOUGH_R_RANGE[1]) + 1e-9, float(HOUGH_R_STEP))
+    coarse = best(cxs, cys, rs, HOUGH_KEEP_SHARE)
+    if coarse is None:
+        return None, None
+    cx, cy, r = coarse
+    fine = best(np.arange(cx - 1.0, cx + 1.0 + 1e-9, 0.25), np.arange(cy - 1.0, cy + 1.0 + 1e-9, 0.25),
+                np.arange(r - 1.0, r + 1.0 + 1e-9, 0.1), 1.0)
+    if fine is not None:
+        cx, cy, r = fine
+    mask = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r) <= tol
+    return (cx, cy, r, int(mask.sum())), mask
+
+
 def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre, trace: Optional[Dict] = None):
     """Step 4: the rim point on each ray every RAY_STEP_DEG (the cap's outer edge, then the walk in). -> (N x 2, moved)."""
     h, w = grey.shape
@@ -486,8 +544,8 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
     res.update(moved=moved, rimPoints=len(rim), rimDropped=int(len(common)), rimNearFace=int(near.sum()))
     inliers, rc, re = None, None, None              # rc: a rim circle; re: the rim as (cx, cy, a, b, angle, points on it)
     method = str(CIRCLE_METHOD).strip().lower()
-    if not expectOneOf("vision.dost.cap.face.rim.circle.method", CIRCLE_METHOD, ("ellipse", "inliers", "lsq")):
-        method = "ellipse"
+    if not expectOneOf("vision.dost.cap.face.rim.circle.method", CIRCLE_METHOD, ("hough", "ellipse", "inliers", "lsq")):
+        method = "hough"
     if len(kept_rim) < int(CIRCLE_POINTS_MIN):
         pass
     elif method == "ellipse":                        # CHANGES 389 (Uddi 2026-12-06 11:02): most points on the ellipse
@@ -499,6 +557,8 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
     else:
         if method == "lsq":
             rc = fitCircle(kept_rim)
+        elif method == "hough":
+            rc, inliers = fitCircleHoughSmallest(kept_rim, walkCentre)
         else:
             rc, inliers = fitCircleMaxInliers(kept_rim)
         if rc is not None:
