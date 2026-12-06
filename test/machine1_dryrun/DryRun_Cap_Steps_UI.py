@@ -13,7 +13,7 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
    5  face check input (gamma 0.5, grey)            12  fresh rim points within 2 px of the face dropped
    6  every mask of the generator (YOLO / grid)     13  only the points the rim circle is fitted to
                                                     14  face circle fitted to the face top's contour
-                                                    15  rim circle: the most points, then the smallest radius (Hough, CHANGES 394)
+                                                    15  rim circle: the longest contiguous run on it (or the most points), then the smallest radius (CHANGES 395)
                                                     16  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 
@@ -300,15 +300,23 @@ def runSteps(image):
     re = tf.get("rimEllipseCrop")
     if re is not None:
         ellipse(p13a, re[:5], GREEN)
+    other = None
+    if str(CFC.CIRCLE_METHOD).strip().lower() == "hough" and kept_rim is not None and len(kept_rim) >= 3:
+        otherScore = "count" if str(CFC.HOUGH_SCORE).strip().lower() == "contiguous" else "contiguous"
+        other, _ = CFC.fitCircleHoughBest(kept_rim, tf.get("walkCentre") or tf["centre"], otherScore)
+        if other is not None:
+            circle(p13a, other, CYAN, 1)                         # the other score's circle, thin cyan, for comparison
     circle(p13a, fc, YELLOW)
     tol = CFC.ELLIPSE_INLIER_PX if str(CFC.CIRCLE_METHOD).strip().lower() == "ellipse" else CFC.CIRCLE_INLIER_PX
-    steps.append((f"15 Rim ({CFC.CIRCLE_METHOD}): points on it green, off it red; face circle yellow", p13a,
+    steps.append((f"15 Rim ({CFC.CIRCLE_METHOD}, {CFC.HOUGH_SCORE}): points on it green, off it red; face circle yellow; other score thin cyan", p13a,
                   ("rim " + ("-" if re is None else f"({re[0] + x0:.1f}, {re[1] + y0:.1f}) "
                              + (f"a {re[2]:.1f} b {re[3]:.1f} angle {re[4]:.0f}" if shape == "ellipse" else f"r {re[2]:.1f}")
                              + f": {re[5]} of {len(kept_rim)} points within {tol:g} px")
                    + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}")
-                   + "".join(f" | Hough pass {n + 1}: most points {p['top']}, {p['atTop']} circles hold them (r {p['rMin']:.1f} - "
-                             f"{p['rMax']:.1f}), the smallest taken" for n, p in enumerate((tf.get("houghInfo") or {}).get("passes", []))))))
+                   + (lambda hi: "" if not hi else f" | Hough ({hi.get('score')}): best {hi.get('best')}, {hi.get('points')} points on it, "
+                      f"{hi.get('cellsSearched')} of {hi.get('cells')} cells searched exactly{' (CAPPED)' if hi.get('capped') else ''}")(tf.get("houghInfo"))
+                   + ("" if other is None else f" | the other score's circle (thin cyan): ({other[0] + x0:.1f}, {other[1] + y0:.1f}) "
+                      f"r {other[2]:.1f}, {other[3]} points on it"))))
     ok = seated and r["ok"]
     p13 = base.copy()
     col = GREEN if ok else RED
