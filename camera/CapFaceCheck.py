@@ -41,35 +41,35 @@ import numpy as np
 
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
-CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
-BILATERAL = vTuple("vision.dost.cap.face.bilateral", (0, 30, 30))  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
-FINAL_BILATERAL = vTuple("vision.dost.cap.face.final.bilateral", (0, 30, 40))  # on the grey after the gamma (d 0 = off)
-CHANNEL = vStr("vision.dost.cap.face.channel", "blue")  # his window's "Channel" (of the grey: no change)
-GRID = vBool("vision.dost.cap.face.grid", True)  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
-GRID_POINTS_PER_SIDE = vInt("vision.dost.cap.face.grid.points.per.side", 32)
-OVERLAP_MIN = vFloat("vision.dost.cap.face.overlap.min", 0.8)  # common area with the inside of the annulus / smaller area
-GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
-PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
-YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
-YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", False)  # only masks covering the cap's centre (off: the cap can be a ring)
-PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
-PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
-AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
-AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
-DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.9)  # two masks overlapping more than this: one kept (near-identical only)
-RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline
-RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
-RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.5)  # x the outline pixel's grey ("more than 50 % brighter")
-COINCIDENT_PX = vFloat("vision.dost.cap.face.rim.coincident.px", 2.0)  # rim points this close to the face contour dropped
-CIRCLE_TRIM = vFloat("vision.dost.cap.face.circle.trim", 2.5)  # points off the circle by more than this x the median residual dropped
-CIRCLE_POINTS_MIN = vInt("vision.dost.cap.face.circle.points.min", 10)  # fewer rim points left -> nothing to judge (OK)
-RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
-SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
+CHECK = False  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
+CROP_RADIUS = 250
+BILATERAL = (0, 30, 30)  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
+FINAL_BILATERAL = (0, 30, 40)  # on the grey after the gamma (d 0 = off)
+CHANNEL = "blue"  # his window's "Channel" (of the grey: no change)
+GRID = True  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
+GRID_POINTS_PER_SIDE = 32
+OVERLAP_MIN = 0.8  # common area with the inside of the annulus / smaller area
+GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
+PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = 0.3
+YOLO_IOU = 0.7
+YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = False  # only masks covering the cap's centre (off: the cap can be a ring)
+PROMPT_RADIUS = 30  # px round the cap's centre
+PROMPT_STEP_DEG = 45
+AREA_MIN = 10000
+AREA_MAX = 75000
+DEDUPE_IOU = 0.9  # two masks overlapping more than this: one kept (near-identical only)
+RIM_WALK = 10  # px walked in from the cap mask's outline
+RIM_RUN = 3  # consecutive brighter pixels needed
+RIM_BRIGHTER = 1.5  # x the outline pixel's grey ("more than 50 % brighter")
+COINCIDENT_PX = 2.0  # rim points this close to the face contour dropped
+CIRCLE_TRIM = 2.5  # points off the circle by more than this x the median residual dropped
+CIRCLE_POINTS_MIN = 10  # fewer rim points left -> nothing to judge (OK)
+RAY_STEP_DEG = 2
+SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 
@@ -150,7 +150,8 @@ def pointMasks(prepared: np.ndarray, centre, predictor):
     return out
 
 
-def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None):
+def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None,
+                trace: Optional[Dict] = None):
     """Step 2: (kept masks with their scores, smallest first; "yolo" / "points" = how they were made). inner: the
     inside of the annulus (crop size, bool) - a mask is kept only when common area / the smaller area > OVERLAP_MIN."""
     if promptsMode() == "yolo" and yolo is not None:
@@ -162,19 +163,28 @@ def promptMasks(prepared: np.ndarray, centre, predictor, yolo=None, inner: Optio
     h, w = prepared.shape[:2]
     cx, cy = int(round(centre[0])), int(round(centre[1]))
     kept = []
+    notes = []                                       # trace (CHANGES 385): why each raw mask was kept or dropped
     for m, score in raw:
         area = int(m.sum())
-        if not (AREA_MIN <= area <= AREA_MAX):
-            continue
+        overlap = None
         if inner is not None:
-            common = int((m & inner).sum())
-            if common / float(max(min(area, int(inner.sum())), 1)) <= OVERLAP_MIN:
-                continue
+            overlap = int((m & inner).sum()) / float(max(min(area, int(inner.sum())), 1))
+        if not (AREA_MIN <= area <= AREA_MAX):
+            notes.append((m, area, overlap, f"dropped: area {area} outside {AREA_MIN} - {AREA_MAX}"))
+            continue
+        if overlap is not None and overlap <= OVERLAP_MIN:
+            notes.append((m, area, overlap, f"dropped: overlap with the annulus's inside {overlap:.2f} <= {OVERLAP_MIN:g}"))
+            continue
         if REQUIRE_CENTRE and not (0 <= cy < h and 0 <= cx < w and m[cy, cx]):
+            notes.append((m, area, overlap, "dropped: does not cover the cap's centre"))
             continue
         if any((m & k).sum() / float(area + k.sum() - (m & k).sum() + 1e-6) > DEDUPE_IOU for k, _ in kept):
+            notes.append((m, area, overlap, f"dropped: overlaps a kept mask by IoU > {DEDUPE_IOU:g}"))
             continue
+        notes.append((m, area, overlap, "kept"))
         kept.append((m, score))
+    if trace is not None:
+        trace.update(rawMasks=notes, prompts=how)
     kept.sort(key=lambda t: extent(t[0]))            # by the area inside the outline: the cap can come as a ring
     return kept, how
 
@@ -243,12 +253,13 @@ def fitCircle(points: np.ndarray):
     return None if c is None else (c[0], c[1], c[2], len(pts))
 
 
-def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre):
+def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre, trace: Optional[Dict] = None):
     """Step 4: the rim point on each ray every RAY_STEP_DEG (the cap's outer edge, then the walk in). -> (N x 2, moved)."""
     h, w = grey.shape
     filled = np.zeros((h, w), np.uint8)
     cv2.fillPoly(filled, [capOutline.astype(np.int32)], 1)
     out, moved = [], 0
+    edges, movedFlags = [], []                       # trace (CHANGES 385)
     for deg in range(0, 360, int(RAY_STEP_DEG)):
         phi = math.radians(deg)
         ux, uy = math.cos(phi), math.sin(phi)
@@ -266,10 +277,13 @@ def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre):
             return 0 <= qx < w and 0 <= qy < h and float(grey[qy, qx]) > level
 
         found = next((k for k in range(1, int(RIM_WALK) + 1) if all(brighter(k + j) for j in range(int(RIM_RUN)))), None)
+        edges.append((ex, ey)); movedFlags.append(found is not None)
         if found is None:
             out.append((ex, ey))
         else:
             out.append((ex - found * ux, ey - found * uy)); moved += 1
+    if trace is not None:
+        trace.update(edgePoints=np.array(edges, dtype=np.float64).reshape(-1, 2), movedFlags=np.array(movedFlags, bool))
     return np.array(out, dtype=np.float64).reshape(-1, 2), moved
 
 
@@ -286,7 +300,8 @@ def rayReach(filled: np.ndarray, centre, phi: float, limit: float = 250.0) -> fl
     return last
 
 
-def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None) -> Dict:
+def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[np.ndarray] = None,
+          trace: Optional[Dict] = None) -> Dict:
     """The face check on one picture; centre = the cap's centre in the picture (the annulus's inner ellipse centre);
     inner = the inside of the annulus's inner edge (picture size, bool; CapAnnulus.measure's "cap"), None = not used.
     -> dict(ok, reason, masks, face (contour, picture coords) or None, rim (contour) or None, beyond {sector: max px},
@@ -296,7 +311,9 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
     innerCrop = None
     if inner is not None:
         innerCrop = np.asarray(inner, dtype=bool)[y0:y0 + prepared.shape[0], x0:x0 + prepared.shape[1]]
-    kept, how = promptMasks(prepared, c, predictor, yolo, innerCrop)
+    if trace is not None:                            # CHANGES 385: the step-by-step window's record (crop coordinates)
+        trace.update(prepared=prepared, grey=grey, origin=(x0, y0), centre=c, innerCrop=innerCrop)
+    kept, how = promptMasks(prepared, c, predictor, yolo, innerCrop, trace)
     res = dict(ok=True, masks=len(kept), face=None, rim=None, beyond={}, moved=0, rimPoints=0,
                areas=[int(m.sum()) for m, _ in kept], extents=[extent(m) for m, _ in kept], prompts=how)
     if len(kept) <= 1:
@@ -305,10 +322,12 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
         return res
     face, cap = kept[0][0], kept[-1][0]
     fo, co = outline(face), outline(cap)
+    if trace is not None:
+        trace.update(faceMask=face, capMask=cap, faceOutline=fo, capOutline=co)
     if fo is None or co is None:
         res["reason"] = "face check: no outline of the face or the cap mask - OK"
         return res
-    rim, moved = rimPoints(co, grey, c)                     # CHANGES 384: rim points every RAY_STEP_DEG
+    rim, moved = rimPoints(co, grey, c, trace)              # CHANGES 384: rim points every RAY_STEP_DEG
     faceCurve = fo.reshape(-1, 1, 2).astype(np.float32)
     off = np.array([abs(cv2.pointPolygonTest(faceCurve, (float(x), float(y)), True)) for x, y in rim]) \
         if len(rim) else np.zeros(0)
@@ -323,6 +342,9 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
     res.update(moved=moved, rimPoints=len(rim), rimDropped=int(len(rim) - len(kept_rim)))
     rc = fitCircle(kept_rim) if len(kept_rim) >= int(CIRCLE_POINTS_MIN) else None
     fc = fitCircle(fo)
+    if trace is not None:
+        trace.update(rimPointsAll=rim, rimKept=kept_rim, rimCircleCrop=rc, faceCircleCrop=fc,
+                     faceEllipseCrop=cv2.fitEllipse(fo.astype(np.float32)) if len(fo) >= 5 else None)
     if rc is None or fc is None:
         res["reason"] = (f"face check: {len(kept_rim)} rim points left after dropping {res['rimDropped']} on the face "
                          f"contour (< {CIRCLE_POINTS_MIN}) or no circle - nothing to judge, OK")

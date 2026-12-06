@@ -56,40 +56,40 @@ import numpy as np
 from camera import CapMaskFinder
 from camera.VisionConfig import expectOneOf, vBool, vInt, vFloat, vStr, vTuple
 
-PROMPT_INSET = vInt("vision.dost.cap.annulus.prompt.inset", 5)  # px: positive prompts on a circle this far inside the hole circle ...
-PROMPT_STEP_DEG = vInt("vision.dost.cap.annulus.prompt.step.deg", 5)  # ... one every this many degrees ...
-HOLE_CLEARANCE = vInt("vision.dost.cap.annulus.hole.clearance", 28)  # ... none within this distance of a hole centre (holes r ~15 - 20)
-NEGATIVE_RADII = vTuple("vision.dost.cap.annulus.negative.radii", (0, 30, 60))  # negative prompts on the cap: H, and these radii x every 45 deg
-MASK_GAMMA = vFloat("vision.dost.cap.annulus.mask.gamma", 2.0)  # the picture brightened by this gamma for the annulus mask
-INNER_TOLERANCE = vFloat("vision.dost.cap.annulus.inner.tolerance", 2.0)  # px: an inner edge point this close to the inner ellipse is on it
-INNER_TRIES = vInt("vision.dost.cap.annulus.inner.tries", 1500)  # RANSAC ellipses through 5 inner edge points (fixed seed)
-WIDTH_STEP_DEG = vInt("vision.dost.cap.annulus.width.step.deg", 10)  # ring width measured every this many degrees (36 rays)
-HOLE_ZONE = vFloat("vision.dost.cap.annulus.hole.zone", 45.0)  # px inside the hole circle where gaps in the ring (the holes) are passed over
-SCORE_FLOOR = vFloat("vision.dost.cap.annulus.score.floor", 1.0)  # px: the shorter length of a diameter is at least this in its ratio
-CLOSE_KERNEL = vInt("vision.dost.cap.annulus.close.kernel", 0)  # px: the annulus mask closed with a circular kernel this size (0 = off; CHANGES 381)
-WIDTHS_FROM = vStr("vision.dost.cap.annulus.widths.from", "mask")  # "mask" = walk the mask in from R; "ellipse" = R to the inner ellipse (CHANGES 381)
+PROMPT_INSET = 5  # px: positive prompts on a circle this far inside the hole circle ...
+PROMPT_STEP_DEG = 5  # ... one every this many degrees ...
+HOLE_CLEARANCE = 28  # ... none within this distance of a hole centre (holes r ~15 - 20)
+NEGATIVE_RADII = (0, 30, 60)  # negative prompts on the cap: H, and these radii x every 45 deg
+MASK_GAMMA = 2.0  # the picture brightened by this gamma for the annulus mask
+INNER_TOLERANCE = 2.0  # px: an inner edge point this close to the inner ellipse is on it
+INNER_TRIES = 1500  # RANSAC ellipses through 5 inner edge points (fixed seed)
+WIDTH_STEP_DEG = 10  # ring width measured every this many degrees (36 rays)
+HOLE_ZONE = 45.0  # px inside the hole circle where gaps in the ring (the holes) are passed over
+SCORE_FLOOR = 1.0  # px: the shorter length of a diameter is at least this in its ratio
+CLOSE_KERNEL = 0  # px: the annulus mask closed with a circular kernel this size (0 = off; CHANGES 381)
+WIDTHS_FROM = "mask"  # "mask" = walk the mask in from R; "ellipse" = R to the inner ellipse (CHANGES 381)
 # Values: vision.<vendor>.dost.cap.annulus.* (CHANGES 212). Verdict (CHANGES 362, Uddi 2026-12-04): stage 1 - any -> NOT OK
-NOT_OK_OFFSET = vFloat("vision.dost.cap.annulus.notok.offset", 7.0)
-NOT_OK_SCORE = vFloat("vision.dost.cap.annulus.notok.score", 16.0)
-ISLANDS_CHECK = vBool("vision.dost.cap.annulus.islands.check", False)  # islands in stage 1 (and stage 2); off since CHANGES 362
-NOT_OK_ISLANDS = vInt("vision.dost.cap.annulus.notok.islands", 450)
-NOT_OK_OPPOSITE = vFloat("vision.dost.cap.annulus.notok.opposite", 15.0)
-NOT_OK_WIDTH_P90 = vFloat("vision.dost.cap.annulus.notok.width.p90", 55.0)
-NOT_OK_WIDTH_MAX = vFloat("vision.dost.cap.annulus.notok.width.max", 65.0)
+NOT_OK_OFFSET = 7.0
+NOT_OK_SCORE = 16.0
+ISLANDS_CHECK = False  # islands in stage 1 (and stage 2); off since CHANGES 362
+NOT_OK_ISLANDS = 450
+NOT_OK_OPPOSITE = 15.0
+NOT_OK_WIDTH_P90 = 55.0
+NOT_OK_WIDTH_MAX = 65.0
 # the ring too narrow anywhere: "rel" = width_min / width_mean < NOT_OK_WIDTH_MIN_REL, "px" = width_min < NOT_OK_WIDTH_MIN,
 # "off" = not checked (CHANGES 362; the study's options of CHANGES 360 / 361)
-WIDTH_MIN_MODE = vStr("vision.dost.cap.annulus.width.min.mode", "rel")
-NOT_OK_WIDTH_MIN = vFloat("vision.dost.cap.annulus.notok.width.min", 28.0)
-NOT_OK_WIDTH_MIN_REL = vFloat("vision.dost.cap.annulus.notok.width.min.rel", 0.70)
+WIDTH_MIN_MODE = "rel"
+NOT_OK_WIDTH_MIN = 28.0
+NOT_OK_WIDTH_MIN_REL = 0.70
 # stage 2 on / off (CHANGES 362): off = stage 1 passed -> OK
-STAGE2 = vBool("vision.dost.cap.annulus.stage2.check", False)
+STAGE2 = False
 # stage 2 (with STAGE2) - any -> OK; else NOT OK
-OK_INLIER_SHARE = vFloat("vision.dost.cap.annulus.ok.inlier.share", 0.70)
-OK_WIDTH_SD = vFloat("vision.dost.cap.annulus.ok.width.sd", 3.5)
-OK_ISLANDS = vInt("vision.dost.cap.annulus.ok.islands", 200)
-OK_OPPOSITE = vFloat("vision.dost.cap.annulus.ok.opposite", 11.0)
-OK_WIDTH_P90 = vFloat("vision.dost.cap.annulus.ok.width.p90", 47.0)
-OK_WIDTH_MAX = vFloat("vision.dost.cap.annulus.ok.width.max", 48.25)
+OK_INLIER_SHARE = 0.70
+OK_WIDTH_SD = 3.5
+OK_ISLANDS = 200
+OK_OPPOSITE = 11.0
+OK_WIDTH_P90 = 47.0
+OK_WIDTH_MAX = 48.25
 
 DIAMETER_ANGLES = tuple(range(15, 181, 15))            # 15, 30, ..., 180: 12 diameters
 
@@ -284,14 +284,17 @@ def diameterScore(hx: float, hy: float, R: float, e):
 
 
 def measure(img: np.ndarray, hx: float, hy: float, R: float, holePoints, predictor,
-            gamma: Optional[float] = None) -> Dict:
+            gamma: Optional[float] = None, trace: Optional[Dict] = None) -> Dict:
     """Every value of the method for one cap picture: dict(found, reason, annulus, cap, positive, negative, samScore,
     annArea, innerPoints, inliers, inlierShare, inlierMeanDist, ellipse, offset, dx, dy, axisRatio, score, ratios,
     widths, widthMin, widthMax, widthMean, widthMinRel (width_min / width_mean), widthSd, widthP90, oppositeMax,
-    oppositeMean, islands)."""
+    oppositeMean, islands). trace (CHANGES 385, the step-by-step window): a dict that receives the mask before the close
+    (rawAnnulus, rawCap) and the inner edge points (innerEdge); nothing else changes."""
     out = dict(found=False, reason="", annulus=None, cap=None, ellipse=None)
     ann, cap, samScore, pos, neg = annulusMask(img, hx, hy, R, holePoints, predictor, gamma)
     out.update(positive=pos, negative=neg)
+    if trace is not None:
+        trace.update(rawAnnulus=ann, rawCap=cap)
     if ann is None:
         out["reason"] = samScore
         return out
@@ -301,6 +304,8 @@ def measure(img: np.ndarray, hx: float, hy: float, R: float, holePoints, predict
             out["reason"] = cap
             return out
     inner = innerEdgePoints(ann, cap)
+    if trace is not None:
+        trace.update(innerEdge=inner)
     fit = maxInliersEllipse(inner)
     if widthsFrom() == "ellipse":                             # CHANGES 381: hole circle to the inner ellipse
         if fit is None:
