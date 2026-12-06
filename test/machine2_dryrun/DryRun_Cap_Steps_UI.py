@@ -8,8 +8,8 @@ the window. The face check is shown even when the annulus says NOT OK (productio
 Steps (both panels show the 500 x 500 crop round (632, 360) that the face check uses):
    1  hub holes and their circle                     8  face top (smallest) and cap (largest)
    2  annulus mask (MobileSAM, gamma 2.0), prompts   9  cap perimeter minus the points common with the face's
-   3  annulus closed (close.kernel)                 10  residual rim refined on rays every 2 deg (walk in 8 px)
-   4  inner ellipse, ring widths, annulus verdict   11  fresh rim points within 1 px of the face dropped
+   3  annulus closed (close.kernel)                 10  residual rim refined on rays every 2 deg (walk in 10 px)
+   4  inner ellipse, ring widths, annulus verdict   11  fresh rim points within 2 px of the face dropped
    5  face check input (gamma 0.5, grey)            12  face circle fitted to the face top's contour
    6  every mask of the generator (YOLO / grid)     13  rim circle with the most points on it (CHANGES 387)
                                                     14  the verdict - the picture production shows

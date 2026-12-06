@@ -9435,3 +9435,13 @@ Run (sandbox, no YOLO): synthetic arc (140 points, every 7th off by ~6 px, 20 po
 (200.04, 149.92) r 99.96 from 122 of 160 points, 0.03 s. Stand-in face cut by the cap mask (north): 140 rays on the
 residual, 59 moved, 0 within 1 px of the face, rim circle r 101.7 with 70 of 140 points on it, north 7.5 px -> NOT OK. The 3
 plant 5 Dec pictures: 1 mask (grid only), OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop.
+
+## 388. Silver cap face check: walk 10 px, fresh rim points within 2 px of the face dropped (2026-12-06)
+
+Uddi, 10:51: the walk in goes up to 10 px on the original picture (8 in 387); fresh rim points on the face contour or up to
+2 px off it are removed (1 in 387). `vision.<vendor>.dost.cap.face.rim.walk` 8 -> 10 and `rim.face.drop.px` 1.0 -> 2.0 in
+the code defaults and the 5 properties files (both vendors); the window's step titles follow. Reference commit f8589ab;
+the verifier ALL EQUIVALENT on both machines.
+Run (sandbox, stand-in face cut by the cap mask, north): 140 rays, 0 fresh points within 2 px of the face, rim circle r 100.7
+(r 101.7 with the 8 px walk) with 70 of 140 points on it; north now under 7 px -> OK (NOT OK at 7.5 px in 387) - the
+walk's length moves the rim circle by about 1 px here. Real face masks need the laptop (YOLO).

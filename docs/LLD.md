@@ -265,7 +265,7 @@ common area / smaller area > 0.8 against the inside of the annulus; 0 / 1 mask -
 smallest = face top, largest = cap (can be a ring); since §386: the cap mask's perimeter without the points within 2 px of
 the face top's perimeter (the residual), a circle fitted to the face's perimeter, the residual refined on rays every 2° (its
 outermost point within ±1° of the ray - rays in the removed chunk skipped - walked in up to 10 px to the first of 3 pixels
-> 1.5 x the edge pixel; 8 px since §387), since §387 the fresh points within 1 px of the face contour dropped and the rim
+> 1.5 x the edge pixel; 8 px in §387, 10 again since §388), since §387 the fresh points within 2 px (1 in §387) of the face contour dropped and the rim
 circle the one through 3 of them with the most points within 1 px (not least squares; `rim.circle.method`); NOT OK if
 the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture: ONLY the hole circle,
 the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green / red). Since §385 `CapAnnulus.measure` and

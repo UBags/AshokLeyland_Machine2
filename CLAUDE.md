@@ -321,11 +321,11 @@ No per-check times were recorded with the report; when they are, put them in the
   fitted to the face's perimeter, the residual perimeter refined on rays every 2 deg (outermost point within +- 1 deg;
   rays in the removed chunk skipped; walked in up to 10 px to the first of 3 pixels > 1.5 x the edge pixel), a circle
   fitted to those (384: rays first, then the rim points near the face dropped). Since CHANGES 387 (Uddi 10:38): walk
-  8 px (on the picture as taken), then the fresh rim points within 1 px of the face contour dropped, the rim circle = the
+  10 px (on the picture as taken; 8 in 387), then the fresh rim points within 2 px of the face contour dropped (1 in 387), the rim circle = the
   one through 3 points with the most points within 1 px (`rim.circle.method=inliers`; `lsq` = 384 - 386), the face circle
   least squares trimmed twice; NOT OK if the face circle passes the rim circle
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
-  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit cff3245 (387; 80d63e1 for 386, 8a08099 for 384, 901ad15
+  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit f8589ab (388; cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
