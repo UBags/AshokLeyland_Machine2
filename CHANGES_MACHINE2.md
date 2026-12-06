@@ -9685,3 +9685,17 @@ Uddi, 19:17.
   machine PC. `Startup.bat` (the manual start) does not start OtherServices; only the logon `.vbs` does.
 Run: `DryRun_Tuning_Keys.py` 283 / 283; `loginStraightThrough()` on the test database (Python 3.12, Tk) -> admin /
 Administrator; the endpoints dry run as above. Not run: either Nuitka build (Windows only); MainProgram end to end.
+
+## 402. Start-OtherServices.vbs; OtherServices.exe unbuffered (2026-12-07)
+
+Uddi, 02:38: how to check OtherServices on the plant PC, and how to start it in the background from its own `.vbs`.
+- `Start-OtherServices.vbs` (new):
+  - does nothing if OtherServices.exe already runs (the logon launcher starts it too);
+  - waits up to 240 s for PostgreSQL;
+  - starts the exe hidden, with its output appended to `OtherServices.dist\OtherServices.log`;
+  - waits up to 60 s for ports 8000 / 8050 / 8100 and logs the result and the process count (4 expected) in
+    `D:\AshokLeyland\OtherServicesLauncher.log`.
+  The production launcher is unchanged.
+- `runNuitkaForOtherServices.bat`: `--python-flag=unbuffered`, so the print lines reach the log as they happen (block
+  buffering otherwise, when the output goes to a file).
+Not run: Windows only (VBScript, Nuitka).

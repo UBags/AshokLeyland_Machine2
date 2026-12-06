@@ -80,6 +80,7 @@ python -m nuitka --standalone ^
     --include-package=websockets ^
     --include-package=aiohttp ^
     --windows-console-mode=attach ^
+    --python-flag=unbuffered ^
     --nofollow-import-to=torch ^
     --nofollow-import-to=torchvision ^
     --nofollow-import-to=ultralytics ^
