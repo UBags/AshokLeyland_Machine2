@@ -9414,3 +9414,24 @@ Run (sandbox, no YOLO): the 3 plant 5 Dec pictures - grid only, 1 mask, OK (step
 face disc cut by the cap mask and touching its north edge: 629 cap perimeter points, 139 common with the face removed,
 140 of 180 rays on the residual (70 moved by the walk), rim circle r 101.7 (as without the face), face 7.9 px beyond north
 -> NOT OK - the path and drawing run; verdicts on real face masks need the laptop (YOLO).
+
+## 387. Silver cap face check: walk 8 px, fresh rim points near the face dropped, rim circle with the most points on it (2026-12-06)
+
+Uddi, 10:38: 1 the cap perimeter without the points common with the face top's (as 386); 2 the residual refined every
+2 deg, walking in up to 8 px on the original picture for the outermost of 3 consecutive brighter pixels; 3 the fresh points
+on the face contour or 1 px off it removed; 4 the face circle; 5 the rim circle with the stress on the most points lying on
+it, NOT the least squares; 6 the judgement on the two circles.
+Changed (`camera/CapFaceCheck.py`): `rim.walk` 10 -> 8 (the walk was already on the picture as taken - the grey crop before
+the gamma); new `rim.face.drop.px` (1.0): fresh points within it of the face contour dropped (`rimNearFace` in the result
+and the reason line); new `fitCircleMaxInliers`: the circle through 3 of the points with the most points within
+`rim.circle.inlier.px` (1.0) - every triple when there are at most `rim.circle.trials` (3000), else 3000 triples with a
+fixed seed (same answer every run); triples with two points closer than `rim.circle.triple.spread` (10 px) skipped; ties
+-> the smaller sum of the inliers' distances; no least-squares refit. `rim.circle.method` (`inliers`; `lsq` = 384 - 386's
+trimmed least squares, kept). Face circle unchanged (`fitCircle`). 6 new / changed keys in the 5 properties files (both
+vendors the same; Machine 1 does not run the face check). Window `DryRun_Cap_Steps_UI.py`: steps 9 - 14 in this order
+(13: the rim circle with its points on it green, off it red). Reference commit cff3245; the verifier ALL EQUIVALENT on
+both machines.
+Run (sandbox, no YOLO): synthetic arc (140 points, every 7th off by ~6 px, 20 points on an inner edge): inliers circle
+(200.04, 149.92) r 99.96 from 122 of 160 points, 0.03 s. Stand-in face cut by the cap mask (north): 140 rays on the
+residual, 59 moved, 0 within 1 px of the face, rim circle r 101.7 with 70 of 140 points on it, north 7.5 px -> NOT OK. The 3
+plant 5 Dec pictures: 1 mask (grid only), OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop.
