@@ -317,11 +317,12 @@ No per-check times were recorded with the report; when they are, put them in the
   (YOLO boxes conf 0.3 / IoU 0.7, area 1000 - 75000, grid points when under 5 masks; grid alone without YOLO); masks of
   10000 - 75000 px with common area / the smaller area > 0.8 against the inside of the annulus (drops the corners; the cap
   can be a ring, so `require.centre` off); 0 / 1 -> OK; 2+ -> ordered by the area inside the outline: smallest = face
-  top, largest = cap. Since CHANGES 384 (Uddi 02:54): rim points on rays every 2 deg (the cap's outer edge, walked in
-  up to 10 px to the first of 3 pixels > 1.5 x the edge pixel), those within 2 px of the face contour dropped, a circle
-  fitted to the rest and one to the face (least squares, trimmed twice); NOT OK if the face circle passes the rim circle
+  top, largest = cap. Since CHANGES 386 (Uddi 08:31): the cap mask's perimeter minus its points within 2 px of the face's perimeter, a circle
+  fitted to the face's perimeter, the residual perimeter refined on rays every 2 deg (outermost point within +- 1 deg;
+  rays in the removed chunk skipped; walked in up to 10 px to the first of 3 pixels > 1.5 x the edge pixel), a circle
+  fitted to those (384: rays first, then the rim points near the face dropped) (least squares, trimmed twice); NOT OK if the face circle passes the rim circle
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
-  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 8a08099 (384; 901ad15
+  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 80d63e1 (386; 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the

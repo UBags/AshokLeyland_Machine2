@@ -9395,3 +9395,22 @@ corner mask dropped for overlap 0.00, 3 hole masks for area, the whole cap kept 
 a stand-in face disc added to the generator's masks (180 edge points, 91 moved by the walk, both circles fitted). The
 window driven on 3.12 / Xvfb with the camera modules stood in (panels 560 px, Next / Back / clamping); the real
 step pictures (3.13) written to a contact sheet and looked at.
+
+## 386. Silver cap face check: the cap perimeter shorn of the face's part first, then the rays (2026-12-06)
+
+Uddi, 08:31: step 1 - contours of the cap and face-top masks; remove from the cap rim perimeter the points common to the
+face top's perimeter (a residual perimeter with a chunk taken out); step 2 - best circle on the face top's contour; step 3
+- refine the residual rim's outer edge (the threshold method every 2 deg) for fresh rim points; step 4 - best circle on
+them; step 5 - judge face top against rim on the two circles.
+Changed (`camera/CapFaceCheck.py`): new `residualPerimeter` (cap outline points within `rim.coincident.px` (2.0) of the
+face outline removed) and `residualRimPoints` (per ray every `ray.step.deg` (2) the residual's outermost point within
++- 1 deg of the ray - none: the ray is in the removed chunk, skipped - then the walk in as before); `check` uses them
+instead of `rimPoints` + dropping walked points near the face (384's order). `rimPoints` kept, unused. Circles, sectors
+and limits unchanged; the reason line names the perimeter points and how many were common with the face; `rimDropped`
+= those common points. Window `DryRun_Cap_Steps_UI.py`: steps 9 - 12 follow the new order (9 residual / common perimeter
+points, 10 face circle, 11 rays on the residual with the walk, 12 rim circle). No new keys. Reference commit 80d63e1
+(CapFaceCheck.py; both manifests); the verifier ALL EQUIVALENT on both machines.
+Run (sandbox, no YOLO): the 3 plant 5 Dec pictures - grid only, 1 mask, OK (steps 9 - 12 not reached); with a stand-in
+face disc cut by the cap mask and touching its north edge: 629 cap perimeter points, 139 common with the face removed,
+140 of 180 rays on the residual (70 moved by the walk), rim circle r 101.7 (as without the face), face 7.9 px beyond north
+-> NOT OK - the path and drawing run; verdicts on real face masks need the laptop (YOLO).

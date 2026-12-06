@@ -7,10 +7,10 @@ the window. The face check is shown even when the annulus says NOT OK (productio
 
 Steps (both panels show the 500 x 500 crop round (632, 360) that the face check uses):
    1  hub holes and their circle                     8  face top (smallest) and cap (largest)
-   2  annulus mask (MobileSAM, gamma 2.0), prompts   9  the cap's outer edge on rays every 2 deg
-   3  annulus closed (close.kernel)                 10  rim points after the walk in (moved: green)
-   4  inner ellipse, ring widths, annulus verdict   11  rim points on the face contour dropped
-   5  face check input (gamma 0.5, grey)            12  rim circle and face circle fitted
+   2  annulus mask (MobileSAM, gamma 2.0), prompts   9  cap perimeter minus the points common with the face's
+   3  annulus closed (close.kernel)                 10  face circle fitted to the face top's perimeter
+   4  inner ellipse, ring widths, annulus verdict   11  residual rim refined on rays every 2 deg (walk in)
+   5  face check input (gamma 0.5, grey)            12  rim circle fitted to those points (CHANGES 386 order)
    6  every mask of the generator (YOLO / grid)     13  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 
@@ -232,42 +232,46 @@ def runSteps(image):
         steps.append(("13 Verdict - the picture production shows", p13,
                       f"{'OK' if ok else 'NOT OK'} (annulus {'SEATED' if seated else 'NOT SEATED'}) | face check: {r['reason']}"))
         return steps
-    edges, moved = tf.get("edgePoints"), tf.get("movedFlags")
+    fo = tf["faceOutline"].reshape(-1, 1, 2).astype(np.int32)
+    residual, common = tf.get("residual"), tf.get("common")
     p9 = prepared.copy()
-    contour(p9, tf["capMask"], MAGENTA, 1)
-    if edges is not None:
-        dots(p9, edges, RED, 2)
-    steps.append((f"9  The cap's outer edge on rays every {CFC.RAY_STEP_DEG} deg", p9,
-                  f"{0 if edges is None else len(edges)} edge points (red) from the centre ({tf['centre'][0] + x0:.1f}, "
-                  f"{tf['centre'][1] + y0:.1f})"))
-    allr = tf.get("rimPointsAll")
+    cv2.drawContours(p9, [fo], -1, YELLOW, 1)
+    if common is not None:
+        dots(p9, common, GREY, 1)
+        dots(p9, residual, MAGENTA, 1)
+    steps.append((f"9  Cap perimeter: points common with the face top's perimeter (within {CFC.COINCIDENT_PX:g} px, grey) removed", p9,
+                  f"cap perimeter {len(tf['capOutline'])} points: {0 if residual is None else len(residual)} residual (magenta), "
+                  f"{0 if common is None else len(common)} common with the face (grey)"))
+    rc, fc = tf.get("rimCircleCrop"), tf.get("faceCircleCrop")
     p10 = prepared.copy()
-    if edges is not None and allr is not None:
+    cv2.drawContours(p10, [fo], -1, YELLOW, 1)
+    circle(p10, fc, YELLOW, 2)
+    steps.append(("10 Face circle fitted to the face top's perimeter", p10,
+                  "face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f} from {fc[3]} points")))
+    edges, moved = tf.get("edgePoints"), tf.get("movedFlags")
+    allr = tf.get("rimPointsAll")
+    p11 = prepared.copy()
+    circle(p11, fc, YELLOW, 1)
+    if residual is not None:
+        dots(p11, residual, MAGENTA, 1)
+    if edges is not None and allr is not None and len(edges):
         for (ex, ey), (rx, ry), mv in zip(edges, allr, moved):
             if mv:
-                cv2.line(p10, (int(round(ex)), int(round(ey))), (int(round(rx)), int(round(ry))), GREY, 1)
-        dots(p10, allr[moved], GREEN, 2)
-        dots(p10, allr[~moved], RED, 2)
-    steps.append(("10 Rim points after the walk in (moved green, kept at the edge red)", p10,
+                cv2.line(p11, (int(round(ex)), int(round(ey))), (int(round(rx)), int(round(ry))), GREY, 1)
+        dots(p11, allr[moved], GREEN, 2)
+        dots(p11, allr[~moved], RED, 2)
+    steps.append((f"11 Residual rim refined on rays every {CFC.RAY_STEP_DEG} deg (moved green, kept at the edge red)", p11,
+                  f"{0 if edges is None else len(edges)} rays met the residual perimeter (rays in the removed chunk skipped); "
                   f"walk up to {CFC.RIM_WALK} px for {CFC.RIM_RUN} pixels > {CFC.RIM_BRIGHTER} x the edge pixel: "
-                  f"{int(moved.sum()) if moved is not None else 0} of {0 if allr is None else len(allr)} moved"))
-    kept_rim = tf.get("rimKept")
-    p11 = prepared.copy()
-    cv2.drawContours(p11, [tf["faceOutline"].reshape(-1, 1, 2).astype(np.int32)], -1, YELLOW, 1)
-    if allr is not None:
-        dots(p11, allr, GREY, 2)
-        dots(p11, kept_rim, GREEN, 2)
-    steps.append((f"11 Rim points within {CFC.COINCIDENT_PX:g} px of the face contour dropped (grey)", p11,
-                  f"{0 if kept_rim is None else len(kept_rim)} kept, {0 if allr is None else len(allr) - len(kept_rim)} dropped"))
-    rc, fc = tf.get("rimCircleCrop"), tf.get("faceCircleCrop")
+                  f"{0 if moved is None else int(moved.sum())} moved"))
     p12 = prepared.copy()
-    dots(p12, kept_rim, GREEN, 2)
-    cv2.drawContours(p12, [tf["faceOutline"].reshape(-1, 1, 2).astype(np.int32)], -1, YELLOW, 1)
+    if allr is not None:
+        dots(p12, allr, GREEN, 2)
     circle(p12, rc, GREEN)
     circle(p12, fc, YELLOW)
-    steps.append(("12 Rim circle (green) and face circle (yellow) fitted", p12,
+    steps.append(("12 Rim circle (green) fitted to the new rim points; face circle (yellow)", p12,
                   ("rim circle " + ("-" if rc is None else f"({rc[0] + x0:.1f}, {rc[1] + y0:.1f}) r {rc[2]:.1f} from {rc[3]} points")
-                   + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f} from {fc[3]} points"))))
+                   + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}"))))
     ok = seated and r["ok"]
     p13 = base.copy()
     col = GREEN if ok else RED

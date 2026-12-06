@@ -262,8 +262,10 @@ hole circle, summed; 12 = centred), [Since CHANGES §382 / §383, after SEATED: 
 exactly as SAMSegmentation_v0.996 prepares it (crop r 250 round (632, 360), gamma 0.5, grey, channel blue, no bilateral); masks
 of the YOLO boxes + grid points when under 5 (production's MobileSAMv2 generator; grid alone without YOLO), 10000 - 75000 px,
 common area / smaller area > 0.8 against the inside of the annulus; 0 / 1 mask -> OK; else, by the area inside the outline,
-smallest = face top, largest = cap (can be a ring), since §384 rim points on rays every 2° (the cap's outer edge walked in up to 10 px to the first of 3 pixels
-> 1.5 x the edge pixel), those within 2 px of the face contour dropped, circles fitted to the rest and to the face; NOT OK if
+smallest = face top, largest = cap (can be a ring); since §386: the cap mask's perimeter without the points within 2 px of
+the face top's perimeter (the residual), a circle fitted to the face's perimeter, the residual refined on rays every 2° (its
+outermost point within ±1° of the ray - rays in the removed chunk skipped - walked in up to 10 px to the first of 3 pixels
+> 1.5 x the edge pixel), a circle fitted to those points; NOT OK if
 the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture: ONLY the hole circle,
 the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green / red). Since §385 `CapAnnulus.measure` and
 `CapFaceCheck.check` / `promptMasks` / `rimPoints` take an optional `trace` dict that receives the intermediate results
