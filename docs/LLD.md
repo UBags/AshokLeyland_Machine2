@@ -268,7 +268,7 @@ outermost point within ±1° of the ray - rays in the removed chunk skipped - wa
 > 1.5 x the edge pixel; 8 px in §387, 10 again since §388; since §390 on the crop background normalised by
 `pixBackgroundNorm_masked` (10, 10) and > 1.25 x; since §391 the nearest pixel >= 1.25 x the edge pixel with the next 2
 inward also >=, rays and walk towards the cap mask's centre), since §387 the fresh points within 2 px (1 in §387) of the face contour dropped and the rim
-the ellipse with the most points within 1 px (§389; `CapAnnulus.maxInliersEllipse`, 1500 tries + local search; §387's
+the circle through 3 points with the most points within 1 px (§387, again since §392; §389 - 391: the ellipse with the most points within 1 px, `CapAnnulus.maxInliersEllipse`, 1500 tries + local search; §387's
 circle through 3 points and the least-squares circle stay as `rim.circle.method` inliers / lsq), the face circle's reach
 beyond it judged along rays from its centre; NOT OK if
 the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture: ONLY the hole circle,

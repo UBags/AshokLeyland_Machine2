@@ -323,12 +323,12 @@ No per-check times were recorded with the report; when they are, put them in the
   fitted to those (384: rays first, then the rim points near the face dropped). Since CHANGES 387 (Uddi 10:38): walk
   10 px (8 in 387; since CHANGES 390 on the crop background normalised by `pixBackgroundNorm_masked` (10, 10), `rim.image=bgnorm`,
   and > 25 % brighter, `rim.brighter` 1.25; before on the picture as taken, 1.5; since CHANGES 391 the nearest pixel >= 1.25 x the
-  edge pixel with the next 2 inward also >=, rays and walk towards the cap mask's centre, `rim.walk.centre=mask`), then the fresh rim points within 2 px of the face contour dropped (1 in 387), since CHANGES 389 (Uddi 11:02) the rim
-  = the ellipse with the most points within 1 px (`rim.circle.method=ellipse`, `CapAnnulus.maxInliersEllipse`; `inliers` =
-  387's circle through 3 points, `lsq` = 384 - 386), judged along rays from its centre; the face circle
+  edge pixel with the next 2 inward also >=, rays and walk towards the cap mask's centre, `rim.walk.centre=mask`), then the fresh rim points within 2 px of the face contour dropped (1 in 387), the rim = the circle
+  through 3 points with the most points within 1 px (`rim.circle.method=inliers`; again since CHANGES 392, Uddi 11:44;
+  `ellipse` = 389 - 391's max-inliers ellipse, `CapAnnulus.maxInliersEllipse`; `lsq` = 384 - 386), judged along rays from its centre; the face circle
   least squares trimmed twice; NOT OK if the face circle passes the rim circle
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
-  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 4afa056 (391; 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
+  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 056dd1a (392; 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the

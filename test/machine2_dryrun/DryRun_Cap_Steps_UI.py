@@ -11,9 +11,9 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
    3  annulus closed (close.kernel)                 10  the walk picture: background normalised (10, 10) (CHANGES 390)
    4  inner ellipse, ring widths, annulus verdict   11  residual rim refined on rays every 2 deg (walk in 10 px, > 25 %)
    5  face check input (gamma 0.5, grey)            12  fresh rim points within 2 px of the face dropped
-   6  every mask of the generator (YOLO / grid)     13  only the points the rim ellipse is fitted to
+   6  every mask of the generator (YOLO / grid)     13  only the points the rim circle is fitted to
                                                     14  face circle fitted to the face top's contour
-                                                    15  rim ellipse with the most points on it (CHANGES 389)
+                                                    15  rim circle with the most points on it (CHANGES 392; ellipse 389 - 391)
                                                     16  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 
@@ -281,7 +281,8 @@ def runSteps(image):
     p11b = prepared.copy()
     if kept_rim is not None and len(kept_rim):
         dots(p11b, kept_rim, GREEN, 2)
-    steps.append(("13 Only the points the rim ellipse is fitted to", p11b,
+    shape = "ellipse" if str(CFC.CIRCLE_METHOD).strip().lower() == "ellipse" else "circle"
+    steps.append((f"13 Only the points the rim {shape} is fitted to", p11b,
                   f"{0 if kept_rim is None else len(kept_rim)} points"))
     p12 = prepared.copy()
     cv2.drawContours(p12, [fo], -1, YELLOW, 1)
@@ -302,8 +303,9 @@ def runSteps(image):
     circle(p13a, fc, YELLOW)
     tol = CFC.ELLIPSE_INLIER_PX if str(CFC.CIRCLE_METHOD).strip().lower() == "ellipse" else CFC.CIRCLE_INLIER_PX
     steps.append((f"15 Rim ({CFC.CIRCLE_METHOD}): points on it green, off it red; face circle yellow", p13a,
-                  ("rim " + ("-" if re is None else f"({re[0] + x0:.1f}, {re[1] + y0:.1f}) a {re[2]:.1f} b {re[3]:.1f} "
-                             f"angle {re[4]:.0f}: {re[5]} of {len(kept_rim)} points within {tol:g} px")
+                  ("rim " + ("-" if re is None else f"({re[0] + x0:.1f}, {re[1] + y0:.1f}) "
+                             + (f"a {re[2]:.1f} b {re[3]:.1f} angle {re[4]:.0f}" if shape == "ellipse" else f"r {re[2]:.1f}")
+                             + f": {re[5]} of {len(kept_rim)} points within {tol:g} px")
                    + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}"))))
     ok = seated and r["ok"]
     p13 = base.copy()

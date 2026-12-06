@@ -9498,3 +9498,16 @@ Run (sandbox): synthetic profile edge 100, inwards 110 125 125 124 125 125 125 -
 125s (5 px in); with 124 124 124 before them, the same. Stand-in face (north): 139 rays on the residual, 75 moved, rim
 ellipse a 103.4 b 100.2 with 88 of 139 on it, north +4.3 -> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face
 masks need the laptop (YOLO).
+
+## 392. Silver cap face check: the rim is a circle again, the one with the most points on it (2026-12-06)
+
+Uddi, 11:44: step 5 fits the best circle (not ellipse) to the remaining rim points, the stress on the most points lying on
+it, NOT the least squares.
+Changed: `vision.<vendor>.dost.cap.face.rim.circle.method` = `inliers` (387's `fitCircleMaxInliers`: the circle through 3
+of the points with the most points within `rim.circle.inlier.px` (1.0); every triple when at most 3000, else 3000 with a
+fixed seed; no least-squares refit) in the code default and the 5 properties files; `ellipse` (389 - 391) kept. The
+reason line and the window print r for a circle (a / b / angle only for the ellipse); window step 13 / 15 titles say
+circle. Reference commit 056dd1a; the verifier ALL EQUIVALENT on both machines.
+Run (sandbox, stand-in face cut by the cap mask, north): rim circle (644.3, 337.2) r 101.7 with 77 of 139 points on it (the
+ellipse of 391: 88), face beyond the rim north +7.2 px -> NOT OK (+4.3 with the ellipse). Real face masks need the laptop
+(YOLO).
