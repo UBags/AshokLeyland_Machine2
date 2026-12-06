@@ -323,14 +323,17 @@ No per-check times were recorded with the report; when they are, put them in the
   fitted to those (384: rays first, then the rim points near the face dropped). Since CHANGES 387 (Uddi 10:38): walk
   10 px (8 in 387; since CHANGES 390 on the crop background normalised by `pixBackgroundNorm_masked` (10, 10), `rim.image=bgnorm`,
   and > 25 % brighter, `rim.brighter` 1.25; before on the picture as taken, 1.5; since CHANGES 391 the nearest pixel >= 1.25 x the
-  edge pixel with the next 2 inward also >=, rays and walk towards the cap mask's centre, `rim.walk.centre=mask`), then the fresh rim points within 2 px of the face contour dropped (1 in 387), the rim = since CHANGES 393
-  (Uddi 11:54; since CHANGES 394, Uddi 12:03, the most points first, then the smallest radius - `keep.share` 1.0) the circle chosen among those holding the most points within 1 px, by a Hough circle transform with exact votes
+  edge pixel with the next 2 inward also >=, rays and walk towards the cap mask's centre, `rim.walk.centre=mask`), then the fresh rim points within 2 px of the face contour dropped (1 in 387), the rim = since CHANGES 395
+  (Uddi 12:37) the circle with the longest run of neighbouring rim points within 1 px (`rim.hough.score=contiguous`; a gap > 6 deg
+  breaks a run; ties -> more points, then the smallest radius; `count` = the most points, then the smallest radius), found
+  exactly by branch and bound (`fitCircleHoughBest`: coarse cells bounded with a widened band, searched best first at 0.25 px /
+  0.1 px; 394's coarse grid + local refinement missed circles between grid points); before (393 / 394) a Hough circle transform
   (`rim.circle.method=hough`, centres +- 25 px round the walk's centre every 1 px, r 70 - 140 every 0.5 px, then a fine grid;
   `rim.hough.keep.share` 1.0, 0.9 in 393); `inliers` = 387 / 392's circle through 3 points (RANSAC, 3000 random triples);
   `ellipse` = 389 - 391's max-inliers ellipse, `CapAnnulus.maxInliersEllipse`; `lsq` = 384 - 386), judged along rays from its centre; the face circle
   least squares trimmed twice; NOT OK if the face circle passes the rim circle
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
-  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit d512680 (394; 5cb4ec0 for 393, 056dd1a for 392, 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
+  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit fa69af4 (395; d512680 for 394, 5cb4ec0 for 393, 056dd1a for 392, 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the

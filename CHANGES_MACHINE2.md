@@ -9545,3 +9545,26 @@ Run (sandbox): synthetic rim (north half r 102, south 7 px inside, scattered): p
 r 101.5 - 101.8) -> r 101.5. Note: the circles holding the most points differ by tenths of a pixel, so "smallest" moves
 the rim little; points that do not lie on one circle with the rest (the 11:52 / 12:03 window pictures, south / west) stay
 off it whatever the tie-break - the inlier band (`rim.circle.inlier.px`, 1 px) decides which points count.
+
+## 395. Silver cap face check: the rim circle by an exact search - the longest contiguous run on it, or the most points (2026-12-06)
+
+Uddi, 12:37 (window pictures): (a) there exists a smaller circle on which more points can be fitted; (b) there exists a
+circle on which a run of contiguous points can be fitted - an algorithm for that should give the circle needed.
+Found (a): 393 / 394 scored a coarse grid (centres 1 px, radii 0.5 px apart) with the exact 1 px band and refined only
+round the coarse winner; the true best circle lies between grid circles (up to ~0.96 px off the nearest), loses points
+there, and a different circle won - the local refinement never reached the true one.
+Changed (`camera/CapFaceCheck.py`): new `fitCircleHoughBest` (394's `fitCircleHoughSmallest` kept): every coarse cell is
+scored with the band widened by the most a circle inside the cell can differ from the cell's circle (half the cell
+diagonal + half the radius step) - an upper bound - and cells are searched exactly (centre every `rim.hough.fine.step`
+0.25 px, radius every 0.1 px), best bound first, until no cell can beat or equal the best (branch and bound; at most
+`rim.hough.max.cells` 4000 cells, else logged as capped). Score `rim.hough.score`: `contiguous` (default) = the longest run
+of neighbouring rim points (in angle round the walk's centre; a gap > `rim.hough.contiguous.gap.deg` 6 deg breaks a run)
+all within 1 px, ties -> more points on it -> the smallest radius; `count` = the most points within 1 px, then the smallest
+radius. 4 new keys in the 5 properties files. Window step 15: the production circle (green), the other score's circle
+(thin cyan), and in the text the best score, points on it and cells searched. Reference commit fa69af4; the verifier ALL
+EQUIVALENT on both machines.
+Run (sandbox): synthetic - true rim (250.5, 240.5) r 106.3 (between grid points) with 135 points in two arcs, plus an outer
+arc r 110.5 with 70 points: 394 (250.75, 240.50) r 106.20; 395 count and contiguous both (250.50, 240.50) r 106.25 with 135
+points; 0.05 s (count) / 0.16 s (contiguous), 24 / 113 of 366,741 cells searched exactly. Stand-in face (north): count ->
+r 101.5 with 79 points on it (394: 78 - the exact search found more), contiguous -> r 101.7, run 37, 73 points; north +6.6
+-> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
