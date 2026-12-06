@@ -9568,3 +9568,16 @@ arc r 110.5 with 70 points: 394 (250.75, 240.50) r 106.20; 395 count and contigu
 points; 0.05 s (count) / 0.16 s (contiguous), 24 / 113 of 366,741 cells searched exactly. Stand-in face (north): count ->
 r 101.5 with 79 points on it (394: 78 - the exact search found more), contiguous -> r 101.7, run 37, 73 points; north +6.6
 -> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
+
+## 396. Cap steps window: Run all, with the OK / NOT OK sounds (2026-12-06)
+
+Uddi, 12:54: a Run All button - after a folder is chosen it processes every picture through all the steps one after the
+other; after a picture is chosen, that picture; a short beep for an OK verdict, a longer grating sound for NOT OK.
+Changed (`test/machine*_dryrun/DryRun_Cap_Steps_UI.py` only; production unchanged): "Run all" button; the window remembers
+whether a folder or a picture was chosen; each picture is checked, its steps shown one after the other (0.25 s each), and
+at the verdict `utils/VerdictSound.playVerdictSound` (the dry-run windows' OK beep / NOT OK buzz; Windows only) plays; the
+next picture starts after the sound. A picture with no verdict step (no holes / no annulus) counts NOT OK. Pressed again
+(the button reads "Stop") the run stops after the current picture. At the end the text box lists each picture's verdict
+and check time and the counts. No vision logic changed, so no reference commit.
+Run (sandbox, 3.12 / Xvfb, the checks and the sound stood in, alternating OK / NOT OK verdicts): a folder of 3 pictures ->
+3 verdicts, sounds OK, NOT OK, OK in order, summary 2 OK / 1 NOT OK; one picture -> 1 verdict, 1 sound.

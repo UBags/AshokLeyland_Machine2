@@ -19,6 +19,9 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
 
   - "Folder..." / "Picture..." (its folder for Prev / Next), "< Prev picture" / "Next picture >" (checks the picture and
     goes to step 1), "Next step >" / "< Back" / "Reset" (to step 1). Pictures: outlines and dots only, no text.
+  - "Run all" (CHANGES 396): after "Folder..." every picture of the folder, after "Picture..." that picture, through all
+    the steps one after the other (each shown 0.25 s); the OK beep / NOT OK grating sound at each verdict (Windows);
+    a summary with the check times at the end. Pressed again ("Stop") it stops after the current picture.
   - The values of every step also go to the terminal.
 
 Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Steps_UI.py [--sam <mobile_sam.pt>] [--holes morphology]
@@ -47,10 +50,12 @@ import camera.CapAnnulus as CA                                                # 
 import camera.CapFaceCheck as CFC                                             # noqa: E402
 import camera.CheckCap as CheckCapModule                                      # noqa: E402
 from camera.CheckCap import CheckCap                                          # noqa: E402
+from utils.VerdictSound import playVerdictSound                               # noqa: E402
 
 QR_DOST = "7204838$400112VA1D$11770$09.03.2025$C5211701$MEK$40cR4-B$1$SPDL ASSY-KNULH$SNPL-MAT$"
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
 PANEL = 560                                                                   # px per panel (the 500 px crop, scaled)
+RUN_ALL_STEP_MS = 250                                                         # Run all: time each step is on the screen
 BLUE, GREEN, RED, YELLOW, MAGENTA, CYAN, GREY = (255, 128, 0), (0, 200, 0), (0, 0, 255), (0, 255, 255), (255, 0, 255), (255, 255, 0), (150, 150, 150)
 
 CheckCapModule.logBoth = lambda *a, **k: None
@@ -114,6 +119,11 @@ def ellipse(img, e, colour, thick=2):
         cx, cy, a, b, ang = e
         cv2.ellipse(img, ((cx, cy), (2 * a, 2 * b), ang), colour, thick)
     return img
+
+
+def verdictOf(steps) -> bool:
+    """OK when the last step is the verdict and it says OK; anything else (no holes, no annulus, NOT OK) -> NOT OK."""
+    return bool(steps) and "Verdict" in steps[-1][0] and steps[-1][2].startswith("OK")
 
 
 def arr(v):
@@ -335,6 +345,7 @@ def runSteps(image):
 class Window:
     def __init__(self, root: tk.Tk):
         self.root, self.files, self.index, self.steps, self.step = root, [], -1, [], 0
+        self.source, self.running, self.summary = None, False, []   # CHANGES 396: "folder" / "picture"; Run all state
         self.photos = [None, None]
         root.title(f"Cap seating step by step - {os.environ['COSTHETA_PLC_VENDOR']} settings")
         bar = ttk.Frame(root); bar.pack(fill="x", padx=6, pady=4)
@@ -345,6 +356,8 @@ class Window:
         ttk.Button(bar, text="< Back", command=lambda: self.show(self.step - 1)).pack(side="left", padx=(20, 2))
         ttk.Button(bar, text="Next step >", command=lambda: self.show(self.step + 1)).pack(side="left", padx=2)
         ttk.Button(bar, text="Reset", command=lambda: self.show(0)).pack(side="left", padx=2)
+        self.runButton = ttk.Button(bar, text="Run all", command=self.runAll)
+        self.runButton.pack(side="left", padx=(20, 2))
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar, root, report=lambda line: self.log(line))
         self.title = tk.StringVar(master=root, value="Choose a folder or a picture.")
@@ -369,6 +382,7 @@ class Window:
             self.files = sorted(str(p) for p in pathlib.Path(folder).iterdir() if p.suffix.lower() in EXTENSIONS)
             if not self.files:
                 messagebox.showinfo("Cap steps", "No pictures in that folder.", parent=self.root); return
+            self.source = "folder"
             self.goPicture(0)
 
     def choosePicture(self):
@@ -377,7 +391,61 @@ class Window:
         if f:
             p = pathlib.Path(f)
             self.files = sorted(str(q) for q in p.parent.iterdir() if q.suffix.lower() in EXTENSIONS)
+            self.source = "picture"
             self.goPicture(self.files.index(str(p)) if str(p) in self.files else 0)
+
+    def runAll(self):
+        """CHANGES 396: a folder -> every picture of it through all the steps, one after the other; a picture -> that
+        picture through all the steps. Each step is shown RUN_ALL_STEP_MS; at each picture's verdict the OK beep or the
+        NOT OK grating sound. Pressed again while running: stops after the current picture."""
+        if self.running:
+            self.running = False
+            self.runButton.configure(text="Run all")
+            return
+        if not self.files or self.source is None:
+            messagebox.showinfo("Cap steps", "Choose a folder or a picture first.", parent=self.root); return
+        order = list(range(len(self.files))) if self.source == "folder" else [max(self.index, 0)]
+        self.running, self.summary = True, []
+        self.runButton.configure(text="Stop")
+        self._runNext(order, 0)
+
+    def _runNext(self, order, n):
+        if not self.running or n >= len(order):
+            self._runDone(); return
+        t0 = time.perf_counter()
+        self.goPicture(order[n])
+        took = time.perf_counter() - t0
+        if not self.steps:
+            self.summary.append((os.path.basename(self.files[order[n]]), None, took))
+            self.root.after(RUN_ALL_STEP_MS, lambda: self._runNext(order, n + 1)); return
+        self._runStep(order, n, 1, took)
+
+    def _runStep(self, order, n, k, took):
+        if not self.running:
+            self._runDone(); return
+        if k < len(self.steps):
+            self.show(k)
+            self.root.after(RUN_ALL_STEP_MS, lambda: self._runStep(order, n, k + 1, took)); return
+        ok = verdictOf(self.steps)
+        playVerdictSound(ok)
+        name = os.path.basename(self.files[order[n]])
+        self.summary.append((name, ok, took))
+        print(f"[run all] {name}: {'OK' if ok else 'NOT OK'} ({took:.2f} s)", flush=True)
+        self.root.after(max(RUN_ALL_STEP_MS, 900), lambda: self._runNext(order, n + 1))   # the sound's length before the next
+
+    def _runDone(self):
+        self.running = False
+        self.runButton.configure(text="Run all")
+        if not self.summary:
+            return
+        okN = sum(1 for _, ok, _ in self.summary if ok)
+        badN = sum(1 for _, ok, _ in self.summary if ok is False)
+        times = [t for _, _, t in self.summary]
+        self.log(f"=== Run all: {len(self.summary)} picture(s) - {okN} OK, {badN} NOT OK"
+                 + (f", {len(self.summary) - okN - badN} not checked" if len(self.summary) - okN - badN else "")
+                 + f"; check time {min(times):.2f} - {max(times):.2f} s (mean {sum(times) / len(times):.2f})")
+        for name, ok, t in self.summary:
+            self.log(f"    {name}: {'not checked' if ok is None else 'OK' if ok else 'NOT OK'} ({t:.2f} s)")
 
     def goPicture(self, i):
         if not self.files or not (0 <= i < len(self.files)):

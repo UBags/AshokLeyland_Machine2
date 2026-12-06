@@ -335,7 +335,7 @@ No per-check times were recorded with the report; when they are, put them in the
   east / south / west (`side.tolerance` 0) or by more than 7 px north. The silver cap picture shows ONLY the hole circle,
   the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit fa69af4 (395; d512680 for 394, 5cb4ec0 for 393, 056dd1a for 392, 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
-  mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb).
+  mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb; "Run all" with OK / NOT OK sounds since CHANGES 396).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the
   annulus mask (`vision.<vendor>.dost.cap.annulus.close.kernel` 25 on Machine 2; 0 = off = code default / Machine 1) and
   takes the widths from the hole circle to the inner ellipse (`widths.from=ellipse`; `mask` = before). Reference commit
