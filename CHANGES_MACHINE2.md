@@ -9591,3 +9591,27 @@ verdict, the summary line; at the last picture it says so and does nothing; igno
 moved into `_startRun(order)`, shared by both buttons. No vision logic changed.
 Run (sandbox, 3.12 / Xvfb, checks and sound stood in): from picture 1 of 3, pressed three times -> pictures 2 and 3 run
 (sounds OK, NOT OK), then "This is the last picture of the folder."
+
+## 398. Silver cap face check: the count circle and a limit on the rim's size; "Run all without showing steps" (2026-12-06)
+
+Uddi, 15:23: build the separation found on the labelled runs of 15:13 (one set all NOT OK, one all OK) - "that's the best
+we can do"; and a window button that gives each picture's final verdict without going through the steps.
+Found (on the two logs; no YOLO in the sandbox, so from the logged values): the contiguous score's radius swings 88 - 123 px
+on good caps; with the count score the rim of a seated cap reads r 99.0 - 102.7 px, of a cap tilted yet SEATED by the
+annulus 103.7 - 120.7 px (a cap not pushed down sits higher, nearer the camera). Face position, the annulus's measures and
+every pair of logged measures do not separate them better without failing good parts.
+Changed (`camera/CapFaceCheck.py`): `rim.hough.score` default `count` (395's `contiguous` kept); new `rim.r.max` (102.6 px,
+0 = off): a rim larger -> NOT OK ("rim r ... px > ..."); `rim.r.max.scale.hub` (False) scales it by the hub-hole radius /
+`rim.r.max.hub.ref` (149.15), `check(..., hubRadius=)` given by `CheckCap.silverSeatingByAnnulus`. 4 keys in the 5 properties
+files. Window `DryRun_Cap_Steps_UI.py`: "Run all without showing steps" - every picture of the folder (or the chosen
+picture), only its verdict shown (the picture left, production's picture right), its sound, the summary; it passes the
+hub radius as production does. Reference commit 8436e4f (CapFaceCheck.py, CheckCap.py); the verifier ALL EQUIVALENT on
+both machines.
+Measured on the 15:13 logs (72 should-be-NOT-OK, 93 should-be-OK pictures): now (contiguous) 18 / 72 passed, 7 / 93 failed;
+count + r <= 102.6: 8 / 72 passed, 3 / 93 failed; per part as production runs it (the seating step on the first picture
+passing steps 1 - 3, normally "-0"): 6 / 24 -> 3 / 24 tilted parts passed, 3 / 31 -> 1 / 31 good parts failed. Left over:
+5 Dec 14:36:36 (1 mask, no face; annulus values as the good parts of that day), 14:36:40/41 (rim r 102.5 - 102.7), 14:37:01
+(rims 101.0 - 101.5 / no face) pass; 3 Dec 17:33:26 fails at the annulus (NOT SEATED) before the face check.
+Run (sandbox): the 17:44 picture with a stand-in face (the laptop's face circle cut by the cap mask): limit 102.6 -> OK
+(rim r 101.8); limit 100 -> NOT OK "rim r 101.8 px > 100.0"; scaled -> OK. Window (3.12 / Xvfb, stand-ins): the fast run on a
+folder of 3 -> only the verdict step shown for each, sounds OK / NOT OK / OK; Run all unchanged.

@@ -23,6 +23,8 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
     the steps one after the other (each shown 0.25 s); the OK beep / NOT OK grating sound at each verdict (Windows);
     a summary with the check times at the end. Pressed again ("Stop") it stops after the current picture.
   - "Load next picture and run all" (CHANGES 397): the next picture of the folder, through all the steps, with its sound.
+  - "Run all without showing steps" (CHANGES 398): as Run all (folder / picture), but each picture shows only its verdict
+    picture (left: the picture, right: what production shows), with its sound and the summary at the end.
   - The values of every step also go to the terminal.
 
 Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Steps_UI.py [--sam <mobile_sam.pt>] [--holes morphology]
@@ -204,7 +206,7 @@ def runSteps(image):
         yolo = CheckCap._yolo_model()
     except Exception:
         yolo = None
-    r = CFC.check(image, (e[0], e[1]), CheckCap._sam_predictor(), yolo, v.get("cap"), trace=tf)
+    r = CFC.check(image, (e[0], e[1]), CheckCap._sam_predictor(), yolo, v.get("cap"), trace=tf, hubRadius=R)
     prepared = tf.get("prepared")
     steps.append(("5  Face check input (crop, gamma 0.5, grey)", prepared.copy() if prepared is not None else base.copy(),
                   f"crop r {CFC.CROP_RADIUS} round {tuple(CFC.CROP_CENTRE)}, bilateral {tuple(CFC.BILATERAL)} (d 0 = off), "
@@ -360,6 +362,8 @@ class Window:
         self.runButton = ttk.Button(bar, text="Run all", command=self.runAll)
         self.runButton.pack(side="left", padx=(20, 2))
         ttk.Button(bar, text="Load next picture and run all", command=self.loadNextAndRunAll).pack(side="left", padx=2)
+        self.fastButton = ttk.Button(bar, text="Run all without showing steps", command=lambda: self.runAll(fast=True))
+        self.fastButton.pack(side="left", padx=2)
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar, root, report=lambda line: self.log(line))
         self.title = tk.StringVar(master=root, value="Choose a folder or a picture.")
@@ -396,18 +400,18 @@ class Window:
             self.source = "picture"
             self.goPicture(self.files.index(str(p)) if str(p) in self.files else 0)
 
-    def runAll(self):
+    def runAll(self, fast: bool = False):
         """CHANGES 396: a folder -> every picture of it through all the steps, one after the other; a picture -> that
         picture through all the steps. Each step is shown RUN_ALL_STEP_MS; at each picture's verdict the OK beep or the
         NOT OK grating sound. Pressed again while running: stops after the current picture."""
         if self.running:
             self.running = False
-            self.runButton.configure(text="Run all")
+            self.runButton.configure(text="Run all"); self.fastButton.configure(text="Run all without showing steps")
             return
         if not self.files or self.source is None:
             messagebox.showinfo("Cap steps", "Choose a folder or a picture first.", parent=self.root); return
         order = list(range(len(self.files))) if self.source == "folder" else [max(self.index, 0)]
-        self._startRun(order)
+        self._startRun(order, fast)
 
     def loadNextAndRunAll(self):
         """CHANGES 397: the next picture of the folder (after the one shown) through all the steps, with its sound."""
@@ -419,9 +423,9 @@ class Window:
             messagebox.showinfo("Cap steps", "This is the last picture of the folder.", parent=self.root); return
         self._startRun([self.index + 1])
 
-    def _startRun(self, order):
-        self.running, self.summary = True, []
-        self.runButton.configure(text="Stop")
+    def _startRun(self, order, fast: bool = False):
+        self.running, self.summary, self.fast = True, [], fast     # CHANGES 398: fast = only each picture's verdict
+        (self.fastButton if fast else self.runButton).configure(text="Stop")
         self._runNext(order, 0)
 
     def _runNext(self, order, n):
@@ -433,7 +437,7 @@ class Window:
         if not self.steps:
             self.summary.append((os.path.basename(self.files[order[n]]), None, took))
             self.root.after(RUN_ALL_STEP_MS, lambda: self._runNext(order, n + 1)); return
-        self._runStep(order, n, 1, took)
+        self._runStep(order, n, len(self.steps) if self.fast else 1, took)
 
     def _runStep(self, order, n, k, took):
         if not self.running:
@@ -441,6 +445,8 @@ class Window:
         if k < len(self.steps):
             self.show(k)
             self.root.after(RUN_ALL_STEP_MS, lambda: self._runStep(order, n, k + 1, took)); return
+        if self.fast:
+            self.show(len(self.steps) - 1, leftPicture=True)      # the verdict picture only
         ok = verdictOf(self.steps)
         playVerdictSound(ok)
         name = os.path.basename(self.files[order[n]])
@@ -450,7 +456,7 @@ class Window:
 
     def _runDone(self):
         self.running = False
-        self.runButton.configure(text="Run all")
+        self.runButton.configure(text="Run all"); self.fastButton.configure(text="Run all without showing steps")
         if not self.summary:
             return
         okN = sum(1 for _, ok, _ in self.summary if ok)
@@ -484,14 +490,15 @@ class Window:
         self.log(f"=== {name}")
         self.show(0)
 
-    def show(self, k):
+    def show(self, k, leftPicture: bool = False):
         if not self.steps:
             return
         k = max(0, min(k, len(self.steps) - 1))
         self.step = k
         title, right, text = self.steps[k]
-        left = self.original if k == 0 else self.steps[k - 1][1]
-        self.leftTitle.set("before: " + ("the picture" if k == 0 else self.steps[k - 1][0]))
+        leftPicture = leftPicture or k == 0                       # CHANGES 398: the fast run shows the picture on the left
+        left = self.original if leftPicture else self.steps[k - 1][1]
+        self.leftTitle.set("before: " + ("the picture" if leftPicture else self.steps[k - 1][0]))
         self.rightTitle.set("after: " + title)
         self.title.set(f"Picture {self.index + 1} of {len(self.files)}: {os.path.basename(self.files[self.index])} - "
                        f"step {k + 1} of {len(self.steps)}: {title}")
