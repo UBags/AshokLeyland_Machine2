@@ -41,35 +41,35 @@ import numpy as np
 
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
-CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
-BILATERAL = vTuple("vision.dost.cap.face.bilateral", (0, 30, 30))  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
-FINAL_BILATERAL = vTuple("vision.dost.cap.face.final.bilateral", (0, 30, 40))  # on the grey after the gamma (d 0 = off)
-CHANNEL = vStr("vision.dost.cap.face.channel", "blue")  # his window's "Channel" (of the grey: no change)
-GRID = vBool("vision.dost.cap.face.grid", True)  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
-GRID_POINTS_PER_SIDE = vInt("vision.dost.cap.face.grid.points.per.side", 32)
-OVERLAP_MIN = vFloat("vision.dost.cap.face.overlap.min", 0.8)  # common area with the inside of the annulus / smaller area
-GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
-PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
-YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
-YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", False)  # only masks covering the cap's centre (off: the cap can be a ring)
-PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
-PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
-AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
-AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
-DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.9)  # two masks overlapping more than this: one kept (near-identical only)
-RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline
-RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
-RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.5)  # x the outline pixel's grey ("more than 50 % brighter")
-COINCIDENT_PX = vFloat("vision.dost.cap.face.rim.coincident.px", 2.0)  # rim points this close to the face contour dropped
-CIRCLE_TRIM = vFloat("vision.dost.cap.face.circle.trim", 2.5)  # points off the circle by more than this x the median residual dropped
-CIRCLE_POINTS_MIN = vInt("vision.dost.cap.face.circle.points.min", 10)  # fewer rim points left -> nothing to judge (OK)
-RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
-SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
+CHECK = False  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
+CROP_RADIUS = 250
+BILATERAL = (0, 30, 30)  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
+FINAL_BILATERAL = (0, 30, 40)  # on the grey after the gamma (d 0 = off)
+CHANNEL = "blue"  # his window's "Channel" (of the grey: no change)
+GRID = True  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
+GRID_POINTS_PER_SIDE = 32
+OVERLAP_MIN = 0.8  # common area with the inside of the annulus / smaller area
+GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
+PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = 0.3
+YOLO_IOU = 0.7
+YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = False  # only masks covering the cap's centre (off: the cap can be a ring)
+PROMPT_RADIUS = 30  # px round the cap's centre
+PROMPT_STEP_DEG = 45
+AREA_MIN = 10000
+AREA_MAX = 75000
+DEDUPE_IOU = 0.9  # two masks overlapping more than this: one kept (near-identical only)
+RIM_WALK = 10  # px walked in from the cap mask's outline
+RIM_RUN = 3  # consecutive brighter pixels needed
+RIM_BRIGHTER = 1.5  # x the outline pixel's grey ("more than 50 % brighter")
+COINCIDENT_PX = 2.0  # cap perimeter points this close to the face perimeter dropped (CHANGES 386)
+CIRCLE_TRIM = 2.5  # points off the circle by more than this x the median residual dropped
+CIRCLE_POINTS_MIN = 10  # fewer rim points left -> nothing to judge (OK)
+RAY_STEP_DEG = 2
+SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 
@@ -287,6 +287,58 @@ def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre, trace: Optional[
     return np.array(out, dtype=np.float64).reshape(-1, 2), moved
 
 
+def residualPerimeter(capOutline: np.ndarray, faceOutline: np.ndarray):
+    """CHANGES 386 step 1: the cap mask's perimeter without the points it shares with the face top's perimeter (within
+    COINCIDENT_PX). -> (residual N x 2, dropped M x 2)."""
+    cap = np.asarray(capOutline, dtype=np.float64).reshape(-1, 2)
+    faceCurve = np.asarray(faceOutline, dtype=np.float32).reshape(-1, 1, 2)
+    off = np.array([abs(cv2.pointPolygonTest(faceCurve, (float(x), float(y)), True)) for x, y in cap]) \
+        if len(cap) else np.zeros(0)
+    common = off <= float(COINCIDENT_PX)
+    return cap[~common], cap[common]
+
+
+def residualRimPoints(residual: np.ndarray, grey: np.ndarray, centre, trace: Optional[Dict] = None):
+    """CHANGES 386 step 3: on each ray from centre every RAY_STEP_DEG, the residual perimeter's outermost point within
+    +- RAY_STEP_DEG / 2 of the ray (none: the ray lies in the chunk taken out - skipped), then the walk in (up to RIM_WALK
+    px, the first of RIM_RUN pixels > RIM_BRIGHTER x the edge pixel; else the edge point). -> (N x 2, moved)."""
+    h, w = grey.shape
+    pts = np.asarray(residual, dtype=np.float64).reshape(-1, 2)
+    out, moved, edges, movedFlags = [], 0, [], []
+    if len(pts):
+        ang = np.degrees(np.arctan2(pts[:, 1] - centre[1], pts[:, 0] - centre[0])) % 360.0
+        rad = np.hypot(pts[:, 0] - centre[0], pts[:, 1] - centre[1])
+    half = float(RAY_STEP_DEG) / 2.0
+    for deg in range(0, 360, int(RAY_STEP_DEG)):
+        if not len(pts):
+            break
+        near = np.abs((ang - deg + 180.0) % 360.0 - 180.0) <= half
+        if not near.any():
+            continue
+        i = np.flatnonzero(near)[np.argmax(rad[near])]
+        ex, ey = float(pts[i, 0]), float(pts[i, 1])
+        phi = math.atan2(ey - centre[1], ex - centre[0])
+        ux, uy = math.cos(phi), math.sin(phi)
+        ix, iy = int(round(ex)), int(round(ey))
+        if not (0 <= ix < w and 0 <= iy < h):
+            continue
+        level = max(float(grey[iy, ix]), 1.0) * float(RIM_BRIGHTER)
+
+        def brighter(k):
+            qx, qy = int(round(ex - k * ux)), int(round(ey - k * uy))
+            return 0 <= qx < w and 0 <= qy < h and float(grey[qy, qx]) > level
+
+        found = next((k for k in range(1, int(RIM_WALK) + 1) if all(brighter(k + j) for j in range(int(RIM_RUN)))), None)
+        edges.append((ex, ey)); movedFlags.append(found is not None)
+        if found is None:
+            out.append((ex, ey))
+        else:
+            out.append((ex - found * ux, ey - found * uy)); moved += 1
+    if trace is not None:
+        trace.update(edgePoints=np.array(edges, dtype=np.float64).reshape(-1, 2), movedFlags=np.array(movedFlags, bool))
+    return np.array(out, dtype=np.float64).reshape(-1, 2), moved
+
+
 def rayReach(filled: np.ndarray, centre, phi: float, limit: float = 250.0) -> float:
     """The farthest pixel of a filled shape along the ray from centre at phi (rad); 0 if none."""
     h, w = filled.shape
@@ -327,11 +379,13 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
     if fo is None or co is None:
         res["reason"] = "face check: no outline of the face or the cap mask - OK"
         return res
-    rim, moved = rimPoints(co, grey, c, trace)              # CHANGES 384: rim points every RAY_STEP_DEG
-    faceCurve = fo.reshape(-1, 1, 2).astype(np.float32)
-    off = np.array([abs(cv2.pointPolygonTest(faceCurve, (float(x), float(y)), True)) for x, y in rim]) \
-        if len(rim) else np.zeros(0)
-    kept_rim = rim[off > float(COINCIDENT_PX)] if len(rim) else rim
+    # CHANGES 386 (Uddi 2026-12-06 08:31): 1 the cap perimeter without the points common with the face top's perimeter;
+    # 2 the face circle (below); 3 the residual perimeter refined on rays every RAY_STEP_DEG; 4 the rim circle on those
+    residual, common = residualPerimeter(co, fo)
+    if trace is not None:
+        trace.update(residual=residual, common=common)
+    rim, moved = residualRimPoints(residual, grey, c, trace)
+    kept_rim = rim
     shift = np.array([x0, y0], dtype=np.float64)
     fe = cv2.fitEllipse(fo.astype(np.float32)) if len(fo) >= 5 else None
     if fe is not None:
@@ -339,15 +393,15 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
         res["face"] = cv2.ellipse2Poly((int(round(ex + x0)), int(round(ey + y0))),
                                        (int(round(ea / 2)), int(round(eb / 2))), int(round(ea_)), 0, 360, 2).reshape(-1, 1, 2)
         res["faceEllipse"] = (ex + x0, ey + y0, ea / 2, eb / 2, ea_)
-    res.update(moved=moved, rimPoints=len(rim), rimDropped=int(len(rim) - len(kept_rim)))
+    res.update(moved=moved, rimPoints=len(rim), rimDropped=int(len(common)))
     rc = fitCircle(kept_rim) if len(kept_rim) >= int(CIRCLE_POINTS_MIN) else None
     fc = fitCircle(fo)
     if trace is not None:
         trace.update(rimPointsAll=rim, rimKept=kept_rim, rimCircleCrop=rc, faceCircleCrop=fc,
                      faceEllipseCrop=cv2.fitEllipse(fo.astype(np.float32)) if len(fo) >= 5 else None)
     if rc is None or fc is None:
-        res["reason"] = (f"face check: {len(kept_rim)} rim points left after dropping {res['rimDropped']} on the face "
-                         f"contour (< {CIRCLE_POINTS_MIN}) or no circle - nothing to judge, OK")
+        res["reason"] = (f"face check: {len(kept_rim)} rim points on the residual perimeter ({res['rimDropped']} perimeter "
+                         f"points common with the face dropped) (< {CIRCLE_POINTS_MIN}) or no circle - nothing to judge, OK")
         return res
     beyond = {s_: -1e9 for s_ in SECTORS}
     for deg in range(0, 360, int(RAY_STEP_DEG)):
@@ -366,8 +420,9 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
                                     0, 0, 360, 2).reshape(-1, 1, 2))
     most = ", ".join(f"{s_} {beyond[s_]:+.1f}" for s_ in SECTORS)
     res["reason"] = (f"face check: {'NOT OK - ' + '; '.join(bad) if bad else 'OK'} | {len(kept)} masks ({how}) "
-                     f"(areas {', '.join(str(a) for a in res['areas'])}); rim: {len(rim)} points every {RAY_STEP_DEG} deg "
-                     f"({moved} moved by the walk), {res['rimDropped']} on the face contour dropped, circle "
+                     f"(areas {', '.join(str(a) for a in res['areas'])}); cap perimeter {len(co)} points, {res['rimDropped']} "
+                     f"common with the face dropped; rim: {len(rim)} points every {RAY_STEP_DEG} deg on the rest "
+                     f"({moved} moved by the walk), circle "
                      f"({rimCircle[0]:.1f}, {rimCircle[1]:.1f}) r {rimCircle[2]:.1f} from {rc[3]} points; face circle "
                      f"({faceCircle[0]:.1f}, {faceCircle[1]:.1f}) r {faceCircle[2]:.1f} from {fc[3]} points; face circle "
                      f"beyond the rim circle (max px): {most}")
