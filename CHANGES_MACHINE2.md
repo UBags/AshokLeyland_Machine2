@@ -9530,3 +9530,18 @@ Run (sandbox): synthetic rim - north half on r 102 (sd 0.4), south 7 px inside a
 picture of 11:52: RANSAC (392) r 102.1 / 89 points on it; Hough keep.share 1.0 (the true most votes) r 101.8 / 90; 0.9 -> the
 smallest such circle r 98.4 / 90; 0.7 r 98.5 / 81; least squares r 98.8. 0.06 s. Stand-in face (north): rim r 101.8 with 77
 of 139 points on it, north +6.7 px -> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop.
+
+## 394. Silver cap face check: the rim circle is the one with the most points, then the smallest radius (2026-12-06)
+
+Uddi, 12:03: 393 does not work; make it "find the smallest circle (radius wise) which maximises the number of points that
+lie on the circle".
+Found: 393 took the smallest circle among those holding >= 0.9 x the most points - not the most points.
+Changed (`camera/CapFaceCheck.py`): `rim.hough.keep.share` 0.9 -> 1.0 (code default and the 5 properties files): in both
+Hough passes the circles holding the most points within 1 px are kept and the smallest radius among them is taken.
+`fitCircleHoughSmallest(..., info)` reports per pass the most points, how many circles hold them and their radius range;
+the step window prints it under step 15. Reference commit (see CLAUDE.md §8); the verifier ALL EQUIVALENT on both machines.
+Run (sandbox): synthetic rim (north half r 102, south 7 px inside, scattered): pass 1 most 90 points, 1 circle; pass 2 most
+90, 5 circles r 101.8 - 102.1 -> r 101.8. Stand-in face (north): pass 1 most 74 (1 circle), pass 2 most 78 (2 circles,
+r 101.5 - 101.8) -> r 101.5. Note: the circles holding the most points differ by tenths of a pixel, so "smallest" moves
+the rim little; points that do not lie on one circle with the rest (the 11:52 / 12:03 window pictures, south / west) stay
+off it whatever the tie-break - the inlier band (`rim.circle.inlier.px`, 1 px) decides which points count.

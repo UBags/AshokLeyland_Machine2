@@ -13,7 +13,7 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
    5  face check input (gamma 0.5, grey)            12  fresh rim points within 2 px of the face dropped
    6  every mask of the generator (YOLO / grid)     13  only the points the rim circle is fitted to
                                                     14  face circle fitted to the face top's contour
-                                                    15  rim circle: the smallest holding >= 0.9 x the most points (Hough, CHANGES 393)
+                                                    15  rim circle: the most points, then the smallest radius (Hough, CHANGES 394)
                                                     16  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 
@@ -306,7 +306,9 @@ def runSteps(image):
                   ("rim " + ("-" if re is None else f"({re[0] + x0:.1f}, {re[1] + y0:.1f}) "
                              + (f"a {re[2]:.1f} b {re[3]:.1f} angle {re[4]:.0f}" if shape == "ellipse" else f"r {re[2]:.1f}")
                              + f": {re[5]} of {len(kept_rim)} points within {tol:g} px")
-                   + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}"))))
+                   + "; face circle " + ("-" if fc is None else f"({fc[0] + x0:.1f}, {fc[1] + y0:.1f}) r {fc[2]:.1f}")
+                   + "".join(f" | Hough pass {n + 1}: most points {p['top']}, {p['atTop']} circles hold them (r {p['rMin']:.1f} - "
+                             f"{p['rMax']:.1f}), the smallest taken" for n, p in enumerate((tf.get("houghInfo") or {}).get("passes", []))))))
     ok = seated and r["ok"]
     p13 = base.copy()
     col = GREEN if ok else RED
