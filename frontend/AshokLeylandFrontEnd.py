@@ -1908,10 +1908,17 @@ class TimeDurationUpdateWorker(QObject):
     # (today, this week, this month) OK components, or None if they could not be read (CHANGES 110)
     doTimeDurationUpdate = Signal(object)
 
+    # The panel (running time, component processing time) is redrawn every timeduration.sleepinterval.sec (1 s since
+    # CHANGES 400; 5 s before); the production counts are read from the database only every
+    # frontend.production.counts.interval.sec (5 s) - the ticks between send None (= keep the counts last shown)
+    COUNTS_INTERVAL_SEC: float = CosThetaConfigurator.getTuning("frontend.production.counts.interval.sec", 5.0,
+                                                               minimum=1.0)
+
     def __init__(self):
         super(TimeDurationUpdateWorker, self).__init__()
         self.dbConnection = None          # kept open, made in the worker's thread at the first read
         self.countsUnavailableSince = None
+        self.countsReadAt = None          # monotonic time of the last counts read (None = read at the next tick)
         self.updateTimer = QTimer(self)
         self.updateTimer.timeout.connect(self.emitUpdateSignal)
         self.updateTimer.start(self._getIntervalMs())
@@ -1945,7 +1952,13 @@ class TimeDurationUpdateWorker(QObject):
     def emitUpdateSignal(self):
         if not AshokLeylandFrontEnd.shutdownThreads:
             # printBoldGreen("Emitting doTimeDurationUpdate()")
-            self.doTimeDurationUpdate.emit(self._readCounts())
+            _applyLiveInterval(self.updateTimer, self._getIntervalMs())
+            now = time.monotonic()
+            counts = None
+            if self.countsReadAt is None or now - self.countsReadAt >= TimeDurationUpdateWorker.COUNTS_INTERVAL_SEC:
+                self.countsReadAt = now
+                counts = self._readCounts()
+            self.doTimeDurationUpdate.emit(counts)
         else:
             self.updateTimer.stop()
             # printBoldRed("Stopped TimeDurationUpdateWorker due to shutdown.")

@@ -9643,3 +9643,17 @@ Changed:
 Run: the 17:44 picture through production's checkSeating + _create_annotated_image -> the four outlines drawn (looked
 at; the window's final step identical); imports of CheckCap / CapFaceCheck / CapAnnulus clean. The re-run of the
 production-path dry run was stopped at Uddi's request, not completed.
+
+## 400. Date panel redrawn every second; production counts every 5 s (2026-12-06)
+
+Uddi: the running time and the component processing time moved in 5 s steps.
+- Cause: both are in the date panel's text, redrawn by `TimeDurationUpdateWorker` every `timeduration.sleepinterval.sec`
+  (5 in the properties; code default 1.0). The same tick also ran the production-count query.
+- `timeduration.sleepinterval.sec=1` in the five properties files (one key drives both times). The worker now reads the
+  counts only every `frontend.production.counts.interval.sec` (new tuning key, 5.0, min 1.0) and sends None on the
+  ticks between (= keep the counts shown, as on a database error). The interval applies live (`_applyLiveInterval`).
+- Cost per tick: one `setText` in the GUI thread; the database query stays at one per 5 s, in the worker's thread.
+- Not changed: `frontend.free.rotation.torque.display.sec` is 5.0 in every file (the tiles stay 5 s after the cycle
+  ends, unless the next QR code clears them earlier). The 2 s value nearby is `plc.handshake.torquevalues.reset.delay.sec`
+  (the PC resets the PLC's torque value / Set tags 2 s after reading them - visible on the HMI, not on the PC screen).
+Run: `DryRun_Tuning_Keys.py` both folders 275 / 275; frontend module parses. Frontend not started in the sandbox.
