@@ -43,50 +43,54 @@ from camera import CapAnnulus, CapMaskFinder
 from utils.ImageNormalisationWithMask import pixBackgroundNorm_masked
 from camera.VisionConfig import expectOneOf, vBool, vFloat, vInt, vStr, vTuple
 
-CHECK = vBool("vision.dost.cap.face.check", False)  # run after the annulus said SEATED (CHANGES 382)
-CROP_CENTRE = vTuple("vision.dost.cap.face.crop.centre", (632, 360))  # the disc round which the picture is cropped
-CROP_RADIUS = vInt("vision.dost.cap.face.crop.radius", 250)
-BILATERAL = vTuple("vision.dost.cap.face.bilateral", (0, 30, 30))  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
-FINAL_BILATERAL = vTuple("vision.dost.cap.face.final.bilateral", (0, 30, 40))  # on the grey after the gamma (d 0 = off)
-CHANNEL = vStr("vision.dost.cap.face.channel", "blue")  # his window's "Channel" (of the grey: no change)
-GRID = vBool("vision.dost.cap.face.grid", True)  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
-GRID_POINTS_PER_SIDE = vInt("vision.dost.cap.face.grid.points.per.side", 32)
-OVERLAP_MIN = vFloat("vision.dost.cap.face.overlap.min", 0.8)  # common area with the inside of the annulus / smaller area
-GAMMA = vFloat("vision.dost.cap.face.gamma", 0.5)  # after the bilateral filter (0.5 darkens)
-PROMPTS = vStr("vision.dost.cap.face.prompts", "yolo")  # "yolo" = YOLO boxes (points when no YOLO model); "points"
-YOLO_CONF = vFloat("vision.dost.cap.face.yolo.conf", 0.3)
-YOLO_IOU = vFloat("vision.dost.cap.face.yolo.iou", 0.7)
-YOLO_AREA_MIN = vInt("vision.dost.cap.face.yolo.area.min", 1000)  # the generator's own lower area limit (his window's "Area")
-REQUIRE_CENTRE = vBool("vision.dost.cap.face.require.centre", False)  # only masks covering the cap's centre (off: the cap can be a ring)
-PROMPT_RADIUS = vInt("vision.dost.cap.face.prompt.radius", 30)  # px round the cap's centre
-PROMPT_STEP_DEG = vInt("vision.dost.cap.face.prompt.step.deg", 45)
-AREA_MIN = vInt("vision.dost.cap.face.mask.area.min", 10000)
-AREA_MAX = vInt("vision.dost.cap.face.mask.area.max", 75000)
-DEDUPE_IOU = vFloat("vision.dost.cap.face.dedupe.iou", 0.9)  # two masks overlapping more than this: one kept (near-identical only)
-RIM_WALK = vInt("vision.dost.cap.face.rim.walk", 10)  # px walked in from the cap mask's outline (on the picture as taken; 8 in CHANGES 387)
-RIM_RUN = vInt("vision.dost.cap.face.rim.run", 3)  # consecutive brighter pixels needed
-RIM_BRIGHTER = vFloat("vision.dost.cap.face.rim.brighter", 1.25)  # x the outline pixel's grey ("brighter by > 25 %"; 1.5 until CHANGES 390)
-RIM_IMAGE = vStr("vision.dost.cap.face.rim.image", "bgnorm")  # the walk's picture: "bgnorm" = background normalised (390); "original" = 384 - 389
-RIM_WALK_CENTRE = vStr("vision.dost.cap.face.rim.walk.centre", "mask")  # rays and walk towards: "mask" = the cap mask's centre (391); "ellipse" = the annulus's inner ellipse (386 - 390)
-RIM_BGNORM_SIZE = vTuple("vision.dost.cap.face.rim.bgnorm.size", (10, 10))  # sx, sy of pixBackgroundNorm_masked (SAMSegmentation's step 2)
-COINCIDENT_PX = vFloat("vision.dost.cap.face.rim.coincident.px", 2.0)  # cap perimeter points this close to the face perimeter dropped (CHANGES 386)
-FACE_DROP_PX = vFloat("vision.dost.cap.face.rim.face.drop.px", 2.0)  # fresh rim points this close to the face contour dropped (CHANGES 387; 2 since 388)
-CIRCLE_METHOD = vStr("vision.dost.cap.face.rim.circle.method", "hough")  # rim: "hough" = smallest circle holding nearly the most points (393); "inliers" = 387 / 392; "ellipse" = 389 - 391; "lsq" = 384 - 386
-HOUGH_WINDOW = vFloat("vision.dost.cap.face.rim.hough.centre.window", 25.0)  # px: centres searched +- this round the walk's centre (CHANGES 393)
-HOUGH_CENTRE_STEP = vFloat("vision.dost.cap.face.rim.hough.centre.step", 1.0)  # px between the centres of the coarse grid
-HOUGH_R_RANGE = vTuple("vision.dost.cap.face.rim.hough.r.range", (70, 140))  # px: the radii tried
-HOUGH_R_STEP = vFloat("vision.dost.cap.face.rim.hough.r.step", 0.5)  # px between the radii of the coarse grid
-HOUGH_KEEP_SHARE = vFloat("vision.dost.cap.face.rim.hough.keep.share", 1.0)  # circles holding >= this x the most points: the smallest taken (1.0 since CHANGES 394: the most points only)
-ELLIPSE_INLIER_PX = vFloat("vision.dost.cap.face.rim.ellipse.inlier.px", 1.0)  # a point within this of the ellipse lies on it (CHANGES 389)
-ELLIPSE_TRIES = vInt("vision.dost.cap.face.rim.ellipse.tries", 1500)  # ellipses through 5 points tried (fixed seed), then a local search
-CIRCLE_INLIER_PX = vFloat("vision.dost.cap.face.rim.circle.inlier.px", 1.0)  # a point within this of the circle lies on it
-CIRCLE_TRIALS = vInt("vision.dost.cap.face.rim.circle.trials", 3000)  # point triples tried when not all can be (fixed seed)
-CIRCLE_TRIPLE_SPREAD = vFloat("vision.dost.cap.face.rim.circle.triple.spread", 10.0)  # px: triples with two points closer skipped
-CIRCLE_TRIM = vFloat("vision.dost.cap.face.circle.trim", 2.5)  # points off the circle by more than this x the median residual dropped
-CIRCLE_POINTS_MIN = vInt("vision.dost.cap.face.circle.points.min", 10)  # fewer rim points left -> nothing to judge (OK)
-RAY_STEP_DEG = vInt("vision.dost.cap.face.ray.step.deg", 2)
-SIDE_TOLERANCE = vFloat("vision.dost.cap.face.side.tolerance", 0.0)  # px the face may pass the rim east / south / west
-NORTH_ALLOWANCE = vFloat("vision.dost.cap.face.north.allowance", 7.0)  # px the face may pass the rim north
+CHECK = False  # run after the annulus said SEATED (CHANGES 382)
+CROP_CENTRE = (632, 360)  # the disc round which the picture is cropped
+CROP_RADIUS = 250
+BILATERAL = (0, 30, 30)  # d, sigmaColor, sigmaSpace before the gamma (d 0 = off)
+FINAL_BILATERAL = (0, 30, 40)  # on the grey after the gamma (d 0 = off)
+CHANNEL = "blue"  # his window's "Channel" (of the grey: no change)
+GRID = True  # grid point prompts when the YOLO boxes give under 5 masks (Grid+)
+GRID_POINTS_PER_SIDE = 32
+OVERLAP_MIN = 0.8  # common area with the inside of the annulus / smaller area
+GAMMA = 0.5  # after the bilateral filter (0.5 darkens)
+PROMPTS = "yolo"  # "yolo" = YOLO boxes (points when no YOLO model); "points"
+YOLO_CONF = 0.3
+YOLO_IOU = 0.7
+YOLO_AREA_MIN = 1000  # the generator's own lower area limit (his window's "Area")
+REQUIRE_CENTRE = False  # only masks covering the cap's centre (off: the cap can be a ring)
+PROMPT_RADIUS = 30  # px round the cap's centre
+PROMPT_STEP_DEG = 45
+AREA_MIN = 10000
+AREA_MAX = 75000
+DEDUPE_IOU = 0.9  # two masks overlapping more than this: one kept (near-identical only)
+RIM_WALK = 10  # px walked in from the cap mask's outline (on the picture as taken; 8 in CHANGES 387)
+RIM_RUN = 3  # consecutive brighter pixels needed
+RIM_BRIGHTER = 1.25  # x the outline pixel's grey ("brighter by > 25 %"; 1.5 until CHANGES 390)
+RIM_IMAGE = "bgnorm"  # the walk's picture: "bgnorm" = background normalised (390); "original" = 384 - 389
+RIM_WALK_CENTRE = "mask"  # rays and walk towards: "mask" = the cap mask's centre (391); "ellipse" = the annulus's inner ellipse (386 - 390)
+RIM_BGNORM_SIZE = (10, 10)  # sx, sy of pixBackgroundNorm_masked (SAMSegmentation's step 2)
+COINCIDENT_PX = 2.0  # cap perimeter points this close to the face perimeter dropped (CHANGES 386)
+FACE_DROP_PX = 2.0  # fresh rim points this close to the face contour dropped (CHANGES 387; 2 since 388)
+CIRCLE_METHOD = "hough"  # rim: "hough" = smallest circle holding nearly the most points (393); "inliers" = 387 / 392; "ellipse" = 389 - 391; "lsq" = 384 - 386
+HOUGH_WINDOW = 25.0  # px: centres searched +- this round the walk's centre (CHANGES 393)
+HOUGH_CENTRE_STEP = 1.0  # px between the centres of the coarse grid
+HOUGH_R_RANGE = (70, 140)  # px: the radii tried
+HOUGH_R_STEP = 0.5  # px between the radii of the coarse grid
+HOUGH_SCORE = "contiguous"  # CHANGES 395: "contiguous" = the longest run of neighbouring points on the circle; "count" = the most points
+HOUGH_CONTIG_GAP_DEG = 6.0  # two neighbouring points further apart (deg round the walk's centre) break a run
+HOUGH_FINE_STEP = 0.25  # px: centre step of the exact search inside a coarse cell (radius step 0.1)
+HOUGH_MAX_CELLS = 4000  # coarse cells searched exactly at most (the best first); more -> logged
+HOUGH_KEEP_SHARE = 1.0  # circles holding >= this x the most points: the smallest taken (1.0 since CHANGES 394: the most points only)
+ELLIPSE_INLIER_PX = 1.0  # a point within this of the ellipse lies on it (CHANGES 389)
+ELLIPSE_TRIES = 1500  # ellipses through 5 points tried (fixed seed), then a local search
+CIRCLE_INLIER_PX = 1.0  # a point within this of the circle lies on it
+CIRCLE_TRIALS = 3000  # point triples tried when not all can be (fixed seed)
+CIRCLE_TRIPLE_SPREAD = 10.0  # px: triples with two points closer skipped
+CIRCLE_TRIM = 2.5  # points off the circle by more than this x the median residual dropped
+CIRCLE_POINTS_MIN = 10  # fewer rim points left -> nothing to judge (OK)
+RAY_STEP_DEG = 2
+SIDE_TOLERANCE = 0.0  # px the face may pass the rim east / south / west
+NORTH_ALLOWANCE = 7.0  # px the face may pass the rim north
 
 SECTORS = ("east", "south", "west", "north")      # 0, 90, 180, 270 deg in the picture (y down)
 
@@ -374,6 +378,117 @@ def fitCircleHoughSmallest(points: np.ndarray, centre, info: Optional[Dict] = No
     return (cx, cy, r, int(mask.sum())), mask
 
 
+def _longestRuns(on: np.ndarray, breakBefore: np.ndarray) -> np.ndarray:
+    """Per row of on (circles x points in angular order, round), the longest run of True; a run also ends before a point
+    whose breakBefore is True (a gap in angle)."""
+    m, n = on.shape
+    if n == 0:
+        return np.zeros(m, dtype=np.int64)
+    b2 = np.concatenate([on, on], axis=1)
+    br2 = np.concatenate([breakBefore, breakBefore])
+    idx = np.arange(2 * n)
+    last = np.where(~b2, idx, np.where(br2[None, :], idx - 1, -1))
+    last = np.maximum.accumulate(last, axis=1)
+    return np.minimum((idx - last).max(axis=1), n)
+
+
+def fitCircleHoughBest(points: np.ndarray, centre, score: Optional[str] = None, info: Optional[Dict] = None):
+    """CHANGES 395 (Uddi 2026-12-06 12:37). The circle over centres +- HOUGH_WINDOW round centre and radii HOUGH_R_RANGE
+    that scores best, found exactly (branch and bound), then the smallest radius among the best:
+      score "count"      = the points within CIRCLE_INLIER_PX of it ("a smaller circle where more points can be fitted")
+      score "contiguous" = the longest run of neighbouring points (in angle round centre; a gap > HOUGH_CONTIG_GAP_DEG
+                           breaks it) all within CIRCLE_INLIER_PX of it; ties -> more points on it
+    394 scored a 1 px / 0.5 px grid with the exact band and refined only round its winner: the true best circle lies
+    between grid circles, loses points there, and was missed. Here every coarse cell (centre step HOUGH_CENTRE_STEP,
+    radius step HOUGH_R_STEP) is scored with the band widened by the most a circle inside the cell can differ from the
+    cell's circle (half the cell diagonal + half the radius step) - an upper bound; cells are searched exactly (centre
+    every HOUGH_FINE_STEP, radius every 0.1 px) best bound first, until no cell's bound can beat or equal the best.
+    -> ((cx, cy, r, points on it), inlier mask) or (None, None)."""
+    pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    n = len(pts)
+    if n < 3:
+        return None, None
+    mode = str(HOUGH_SCORE if score is None else score).strip().lower()
+    if not expectOneOf("vision.dost.cap.face.rim.hough.score", mode, ("contiguous", "count")):
+        mode = "contiguous"
+    tol = float(CIRCLE_INLIER_PX)
+    ang = np.degrees(np.arctan2(pts[:, 1] - centre[1], pts[:, 0] - centre[0])) % 360.0
+    order = np.argsort(ang)
+    pts, ang = pts[order], ang[order]
+    gaps = np.diff(np.r_[ang[-1] - 360.0, ang])
+    breakBefore = gaps > float(HOUGH_CONTIG_GAP_DEG)
+
+    def scores(cx, cy, rr, band):
+        """(primary, points on it) for circles (cx, cy, rr) - arrays of the same length."""
+        d = np.hypot(pts[None, :, 0] - cx[:, None], pts[None, :, 1] - cy[:, None])
+        on = np.abs(d - rr[:, None]) <= band
+        cnt = on.sum(axis=1)
+        if mode == "count":
+            return cnt, cnt
+        return _longestRuns(on, breakBefore), cnt
+
+    st, rst = float(HOUGH_CENTRE_STEP), float(HOUGH_R_STEP)
+    w = float(HOUGH_WINDOW)
+    cxs = np.arange(centre[0] - w, centre[0] + w + 1e-9, st)
+    cys = np.arange(centre[1] - w, centre[1] + w + 1e-9, st)
+    rs = np.arange(float(HOUGH_R_RANGE[0]), float(HOUGH_R_RANGE[1]) + 1e-9, rst)
+    loose = tol + math.hypot(st, st) / 2.0 + rst / 2.0
+    gx, gy = np.meshgrid(cxs, cys)
+    gx, gy = gx.ravel(), gy.ravel()
+    bound = np.zeros((len(gx), len(rs)), dtype=np.int64)
+    dAll = np.hypot(pts[None, :, 0] - gx[:, None], pts[None, :, 1] - gy[:, None])   # centres x points, once
+    if mode == "count":                                          # the coarse bound: points within loose of each circle
+        ds = np.sort(dAll, axis=1)
+        for i in range(len(gx)):
+            bound[i] = np.searchsorted(ds[i], rs + loose, "right") - np.searchsorted(ds[i], rs - loose, "left")
+    else:                                                        # the longest run within loose, one centre at a time
+        cntB = np.zeros_like(bound)
+        ds = np.sort(dAll, axis=1)
+        for i in range(len(gx)):
+            cntB[i] = np.searchsorted(ds[i], rs + loose, "right") - np.searchsorted(ds[i], rs - loose, "left")
+        # a run is at most the count, so the count is a valid (looser) bound; the tighter run bound only where the count
+        # is high enough to matter (exactness is kept either way)
+        bound[:] = cntB
+        need = cntB >= max(3, int(cntB.max() * 0.25))
+        for i in np.nonzero(need.any(axis=1))[0]:
+            js = np.nonzero(need[i])[0]
+            on = np.abs(dAll[i][None, :] - rs[js][:, None]) <= loose
+            bound[i, js] = _longestRuns(on, breakBefore)
+    flat = np.argsort(-bound, axis=None, kind="stable")
+    fs = float(HOUGH_FINE_STEP)
+    offs = np.arange(-st / 2.0, st / 2.0 + 1e-9, fs)
+    roffs = np.arange(-rst / 2.0, rst / 2.0 + 1e-9, 0.1)
+    ox, oy, orr = np.meshgrid(offs, offs, roffs, indexing="ij")
+    ox, oy, orr = ox.ravel(), oy.ravel(), orr.ravel()
+    best, bestKey, searched, capped = None, None, 0, False
+    for k in flat:
+        i, j = divmod(int(k), len(rs))
+        if bestKey is not None and bound[i, j] < -bestKey[0]:
+            break                                                # no circle left can reach the best
+        if searched >= int(HOUGH_MAX_CELLS):
+            capped = True
+            break
+        searched += 1
+        cx, cy, rr = gx[i] + ox, gy[i] + oy, rs[j] + orr
+        keep = rr > 0
+        prim, cnt = scores(cx[keep], cy[keep], rr[keep], tol)
+        keys = np.stack([-prim, -cnt, rr[keep]], axis=1)         # best score, then more points, then the smaller radius
+        m = np.lexsort((keys[:, 2], keys[:, 1], keys[:, 0]))[0]
+        key = (int(keys[m, 0]), int(keys[m, 1]), float(keys[m, 2]))
+        if bestKey is None or key < bestKey:
+            bestKey, best = key, (float(cx[keep][m]), float(cy[keep][m]), float(rr[keep][m]))
+    if best is None:
+        return None, None
+    cx, cy, r = best
+    mask_sorted = np.abs(np.hypot(pts[:, 0] - cx, pts[:, 1] - cy) - r) <= tol
+    mask = np.zeros(n, dtype=bool)
+    mask[order] = mask_sorted
+    if info is not None:
+        info.update(score=mode, best=-bestKey[0], points=-bestKey[1], cellsSearched=searched, capped=capped,
+                    cells=int(bound.size))
+    return (cx, cy, r, int(mask.sum())), mask
+
+
 def rimPoints(capOutline: np.ndarray, grey: np.ndarray, centre, trace: Optional[Dict] = None):
     """Step 4: the rim point on each ray every RAY_STEP_DEG (the cap's outer edge, then the walk in). -> (N x 2, moved)."""
     h, w = grey.shape
@@ -567,7 +682,7 @@ def check(image_bgr: np.ndarray, centre, predictor, yolo=None, inner: Optional[n
             rc = fitCircle(kept_rim)
         elif method == "hough":
             houghInfo = {}
-            rc, inliers = fitCircleHoughSmallest(kept_rim, walkCentre, houghInfo)
+            rc, inliers = fitCircleHoughBest(kept_rim, walkCentre, info=houghInfo)    # CHANGES 395 (394: ...Smallest)
             if trace is not None:
                 trace.update(houghInfo=houghInfo)
         else:
