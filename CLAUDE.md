@@ -335,8 +335,8 @@ No per-check times were recorded with the report; when they are, put them in the
   east / south / west (`side.tolerance` 0) or by more than 7 px north, or (CHANGES 398) the rim's radius > `rim.r.max` 102.6 px (a cap
   not pushed down sits higher and looks bigger; 5 Dec labelled runs: seated 99.0 - 102.7, tilted yet SEATED 103.7 - 120.7;
   `rim.r.max.scale.hub` True scales the limit by the hub-hole radius / 149.15). Left over on those runs: 3 of 24 tilted parts
-  pass (14:36:36 no face mask; 14:36:40/41 and 14:37:01 rims of seated size), 1 of 31 good parts fails (17:33:26, annulus). The silver cap picture shows ONLY the hole circle,
-  the annulus's inner ellipse, the face's fitted ellipse and the rim circle. Reference commit 8436e4f (398; fa69af4 for 395, d512680 for 394, 5cb4ec0 for 393, 056dd1a for 392, 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
+  pass (14:36:36 no face mask; 14:36:40/41 and 14:37:01 rims of seated size), 1 of 31 good parts fails (17:33:26, annulus). The silver cap picture shows ONLY (CHANGES 399, `CheckCap.drawSilverAnnulusPicture`, also used by the windows) the
+  hub-hole circle (thick dark blue), the closed annulus (green), the face top's circle (thick yellow) and the rim (thick black). Reference commit 1ea1cdc (399, CheckCap.py; 8436e4f for 398, fa69af4 for 395, d512680 for 394, 5cb4ec0 for 393, 056dd1a for 392, 4afa056 for 391, 68fd75c for 390, ad70dc4 for 389, f8589ab for 388, cff3245 for 387, 80d63e1 for 386, 8a08099 for 384, 901ad15
   for 383, f12368b for 382). Not judged in the sandbox (no YOLO): the grid alone gives the whole cap and the corner
   mask, never the face - the face comes from the YOLO boxes. Step-by-step window (CHANGES 385): `DryRun_Cap_Steps_UI.py` (production's `trace` records, reference commit 8a85bfb; "Run all" with OK / NOT OK sounds since CHANGES 396, "Load next picture and run all" since 397, "Run all without showing steps" since 398).
 - **Silver cap annulus closed, widths to the inner ellipse** (CHANGES 381, Uddi 2026-12-06): `CapAnnulus.measure` closes the

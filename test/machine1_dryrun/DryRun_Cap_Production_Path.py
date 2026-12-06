@@ -15,7 +15,8 @@ Automatic checks (this machine's settings and pictures):
 The cycle's hub check (CHANGES 169): the real checkHub() on the model's first hub picture sets ImageProcessor.hubCentre,
 as state 5 does in a cycle; the cap's hole finder looks round it. --holes morphology = the dark-blob finder with its own
 offsets (no YOLO weights: the sandbox).
-MobileSAM weights needed (models/MobileSAM/weights/mobile_sam.pt, or --sam); no Redis, YOLO, camera or PLC.
+MobileSAM weights needed (models/MobileSAM/weights/mobile_sam.pt, or --sam); no Redis, YOLO, camera or PLC. Without the
+YOLO weights the silver cap's face check (CHANGES 382) runs on grid prompts, not on the cap-mask stand-in (CHANGES 399).
 Machine 1 (seating off, no Machine 1 hub / bearing / nut pictures in the repo): skipped, said so.
 
 Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Production_Path.py [--sam <mobile_sam.pt>]
@@ -91,6 +92,14 @@ def main() -> int:
     CheckCap.samModelProvider = lambda: model
     yolo, yoloNote = capMaskYolo()
     CheckCap.yoloModelProvider = lambda: yolo
+    if not yoloNote.startswith("YOLO from ModelManager"):
+        # CHANGES 399: the stand-in boxes round the cap's circle are for the cap-mask finder only; given to the silver
+        # cap's face check (CHANGES 382) they make ~10 near-identical round masks and a false "face" - the face check
+        # gets no YOLO here (grid prompts, as production without its weights)
+        import camera.CapFaceCheck as _CFC
+        _realFaceCheck = _CFC.check
+        _CFC.check = lambda image, centre, predictor, _yolo=None, *a, **k: _realFaceCheck(image, centre, predictor, None, *a, **k)
+        yoloNote += "; the face check without YOLO (grid prompts)"
     print(f"MobileSAM on {device}; {yoloNote}")
 
     runs = []

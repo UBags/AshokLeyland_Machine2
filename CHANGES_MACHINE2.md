@@ -9615,3 +9615,31 @@ passing steps 1 - 3, normally "-0"): 6 / 24 -> 3 / 24 tilted parts passed, 3 / 3
 Run (sandbox): the 17:44 picture with a stand-in face (the laptop's face circle cut by the cap mask): limit 102.6 -> OK
 (rim r 101.8); limit 100 -> NOT OK "rim r 101.8 px > 100.0"; scaled -> OK. Window (3.12 / Xvfb, stand-ins): the fast run on a
 folder of 3 -> only the verdict step shown for each, sounds OK / NOT OK / OK; Run all unchanged.
+
+## 399. Silver cap picture: hub-hole circle, closed annulus, face circle, rim; the production-path dry run without the YOLO stand-in (2026-12-06)
+
+Uddi, 16:12 / 16:39: bake the DOST cap steps into production's checkCap(); make sure production runs clean; the final
+picture shows (a) the circle round the hub holes, thick dark blue; (b) the annulus after the close, green; (c) the face
+top's circle, thick yellow; (d) the cap rim, thick black.
+Found: the steps were already production's - every change of 382 - 398 is in `camera/CapFaceCheck.py` /
+`CheckCap.silverSeatingByAnnulus`, reached by checkCap() step 4 (`_assessCap` -> checkCap(runSeating=True) ->
+checkSeating(DOST) -> silverSeatingByAnnulus -> CapFaceCheck.check after SEATED, its verdict = seated); the Machine 2 keys
+are set (seating.method annulus, face.check True, rim.hough.score count, rim.r.max 102.6, ...), the three properties
+files equal in the vision keys. Production's step 4 and the window gave the same rim (r 101.8 at (644.2, 334.4)) and
+verdict on the 17:44 picture (stand-in face), also with the limit forced to 100 (NOT OK, "rim r 101.8 px > 100.0").
+Changed:
+- `camera/CheckCap.py`: new `drawSilverAnnulusPicture(image, seating)` - the closed annulus's contours green (2 px, drawn
+  first: its outer edge lies on the hub-hole circle), the hub-hole circle dark blue, the face circle yellow, the rim black
+  (`SILVER_PICTURE_THICK` 4 px); `_create_annotated_image` uses it for a silver cap judged by the annulus (before: hole
+  circle, inner ellipse, face ellipse, rim); `silverSeatingByAnnulus` adds `face_circle` (from the face check's
+  faceCircle). The face and the rim appear only when the face check ran (annulus SEATED, 2 masks). Reference commit
+  1ea1cdc; the verifier ALL EQUIVALENT on both machines.
+- `DryRun_Cap_Steps_UI.py` (final step) and `DryRun_Cap_Seating_UI.py` draw with that production function.
+- `DryRun_Cap_Production_Path.py`: without YOLO weights the face check gets no YOLO (grid prompts) - the stand-in boxes
+  round the cap's circle (for the cap-mask finder) gave it ~10 near-identical round masks and a false face (sandbox run:
+  DOST seated repo caps NOT OK by "south 2.8 / west 2.5 px beyond the rim"; with grid prompts SEATED).
+- Code graph: `6_modules.mmd` / `.svg` / CODE_GRAPH.md regenerated (CapFaceCheck -> CapAnnulus, CapMaskFinder,
+  utils.ImageNormalisationWithMask, added in 389 / 390; 97 live modules).
+Run: the 17:44 picture through production's checkSeating + _create_annotated_image -> the four outlines drawn (looked
+at; the window's final step identical); imports of CheckCap / CapFaceCheck / CapAnnulus clean. The re-run of the
+production-path dry run was stopped at Uddi's request, not completed.

@@ -134,6 +134,26 @@ def arr(v):
     return np.zeros((0, 2)) if v is None else np.asarray(v, dtype=np.float64).reshape(-1, 2)
 
 
+def productionPicture(image, hx, hy, R, v, r, seated):
+    """CHANGES 399: the verdict picture exactly as production draws it (CheckCap.drawSilverAnnulusPicture), from the same
+    values: the hub-hole circle, the closed annulus, and - only after the annulus said SEATED, as production runs the face
+    check only then - the face top's circle and the rim. Cropped to the panel's box."""
+    seating = dict(hub_holes=dict(contour=cv2.ellipse2Poly((int(round(hx)), int(round(hy))), (int(round(R)),) * 2,
+                                                           0, 0, 360, 4).reshape(-1, 1, 2).astype(np.int32)))
+    if v.get("annulus") is not None:
+        cs, _ = cv2.findContours(v["annulus"].astype(np.uint8) * 255, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+        seating["annulus"] = dict(contours=cs)
+    if seated and r is not None:
+        if r.get("faceCircle") is not None:
+            fx, fy, fr = r["faceCircle"]
+            seating["face_circle"] = dict(contour=cv2.ellipse2Poly((int(round(fx)), int(round(fy))), (int(round(fr)),) * 2,
+                                                                   0, 0, 360, 2).reshape(-1, 1, 2))
+        if r.get("rim") is not None:
+            seating["cap"] = dict(contour=r["rim"])
+    x0, y0, x1, y1 = box()
+    return np.ascontiguousarray(CheckCap.drawSilverAnnulusPicture(image, seating)[y0:y1, x0:x1])
+
+
 def runSteps(image):
     """[(title, right picture (crop), text)] - production's own intermediate results, step by step."""
     x0, y0, x1, y1 = box()
@@ -242,9 +262,7 @@ def runSteps(image):
     steps.append(("8  Face top (smallest) and cap (largest)", p8, t8))
     if tf.get("faceMask") is None:
         ok = seated and r["ok"]
-        p13 = base.copy()
-        circle(p13, (hx - x0, hy - y0, R), BLUE)
-        ellipse(p13, (e[0] - x0, e[1] - y0, e[2], e[3], e[4]), GREEN if ok else RED)
+        p13 = productionPicture(image, hx, hy, R, v, r, seated)
         steps.append(("9  Verdict - the picture production shows", p13,
                       f"{'OK' if ok else 'NOT OK'} (annulus {'SEATED' if seated else 'NOT SEATED'}) | face check: {r['reason']}"))
         return steps
@@ -331,14 +349,7 @@ def runSteps(image):
                    + ("" if other is None else f" | the other score's circle (thin cyan): ({other[0] + x0:.1f}, {other[1] + y0:.1f}) "
                       f"r {other[2]:.1f}, {other[3]} points on it"))))
     ok = seated and r["ok"]
-    p13 = base.copy()
-    col = GREEN if ok else RED
-    circle(p13, (hx - x0, hy - y0, R), BLUE)
-    ellipse(p13, (e[0] - x0, e[1] - y0, e[2], e[3], e[4]), col)
-    if tf.get("faceEllipseCrop") is not None:
-        ellipse(p13, tf["faceEllipseCrop"], YELLOW)
-    if re is not None:
-        ellipse(p13, (re[0], re[1], re[2], re[3], re[4]), col)
+    p13 = productionPicture(image, hx, hy, R, v, r, seated)
     steps.append(("16 Verdict - the picture production shows", p13,
                   f"{'OK' if ok else 'NOT OK'} (annulus {'SEATED' if seated else 'NOT SEATED'}; face check "
                   f"{'OK' if r['ok'] else 'NOT OK'}) | {r['reason']}; face check {time.perf_counter() - t0:.2f} s"))

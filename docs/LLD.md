@@ -274,8 +274,8 @@ is over `rim.r.max` (102.6 px; optionally scaled by the hub-hole radius / 149.15
 transform with exact votes over centres +- 25 px / radii 70 - 140, then a fine grid); before, the circle through 3 points with the most points within 1 px (§387 / §392; §389 - 391: the ellipse with the most points within 1 px, `CapAnnulus.maxInliersEllipse`, 1500 tries + local search; §387's
 circle through 3 points and the least-squares circle stay as `rim.circle.method` inliers / lsq), the face circle's reach
 beyond it judged along rays from its centre; NOT OK if
-the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture: ONLY the hole circle,
-the annulus's inner ellipse, the face's fitted ellipse (yellow) and the rim circle (green / red). Since §385 `CapAnnulus.measure` and
+the face circle passes the rim circle east / south / west or by > 7 px north. The silver cap picture (§399, `CheckCap.drawSilverAnnulusPicture`): ONLY
+the hub-hole circle (thick dark blue), the closed annulus (green), the face top's circle (thick yellow) and the rim (thick black). Since §385 `CapAnnulus.measure` and
 `CapFaceCheck.check` / `promptMasks` / `rimPoints` take an optional `trace` dict that receives the intermediate results
 (raw / closed annulus, inner edge points; prepared crop, every generator mask with its keep / drop reason, face and cap masks,
 edge and walked rim points, kept rim points, both circles) for `DryRun_Cap_Steps_UI.py`; unused = no change.] ring widths every 10° from the full hole circle (`widths.from` mask: gaps within 45 px of it passed

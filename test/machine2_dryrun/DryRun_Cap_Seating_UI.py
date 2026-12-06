@@ -108,14 +108,9 @@ def checkSeating(image):
 
 
 def drawPicture(image, ok, result):
-    """CHANGES 384: ONLY the circle over the hub's holes (blue), the ellipse on the annulus's inner edge, the face top's
-    fitted ellipse (yellow) and the cap rim's circle (green = OK, red = NOT OK) - as production's cap picture."""
-    out = image.copy()
-    colour = (0, 200, 0) if ok else (0, 0, 255)
-    for key, col in (("hub_holes", (255, 128, 0)), ("cap_ellipse", colour), ("face", (0, 255, 255)), ("cap", colour)):
-        if result.get(key) is not None:
-            cv2.drawContours(out, [result[key]["contour"]], -1, col, 2)
-    return out
+    """Production's silver cap picture (CHANGES 399: CheckCap.drawSilverAnnulusPicture - the hub-hole circle thick dark
+    blue, the closed annulus green, the face top's circle thick yellow, the cap rim thick black)."""
+    return CheckCap.drawSilverAnnulusPicture(image, result)
 
 
 class Window:
