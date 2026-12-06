@@ -13,7 +13,7 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
    5  face check input (gamma 0.5, grey)            12  fresh rim points within 2 px of the face dropped
    6  every mask of the generator (YOLO / grid)     13  only the points the rim circle is fitted to
                                                     14  face circle fitted to the face top's contour
-                                                    15  rim circle with the most points on it (CHANGES 392; ellipse 389 - 391)
+                                                    15  rim circle: the smallest holding >= 0.9 x the most points (Hough, CHANGES 393)
                                                     16  the verdict - the picture production shows
    7  masks kept (area, overlap with the annulus's inside)
 

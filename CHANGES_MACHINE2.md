@@ -9511,3 +9511,22 @@ circle. Reference commit 056dd1a; the verifier ALL EQUIVALENT on both machines.
 Run (sandbox, stand-in face cut by the cap mask, north): rim circle (644.3, 337.2) r 101.7 with 77 of 139 points on it (the
 ellipse of 391: 88), face beyond the rim north +7.2 px -> NOT OK (+4.3 with the ellipse). Real face masks need the laptop
 (YOLO).
+
+## 393. Silver cap face check: the rim circle by a Hough transform - the smallest circle holding nearly the most points (2026-12-06)
+
+Uddi, 11:52 / 11:54: is the rim fit maximising the points on the rim? Do it better with an algorithm from the literature,
+changed to "the smallest possible circle that reasonably maximises the number of points on the circle".
+Found: 387 / 392's fit was RANSAC (Fischler & Bolles 1981): circles through 3 points, the most points within 1 px - but with
+~150 rim points (~585,000 triples) only 3000 random triples were tried, so not the true best.
+Changed (`camera/CapFaceCheck.py`): new `fitCircleHoughSmallest` - the Hough circle transform (Duda & Hart 1972) with an
+exact vote: every circle of a grid of centres (+- `rim.hough.centre.window` 25 px round the walk's centre, every
+`rim.hough.centre.step` 1 px) and radii (`rim.hough.r.range` 70 - 140, every `rim.hough.r.step` 0.5 px) counts the points
+within `rim.circle.inlier.px` (1.0) of it; of the circles with >= `rim.hough.keep.share` (0.9) x the most votes, the
+smallest radius (ties: more votes, then the smaller sum of the voters' distances); then the same on a fine grid round it
+(centre +- 1 px every 0.25, radius +- 1 every 0.1) with the most votes, the smallest of those. `rim.circle.method=hough`
+(new default; `inliers`, `ellipse`, `lsq` kept). 6 keys in the 5 properties files. Reference commit 5cb4ec0; the verifier
+ALL EQUIVALENT on both machines.
+Run (sandbox): synthetic rim - north half on r 102 (sd 0.4), south 7 px inside and scattered (sd 1.5), like the window
+picture of 11:52: RANSAC (392) r 102.1 / 89 points on it; Hough keep.share 1.0 (the true most votes) r 101.8 / 90; 0.9 -> the
+smallest such circle r 98.4 / 90; 0.7 r 98.5 / 81; least squares r 98.8. 0.06 s. Stand-in face (north): rim r 101.8 with 77
+of 139 points on it, north +6.7 px -> OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop.
