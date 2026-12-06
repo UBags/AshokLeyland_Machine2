@@ -1910,8 +1910,8 @@ class TimeDurationUpdateWorker(QObject):
 
     # The panel (running time, component processing time) is redrawn every timeduration.sleepinterval.sec (1 s since
     # CHANGES 400; 5 s before); the production counts are read from the database only every
-    # frontend.production.counts.interval.sec (5 s) - the ticks between send None (= keep the counts last shown)
-    COUNTS_INTERVAL_SEC: float = CosThetaConfigurator.getTuning("frontend.production.counts.interval.sec", 5.0,
+    # frontend.production.counts.interval.sec (30 s) - the ticks between send None (= keep the counts last shown)
+    COUNTS_INTERVAL_SEC: float = CosThetaConfigurator.getTuning("frontend.production.counts.interval.sec", 30.0,
                                                                minimum=1.0)
 
     def __init__(self):

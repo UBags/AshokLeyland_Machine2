@@ -871,6 +871,33 @@ def login(modal: bool = True):
     return submitted, successfullyLoggedIn, username, password, rolename
 
 
+def loginStraightThrough():
+    """Straight-through login (CHANGES 401): no login dialog; the user login.straight.through.username (admin) is taken
+    from the active users of the mode's database, without a password, if its role is Administrator. Returns login()'s
+    tuple (submitted, successfullyLoggedIn, username, password, rolename), or None when straight-through login is off or
+    not possible (user missing, inactive or not an Administrator, database not readable) - the caller then shows the
+    login dialog as before. The login dialog (login()) is unchanged."""
+    from Configuration import CosThetaConfigurator
+    if not CosThetaConfigurator.getTuning("login.straight.through", True):
+        return None
+    wanted = str(CosThetaConfigurator.getTuning("login.straight.through.username", "admin")).strip()
+    try:
+        userData = getIdAndUsernamesAndPasswordsAndRolesForActiveUsers(getDatabaseName())
+    except Exception as e:
+        printBoldRed(f"Straight-through login: users could not be read ({e}); showing the login dialog")
+        return None
+    for aRecord in userData or []:
+        if aRecord[1] == wanted:
+            if aRecord[3] != allowed_roles[0]:
+                printBoldRed(f"Straight-through login: user '{wanted}' has role '{aRecord[3]}', not "
+                             f"'{allowed_roles[0]}'; showing the login dialog")
+                return None
+            printBoldGreen(f"Straight-through login as '{wanted}' ({aRecord[3]}) - login.straight.through=True")
+            return True, True, wanted, aRecord[2], aRecord[3]
+    printBoldRed(f"Straight-through login: no active user '{wanted}'; showing the login dialog")
+    return None
+
+
 def changePasswordForSelf(currentUser: str, currentRole: str, modal: bool = True):
     global aWindowIsInProgress
     password1: str = ''

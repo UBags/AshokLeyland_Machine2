@@ -4,7 +4,7 @@ import sys
 import typing
 
 from frontend.SimplePopups import showApplicationStartingScreen, chooseMode, showErrorMessage, showMessage, \
-    flashSimpleMessage, login
+    flashSimpleMessage, login, loginStraightThrough
 from persistence.Persistence import setDatabaseName, makeFoldersForImages, getDataSubFolder
 import os
 import redis
@@ -502,6 +502,11 @@ def main():
     currentUser = None
     password = ''
     currentRole = None
+    # Straight-through login (CHANGES 401): login.straight.through=True logs in as login.straight.through.username
+    # (an Administrator) without the dialog; off, or not possible -> the login dialog below, as before
+    straightThrough = loginStraightThrough()
+    if straightThrough is not None:
+        submitted, successfullyLoggedIn, currentUser, password, currentRole = straightThrough
     while (not successfullyLoggedIn) and (loginTries < 5):
         submitted, successfullyLoggedIn, currentUser, password, currentRole = login(currentMode)
         if not successfullyLoggedIn:

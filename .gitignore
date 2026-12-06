@@ -65,6 +65,7 @@ Internal/frontend_language.txt
 *.exe
 *.zip
 compilation-report.xml
+compilation-report-otherservices.xml
 models/
 
 # The live ApplicationConfiguration.properties and the build copies .Machine1 / .Machine2.properties are in git since

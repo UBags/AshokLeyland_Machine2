@@ -9657,3 +9657,31 @@ Uddi: the running time and the component processing time moved in 5 s steps.
   ends, unless the next QR code clears them earlier). The 2 s value nearby is `plc.handshake.torquevalues.reset.delay.sec`
   (the PC resets the PLC's torque value / Set tags 2 s after reading them - visible on the HMI, not on the PC screen).
 Run: `DryRun_Tuning_Keys.py` both folders 275 / 275; frontend module parses. Frontend not started in the sandbox.
+
+## 401. Production counts every 30 s; straight-through admin login; OtherServices build script; endpoints checked (2026-12-06)
+
+Uddi, 19:17.
+- `frontend.production.counts.interval.sec` 5.0 -> **30.0** (code default and the five properties files).
+- **Straight-through login:** `frontend/SimplePopups.loginStraightThrough()`, called by MainProgram before the login
+  loop. `login.straight.through=True` (all files; code default True) -> no login dialog. The user
+  `login.straight.through.username` (`admin`) is taken from the active users of the mode's database, with its stored
+  password and role, if the role is Administrator. If the user is missing, inactive, not an Administrator, or the users
+  can't be read, a red line is printed and the login dialog is shown as before. False -> the dialog as before.
+  `login()` is unchanged. The mode dialog (Test / Production) is still shown.
+- **`runNuitkaForOtherServices.bat siemens|allenbradley [copyonly]`** (new): builds `OtherServices.dist\OtherServices.exe`
+  (web service, MI dashboard, show screen):
+  - includes `endpoints\static` and `endpoints\assets` (served from the module's folder) and plotly's package data;
+  - includes websockets as a package (lazy submodules);
+  - torch / ultralytics / PySide6 not followed;
+  - copies the machine's properties file and checks the folder.
+  `compilation-report-otherservices.xml` is git-ignored.
+- **Endpoints checked against the current database:**
+  - `DryRun_Endpoints.py` (machine2): **98 / 98** against a test database set up by the current code;
+  - exported columns (`all_columns_record_header`) = the table's 61 columns minus `record_id`, none missing or extra;
+  - every query reads the table directly (no cache), and the MI page refreshes every minute;
+  - the MI's `DUPLICATE` rework count still matches DBServer's remarks (`DUPLICATE; <frontend remarks>`, a contains
+    test).
+  Found, not changed: ShowScreen listens on 127.0.0.1 only (CHANGES 42), so the stream can be watched only on the
+  machine PC. `Startup.bat` (the manual start) does not start OtherServices; only the logon `.vbs` does.
+Run: `DryRun_Tuning_Keys.py` 283 / 283; `loginStraightThrough()` on the test database (Python 3.12, Tk) -> admin /
+Administrator; the endpoints dry run as above. Not run: either Nuitka build (Windows only); MainProgram end to end.

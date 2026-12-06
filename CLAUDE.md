@@ -28,7 +28,7 @@ component.
 
 | Place | What is there |
 |---|---|
-| Laptop (`C:\PythonProjects\AshokLeyland_Machine2`, Windows, PyCharm) | The git repo, the models, the dry runs; builds the exe (`runNuitka.bat siemens` / `allenbradley`) |
+| Laptop (`C:\PythonProjects\AshokLeyland_Machine2`, Windows, PyCharm) | The git repo, the models, the dry runs; builds the exe (`runNuitka.bat siemens` / `allenbradley`) and `OtherServices.exe` (`runNuitkaForOtherServices.bat siemens`; web service, MI dashboard, show screen - started by the logon `.vbs` from `D:\AshokLeyland\OtherServices.dist`, CHANGES 401) |
 | Machine 2 PC (`D:\AshokLeyland\MainProgram.dist\MainProgram.exe`) | The exe only - no repo, no git. Auto-started at logon by `Start-Hub-And-Disc-application - Production.vbs`; `Startup.bat` on the desktop for manual starts. Redis in WSL Ubuntu-22.04 (started with WSL; a scheduled task starts WSL after boot); PostgreSQL on the PC; NVIDIA GPU |
 | Claude's sandbox (Linux) | A clone for development and synthetic dry runs (see §9) |
 
@@ -134,6 +134,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (`vision.cap.holes.centre.source=hubcheck` on Machine 2; `picture` = pass 1 round `hub.segment.center`, code default /
   Machine 1; no hub-check centre -> pass 1, warning) - `FindHubHoles.findHoles(..., centreSource=)`; a DOST part whose
   holes are not found is NOT OK at once. The study's rough hub centre (CHANGES 360) is study only - never production.
+- Straight-through login (CHANGES 401): `login.straight.through=True` logs in as `login.straight.through.username` (admin,
+  must be an active Administrator) without the login dialog; otherwise the dialog as before. The mode dialog stays.
 - Plaintext credentials (camera, PostgreSQL, default users, passwords `admin123`) are accepted in this private repo.
   Do not flag them or propose moving them.
 
@@ -287,6 +289,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 25 Silver cap seating with the closed annulus and widths to the inner ellipse: laptop `DryRun_Cap_Seating_UI.py` on good / tilted caps, check times; plant cap lines of a shift (CHANGES 381) | Not reported yet |
 | 26 Silver cap face check after SEATED (YOLO masks, refined rim, E / S / W inside, N <= 7 px): laptop `DryRun_Cap_Seating_UI.py` (Face check on) on good / tilted caps - the FACE lines, mask counts (yolo), check times (CHANGES 382) | Not reported yet |
 | 27 Cap steps window: laptop `DryRun_Cap_Steps_UI.py` on the face-check failures - which step goes wrong (masks kept, face / cap, rim walk, points near the face, the points the rim ellipse is fitted to, the max-inliers rim ellipse) (CHANGES 385, 387, 389) | Not reported yet |
+| 28 Straight-through login (no login dialog, admin in the log), OtherServices.exe built by `runNuitkaForOtherServices.bat` and started at logon: web service :8000, MI :8050, show screen :8100 (CHANGES 401) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
