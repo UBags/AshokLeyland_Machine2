@@ -9466,3 +9466,19 @@ Run (sandbox, no YOLO): synthetic rim (a 103 / b 100, every 7th point off by ~6 
 cut by the cap mask (north): 140 points to fit, rim ellipse a 103.2 b 100.2 with 83 of 140 on it (the circle of 388: 70),
 face beyond the rim east -3.7 / south -43.0 / west -2.3 / north +4.8 -> OK. The 3 plant 5 Dec pictures: 1 mask (grid only),
 OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
+
+## 390. Silver cap face check: the rim walk on a background-normalised picture, > 25 % brighter (2026-12-06)
+
+Uddi, 11:19: step 2 - a (10, 10) background normalisation of the original picture; the walk in (every 2 deg, up to 10 px)
+on that picture, for the outermost of 3 consecutive pixels brighter by > 25 % (80 -> > 100).
+Changed (`camera/CapFaceCheck.py`): new `rimImage` - the crop as `prepare` cuts it (disc r 250 round (632, 360), outside
+black) through `utils.ImageNormalisationWithMask.pixBackgroundNorm_masked` (SAMSegmentation_v0.996's step 2; already used
+by production's hub / top-bearing / nut code) with sx, sy = `rim.bgnorm.size` (10, 10) inside the disc; the walk
+(`residualRimPoints`) reads it instead of the grey crop. `rim.brighter` 1.5 -> 1.25 (a pixel > 1.25 x the edge pixel).
+`rim.image` (`bgnorm`; `original` = the grey crop as taken, 384 - 389). Keys in the 5 properties files (both vendors).
+Window `DryRun_Cap_Steps_UI.py`: 16 steps - new 10 "walk picture" (the normalised crop), 11 the rays and walk drawn on it.
+Reference commit 68fd75c; the verifier ALL EQUIVALENT on both machines.
+Run (sandbox): normalisation 0.017 s on the 500 x 500 crop (looked at: the uneven lighting of the plant 5 Dec picture
+evened out). Stand-in face cut by the cap mask (north): 73 of 140 rim points moved by the walk (70 before), rim ellipse
+a 103.2 b 100.3 with 84 of 140 on it, face beyond the rim north +4.7 / east -3.6 / west -2.3 -> OK. The 3 plant pictures:
+1 mask (grid only), OK. Window driven on 3.12 / Xvfb with stand-ins. Real face masks need the laptop (YOLO).
