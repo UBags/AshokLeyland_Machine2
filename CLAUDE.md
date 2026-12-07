@@ -438,6 +438,10 @@ No per-check times were recorded with the report; when they are, put them in the
 
 ## 9. Testing
 
+- **Setting up a new sandbox: [`docs/sandbox-setup.md`](docs/sandbox-setup.md)** (CHANGES 414) - repo with full history,
+  apt (python3-tk, libxcb-cursor0), Python 3.12 with torch / MobileSAM / ultralytics / PySide6, OpenCV 4.11 + numpy 2.x,
+  MobileSAM weights, Redis / PostgreSQL (restarted before every run - the sandbox stops daemons), Xvfb, expected counts,
+  the docs and TTS tools, PowerShell commands for the laptop, and what the sandbox cannot do.
 - Synthetic dry runs: `test/machine2_dryrun/README.md` (and the Machine 1 copy) lists every script and what it
   checks. They need Redis on localhost:6379; the DB ones PostgreSQL on 127.0.0.1:5432 (postgres / postgres). Run from
   the project root unless the README says otherwise (some write image folders relative to the current directory).
@@ -449,8 +453,8 @@ No per-check times were recorded with the report; when they are, put them in the
   `DryRun_Knuckle_Frame.py --quick`, `DryRun_Vision_Check_Timeout.py`, `DryRun_Cap_Check.py`,
   `DryRun_Cap_Production_Path.py`, `DryRun_SplitPin_Check_UI.py --auto`, `DryRun_Hub_Holes_SAM.py`, `DryRun_Bearing_Ring_Guard.py`, `DryRun_Camera_State_File.py`, `DryRun_Frontend_Languages.py`,
   `DryRun_All_Checks_UI.py` (window; `--auto` without one).
-- Sandbox notes: Python 3.13 has torch / OpenCV but no tkinter; Python 3.12 has Tk (and PySide6 under Xvfb) but no
-  torch - windows are driven on 3.12 with the camera modules stood in, the real checks on 3.13 without a window.
+- Sandbox notes (since CHANGES 414; before, 3.13 had torch and 3.12 Tk only): Python 3.12 has everything - Tk, PySide6
+  under Xvfb, torch, MobileSAM, ultralytics; Python 3.13 (`python3`) has neither Tk nor torch - quick scripts only.
   OpenCV must stay 4.11 (requirements.txt); 5.x changes `HoughLinesP`'s output shape. Redis and PostgreSQL may need
   starting: `redis-server --daemonize yes --save ""; service postgresql start`.
 

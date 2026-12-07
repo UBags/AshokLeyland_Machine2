@@ -9983,3 +9983,23 @@ no row printed; the others passed (FEServer_Cycles 181 / 181, Heartbeat 29 / 29,
   181 / 181, SplitPin_Switch 32 passed (W4 skipped here only for want of ultralytics) - no UnicodeEncodeError in any log.
   `createDirectory` with Windows path rules (ntpath): the backslash temp path, `C:/DatabaseBackup/`, a file in it and a
   relative path each created where intended.
+
+## 414. docs/sandbox-setup.md: setting up Claude's sandbox from scratch (2026-12-07)
+
+Uddi, 21:43, after his laptop run of the frontend set (FEServer_Cycles 181 / 181, Frontend_Languages 100 / 100,
+Heartbeat 29 / 29, Models 23 / 23, Qt 16 / 16, SplitPin_Switch 42 passed (W4 now run), Startup_Backup 16 / 16, State sync
+15 / 15, Camera reboot 26 / 26): instructions for Claude to set up the sandbox completely.
+- New `docs/sandbox-setup.md`: repository (add_repo, clone, exact URL, full history - the verifier needs the reference
+  commits: a shallow clone gave "19 PROBLEM(S)", after `git fetch --depth=1000` ALL EQUIVALENT on both machines), apt
+  (`python3-tk`, `libxcb-cursor0`), Python 3.12 environment (requirements minus Windows / CUDA packages, psycopg2-binary,
+  PySide6 6.9.1, numpy 2.x because the OpenCV 4.11 wheel needs it, ultralytics 8.0.200, OpenCV back to
+  opencv-python-headless 4.11.0.86 after ultralytics pulls 5.x), Python 3.13's limits and stand-ins, models (MobileSAM
+  weights from GitHub, 40,728,226 bytes; no YOLO weights here), Redis / PostgreSQL (postgres / postgres; restarted before
+  every run because the sandbox stops daemons), running conventions (Xvfb, both dry-run folders, cp1252 reproduction),
+  the frontend set with expected counts, screenshots, sounds and Kokoro TTS for voice files, the code graph / docs /
+  Project-copy tools, the PowerShell commands for the laptop, and what the sandbox cannot do.
+- CLAUDE.md §9 points to it; its sandbox note corrected (now 3.12 has everything, 3.13 neither Tk nor torch).
+- Checked here while writing it: ultralytics installed -> `DryRun_SplitPin_Switch.py` 42 passed, 0 skipped (W4 runs);
+  `Verify_Vision_Config_Equivalence.py` both ALL EQUIVALENT after the history fetch; `DryRun_Tuning_Keys.py` both 287 / 287
+  on 3.12; `DryRun_Knuckle_Frame.py --quick` RESULT: PASS (MobileSAM on the CPU, > 10 min); MobileSAM weights cloned into
+  `models/MobileSAM`.
