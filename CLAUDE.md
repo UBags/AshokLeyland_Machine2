@@ -290,6 +290,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 26 Silver cap face check after SEATED (YOLO masks, refined rim, E / S / W inside, N <= 7 px): laptop `DryRun_Cap_Seating_UI.py` (Face check on) on good / tilted caps - the FACE lines, mask counts (yolo), check times (CHANGES 382) | Not reported yet |
 | 27 Cap steps window: laptop `DryRun_Cap_Steps_UI.py` on the face-check failures - which step goes wrong (masks kept, face / cap, rim walk, points near the face, the points the rim ellipse is fitted to, the max-inliers rim ellipse) (CHANGES 385, 387, 389) | Not reported yet |
 | 28 Straight-through login (no login dialog, admin in the log), OtherServices.exe built by `runNuitkaForOtherServices.bat` and started at logon: web service :8000, MI :8050, show screen :8100 (CHANGES 401); `Start-OtherServices.vbs` for a start of its own, `OtherServicesLauncher.log` / `OtherServices.dist\OtherServices.log` (CHANGES 402) | Not reported yet |
+| 29 Knuckle lower arm (CHANGES 405): negative prompts on the body, Otsu fallback, arm area 35 k; laptop `DryRun_Knuckle_Arm_UI.py` on `knuckle_images` and the 7 Dec plant pictures (sides as labelled), check times; plant knuckle lines of a shift | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
@@ -311,6 +312,7 @@ No per-check times were recorded with the report; when they are, put them in the
   `*`; to convert more later, re-run the tool on a copy (its docstring has the steps).
 - **Machine 1 vision values for the segmentation knuckle method**: need Machine 1 pictures (knuckles of each type /
   side and an empty fixture; hub, bearing, nut, bung, cap of the same parts).
+- **Knuckle lower arm** (CHANGES 405, Uddi 2026-12-07): on the plant (7 Dec 13:50 - 14:02) the right arm's MobileSAM mask spread over the knuckle's bright body (89 - 97 k px, starting above the spindle) -> "lower arm not found". `KnuckleLocator._arms`: negative prompts N / E / S / W 100 px from the spindle (`vision.<vendor>.knuckle.locator.arm.negative.check` True on Machine 2, `.points`), `arm.area` 8,000 - 35,000 on both machines (70,000 before), and `arm.otsu.fallback` (True on Machine 2): a mask over the area limit -> Otsu over its own grey values, the dark component holding all 4 positive points = the arm (`otsuArm`). Sandbox (MobileSAM CPU): 24 / 24 sides (19 knuckles of 13 Nov + empty fixture + 4 plant pictures; before 21 / 24). Reference commit f7f102d. Window: `DryRun_Knuckle_Arm_UI.py`.
 - PLC programmer: an address for `PC_PLC_CycleAborted` (optional tag, not written until it exists).
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
 - **Silver cap face check after the annulus** (CHANGES 382, Uddi 2026-12-06 01:57 / 02:08): `camera/CapFaceCheck.py`, called

@@ -112,3 +112,5 @@ IOServer). `_plc_sim.ERRORS` holds tag names the simulated driver fails on (pyco
 pyS7: exception). PowerShell:
 
     $env:COSTHETA_PLC_VENDOR = "siemens"; python test/machine1_dryrun/DryRun_IOServer_Fault_Scenarios.py; Remove-Item Env:COSTHETA_PLC_VENDOR
+
+| `DryRun_Knuckle_Arm_UI.py` | Not automatic: a tkinter window (CHANGES 405). Folder or picture; production's lower-arm search (`KnuckleLocator.locate`, MobileSAM from ModelManager or `--sam`) one picture at a time: prompts (positive blue / red, negative x), each arm mask green (arm) / red (not), the mask before the Otsu fallback orange, the top band and reach line; boxes Negative prompts / Otsu fallback and the area limit start at the properties and re-run the picture; text box: each arm's grey, area, rect fill, top / bottom, the fallback's threshold and components, the limits missed; Prev / Next, Run all (seconds), Stop; summary with the pictures whose side differs from LHS / RHS in the file name. |

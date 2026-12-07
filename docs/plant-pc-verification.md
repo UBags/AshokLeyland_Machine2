@@ -447,3 +447,7 @@ way and a `[Configuration]` line names the missing keys.
 | 26 Silver cap face check after SEATED (`dost.cap.face.check`): laptop `DryRun_Cap_Seating_UI.py` with Face check on, good and tilted caps - mask counts ("(yolo)" in the FACE lines), face beyond the rim per side, verdicts as labelled, the extra time per check; plant: "face check:" in the cap seating lines (CHANGES 382) | | | | |
 | 27 Cap steps window (`DryRun_Cap_Steps_UI.py`): on the laptop, the face-check failures stepped through - which step goes wrong (masks kept / dropped and why, face and cap, rim walk, dropped rim points, circles); no plant run (CHANGES 385) | | | | |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |
+
+## Step 29 - Knuckle lower arm (CHANGES 405)
+
+On the laptop: `python test\machine2_dryrun\DryRun_Knuckle_Arm_UI.py` on `test\machine2_dryrun\knuckle_images` and on the 7 Dec 14:00 - 14:03 knuckle pictures: every side as labelled (RHS for the plant pictures), the right arm's mask on the arm only (green), check times. On the plant: the `CheckKnuckle:` lines of a shift - no "lower arm not found" on a knuckle resting on the back rest.
