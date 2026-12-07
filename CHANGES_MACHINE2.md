@@ -10003,3 +10003,23 @@ Heartbeat 29 / 29, Models 23 / 23, Qt 16 / 16, SplitPin_Switch 42 passed (W4 now
   `Verify_Vision_Config_Equivalence.py` both ALL EQUIVALENT after the history fetch; `DryRun_Tuning_Keys.py` both 287 / 287
   on 3.12; `DryRun_Knuckle_Frame.py --quick` RESULT: PASS (MobileSAM on the CPU, > 10 min); MobileSAM weights cloned into
   `models/MobileSAM`.
+
+## 415. Redirected output line-buffered: no lines lost at os._exit (2026-12-07)
+
+Uddi's laptop run (21:41): `DryRun_All_Servers_Integrated_Cycle.log` ended in the middle of the cycle (state 9) with no
+`RESULT` lines; `DryRun_FEServer_To_DBServer_Pipeline.log` was empty (0 bytes).
+- **Cause:** both scripts (like most dry runs) end with `os._exit(0)`, which exits without flushing Python's buffers. Output
+  redirected to a file is block-buffered, so everything still in the buffer was lost: the whole of the pipeline's output,
+  the integrated run's final `RESULT` lines (the log's last lines came from the server child processes, which flushed
+  their own). In a console output is line-buffered, so it never showed there. The sandbox sets `PYTHONUNBUFFERED=1`, so my
+  runs into files were unbuffered and complete - the difference I missed. Reproduced here with
+  `env -u PYTHONUNBUFFERED ... > file`: the pipeline's log 0 bytes, as on the laptop.
+- **Fix:** `BaseUtils.useUtf8ConsoleOutput()` (CHANGES 413) also sets `line_buffering=True` on a stdout / stderr that is
+  not a console. Every process of the application and every dry run imports BaseUtils (through Configuration), so a line
+  is written when it is printed. In production this also means `MainProgram.log` / `OtherServices.log` (the redirecting
+  launchers) get each line at once and keep the last lines before a crash or a kill.
+- **Run (sandbox, `env -u PYTHONUNBUFFERED PYTHONIOENCODING=cp1252`, output into files, as on the laptop):**
+  Pipeline `DB row: (...)` (749 bytes; before 0), Integrated cycle `RESULT plc sequence completed: True`, `RESULT DB row`,
+  state sync in sync; Startup_Backup 16 / 16, Frontend_Languages 100 / 100, SplitPin_Switch 42 passed, Heartbeat 29 / 29,
+  Models 23 / 23, Qt 16 / 16, State sync 15 / 15, Camera reboot 26 / 26, FEServer_Cycles 181 / 181.
+- `docs/sandbox-setup.md`: the sandbox's `PYTHONUNBUFFERED=1` noted, and the frontend loop now runs as on the laptop.

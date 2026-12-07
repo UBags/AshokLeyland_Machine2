@@ -12,7 +12,7 @@ import time
 
 
 def useUtf8ConsoleOutput() -> None:
-    """CHANGES 413: stdout / stderr as UTF-8 whenever they are not a console. Python writes a redirected stream (a log
+    """CHANGES 413 / 415: stdout / stderr as UTF-8 and line-buffered whenever they are not a console. Python writes a redirected stream (a log
     file, a pipe: `MainProgram.exe >> MainProgram.log` by the background-service launcher, OtherServices.log by
     Start-OtherServices.vbs, a test's output into a file) in the Windows ANSI code page (cp1252), so the first print of a
     character outside it (the backup's "\u2713 Backup created", a Kannada text) raised UnicodeEncodeError - the backup
@@ -24,10 +24,18 @@ def useUtf8ConsoleOutput() -> None:
         try:
             if stream is None or not hasattr(stream, "reconfigure"):
                 continue
+            try:
+                console = stream.isatty()
+            except Exception:
+                console = False
             if (getattr(stream, "encoding", "") or "").replace("-", "").lower() != "utf8":
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
             elif getattr(stream, "errors", "strict") == "strict":
                 stream.reconfigure(errors="backslashreplace")
+            if not console and not getattr(stream, "line_buffering", False):
+                # CHANGES 415: a redirected stream is block-buffered - lines lost when a process ends by os._exit (most
+                # dry runs do), is killed or crashes; MainProgram.log shows lines late. One flush per line instead.
+                stream.reconfigure(line_buffering=True)
         except Exception:
             pass                        # a stream that cannot be changed: as before
 

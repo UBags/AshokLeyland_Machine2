@@ -266,6 +266,10 @@ tests themselves (`setDatabaseName(createDB=True)`, the DB dry runs). Nothing el
   renders without Tk.
 - Long runs: give `timeout` up to 600000 ms in the foreground; longer ones go to the background and are lost a few minutes
   after the reply. `DryRun_FEServer_Cycles.py` ~3 min, `DryRun_Knuckle_Frame.py --quick` >10 min on the CPU.
+- **The sandbox sets `PYTHONUNBUFFERED=1`** (Uddi's laptop does not). Output that is lost on the laptop because it was
+  still in a buffer (a script ending with `os._exit`, a killed process) is never lost here. To run as on the laptop:
+  `env -u PYTHONUNBUFFERED PYTHONIOENCODING=cp1252 python3.12 script.py > file.log 2>&1` (CHANGES 415: since then
+  redirected output is line-buffered by `BaseUtils.useUtf8ConsoleOutput()`, so this must give the full log).
 - **Reproduce Windows' output encoding** when a laptop log shows encoding trouble: Windows writes a redirected stdout in
   cp1252. `PYTHONIOENCODING=cp1252 python3.12 script.py > file.log 2>&1` reproduces it (CHANGES 413: since then
   `BaseUtils.useUtf8ConsoleOutput()` switches redirected streams to UTF-8, so this must pass).
@@ -282,7 +286,9 @@ for t in DryRun_FEServer_Cycles DryRun_Frontend_Languages DryRun_Qt_Messages Dry
   redis-cli ping >/dev/null 2>&1 || redis-server --daemonize yes --save "" >/dev/null
   service postgresql status >/dev/null 2>&1 || service postgresql start >/dev/null
   redis-cli config set maxmemory 0 >/dev/null
-  timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24" python3.12 test/machine2_dryrun/$t.py > /tmp/fe_$t.log 2>&1
+  # as on the laptop: buffered, cp1252 output into a file
+  env -u PYTHONUNBUFFERED PYTHONIOENCODING=cp1252 timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24" \
+      python3.12 test/machine2_dryrun/$t.py > /tmp/fe_$t.log 2>&1
   echo "$t exit $?: $(grep -E '^RESULT|passed$|passed, |^FAIL|SKIPPED|^DB row|UnicodeEncodeError' /tmp/fe_$t.log | cut -c1-120 | tr '\n' ' ')"
 done
 ```
