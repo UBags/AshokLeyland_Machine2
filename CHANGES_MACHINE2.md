@@ -9793,3 +9793,9 @@ Uddi, 15:48.
   - the heartbeat server's OK thread with a stand-in sound: 2 OKs 1.5 s apart -> 2 beeps;
   - every changed module compiles.
   Not run: the sound itself (winsound, Windows only).
+
+## 407. Knuckle: negative prompts on both machines (2026-12-07)
+
+Uddi, 15:58: `vision.<vendor>.knuckle.locator.arm.negative.check` True on **both** machines (code default True,
+allenbradley True; points unchanged, N / E / S / W 100 px from the spindle). Reference commit 3ff7ccf (both manifests).
+Not tested (Uddi: no tests). `Verify_Vision_Config_Equivalence.py` both folders: ALL EQUIVALENT.
