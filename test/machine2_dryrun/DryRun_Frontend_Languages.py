@@ -236,7 +236,10 @@ def fontChecks(code):
           and QFontInfo(creatorFont).pointSize() == creatorFont.pointSize()
           and creatorFont.pointSize() == max(4, creatorFit + adjustment) and creatorFit > oldFit,
           str(creatorFont.pointSize()))
-    titleFit = min(largestFittingPointSize(t.title_label, t.title_label.text()) for t in tiles)
+    # each tile's own title, as production fits them (tr(t.title)): the split pin tile's " (OFF)" - shown at every start
+    # since CHANGES 370 - is fitted on its own (CHANGES 307), so it must not set the size of the others
+    from frontend.FrontendI18n import tr as _tr
+    titleFit = min(largestFittingPointSize(t.title_label, _tr(t.title)) for t in tiles)
     check(f"L6 {code}: tile titles at fit {titleFit} + adjustment {adjustment}",
           tiles[0].title_label.font().pointSize() == max(4, titleFit + adjustment),
           str(tiles[0].title_label.font().pointSize()))

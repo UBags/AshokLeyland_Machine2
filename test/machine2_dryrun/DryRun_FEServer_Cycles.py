@@ -27,7 +27,8 @@ Test_FEServer_Mock_With_Image_Files_UI.py and Test_FEServer_With_Live_Camera_UI.
       picture areas dark grey with no text); Torque 1 with moveToState = split pin picture -> the frontend skips
       to it; the record: overall OK, 'Bypassed' / no datetime / torque 2 -1.0 / no pictures for the skipped steps,
       marked bypassed; the next component runs in full. Machine Settings: the checkbox, password, Yes / No.
-  F18. Split pin and washer check switch (CHANGES 307): ON at start (key "on"); setSplitPinCheck(False) -> key "off", a
+  F18. Split pin and washer check switch (CHANGES 307): at start as frontend.splitpin.check.on.at.start (OFF since
+      CHANGES 370: key "off", title "(OFF)"); setSplitPinCheck(False) -> key "off", a
       message for the camera server, the tile's title "(OFF)"; a cycle whose split pin answer says skipped -> its record
       has the step OK and the remark "Split pin and washer check OFF (not run)"; ON again -> title back, no remark.
   F13. The Tk windows that play the servers, with "Bypass ..." ticked (needs a display: xvfb-run): the simulated-inputs
@@ -276,8 +277,11 @@ def driver():
                 if got[0]:
                     return got
             return None
-        check("F18 at start: ON - key 'on', title without '(OFF)'", r.get(SPLITPIN_CHECK_KEY) == b"on" and _sp.splitPinCheckOn is True
-              and not _title.text().endswith("(OFF)"), f"{r.get(SPLITPIN_CHECK_KEY)} {_title.text()}")
+        # CHANGES 370: at start = frontend.splitpin.check.on.at.start (False: OFF at every start); before, always ON
+        _atStart = FE.SPLITPIN_CHECK_ON_AT_START
+        check(f"F18 at start: {'ON' if _atStart else 'OFF'} as frontend.splitpin.check.on.at.start - key, title",
+              r.get(SPLITPIN_CHECK_KEY) == (b"on" if _atStart else b"off") and _sp.splitPinCheckOn is _atStart
+              and _title.text().endswith("(OFF)") is (not _atStart), f"{r.get(SPLITPIN_CHECK_KEY)} {_title.text()}")
         r.delete(SPLITPIN_CHECK_STREAM)
         _done = []
         _gui.call.emit(lambda: _done.append(_sp.setSplitPinCheck(False)))
@@ -524,6 +528,10 @@ def driver():
         print("\n=== F7b. Production counts read off the GUI thread (database hanging 3 s) ===", flush=True)
         import frontend.AshokLeylandFrontEnd as _feCounts
         _origCounts = _feCounts.getProductionCounts
+        # CHANGES 401 reads the counts only every frontend.production.counts.interval.sec (30 s): 2 s here, so the reads
+        # this test waits for come within its limits
+        _origCountsInterval = _feCounts.TimeDurationUpdateWorker.COUNTS_INTERVAL_SEC
+        _feCounts.TimeDurationUpdateWorker.COUNTS_INTERVAL_SEC = 2.0
         _countThreads = []
         def _slowCounts(connection, dbName):
             _countThreads.append(threading.current_thread() is threading.main_thread())
@@ -547,6 +555,7 @@ def driver():
         check("F7b database down: the last counts stay shown", getattr(fe, "productionCounts", None) == (7, 41, 123),
               getattr(fe, "productionCounts", None))
         _feCounts.getProductionCounts = _origCounts
+        _feCounts.TimeDurationUpdateWorker.COUNTS_INTERVAL_SEC = _origCountsInterval
 
         # ---------------- F8 ----------------
         print("\n=== F8. Frontend abort (Ctrl+Alt+Z): password, frontend only, PLC-flag request to the IOServer ===", flush=True)

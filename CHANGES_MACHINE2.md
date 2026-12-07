@@ -9929,3 +9929,24 @@ check passed), from the database.
     title sizes, sandbox fonts).
   Not run: the exe on the plant PC; the database read against a real machine_settings row (stood in; it is the
   IOServer's function).
+
+## 412. Frontend dry runs brought up to date with CHANGES 370 / 401 (2026-12-07)
+
+Uddi, 20:47: the commands for a full set of frontend tests. Running them in the sandbox showed four checks failing on
+tests that no longer matched the code (not code faults). Fixed in both `test/machine1_dryrun` and `test/machine2_dryrun`:
+- `DryRun_FEServer_Cycles.py` **F18**: expected the split pin check ON at start; since CHANGES 370 it is
+  `frontend.splitpin.check.on.at.start` (False: OFF at every start). Now checks the start state against that key.
+- `DryRun_FEServer_Cycles.py` **F7b**: waited 15 s for a production-counts read; since CHANGES 401 the counts are read every
+  `frontend.production.counts.interval.sec` (30 s). The test sets `TimeDurationUpdateWorker.COUNTS_INTERVAL_SEC` to 2 s for
+  F7b and restores it.
+- `DryRun_Frontend_Languages.py` **L6** "tile titles": fitted the titles on the labels' current text, which since CHANGES
+  370 includes the split pin tile's " (OFF)"; production fits each tile's own title (`tr(t.title)`) and the "(OFF)" title on
+  its own (CHANGES 307). Now measured as production does.
+- `DryRun_Heartbeat_And_Startup.py` **H10, H10b, H11**: its stand-in for `frontend.SimplePopups` lacked
+  `loginStraightThrough` (CHANGES 401), so MainProgram could not be imported. Added.
+- **Run (sandbox, Python 3.12, Xvfb, Redis, PostgreSQL):** `DryRun_FEServer_Cycles.py` 181 / 181 (both folders; before 176 /
+  178 and 175 / 178), `DryRun_Frontend_Languages.py` 100 / 100 (both; before 96 / 100), `DryRun_Heartbeat_And_Startup.py`
+  29 / 29 (before 25 / 29 / 27 / 29), `DryRun_Qt_Messages.py` 16 / 16, `DryRun_SplitPin_Switch.py` 32 passed, W4 skipped
+  (camera server needs ultralytics - not in the sandbox), `DryRun_State_Sync_Monitor.py` 15 / 15, `DryRun_Camera_Reboot.py`
+  26 / 26, `DryRun_Models_Check.py` 23 / 23, `DryRun_Startup_Backup.py` 13 / 13, `DryRun_FEServer_To_DBServer_Pipeline.py`
+  and `DryRun_All_Servers_Integrated_Cycle.py` completed (row stored, sequence completed, state sync in sync).

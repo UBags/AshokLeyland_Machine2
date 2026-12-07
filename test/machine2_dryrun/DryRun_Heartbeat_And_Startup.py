@@ -204,7 +204,7 @@ try:
 except ImportError:
     stub = types.ModuleType("frontend.SimplePopups")
     for name in ("showApplicationStartingScreen", "chooseMode", "showErrorMessage", "showMessage",
-                 "flashSimpleMessage", "login"):
+                 "flashSimpleMessage", "login", "loginStraightThrough"):
         setattr(stub, name, lambda *a, **k: None)
     sys.modules["frontend.SimplePopups"] = stub
 import MainProgram as M
@@ -251,7 +251,7 @@ print("\n=== H11 start-up notice: images ALSO saved in the trial folder ===", fl
 probeCode = r'''
 import sys, types
 stub = types.ModuleType("frontend.SimplePopups")
-for name in ("showApplicationStartingScreen", "chooseMode", "showErrorMessage", "showMessage", "flashSimpleMessage", "login"):
+for name in ("showApplicationStartingScreen", "chooseMode", "showErrorMessage", "showMessage", "flashSimpleMessage", "login", "loginStraightThrough"):
     setattr(stub, name, lambda *a, **k: None)
 sys.modules["frontend.SimplePopups"] = stub
 import MainProgram as M
