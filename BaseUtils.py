@@ -10,6 +10,30 @@ from typing import Union, Optional, Dict, List, Any
 from datetime import datetime
 import time
 
+
+def useUtf8ConsoleOutput() -> None:
+    """CHANGES 413: stdout / stderr as UTF-8 whenever they are not a console. Python writes a redirected stream (a log
+    file, a pipe: `MainProgram.exe >> MainProgram.log` by the background-service launcher, OtherServices.log by
+    Start-OtherServices.vbs, a test's output into a file) in the Windows ANSI code page (cp1252), so the first print of a
+    character outside it (the backup's "\u2713 Backup created", a Kannada text) raised UnicodeEncodeError - the backup
+    failed, the camera server could not be imported. A console already takes Unicode (left as it is). Characters that
+    still cannot be written are escaped, never raised. Called when this module is imported (Configuration imports it
+    first, so every process and child process of the application runs it)."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        try:
+            if stream is None or not hasattr(stream, "reconfigure"):
+                continue
+            if (getattr(stream, "encoding", "") or "").replace("-", "").lower() != "utf8":
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+            elif getattr(stream, "errors", "strict") == "strict":
+                stream.reconfigure(errors="backslashreplace")
+        except Exception:
+            pass                        # a stream that cannot be changed: as before
+
+
+useUtf8ConsoleOutput()
+
 # Global project root cache
 _projectRoot: Optional[str] = None
 

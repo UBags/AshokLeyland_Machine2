@@ -226,6 +226,11 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->
   reset. Both PLCs reset all values on restart.
 - The vision check always runs in the worker process (no thread fallback since CHANGES 105).
+- **Console output is UTF-8 when redirected (CHANGES 413):** `BaseUtils.useUtf8ConsoleOutput()` runs when BaseUtils is
+  imported (Configuration imports it first): a stdout / stderr that is not a console (a log file, a pipe) is reconfigured
+  to UTF-8 with `backslashreplace`. Without it Windows writes redirected output in cp1252 and the first "\u2713" or Indic
+  print raises UnicodeEncodeError (the start-up backup failed, the camera server could not be imported) - under the
+  background-service launcher (`>> MainProgram.log`), `Start-OtherServices.vbs` and tests run into a file.
 - **Vision check time targets (Uddi, 2026-11-27):** ideally **1.5 s or less** per check, **2 s at most on average**.
   `vision.<vendor>.check.timeout.sec` (12 s) is only the deadline after which the worker is stopped and the check counted
   NOT OK - never a target. Report check times against 1.5 s / 2 s, never as "well inside the timeout".

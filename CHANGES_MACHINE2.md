@@ -9950,3 +9950,36 @@ tests that no longer matched the code (not code faults). Fixed in both `test/mac
   (camera server needs ultralytics - not in the sandbox), `DryRun_State_Sync_Monitor.py` 15 / 15, `DryRun_Camera_Reboot.py`
   26 / 26, `DryRun_Models_Check.py` 23 / 23, `DryRun_Startup_Backup.py` 13 / 13, `DryRun_FEServer_To_DBServer_Pipeline.py`
   and `DryRun_All_Servers_Integrated_Cycle.py` completed (row stored, sequence completed, state sync in sync).
+
+## 413. Redirected output in UTF-8: the backup, the camera server import and the frontend tests no longer fail on Windows (2026-12-07)
+
+Uddi's laptop run of the frontend dry runs (PowerShell, each script's output into `C:\Temp\fe_tests\<name>.log`, 21:16 -
+21:22): `DryRun_Startup_Backup` B6 FAIL (no backup file), `DryRun_SplitPin_Switch` W4 skipped, `DryRun_Frontend_Languages`
+ended after L2, `DryRun_All_Servers_Integrated_Cycle` stopped at the top bearing, `DryRun_FEServer_To_DBServer_Pipeline`
+no row printed; the others passed (FEServer_Cycles 181 / 181, Heartbeat 29 / 29, Models 23 / 23, Qt 16 / 16, State sync
+15 / 15, Camera reboot 26 / 26).
+- **Cause (one for all):** `UnicodeEncodeError: 'charmap' codec can't encode character '\u2713'` (and Kannada in L2). On
+  Windows Python writes a stdout / stderr that is redirected to a file or pipe in the ANSI code page (cp1252); a console
+  takes Unicode, so PyCharm and the console never showed it. The backup's `printBoldGreen("\u2713 Backup created ...")`
+  raised after pg_dump had written the file, so `backup_postgres_db` failed and removed it; importing the camera server
+  printed a "\u2713" line and raised (W4; the integrated cycle's camera stand-in likewise).
+- **Not only a test problem:** the production launchers that redirect output - `Start-Hub-And-Disc-application-as-
+  BackgroundService - Production.vbs` (`MainProgram.exe >> MainProgram.log`, CHANGES 403) and `Start-OtherServices.vbs`
+  (`OtherServices.log`, CHANGES 402) - would hit the same errors: the start-up backup not written, the camera server
+  failing at import (and restarted by the supervisor until its limit). The logon launcher in use
+  (`Start-Hub-And-Disc-application - Production.vbs`, `cmd.exe /k` = a console) is not affected.
+- **Fix:** `BaseUtils.useUtf8ConsoleOutput()`, run when BaseUtils is imported (Configuration imports it first, so every
+  process and child process): a stdout / stderr whose encoding is not UTF-8 is reconfigured to UTF-8 with
+  `errors="backslashreplace"`; a UTF-8 one (the console) only gets `backslashreplace`; a missing stream (None) is left.
+  Log files written by redirection are now UTF-8 (Notepad reads it).
+- **Also found in the same log:** `[WinError 123] ... 'C:/PythonProjects/AshokLeyland_Machine2/C:'` - `CosThetaFileUtils.
+  createDirectory` took a Windows path with backslashes (`C:\Users\...\Temp\dryrun_backup_...`, the test's temporary
+  backup folder) as relative and put it under the project root. Now a path with ":\" or `os.path.isabs` is absolute too.
+  Production's `db.backup.dir=C:/DatabaseBackup/` was not affected; a backslash path in the properties would have been.
+- **Run (sandbox, `PYTHONIOENCODING=cp1252` and output into files, as on the laptop):** before the fix
+  `DryRun_Startup_Backup` 15 / 16 (B6) and `DryRun_Frontend_Languages` crashed at L2 with the same UnicodeEncodeError;
+  after: Startup_Backup 16 / 16, Frontend_Languages 100 / 100, Pipeline row stored, Integrated cycle completed (row, state
+  sync in sync), Heartbeat 29 / 29, Models 23 / 23, Qt 16 / 16, State sync 15 / 15, Camera reboot 26 / 26, FEServer_Cycles
+  181 / 181, SplitPin_Switch 32 passed (W4 skipped here only for want of ultralytics) - no UnicodeEncodeError in any log.
+  `createDirectory` with Windows path rules (ntpath): the backslash temp path, `C:/DatabaseBackup/`, a file in it and a
+  relative path each created where intended.

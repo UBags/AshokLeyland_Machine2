@@ -356,7 +356,10 @@ def createDirectory(sourceDirectory: str) -> bool:
         parts = os.path.split(sourceDirectory)
         destinationDirectory = parts[0]
 
-        if not destinationDirectory.startswith("/") and ":/" not in destinationDirectory:
+        # CHANGES 413: a Windows path with backslashes ("C:\\Users\\...\\Temp\\x", what tempfile and os.path give) is
+        # absolute too - it was taken as relative and put under the project root ("<root>/C:\\...", WinError 123)
+        if not destinationDirectory.startswith("/") and ":/" not in destinationDirectory \
+                and ":\\" not in destinationDirectory and not os.path.isabs(destinationDirectory):
             destinationDirectory = get_project_root() + "/" + destinationDirectory
 
         if not destinationDirectory.endswith("/"):
