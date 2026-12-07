@@ -201,6 +201,8 @@ hb2feq : str = CosThetaConfigurator.getInstance().getHeartbeatToFrontendQueue()
 hb2ioq : str = CosThetaConfigurator.getInstance().getHeartbeatToIOQueue()
 alarmq : str = CosThetaConfigurator.getInstance().getAlarmQueue()
 oksoundq : str = CosThetaConfigurator.getInstance().getOkSoundQueue()      # CHANGES 406
+visiontestrequestq : str = CosThetaConfigurator.getInstance().getVisionTestRequestQueue()    # CHANGES 416
+visiontestresultq : str = CosThetaConfigurator.getInstance().getVisionTestResultQueue()      # CHANGES 416
 emergencyq : str = CosThetaConfigurator.getInstance().getEmergencyQueue()
 stopQ : str = CosThetaConfigurator.getInstance().getStopCommandQueue()
 stoppedResponseQ : str = CosThetaConfigurator.getInstance().getStoppedResponseQueue()
@@ -2287,6 +2289,122 @@ def readAlarmInHeartbeatServer(redisConnection: redis.client.Redis, block : int 
         return False
     return False
 
+# *********************************** VISION TEST (CHANGES 416) ***********************************
+# The vision test window (frontend/TestImagesFE.py, opened from Machine Settings -> Test each Vision Check) and its own
+# camera server (camera/TestImagesCameraServer.py): one stream each way, one producer and one consumer each.
+# Requests: action check (with the picture state of the check and the QR code), reset (a new component: the test
+# server's results of earlier checks dropped) or stop. Answers: kind status (starting / ready / camera) or result.
+
+VISION_TEST_CHECK, VISION_TEST_RESET, VISION_TEST_STOP = "check", "reset", "stop"
+VISION_TEST_STATUS, VISION_TEST_RESULT = "status", "result"
+
+
+def _pngBytes(image) -> bytes:
+    try:
+        if validate_image(image):
+            retval, buffer = cv2.imencode('.png', image)
+            if retval and buffer is not None:
+                return np.array(buffer).tobytes()
+    except Exception:
+        noteSuppressed()
+    return b""
+
+
+def _decodePng(data):
+    try:
+        if data:
+            return cv2.imdecode(np.frombuffer(data, np.uint8), 1)
+    except Exception:
+        noteSuppressed()
+    return None
+
+
+def _readOne(redisConnection: redis.client.Redis, queue: str, block: int):
+    """The oldest message of a stream, deleted once read: {field: bytes} or None."""
+    if redisConnection is None:
+        return None
+    lastId = 0
+    try:
+        resp = redisConnection.xread({queue: 0}, count=1, block=block)
+        if not resp:
+            return None
+        lastId, data = resp[0][1][0]
+        redisConnection.xdel(queue, lastId)
+        return {key.decode("utf-8"): value for key, value in data.items()}
+    except Exception as e:
+        if lastId:
+            try:
+                redisConnection.xdel(queue, lastId)          # a malformed message must not block the stream
+            except Exception:
+                noteSuppressed()
+        printBoldRed(f"Could not read {queue}: {e}")
+        return None
+
+
+def _text(data: dict, key: str, default: str = "") -> str:
+    value = data.get(key)
+    return value.decode("utf-8") if isinstance(value, bytes) else (default if value is None else str(value))
+
+
+def sendVisionTestRequestFromFEServerToTestCameraServer(redisConnection: redis.client.Redis, action: str,
+                                                        state: int = -1, qrCode: str = "", jobId: str = "") -> bool:
+    """CHANGES 416: a request of the vision test window: check (state = the check's picture state), reset or stop."""
+    return sendData(redisConnection=redisConnection, data={"action": action, "state": int(state), "qr": qrCode or "",
+                                                           "job": jobId or ""},
+                    queueName=visiontestrequestq, aProducer="VisionTestFE")
+
+
+def readVisionTestRequestInTestCameraServer(redisConnection: redis.client.Redis, block: int = 500):
+    """CHANGES 416: (action, state, qrCode, jobId) of the oldest request, or None."""
+    data = _readOne(redisConnection, visiontestrequestq, block)
+    if data is None:
+        return None
+    try:
+        state = int(_text(data, "state", "-1"))
+    except ValueError:
+        state = -1
+    return _text(data, "action"), state, _text(data, "qr"), _text(data, "job")
+
+
+def sendVisionTestStatusFromTestCameraServerToFEServer(redisConnection: redis.client.Redis, status: str,
+                                                       text: str = "", cameraConnected: bool = False) -> bool:
+    """CHANGES 416: the test camera server's state - starting, ready (text = missing dependencies, if any), stopped."""
+    return sendData(redisConnection=redisConnection, data={"kind": VISION_TEST_STATUS, "status": status, "text": text or "",
+                                                           "camera": "1" if cameraConnected else "0"},
+                    queueName=visiontestresultq, aProducer="VisionTestCameraServer")
+
+
+def sendVisionTestResultFromTestCameraServerToFEServer(redisConnection: redis.client.Redis, jobId: str, state: int,
+                                                       result: str, processedImage=None, originalImage=None,
+                                                       reason: str = "", details: str = "", checkSecs: float = -1.0) -> bool:
+    """CHANGES 416: a check's answer: result ok / notok, the pictures (PNG), why it is NOT OK without the check's own
+    verdict (reason), what it used (details: earlier tests or fallbacks, times) - shown as text, never on the picture."""
+    return sendData(redisConnection=redisConnection,
+                    data={"kind": VISION_TEST_RESULT, "job": jobId or "", "state": int(state), "result": result,
+                          "processed": _pngBytes(processedImage), "original": _pngBytes(originalImage),
+                          "reason": reason or "", "details": details or "", "secs": float(checkSecs)},
+                    queueName=visiontestresultq, aProducer="VisionTestCameraServer")
+
+
+def readVisionTestAnswerInFEServer(redisConnection: redis.client.Redis, block: int = 100):
+    """CHANGES 416: the oldest answer of the test camera server as a dict - kind status: status, text, camera (bool);
+    kind result: job, state, result, processed / original (images or None), reason, details, secs - or None."""
+    data = _readOne(redisConnection, visiontestresultq, block)
+    if data is None:
+        return None
+    kind = _text(data, "kind")
+    if kind == VISION_TEST_STATUS:
+        return {"kind": kind, "status": _text(data, "status"), "text": _text(data, "text"),
+                "camera": _text(data, "camera") == "1"}
+    try:
+        state, secs = int(_text(data, "state", "-1")), float(_text(data, "secs", "-1"))
+    except ValueError:
+        state, secs = -1, -1.0
+    return {"kind": kind, "job": _text(data, "job"), "state": state, "result": _text(data, "result"),
+            "processed": _decodePng(data.get("processed")), "original": _decodePng(data.get("original")),
+            "reason": _text(data, "reason"), "details": _text(data, "details"), "secs": secs}
+
+
 def readOkSoundInHeartbeatServer(redisConnection: redis.client.Redis, block: int = 500) -> bool:
     """CHANGES 406: True when the camera server asked for the OK beep since the last read (oksound.q). Every message
     means the same, so the stream is read and emptied at once: OKs that pile up while a beep plays give one beep."""
@@ -2825,7 +2943,7 @@ def applicationQueues() -> list:
     as the senders and readers use them); the logging streams are not included (getLoggingQueues())."""
     return [io2feq, io2cameraq, io2qrcodeq, io2qrcodeabortq, io2hbq, qrcode2ioq, qrcode2feq, qrcode2hbq, qrcode2cameraq,
             fe2ioq, fe2dbq, fe2hbq, camera2ioq, camera2feq, camera2hbq, db2hbq, hb2feq, hb2ioq,
-            alarmq, oksoundq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM]
+            alarmq, oksoundq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM, visiontestrequestq, visiontestresultq]
 
 
 def getLoggingQueues() -> list:

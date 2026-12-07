@@ -250,6 +250,58 @@ def addAResult(anImage : np.ndarray, aResult : bool, index: int):
 
 # *******************************TakePictures start*********************************************
 
+_PICTURES_LOG_SOURCE = getFullyQualifiedName(__file__)
+
+def takeThreePictures(camera, gapBetweenPictures: float, maxWait: float, logSource: str = None):
+    """The three pictures of a picture request (CHANGES 416: moved out of TakePictures.processItem, unchanged, so that
+    the vision test server (camera/TestImagesCameraServer.py) takes its pictures exactly as the camera server does):
+    each a frame that arrived after the request and after the previous picture, gapBetweenPictures s apart, waiting at
+    most maxWait s for each (a stalled stream keeps its last frame, which shows the part where it was before;
+    CHANGES 84). -> (first, second, third, stalled), stalled = the pictures that got no new frame."""
+    logSource = logSource or _PICTURES_LOG_SOURCE
+    requestedAt = time.monotonic()
+    frameTime = requestedAt
+    stalled: list = []
+    firstPic: Union[None | np.ndarray] = None
+    try:
+        got, firstPic, frameTime = camera.getFrameAfter(requestedAt, maxWait)
+        if not got:
+            stalled.append("first")
+            frameTime = requestedAt
+    except Exception as e1:
+        logBoth('logWarning', logSource,
+                f"Exception getting first frame: {e1}", Logger.RISK)
+
+    logBoth('logDebug', logSource, f"Got first picture with shape {firstPic.shape if isinstance(firstPic, np.ndarray) else 'None'}", Logger.GENERAL)
+
+    time.sleep(gapBetweenPictures)
+    secondPic : Union[None | np.ndarray] = None
+    try:
+        got, secondPic, t2 = camera.getFrameAfter(frameTime, maxWait)
+        if got:
+            frameTime = t2
+        else:
+            stalled.append("second")
+    except Exception as e2:
+        logBoth('logWarning', logSource,
+                f"Exception getting second frame: {e2}", Logger.RISK)
+
+    logBoth('logDebug', logSource, f"Got second picture with shape {secondPic.shape if isinstance(secondPic, np.ndarray) else 'None'}", Logger.GENERAL)
+    time.sleep(gapBetweenPictures)
+    thirdPic: Union[None | np.ndarray] = None
+    try:
+        got, thirdPic, _ = camera.getFrameAfter(frameTime, maxWait)
+        if not got:
+            stalled.append("third")
+    except Exception as e3:
+        logBoth('logWarning', logSource,
+                f"Exception getting third frame: {e3}", Logger.RISK)
+
+    logBoth('logDebug', logSource, f"Got third picture with shape {thirdPic.shape if isinstance(thirdPic, np.ndarray) else 'None'}", Logger.GENERAL)
+
+    return firstPic, secondPic, thirdPic, stalled
+
+
 class TakePictures(GenericQueueProcessor):
 
     logSource = getFullyQualifiedName(__file__)
@@ -334,45 +386,8 @@ class TakePictures(GenericQueueProcessor):
                 # Each picture must be a frame that arrived after the request (and after the previous picture):
                 # a stalled stream keeps its last frame, which shows the part where it was before (CHANGES 84)
                 maxWait = CosThetaConfigurator.getInstance().getCameraFrameMaxWait()
-                requestedAt = time.monotonic()
-                frameTime = requestedAt
-                stalled: list = []
-                firstPic: Union[None | np.ndarray] = None
-                try:
-                    got, firstPic, frameTime = self.camera.getFrameAfter(requestedAt, maxWait)
-                    if not got:
-                        stalled.append("first")
-                        frameTime = requestedAt
-                except Exception as e1:
-                    logBoth('logWarning', TakePictures.logSource,
-                            f"Exception getting first frame: {e1}", Logger.RISK)
-
-                logBoth('logDebug', TakePictures.logSource, f"Got first picture with shape {firstPic.shape if isinstance(firstPic, np.ndarray) else 'None'}", Logger.GENERAL)
-
-                time.sleep(self.gapBetweenPictures)
-                secondPic : Union[None | np.ndarray] = None
-                try:
-                    got, secondPic, t2 = self.camera.getFrameAfter(frameTime, maxWait)
-                    if got:
-                        frameTime = t2
-                    else:
-                        stalled.append("second")
-                except Exception as e2:
-                    logBoth('logWarning', TakePictures.logSource,
-                            f"Exception getting second frame: {e2}", Logger.RISK)
-
-                logBoth('logDebug', TakePictures.logSource, f"Got second picture with shape {secondPic.shape if isinstance(secondPic, np.ndarray) else 'None'}", Logger.GENERAL)
-                time.sleep(self.gapBetweenPictures)
-                thirdPic: Union[None | np.ndarray] = None
-                try:
-                    got, thirdPic, _ = self.camera.getFrameAfter(frameTime, maxWait)
-                    if not got:
-                        stalled.append("third")
-                except Exception as e3:
-                    logBoth('logWarning', TakePictures.logSource,
-                            f"Exception getting third frame: {e3}", Logger.RISK)
-
-                logBoth('logDebug', TakePictures.logSource, f"Got third picture with shape {thirdPic.shape if isinstance(thirdPic, np.ndarray) else 'None'}", Logger.GENERAL)
+                firstPic, secondPic, thirdPic, stalled = takeThreePictures(self.camera, self.gapBetweenPictures, maxWait,
+                                                                          TakePictures.logSource)
 
                 # if isinstance(image, np.ndarray):
                 #     if (image.shape[1] == self.targetWidth) and (image.shape[0] == self.targetHeight):
@@ -455,6 +470,91 @@ class TakePictures(GenericQueueProcessor):
 
 # *******************************ConverterAndScaler start*******************************************
 
+def resizePicturesForState(currentMachineState: MachineState, firstPic, secondPic, thirdPic,
+                           debugOtherExceptions: bool = False, logSource: str = None) -> list:
+    """The three pictures resized to the state's target size (vision.<vendor>.machine.state.N.target.*), as the six the
+    vision check takes (each twice). CHANGES 416: moved out of ConverterScalerAndProcessor.processItem, unchanged, so
+    that the vision test server (camera/TestImagesCameraServer.py) prepares its pictures exactly as the camera server."""
+    logSource = logSource or _PICTURES_LOG_SOURCE
+    currentMachineStateAsInt: int = MachineState.getMachineStateAsInt(currentMachineState)
+    targetWidth, targetHeight = CosThetaConfigurator.getInstance().getTargetWidthAndHeight(
+        currentMachineState=currentMachineStateAsInt)
+
+    modified_FirstPic: Union[np.ndarray, None] = None
+    modified_SecondPic: Union[np.ndarray, None] = None
+    modified_ThirdPic: Union[np.ndarray, None] = None
+
+    try:
+        if (firstPic is not None) and isinstance(firstPic, np.ndarray):
+            if (firstPic.shape[1] == targetWidth) and (firstPic.shape[0] == targetHeight):
+                modified_FirstPic = firstPic
+            else:
+                modified_FirstPic = cv2.resize(firstPic, (targetWidth, targetHeight),
+                                               interpolation=cv2.INTER_LANCZOS4)
+        elif (firstPic is not None) and isinstance(firstPic, bytes):
+            img_array = np.asarray(bytearray(firstPic), dtype=np.uint8)
+            img = cv2.imdecode(img_array, -1)
+            if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
+                modified_FirstPic = img
+            else:
+                modified_FirstPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
+    except Exception as e:
+        modified_FirstPic = None
+        if debugOtherExceptions:
+            logBoth('logWarning', logSource,
+                    f"Could not get the first pic due to exception {e}",
+                    Logger.RISK)
+
+    try:
+        if (secondPic is not None) and isinstance(secondPic, np.ndarray):
+            if (secondPic.shape[1] == targetWidth) and (secondPic.shape[0] == targetHeight):
+                modified_SecondPic = secondPic
+            else:
+                modified_SecondPic = cv2.resize(secondPic, (targetWidth, targetHeight),
+                                                interpolation=cv2.INTER_LANCZOS4)
+        elif (secondPic is not None) and isinstance(secondPic, bytes):
+            img_array = np.asarray(bytearray(secondPic), dtype=np.uint8)
+            img = cv2.imdecode(img_array, -1)
+            if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
+                modified_SecondPic = img
+            else:
+                modified_SecondPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
+    except Exception as e:
+        modified_SecondPic = None
+        if debugOtherExceptions:
+            logBoth('logWarning', logSource,
+                    f"Could not get the second pic due to exception {e}",
+                    Logger.RISK)
+
+    try:
+        if (thirdPic is not None) and isinstance(thirdPic, np.ndarray):
+            if (thirdPic.shape[1] == targetWidth) and (thirdPic.shape[0] == targetHeight):
+                modified_ThirdPic = thirdPic
+            else:
+                modified_ThirdPic = cv2.resize(thirdPic, (targetWidth, targetHeight),
+                                               interpolation=cv2.INTER_LANCZOS4)
+        elif (thirdPic is not None) and isinstance(thirdPic, bytes):
+            img_array = np.asarray(bytearray(thirdPic), dtype=np.uint8)
+            img = cv2.imdecode(img_array, -1)
+            if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
+                modified_ThirdPic = img
+            else:
+                modified_ThirdPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
+    except Exception as e:
+        modified_ThirdPic = None
+        if debugOtherExceptions:
+            logBoth('logWarning', logSource,
+                    f"Could not get the third pic due to exception {e}",
+                    Logger.RISK)
+
+    imagesToBeProcessed = [
+        modified_FirstPic, modified_FirstPic,
+        modified_SecondPic, modified_SecondPic,
+        modified_ThirdPic, modified_ThirdPic
+    ]
+    return imagesToBeProcessed
+
+
 class ConverterScalerAndProcessor(GenericQueueProcessor):
 
     logSource = getFullyQualifiedName(__file__)
@@ -535,84 +635,9 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
         if item is not None:
 
             currentMachineState = item[currentMachineStateKeyString]
-            targetWidth, targetHeight = self.getTargetWidthAndHeight(currentMachineState=currentMachineState)
-
-            firstPic = item[FIRST_PICTURE]
-            secondPic = item[SECOND_PICTURE]
-            thirdPic = item[THIRD_PICTURE]
-
-            modified_FirstPic: Union[np.ndarray, None] = None
-            modified_SecondPic: Union[np.ndarray, None] = None
-            modified_ThirdPic: Union[np.ndarray, None] = None
-
-            try:
-                if (firstPic is not None) and isinstance(firstPic, np.ndarray):
-                    if (firstPic.shape[1] == targetWidth) and (firstPic.shape[0] == targetHeight):
-                        modified_FirstPic = firstPic
-                    else:
-                        modified_FirstPic = cv2.resize(firstPic, (targetWidth, targetHeight),
-                                                       interpolation=cv2.INTER_LANCZOS4)
-                elif (firstPic is not None) and isinstance(firstPic, bytes):
-                    img_array = np.asarray(bytearray(firstPic), dtype=np.uint8)
-                    img = cv2.imdecode(img_array, -1)
-                    if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
-                        modified_FirstPic = img
-                    else:
-                        modified_FirstPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
-            except Exception as e:
-                modified_FirstPic = None
-                if self.debugOtherExceptions:
-                    logBoth('logWarning', ConverterScalerAndProcessor.logSource,
-                            f"Could not get the first pic due to exception {e}",
-                            Logger.RISK)
-
-            try:
-                if (secondPic is not None) and isinstance(secondPic, np.ndarray):
-                    if (secondPic.shape[1] == targetWidth) and (secondPic.shape[0] == targetHeight):
-                        modified_SecondPic = secondPic
-                    else:
-                        modified_SecondPic = cv2.resize(secondPic, (targetWidth, targetHeight),
-                                                        interpolation=cv2.INTER_LANCZOS4)
-                elif (secondPic is not None) and isinstance(secondPic, bytes):
-                    img_array = np.asarray(bytearray(secondPic), dtype=np.uint8)
-                    img = cv2.imdecode(img_array, -1)
-                    if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
-                        modified_SecondPic = img
-                    else:
-                        modified_SecondPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
-            except Exception as e:
-                modified_SecondPic = None
-                if self.debugOtherExceptions:
-                    logBoth('logWarning', ConverterScalerAndProcessor.logSource,
-                            f"Could not get the second pic due to exception {e}",
-                            Logger.RISK)
-
-            try:
-                if (thirdPic is not None) and isinstance(thirdPic, np.ndarray):
-                    if (thirdPic.shape[1] == targetWidth) and (thirdPic.shape[0] == targetHeight):
-                        modified_ThirdPic = thirdPic
-                    else:
-                        modified_ThirdPic = cv2.resize(thirdPic, (targetWidth, targetHeight),
-                                                       interpolation=cv2.INTER_LANCZOS4)
-                elif (thirdPic is not None) and isinstance(thirdPic, bytes):
-                    img_array = np.asarray(bytearray(thirdPic), dtype=np.uint8)
-                    img = cv2.imdecode(img_array, -1)
-                    if (img.shape[1] == targetWidth) and (img.shape[0] == targetHeight):
-                        modified_ThirdPic = img
-                    else:
-                        modified_ThirdPic = cv2.resize(img, (targetWidth, targetHeight), interpolation=cv2.INTER_AREA)
-            except Exception as e:
-                modified_ThirdPic = None
-                if self.debugOtherExceptions:
-                    logBoth('logWarning', ConverterScalerAndProcessor.logSource,
-                            f"Could not get the third pic due to exception {e}",
-                            Logger.RISK)
-
-            imagesToBeProcessed = [
-                modified_FirstPic, modified_FirstPic,
-                modified_SecondPic, modified_SecondPic,
-                modified_ThirdPic, modified_ThirdPic
-            ]
+            imagesToBeProcessed = resizePicturesForState(currentMachineState, item[FIRST_PICTURE], item[SECOND_PICTURE],
+                                                         item[THIRD_PICTURE], self.debugOtherExceptions,
+                                                         ConverterScalerAndProcessor.logSource)
 
             requestId = item.get(requestIdKeyString) if isinstance(item, dict) else None
             noPictureReason = item.get(NO_PICTURE_REASON)

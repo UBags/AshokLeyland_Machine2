@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 96 live modules (of 463; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 99 live modules (of 475; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -134,6 +134,13 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (`vision.cap.holes.centre.source=hubcheck` on Machine 2; `picture` = pass 1 round `hub.segment.center`, code default /
   Machine 1; no hub-check centre -> pass 1, warning) - `FindHubHoles.findHoles(..., centreSource=)`; a DOST part whose
   holes are not found is NOT OK at once. The study's rough hub centre (CHANGES 360) is study only - never production.
+- Test each Vision Check (CHANGES 416, both machines): Machine Settings menu, password `frontend.vision.test.password`
+  (costheta@123) -> `frontend/TestImagesFE.py`, which spawns `camera/TestImagesCameraServer.py` (own RTSP stream, own
+  VisionCheckWorker, the camera server's `takeThreePictures` / `resizePicturesForState` and the worker's `assess` - the
+  exact checks) and stops it on close. Queues `visiontest.request.q` / `visiontest.result.q`. Independent of the cycle
+  (any state; no PLC, production queue, DB, alarm or sound). Mandatory earlier tests (`utils/VisionTestChecks.MANDATORY`:
+  top bearing <- hub; nut <- hub + top bearing OK; cap <- hub, top bearing, nut) refused with "run first"; otherwise the
+  checks' fallbacks. Window English only. Dry run `DryRun_Vision_Test.py`.
 - Straight-through login (CHANGES 401): `login.straight.through=True` logs in as `login.straight.through.username` (admin,
   must be an active Administrator) without the login dialog; otherwise the dialog as before. The mode dialog stays.
 - Plaintext credentials (camera, PostgreSQL, default users, passwords `admin123`) are accepted in this private repo.
@@ -301,6 +308,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 30 OK sound: `wavs/ok_sound.wav` in `MainProgram.dist\wavs`, played by the heartbeat server for every check passed (not a skipped one); no "OK sound file missing" line (CHANGES 409) | Not reported yet |
 | 31 "System is ready" 5 - 7 s after every lamp is green, at start and after a server / Redis recovers (not after a single missed heartbeat); "Choose Test or Production" as the mode dialog comes up (CHANGES 410) | Not reported yet |
 | 32 Bypassed model (Machine Settings): the 4 tiles dark grey, no text, "Bypassed" as soon as the QR code is shown (before the knuckle picture); a model not bypassed -> the 4 tiles waiting as before; "Bypass tiles shown" in the frontend log (CHANGES 411) | Not reported yet |
+| 33 Test each Vision Check (Machine Settings, costheta@123): ready, each check in order with OK / NOT OK and the picture, "run first" refusals, a cycle meanwhile undisturbed, the server process gone when the window closes (CHANGES 416) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

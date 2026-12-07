@@ -619,6 +619,7 @@ class CosThetaConfigurator():
     FRONTEND_ABORT_PASSWORD_KEY = "frontend.abort.password"
     MACHINE_SETTINGS_PASSWORD_KEY = "machine.settings.password"
     MACHINE_SETTINGS_BYPASS_PASSWORD_KEY = "machine.settings.bypass.password"
+    VISION_TEST_PASSWORD_KEY = "frontend.vision.test.password"     # CHANGES 416: menu "Test each Vision Check"
 
     @classmethod
     def getFrontendAbortPassword(cls) -> str:
@@ -631,6 +632,10 @@ class CosThetaConfigurator():
     @classmethod
     def getMachineSettingsBypassPassword(cls) -> str:
         return cls._getString(cls.MACHINE_SETTINGS_BYPASS_PASSWORD_KEY, "admin123")
+
+    @classmethod
+    def getVisionTestPassword(cls) -> str:
+        return cls._getString(cls.VISION_TEST_PASSWORD_KEY, "costheta@123")
 
     # ***********************************
 
@@ -2633,6 +2638,8 @@ class CosThetaConfigurator():
 
     ALARM_QUEUE_KEY = "alarm.queue"
     OK_SOUND_QUEUE_KEY = "oksound.queue"            # CHANGES 406: camera server -> heartbeat server, OK beep
+    VISION_TEST_REQUEST_QUEUE_KEY = "visiontest.request.queue"   # CHANGES 416: vision test window -> test camera server
+    VISION_TEST_RESULT_QUEUE_KEY = "visiontest.result.queue"     # CHANGES 416: test camera server -> vision test window
     EMERGENCY_QUEUE_KEY = "emergency.queue"
 
     @classmethod
@@ -2716,6 +2723,16 @@ class CosThetaConfigurator():
     def getOkSoundQueue(cls) -> str:
         """CHANGES 406: the camera server asks the heartbeat server to play the OK beep (one per check passed)."""
         return CosThetaConfigurator.getValue(CosThetaConfigurator.OK_SOUND_QUEUE_KEY, default="oksound.q")
+
+    @classmethod
+    def getVisionTestRequestQueue(cls) -> str:
+        """CHANGES 416: the vision test window (frontend) asks the vision test camera server for a check."""
+        return CosThetaConfigurator.getValue(CosThetaConfigurator.VISION_TEST_REQUEST_QUEUE_KEY, default="visiontest.request.q")
+
+    @classmethod
+    def getVisionTestResultQueue(cls) -> str:
+        """CHANGES 416: the vision test camera server's status and results for the vision test window."""
+        return CosThetaConfigurator.getValue(CosThetaConfigurator.VISION_TEST_RESULT_QUEUE_KEY, default="visiontest.result.q")
 
     @classmethod
     def getEmergencyQueue(cls) -> str:

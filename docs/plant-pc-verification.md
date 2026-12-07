@@ -446,6 +446,7 @@ way and a `[Configuration]` line names the missing keys.
 | 25 Silver cap seating: annulus mask closed (`dost.cap.annulus.close.kernel` 25), widths from the hole circle to the inner ellipse (`widths.from=ellipse`); laptop `DryRun_Cap_Seating_UI.py` on good and tilted caps, check times; plant: the cap seating lines of a shift ("closed with a 25 px kernel; widths from the ellipse") (CHANGES 381) | | | | |
 | 26 Silver cap face check after SEATED (`dost.cap.face.check`): laptop `DryRun_Cap_Seating_UI.py` with Face check on, good and tilted caps - mask counts ("(yolo)" in the FACE lines), face beyond the rim per side, verdicts as labelled, the extra time per check; plant: "face check:" in the cap seating lines (CHANGES 382) | | | | |
 | 27 Cap steps window (`DryRun_Cap_Steps_UI.py`): on the laptop, the face-check failures stepped through - which step goes wrong (masks kept / dropped and why, face and cap, rim walk, dropped rim points, circles); no plant run (CHANGES 385) | | | | |
+| 33 Test each Vision Check: password, ready, each check in order, refusals, cycle undisturbed, server gone on close (CHANGES 416) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi / Tamil in the exe: stays up; `Qt warning` lines once each (CHANGES 176) | 2026-11-20 | before 176 | Cause confirmed | Reported by Uddi: the old exe started with `QT_LOGGING_RULES=*=false` did not crash and switched through all four languages. The new exe (handler) still to be run |
 
 ## Step 29 - Knuckle lower arm (CHANGES 405)
@@ -464,6 +465,16 @@ On the plant PC after the new exe: "Choose Test or Production" (a voice, 1.5 s) 
 ready" 5 - 7 s after every lamp is green at start (log: "All connections green for 5 s - 'System is ready'"). During a
 shift: a server killed (or the camera unplugged) -> its lamp red, the siren, "Connections not all green" in the log; once it
 is back and every lamp green, "System is ready" again. A single missed heartbeat (lamp stays green) -> nothing.
+
+## Step 33 - Test each Vision Check (CHANGES 416)
+
+Machine Settings -> Test each Vision Check, password costheta@123 (wrong -> "Wrong password", not opened). The window
+reports "ready; camera connected" (first start loads the models: up to a minute or two). Choose the component, then in
+order: Knuckle, Hub and bottom bearing, Top bearing, Nut and plate washer, the bungs, split pin, cap - each "Take Picture
+and Check Image" gives OK / NOT OK, the picture and its time (against 1.5 s / 2 s). Top bearing / nut / cap before what
+they need -> "run first: ...", no picture. A cycle running meanwhile is not disturbed (no picture, result or sound of the
+test reaches it). Close the window: the "VisionTestCameraServer" process is gone (Task Manager), the camera's stream count
+back to one. Main log: "Vision test window opened / closed".
 
 ## Step 32 - Bypass tiles at the QR code (CHANGES 411)
 

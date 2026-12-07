@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AshokLeyland_Machine2 VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-11-19 00:00+0530\n"
+"POT-Creation-Date: 2026-11-19 00:00+0553\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -12,159 +12,163 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:427 frontend/AshokLeylandFrontEnd.py:919
+#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:936
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:435
+#: frontend/AshokLeylandFrontEnd.py:445
 msgid "Mode"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:441 frontend/AshokLeylandFrontEnd.py:920
+#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:937
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:502
+#: frontend/AshokLeylandFrontEnd.py:512
 msgid "Camera connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:503
+#: frontend/AshokLeylandFrontEnd.py:513
 msgid "Camera not connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:509
+#: frontend/AshokLeylandFrontEnd.py:519
 msgid "I/O Module connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:510
+#: frontend/AshokLeylandFrontEnd.py:520
 msgid "I/O Module not connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:517
+#: frontend/AshokLeylandFrontEnd.py:527
 msgid "Database connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:518
+#: frontend/AshokLeylandFrontEnd.py:528
 msgid "Database not connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:525
+#: frontend/AshokLeylandFrontEnd.py:535
 msgid "QRCode Scanner connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:526
+#: frontend/AshokLeylandFrontEnd.py:536
 msgid "QRCode Scanner not connected"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:534
+#: frontend/AshokLeylandFrontEnd.py:544
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:578 frontend/AshokLeylandFrontEnd.py:922
+#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:939
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:624
+#: frontend/AshokLeylandFrontEnd.py:634
 msgid "DATE / RUNNING DURATION PANEL"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:718
+#: frontend/AshokLeylandFrontEnd.py:728
 msgid "Change Own Password"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:722 frontend/SimplePopups.py:1418 frontend/SimplePopups.py:1500
-#: frontend/SimplePopups.py:1581 frontend/SimplePopups.py:1650 frontend/SimplePopups.py:1713
+#: frontend/AshokLeylandFrontEnd.py:732 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
+#: frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677 frontend/SimplePopups.py:1740
 msgid "Exit"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:726
+#: frontend/AshokLeylandFrontEnd.py:736
 msgid "Add New User"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:730
+#: frontend/AshokLeylandFrontEnd.py:740
 msgid "Manage Other Users Passwords"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:734
+#: frontend/AshokLeylandFrontEnd.py:744
 msgid "Change User Role"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:738
+#: frontend/AshokLeylandFrontEnd.py:748
 msgid "Activate an Inactive User"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:742 frontend/SimplePopups.py:1145
+#: frontend/AshokLeylandFrontEnd.py:752 frontend/SimplePopups.py:1172
 msgid "Inactivate User"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:746
+#: frontend/AshokLeylandFrontEnd.py:756
 msgid "Create Production Report By Model Name"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:750
+#: frontend/AshokLeylandFrontEnd.py:760
 msgid "Create Production Report By Model Name For a Period"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:754
+#: frontend/AshokLeylandFrontEnd.py:764
 msgid "Create Production Report By Model Name For Today"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:758
+#: frontend/AshokLeylandFrontEnd.py:768
 msgid "Create Production Report for a Period for all Models"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:762
+#: frontend/AshokLeylandFrontEnd.py:772
 msgid "Create Full Production Report for Today for all Models"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:766
+#: frontend/AshokLeylandFrontEnd.py:776
 msgid "About"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:770
+#: frontend/AshokLeylandFrontEnd.py:780
 msgid "Help"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:775
+#: frontend/AshokLeylandFrontEnd.py:785
 msgid "(Z)Manual Abort"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:785
+#: frontend/AshokLeylandFrontEnd.py:795
 msgid "Actions"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:792
+#: frontend/AshokLeylandFrontEnd.py:802
 msgid "Administration"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:798
+#: frontend/AshokLeylandFrontEnd.py:808
 msgid "Activate / Inactivate"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:803
+#: frontend/AshokLeylandFrontEnd.py:813
 msgid "Report"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:813 frontend/AshokLeylandFrontEnd.py:889
+#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:906
 msgid "Information"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:819 frontend/AshokLeylandFrontEnd.py:824 frontend/SimplePopups.py:2078
-#: frontend/SimplePopups.py:2091
+#: frontend/AshokLeylandFrontEnd.py:829 frontend/AshokLeylandFrontEnd.py:834 frontend/SimplePopups.py:2105
+#: frontend/SimplePopups.py:2118
 msgid "Machine Settings"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:852
+#: frontend/AshokLeylandFrontEnd.py:838
+msgid "Test each Vision Check"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:868
 msgid "Close Application"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:852
+#: frontend/AshokLeylandFrontEnd.py:868
 msgid "Are you sure you want to exit the application ?"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:890
+#: frontend/AshokLeylandFrontEnd.py:907
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -174,11 +178,11 @@ msgid ""
 "torque and press of each component, with its QR code.\n"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:900
+#: frontend/AshokLeylandFrontEnd.py:917
 msgid "Help about using the menu"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:901
+#: frontend/AshokLeylandFrontEnd.py:918
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -188,7 +192,7 @@ msgid ""
 "or cancelled.\n"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1222
+#: frontend/AshokLeylandFrontEnd.py:1243
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -196,37 +200,51 @@ msgid ""
 "User: {user}; Current component processing time: {processing}    ; Components produced today - {todayCount}"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1326
+#: frontend/AshokLeylandFrontEnd.py:1350
+msgid ""
+"Test each Vision Check.\n"
+"Enter the password:"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1354
+msgid "Wrong password - the vision test is not opened"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1365
+msgid "The vision test could not be opened"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1388
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1331 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1393 frontend/FrontendNotices.py:56
 msgid "Wrong password - nothing aborted"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1364 frontend/AshokLeylandFrontEnd.py:1368
+#: frontend/AshokLeylandFrontEnd.py:1426 frontend/AshokLeylandFrontEnd.py:1430
 msgid "QR CODE : "
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1650 frontend/AshokLeylandFrontEnd.py:1674 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1773 frontend/AshokLeylandFrontEnd.py:1797 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2403
+#: frontend/AshokLeylandFrontEnd.py:2539
 msgid "Large Image Display"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2451
+#: frontend/AshokLeylandFrontEnd.py:2587
 msgid "Component Successfully Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2457
+#: frontend/AshokLeylandFrontEnd.py:2593
 msgid "Component Not Successfully Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2463
+#: frontend/AshokLeylandFrontEnd.py:2599
 msgid "Component Processing Aborted"
 msgstr ""
 
@@ -267,11 +285,11 @@ msgstr ""
 msgid "Administrator"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1829 frontend/SimplePopups.py:1859
+#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1856 frontend/SimplePopups.py:1886
 msgid "Yes"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1829 frontend/SimplePopups.py:1859
+#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1856 frontend/SimplePopups.py:1886
 msgid "No"
 msgstr ""
 
@@ -430,16 +448,16 @@ msgid "Redis is not storing data: restart the PC"
 msgstr ""
 
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
-#: frontend/SimplePopups.py:604 frontend/SimplePopups.py:902 frontend/SimplePopups.py:1007 frontend/SimplePopups.py:1023
-#: frontend/SimplePopups.py:1126 frontend/SimplePopups.py:1138 frontend/SimplePopups.py:1206 frontend/SimplePopups.py:1333
-#: frontend/SimplePopups.py:1347 frontend/SimplePopups.py:2082
+#: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
+#: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2109
 msgid "Cancel"
 msgstr ""
 
-#: frontend/SimplePopups.py:209 frontend/SimplePopups.py:604 frontend/SimplePopups.py:902 frontend/SimplePopups.py:1007
-#: frontend/SimplePopups.py:1023 frontend/SimplePopups.py:1126 frontend/SimplePopups.py:1138 frontend/SimplePopups.py:1206
-#: frontend/SimplePopups.py:1333 frontend/SimplePopups.py:1347 frontend/SimplePopups.py:1418 frontend/SimplePopups.py:1500
-#: frontend/SimplePopups.py:1581 frontend/SimplePopups.py:1650 frontend/SimplePopups.py:1713
+#: frontend/SimplePopups.py:209 frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034
+#: frontend/SimplePopups.py:1050 frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233
+#: frontend/SimplePopups.py:1360 frontend/SimplePopups.py:1374 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
+#: frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677 frontend/SimplePopups.py:1740
 msgid "Submit"
 msgstr ""
 
@@ -553,176 +571,176 @@ msgstr ""
 msgid "Please re-enter / re-check and submit."
 msgstr ""
 
-#: frontend/SimplePopups.py:896
+#: frontend/SimplePopups.py:923
 msgid "Current Password"
 msgstr ""
 
-#: frontend/SimplePopups.py:898 frontend/SimplePopups.py:1003 frontend/SimplePopups.py:1019
+#: frontend/SimplePopups.py:925 frontend/SimplePopups.py:1030 frontend/SimplePopups.py:1046
 msgid "Enter New Password"
 msgstr ""
 
-#: frontend/SimplePopups.py:900 frontend/SimplePopups.py:1005 frontend/SimplePopups.py:1021
+#: frontend/SimplePopups.py:927 frontend/SimplePopups.py:1032 frontend/SimplePopups.py:1048
 msgid "Re-enter New Password"
 msgstr ""
 
-#: frontend/SimplePopups.py:905
+#: frontend/SimplePopups.py:932
 #, python-brace-format
 msgid "Change Password for user : {user}"
 msgstr ""
 
-#: frontend/SimplePopups.py:928 frontend/SimplePopups.py:1085
+#: frontend/SimplePopups.py:955 frontend/SimplePopups.py:1112
 #, python-brace-format
 msgid "Changing password for {user}"
 msgstr ""
 
-#: frontend/SimplePopups.py:938 frontend/SimplePopups.py:1080
+#: frontend/SimplePopups.py:965 frontend/SimplePopups.py:1107
 msgid "Minimum length of password should be 6 characters. Enter data again."
 msgstr ""
 
-#: frontend/SimplePopups.py:944
+#: frontend/SimplePopups.py:971
 msgid "Current password does not match. Enter data again."
 msgstr ""
 
-#: frontend/SimplePopups.py:950 frontend/SimplePopups.py:1074
+#: frontend/SimplePopups.py:977 frontend/SimplePopups.py:1101
 msgid "The 2 new passwords do not match. Enter data again."
 msgstr ""
 
-#: frontend/SimplePopups.py:956
+#: frontend/SimplePopups.py:983
 msgid "The new password should not be same as previous password. Enter data again."
 msgstr ""
 
-#: frontend/SimplePopups.py:991
+#: frontend/SimplePopups.py:1018
 msgid "No users available in database for changing password"
 msgstr ""
 
-#: frontend/SimplePopups.py:1000 frontend/SimplePopups.py:1015
+#: frontend/SimplePopups.py:1027 frontend/SimplePopups.py:1042
 msgid "Username"
 msgstr ""
 
-#: frontend/SimplePopups.py:1011
+#: frontend/SimplePopups.py:1038
 msgid "No operators available in database for changing password"
 msgstr ""
 
-#: frontend/SimplePopups.py:1026 frontend/SimplePopups.py:1141 frontend/SimplePopups.py:1350
+#: frontend/SimplePopups.py:1053 frontend/SimplePopups.py:1168 frontend/SimplePopups.py:1377
 #, python-brace-format
 msgid "Unknown Role : {role}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1038
+#: frontend/SimplePopups.py:1065
 msgid "Change Password for users : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1115 frontend/SimplePopups.py:1130
+#: frontend/SimplePopups.py:1142 frontend/SimplePopups.py:1157
 msgid "No users registered in database"
 msgstr ""
 
-#: frontend/SimplePopups.py:1123 frontend/SimplePopups.py:1134 frontend/SimplePopups.py:1203 frontend/SimplePopups.py:1328
-#: frontend/SimplePopups.py:1341
+#: frontend/SimplePopups.py:1150 frontend/SimplePopups.py:1161 frontend/SimplePopups.py:1230 frontend/SimplePopups.py:1355
+#: frontend/SimplePopups.py:1368
 msgid "Username : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1161
+#: frontend/SimplePopups.py:1188
 #, python-brace-format
 msgid "Inactivate user {username}. Are you sure ?"
 msgstr ""
 
-#: frontend/SimplePopups.py:1168
+#: frontend/SimplePopups.py:1195
 #, python-brace-format
 msgid "Inactivating user {username}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1173
+#: frontend/SimplePopups.py:1200
 #, python-brace-format
 msgid "Leaving {username} activated"
 msgstr ""
 
-#: frontend/SimplePopups.py:1196
+#: frontend/SimplePopups.py:1223
 msgid "Currently there are no inactive users"
 msgstr ""
 
-#: frontend/SimplePopups.py:1208
+#: frontend/SimplePopups.py:1235
 msgid "Activate User"
 msgstr ""
 
-#: frontend/SimplePopups.py:1224
+#: frontend/SimplePopups.py:1251
 #, python-brace-format
 msgid "Activate user {username}. Are you sure ?"
 msgstr ""
 
-#: frontend/SimplePopups.py:1231
+#: frontend/SimplePopups.py:1258
 #, python-brace-format
 msgid "Activating user {username}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1238
+#: frontend/SimplePopups.py:1265
 #, python-brace-format
 msgid "Leaving {username} inactivated"
 msgstr ""
 
-#: frontend/SimplePopups.py:1319
+#: frontend/SimplePopups.py:1346
 msgid "No users available in database for changing role"
 msgstr ""
 
-#: frontend/SimplePopups.py:1331 frontend/SimplePopups.py:1345
+#: frontend/SimplePopups.py:1358 frontend/SimplePopups.py:1372
 msgid "Change Role to :"
 msgstr ""
 
-#: frontend/SimplePopups.py:1337
+#: frontend/SimplePopups.py:1364
 msgid "No operators available in database for changing role"
 msgstr ""
 
-#: frontend/SimplePopups.py:1354
+#: frontend/SimplePopups.py:1381
 msgid "Change Role"
 msgstr ""
 
-#: frontend/SimplePopups.py:1373
+#: frontend/SimplePopups.py:1400
 #, python-brace-format
 msgid "Change role of user {username} to {role}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1378
+#: frontend/SimplePopups.py:1405
 #, python-brace-format
 msgid "Changing role for {username}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1387
+#: frontend/SimplePopups.py:1414
 #, python-brace-format
 msgid "Role not changed for {username}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1412
+#: frontend/SimplePopups.py:1439
 msgid "Production Report Needed From Date : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1413 frontend/SimplePopups.py:1416 frontend/SimplePopups.py:1495 frontend/SimplePopups.py:1498
+#: frontend/SimplePopups.py:1440 frontend/SimplePopups.py:1443 frontend/SimplePopups.py:1522 frontend/SimplePopups.py:1525
 msgid "Select Date"
 msgstr ""
 
-#: frontend/SimplePopups.py:1415
+#: frontend/SimplePopups.py:1442
 msgid "Production Report Needed To Date : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1418 frontend/SimplePopups.py:1500 frontend/SimplePopups.py:1581 frontend/SimplePopups.py:1650
-#: frontend/SimplePopups.py:1713
+#: frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527 frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677
+#: frontend/SimplePopups.py:1740
 msgid "Clear"
 msgstr ""
 
-#: frontend/SimplePopups.py:1421
+#: frontend/SimplePopups.py:1448
 msgid " Generate production report for a period"
 msgstr ""
 
-#: frontend/SimplePopups.py:1433 frontend/SimplePopups.py:1518 frontend/SimplePopups.py:1601 frontend/SimplePopups.py:1669
-#: frontend/SimplePopups.py:1727
+#: frontend/SimplePopups.py:1460 frontend/SimplePopups.py:1545 frontend/SimplePopups.py:1628 frontend/SimplePopups.py:1696
+#: frontend/SimplePopups.py:1754
 msgid ""
 "Cancelling.\n"
 "No report generated."
 msgstr ""
 
-#: frontend/SimplePopups.py:1447 frontend/SimplePopups.py:1533
+#: frontend/SimplePopups.py:1474 frontend/SimplePopups.py:1560
 msgid "'To Date' cannot be less than 'From Date'"
 msgstr ""
 
-#: frontend/SimplePopups.py:1451
+#: frontend/SimplePopups.py:1478
 #, python-brace-format
 msgid ""
 "Generate summary report for period (both days inclusive):\n"
@@ -730,42 +748,42 @@ msgid ""
 "End date : {toDate}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1460 frontend/SimplePopups.py:1547 frontend/SimplePopups.py:1615 frontend/SimplePopups.py:1683
-#: frontend/SimplePopups.py:1740
+#: frontend/SimplePopups.py:1487 frontend/SimplePopups.py:1574 frontend/SimplePopups.py:1642 frontend/SimplePopups.py:1710
+#: frontend/SimplePopups.py:1767
 #, python-brace-format
 msgid "Report saved to {file}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1465 frontend/SimplePopups.py:1467 frontend/SimplePopups.py:1552 frontend/SimplePopups.py:1554
-#: frontend/SimplePopups.py:1620 frontend/SimplePopups.py:1622 frontend/SimplePopups.py:1688 frontend/SimplePopups.py:1690
-#: frontend/SimplePopups.py:1745 frontend/SimplePopups.py:1747
+#: frontend/SimplePopups.py:1492 frontend/SimplePopups.py:1494 frontend/SimplePopups.py:1579 frontend/SimplePopups.py:1581
+#: frontend/SimplePopups.py:1647 frontend/SimplePopups.py:1649 frontend/SimplePopups.py:1715 frontend/SimplePopups.py:1717
+#: frontend/SimplePopups.py:1772 frontend/SimplePopups.py:1774
 msgid "Report generation failed.\n"
 msgstr ""
 
-#: frontend/SimplePopups.py:1470 frontend/SimplePopups.py:1557 frontend/SimplePopups.py:1626 frontend/SimplePopups.py:1693
-#: frontend/SimplePopups.py:1750
+#: frontend/SimplePopups.py:1497 frontend/SimplePopups.py:1584 frontend/SimplePopups.py:1653 frontend/SimplePopups.py:1720
+#: frontend/SimplePopups.py:1777
 msgid ""
 "Cancelling.\n"
 "Please choose dates again."
 msgstr ""
 
-#: frontend/SimplePopups.py:1490 frontend/SimplePopups.py:1577
+#: frontend/SimplePopups.py:1517 frontend/SimplePopups.py:1604
 msgid "Choose Model for which you want to generate report : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1494
+#: frontend/SimplePopups.py:1521
 msgid "From Date : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1497
+#: frontend/SimplePopups.py:1524
 msgid "To Date : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1503
+#: frontend/SimplePopups.py:1530
 msgid " Generate production report for a model for a period"
 msgstr ""
 
-#: frontend/SimplePopups.py:1537
+#: frontend/SimplePopups.py:1564
 #, python-brace-format
 msgid ""
 "Generate report for model {model} for period (both days inclusive):\n"
@@ -773,81 +791,81 @@ msgid ""
 "End date : {toDate}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1584
+#: frontend/SimplePopups.py:1611
 msgid " Generate production report for a model"
 msgstr ""
 
-#: frontend/SimplePopups.py:1607
+#: frontend/SimplePopups.py:1634
 #, python-brace-format
 msgid "Generate report for model {model}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1646
+#: frontend/SimplePopups.py:1673
 msgid "Choose Model for which you want to generate today's report : "
 msgstr ""
 
-#: frontend/SimplePopups.py:1653
+#: frontend/SimplePopups.py:1680
 msgid " Generate today's production report for a model"
 msgstr ""
 
-#: frontend/SimplePopups.py:1675
+#: frontend/SimplePopups.py:1702
 #, python-brace-format
 msgid "Generate today's report for model {model}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1712
+#: frontend/SimplePopups.py:1739
 msgid "Generate today's full production report "
 msgstr ""
 
-#: frontend/SimplePopups.py:1716
+#: frontend/SimplePopups.py:1743
 msgid " Generate today's production report for ALL models"
 msgstr ""
 
-#: frontend/SimplePopups.py:1784
+#: frontend/SimplePopups.py:1811
 msgid "Rotation RPM (20 - 40)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1785
+#: frontend/SimplePopups.py:1812
 msgid "Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1786
+#: frontend/SimplePopups.py:1813
 msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1787
+#: frontend/SimplePopups.py:1814
 msgid "No. of Rotations in 1st Round (1 - 4)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1788
+#: frontend/SimplePopups.py:1815
 msgid "No. of Rotations in 2nd Round (1 - 4)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1793
+#: frontend/SimplePopups.py:1820
 msgid "Order of Rotations for LHS"
 msgstr ""
 
-#: frontend/SimplePopups.py:1794
+#: frontend/SimplePopups.py:1821
 msgid "Order of Rotations for RHS"
 msgstr ""
 
-#: frontend/SimplePopups.py:1800
+#: frontend/SimplePopups.py:1827
 msgid "Bypass Component Press and Second Tightening"
 msgstr ""
 
-#: frontend/SimplePopups.py:1835
+#: frontend/SimplePopups.py:1862
 msgid "Enter the password to open the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:1839
+#: frontend/SimplePopups.py:1866
 msgid "Wrong password: machine settings not opened"
 msgstr ""
 
-#: frontend/SimplePopups.py:1848
+#: frontend/SimplePopups.py:1875
 msgid "(no change)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1849
+#: frontend/SimplePopups.py:1876
 #, python-brace-format
 msgid ""
 "Change the machine settings for {model}:\n"
@@ -858,11 +876,11 @@ msgid ""
 "Enter the machine settings password:"
 msgstr ""
 
-#: frontend/SimplePopups.py:1854
+#: frontend/SimplePopups.py:1881
 msgid "Wrong password: machine settings not changed"
 msgstr ""
 
-#: frontend/SimplePopups.py:1860
+#: frontend/SimplePopups.py:1887
 #, python-brace-format
 msgid ""
 "'Bypass Component Press and Second Tightening' -> {value} for {model}.\n"
@@ -871,15 +889,15 @@ msgid ""
 "Enter the bypass password:"
 msgstr ""
 
-#: frontend/SimplePopups.py:1865
+#: frontend/SimplePopups.py:1892
 msgid "Wrong bypass password: machine settings not changed"
 msgstr ""
 
-#: frontend/SimplePopups.py:1882
+#: frontend/SimplePopups.py:1909
 msgid "A component is in the cycle: reboot the camera only between components (while the QR code is awaited)"
 msgstr ""
 
-#: frontend/SimplePopups.py:1889
+#: frontend/SimplePopups.py:1916
 #, python-brace-format
 msgid ""
 "Reboot the camera ({ip}).\n"
@@ -890,20 +908,20 @@ msgid ""
 "Enter the machine settings password:"
 msgstr ""
 
-#: frontend/SimplePopups.py:1895
+#: frontend/SimplePopups.py:1922
 msgid "Wrong password: the camera was not rebooted"
 msgstr ""
 
-#: frontend/SimplePopups.py:1923
+#: frontend/SimplePopups.py:1950
 msgid "The camera is rebooting. Its picture is back after about one to two minutes."
 msgstr ""
 
-#: frontend/SimplePopups.py:1925
+#: frontend/SimplePopups.py:1952
 #, python-brace-format
 msgid "The camera could not be rebooted: {reason}"
 msgstr ""
 
-#: frontend/SimplePopups.py:1936
+#: frontend/SimplePopups.py:1963
 #, python-brace-format
 msgid ""
 "Split pin and washer check -> {value}.\n"
@@ -912,119 +930,119 @@ msgid ""
 "Enter the machine settings password:"
 msgstr ""
 
-#: frontend/SimplePopups.py:1937
+#: frontend/SimplePopups.py:1964
 msgid "ON"
 msgstr ""
 
-#: frontend/SimplePopups.py:1937
+#: frontend/SimplePopups.py:1964
 msgid "OFF"
 msgstr ""
 
-#: frontend/SimplePopups.py:1941
+#: frontend/SimplePopups.py:1968
 msgid "Wrong password: the split pin and washer check not changed"
 msgstr ""
 
-#: frontend/SimplePopups.py:1944
+#: frontend/SimplePopups.py:1971
 msgid "The split pin and washer check could not be changed (Redis)"
-msgstr ""
-
-#: frontend/SimplePopups.py:1978
-#, python-brace-format
-msgid "{name}: at most 2 decimals"
-msgstr ""
-
-#: frontend/SimplePopups.py:1982
-#, python-brace-format
-msgid "{name}: '{text}' is not a valid whole number"
-msgstr ""
-
-#: frontend/SimplePopups.py:1982 frontend/SimplePopups.py:2014
-#, python-brace-format
-msgid "{name}: '{text}' is not a valid number"
-msgstr ""
-
-#: frontend/SimplePopups.py:1989 frontend/SimplePopups.py:2011
-#, python-brace-format
-msgid "{name}: '{text}' is not one of {allowed}"
 msgstr ""
 
 #: frontend/SimplePopups.py:2005
 #, python-brace-format
+msgid "{name}: at most 2 decimals"
+msgstr ""
+
+#: frontend/SimplePopups.py:2009
+#, python-brace-format
+msgid "{name}: '{text}' is not a valid whole number"
+msgstr ""
+
+#: frontend/SimplePopups.py:2009 frontend/SimplePopups.py:2041
+#, python-brace-format
+msgid "{name}: '{text}' is not a valid number"
+msgstr ""
+
+#: frontend/SimplePopups.py:2016 frontend/SimplePopups.py:2038
+#, python-brace-format
+msgid "{name}: '{text}' is not one of {allowed}"
+msgstr ""
+
+#: frontend/SimplePopups.py:2032
+#, python-brace-format
 msgid "{name}: {value} is outside {range}"
 msgstr ""
 
-#: frontend/SimplePopups.py:2008
+#: frontend/SimplePopups.py:2035
 #, python-brace-format
 msgid "{name}: {value} has more than {decimals} decimals"
 msgstr ""
 
-#: frontend/SimplePopups.py:2016
+#: frontend/SimplePopups.py:2043
 #, python-brace-format
 msgid "{name}: missing"
 msgstr ""
 
-#: frontend/SimplePopups.py:2031
+#: frontend/SimplePopups.py:2058
 msgid "Only an Administrator or a Supervisor can change the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:2041
+#: frontend/SimplePopups.py:2068
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr ""
 
-#: frontend/SimplePopups.py:2055
+#: frontend/SimplePopups.py:2082
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr ""
 
-#: frontend/SimplePopups.py:2057
+#: frontend/SimplePopups.py:2084
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr ""
 
-#: frontend/SimplePopups.py:2060
+#: frontend/SimplePopups.py:2087
 msgid "Model"
 msgstr ""
 
-#: frontend/SimplePopups.py:2081
+#: frontend/SimplePopups.py:2108
 msgid "New settings apply from the next component of the chosen model."
 msgstr ""
 
-#: frontend/SimplePopups.py:2082
+#: frontend/SimplePopups.py:2109
 msgid "Save"
 msgstr ""
 
-#: frontend/SimplePopups.py:2082
+#: frontend/SimplePopups.py:2109
 msgid "Reset"
 msgstr ""
 
-#: frontend/SimplePopups.py:2084
+#: frontend/SimplePopups.py:2111
 msgid "Reboot Camera"
 msgstr ""
 
-#: frontend/SimplePopups.py:2085
+#: frontend/SimplePopups.py:2112
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr ""
 
-#: frontend/SimplePopups.py:2087
+#: frontend/SimplePopups.py:2114
 msgid "Split Pin and Washer Check"
 msgstr ""
 
-#: frontend/SimplePopups.py:2089
+#: frontend/SimplePopups.py:2116
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr ""
 
-#: frontend/SimplePopups.py:2129
+#: frontend/SimplePopups.py:2156
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
 "They apply from the next {model} component."
 msgstr ""
 
-#: frontend/SimplePopups.py:2131
+#: frontend/SimplePopups.py:2158
 msgid "Could not save the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:2134
+#: frontend/SimplePopups.py:2161
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr ""

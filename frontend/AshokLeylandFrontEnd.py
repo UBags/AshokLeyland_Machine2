@@ -833,6 +833,12 @@ class AshokLeylandFrontEnd(QMainWindow):
                                                                               splitPinCheck=(lambda: self.splitPinCheckOn, self.setSplitPinCheck)))
         machine_settings_menu = bind(menu_bar.addMenu('Machine Settings'), 'Machine Settings', 'setTitle', fmt=' {} ')
         machine_settings_menu.addAction(machine_settings_act)
+        # CHANGES 416: each vision check on a fresh picture, in a window with its own camera server (password
+        # frontend.vision.test.password; any role - the password is the gate; independent of the machine's cycle)
+        vision_test_act = bind(QAction('Test each Vision Check', self), 'Test each Vision Check', fmt=' {} ')
+        vision_test_act.triggered.connect(self.openVisionTest)
+        machine_settings_menu.addSeparator()
+        machine_settings_menu.addAction(vision_test_act)
         if not canChangeMachineSettings(self.role):
             machine_settings_act.setDisabled(True)
 
@@ -870,6 +876,7 @@ class AshokLeylandFrontEnd(QMainWindow):
                 noteSuppressed()
 
             AshokLeylandFrontEnd.shutdownThreads = True
+            self.closeVisionTest()         # CHANGES 416: and its camera server
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -967,6 +974,7 @@ class AshokLeylandFrontEnd(QMainWindow):
             except Exception:
                 noteSuppressed()
             AshokLeylandFrontEnd.shutdownThreads = True
+            self.closeVisionTest()         # CHANGES 416: and its camera server
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -1330,6 +1338,47 @@ class AshokLeylandFrontEnd(QMainWindow):
                 self.manualAbort()
                 return True
         return super().eventFilter(obj, event)
+
+    def openVisionTest(self):
+        """CHANGES 416: Machine Settings -> Test each Vision Check: the password (frontend.vision.test.password), then the
+        vision test window (frontend/TestImagesFE.py), which starts its own camera server and stops it when closed.
+        One window at a time (asked again: the open one is brought to the front)."""
+        window = getattr(self, "visionTestWindow", None)
+        if window is not None:
+            window.show(); window.raise_(); window.activateWindow()
+            return
+        entered = self._runDialog(getJustPassword, textToShow=tr("Test each Vision Check.\nEnter the password:"))
+        if not entered:
+            return                                          # cancelled
+        if entered != CosThetaConfigurator.getInstance().getVisionTestPassword():
+            self._runDialog(showErrorMessage, tr("Wrong password - the vision test is not opened"), auto_close_duration=3)
+            return
+        try:
+            from frontend.TestImagesFE import TestImagesFE
+            self.visionTestWindow = TestImagesFE()
+            self.visionTestWindow.closed.connect(self._visionTestClosed)
+            self.visionTestWindow.show()
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource, f"Vision test window opened by {self.username}")
+        except Exception as e:
+            self.visionTestWindow = None
+            printRed(f"Could not open the vision test window: {e}")
+            self._runDialog(showErrorMessage, tr("The vision test could not be opened"), auto_close_duration=3)
+
+    def _visionTestClosed(self):
+        self.visionTestWindow = None
+        try:
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource, "Vision test window closed (its camera server stopped)")
+        except Exception:
+            noteSuppressed()
+
+    def closeVisionTest(self):
+        """CHANGES 416: the frontend closing - the vision test window too, and so its camera server."""
+        window = getattr(self, "visionTestWindow", None)
+        if window is not None:
+            try:
+                window.close()
+            except Exception:
+                noteSuppressed()
 
     def manualAbort(self):
         # The frontend's own abort (2026-11-08): for when the machine's cycle was aborted and the frontend did not follow.

@@ -39,3 +39,4 @@ flowchart TB
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
   W -->|"OK (not a skipped check)"| OUT4["oksound.q"]
+  VTS["TestImagesCameraServer (CHANGES 416)<br/>visiontest.request.q → own RTSPCam → same takeThreePictures /<br/>resizePicturesForState → own worker → visiontest.result.q"] -.->|"same functions"| T & C

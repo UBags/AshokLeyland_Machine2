@@ -10023,3 +10023,43 @@ Uddi's laptop run (21:41): `DryRun_All_Servers_Integrated_Cycle.log` ended in th
   state sync in sync; Startup_Backup 16 / 16, Frontend_Languages 100 / 100, SplitPin_Switch 42 passed, Heartbeat 29 / 29,
   Models 23 / 23, Qt 16 / 16, State sync 15 / 15, Camera reboot 26 / 26, FEServer_Cycles 181 / 181.
 - `docs/sandbox-setup.md`: the sandbox's `PYTHONUNBUFFERED=1` noted, and the frontend loop now runs as on the laptop.
+
+## 416. Test each Vision Check: a window and its own camera server (2026-12-07)
+
+Uddi: test any vision check on the camera without going through the earlier stages - a password-protected menu item,
+a window with the checks, a separate camera server with its own ffmpeg stream running the camera server's exact checks,
+closed with the window. Decided: independent of the cycle (no READ_QR_CODE gate, no hold of the IOServer); an earlier test
+a check cannot do without is asked for first, otherwise the check's fallback; both machines.
+- **Frontend:** Machine Settings -> "Test each Vision Check" (translated), password `frontend.vision.test.password`
+  (costheta@123; `CHANGE_ME` in the example files) -> `openVisionTest` (one window at a time; wrong password -> notice);
+  `closeVisionTest` in both shutdown paths.
+- **`frontend/TestImagesFE.py`** (English only): component (test QR code `<prefix>$VISIONTEST$<time>` per QR code
+  pattern, or one typed), "New component", the 9 checks in the machine's order with what each needs, "Take Picture and
+  Check Image", result, picture checked / as taken, log. Spawns the server (not daemon - it has children), polls
+  `visiontest.result.q` every 100 ms without blocking; close -> `stop`, then terminate / kill after
+  `frontend.visiontest.stop.wait.sec` (15).
+- **`camera/TestImagesCameraServer.py`:** `VisionTestServer` - own `RTSPCam` (`<camera>-visiontest`), own
+  `VisionCheckWorker` (trial pictures off), the camera server's picture path and the worker's `assess`. Its
+  `ImageProcessor` state is its own process's: QR code from the request (`fetchQRCodeInChecks=False`), no state file, no
+  alarm / OK sound / notice, nothing to IO / FE production queues or the DB. New QR code / reset -> `endOfCycle`.
+  Mandatory (`utils/VisionTestChecks.MANDATORY`, judged on what the server holds): top bearing <- hub picture; nut / washer
+  <- hub + top bearing OK (ring); cap <- hub, top bearing, nut pictures -> "run first: ..." before any picture. Fallbacks
+  named in the details (knuckle frame, hub centre, bearing ring); the Machine Settings split pin switch not applied.
+  Camera not connected / stalled -> NOT OK with the reason. Stops when the frontend process is gone.
+- **`camera/CameraProcessorServer.py`:** the frame-taking and resizing blocks of `TakePictures.processItem` /
+  `ConverterScalerAndProcessor.processItem` moved unchanged into module functions `takeThreePictures` /
+  `resizePicturesForState`, called by both servers (one copy, so the test cannot drift from production).
+- **Redis:** `visiontest.request.q` (FE -> test server), `visiontest.result.q` (test server -> FE; status and results,
+  pictures as PNG); send / read functions in `utils/RedisUtils.py`; both in `applicationQueues`.
+- **Keys** (all six properties files): queue names, password, `visiontest.poll.sec` 0.5, `visiontest.worker.ready.wait.sec`
+  900, `frontend.visiontest.stop.wait.sec` 15.
+- Catalogues kn / ta / hi: 4 new texts (drafts), 272 in all, none untranslated.
+- **Run (sandbox, Python 3.12, Xvfb):** `DryRun_Vision_Test.py` 54 / 54 on both machines (the real spawned server: ready
+  with problems "no YOLO weights; camera not connected", a check -> NOT OK "camera not connected", stops on close);
+  `DryRun_Tuning_Keys` 287 / 287 both; `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both; run as on the laptop
+  (`env -u PYTHONUNBUFFERED PYTHONIOENCODING=cp1252`, into files): Frontend_Languages 100 / 100, FEServer_Cycles 181 / 181,
+  SplitPin_Switch PASS, Camera_Reboot PASS, Camera_State_File 19 / 19, Vision_Check_Timeout 23 / 23, Pipeline DB row.
+  `DryRun_Cap_Production_Path` 8 / 12 - the same 4 failures with the change stashed (no YOLO here; pre-existing).
+  Not run: a real camera, the YOLO models (laptop / plant, step 33).
+- Docs: HLD §4, LLD §3 / §5, code graph 1 / 2 / 3 / 6 (+ SVGs; 99 live modules of 475), CLAUDE.md, plant-pc-verification
+  step 33, both test READMEs.

@@ -191,6 +191,7 @@ MonitorGetPicQueue ─▶ TakePictures ─▶ ConverterScalerAndProcessor ─▶
 
 1. `MonitorGetPicQueue` reads `io2camera.q`. It ignores any request whose id is not `camera:activeRequest`. An END_OF_CYCLE message is passed down the same queues as an item (`endOfCycleCommand`); `ConverterScalerAndProcessor` calls `ImageProcessor.endOfCycle()` when it reaches it, so after any check queued or running (CHANGES §110; before, `MonitorGetPicQueue` dropped the state at once and a check still running wrote the old cycle's state back).
 2. `TakePictures` takes three pictures with `RTSPCam.getFrameAfter`: each a frame that arrived after the request and after the previous picture, waiting at most `camera.frame.max.wait.sec` (1 s). None in time (stalled stream) or camera not connected: the answer carries `noPictureReason` (CHANGES §84).
+   (`TakePictures` and `ConverterScalerAndProcessor` call the module functions `takeThreePictures` / `resizePicturesForState`, CHANGES 416, also used by the vision test server.)
 3. `ConverterScalerAndProcessor` resizes each picture to the state's target size (`vision.<vendor>.machine.state.N.target.*`, 1280 × 720 for every state) and passes the six (each of the three twice) to the vision check in the worker process (`VisionCheckWorker`; the only mode since 2026-11-15, CHANGES §105), within `vision.<vendor>.check.timeout.sec`. Before the knuckle check, `ImageProcessor.prepareForKnuckleCheck()` decides between a new cycle (a new QR code on `qrcode2camera.q`: the cycle's state dropped) and a retake (the QR code kept, the knuckle picture and frame dropped). With a `noPictureReason`, or no picture, the check is not run: NOT OK with the reason. A NOT OK also sends `alarm.q`; an OK (not a skipped split pin check) sends `oksound.q` before the result goes to the frontend, and the heartbeat server plays the OK beep (`utils/VerdictSound.playOkSound`: winsound from a daemon thread, Windows only; `camera.ok.sound`; CHANGES §348, played by the heartbeat server since §406 - one sound for every OK).
 4. The answer goes to `camera2io.q` with the request id and to `camera2fe.q` with both images and the reason.
 
@@ -514,6 +515,27 @@ it (`_setBypassTiles`, logged "Bypass tiles shown / cleared ..."): `cycleSetting
 (`_showBypassedStepsIfSet`; key absent = left as it is) and Torque 1's `moveToState`. A bypassed tile
 (`CosThetaOutcomeContainer.setBypassed`): title as it is, picture area `bypassedImageStylesheet` (dark grey) with no text,
 "Bypassed" below; `setDefault()` brings it back (`ResultsContainer.setPressAndTightening2Default`).
+
+**Test each Vision Check** (CHANGES 416; Machine Settings menu, password `frontend.vision.test.password`, costheta@123):
+`openVisionTest` opens one `frontend/TestImagesFE.TestImagesFE` window (English only), which spawns
+`camera/TestImagesCameraServer.startTestImagesCameraServer(parentPid)` as its own process (`VisionTestCameraServer`, not
+supervised, not in the heartbeat) and stops it when the window closes (`stop` request, then terminate / kill after
+`frontend.visiontest.stop.wait.sec`); `closeVisionTest` at the frontend's shutdown. It runs beside the cycle, at any state:
+no PLC, no IOServer, no production queue, no DB row.
+- **Window:** component (a test QR code `<prefix>$VISIONTEST$<time>` per QR code pattern of `QRCodeHelper`, or any QR code
+  typed), "New component" (reset), the 9 checks in the machine's order with the line of what each needs
+  (`utils/VisionTestChecks.py`), "Take Picture and Check Image", the result, the picture checked (or as taken), the log.
+- **Test camera server:** `VisionTestServer` - its own `RTSPCam` (`<camera>-visiontest`, a second stream to the same
+  camera), its own `VisionCheckWorker` (pictures not saved), the camera server's own picture path
+  (`takeThreePictures`, `resizePicturesForState`) and the worker's `assess` - the exact checks of the cycle. Vision state
+  in its own `ImageProcessor` (process-local): the QR code from the request (`fetchQRCodeInChecks=False`, the production
+  QR code queue never read), no state file, no trial pictures, no alarm / OK sound / notice. A new QR code or "New
+  component" -> `endOfCycle` (earlier results dropped). Mandatory earlier tests (refused with "run first: ..." before a
+  picture is taken): top bearing <- hub (its picture); nut / washer <- hub + top bearing OK (its ring); cap <- hub, top bearing,
+  nut / washer (their pictures). Otherwise the checks' own fallbacks (knuckle frame -> centres from the properties, hub
+  centre -> the picture's own, bearing ring), named in the details. The split pin switch of Machine Settings is not
+  applied. Camera not connected / stalled stream -> NOT OK with the reason. Stops by itself when the frontend process is
+  gone (`_parentAlive`).
 
 ### 5.1 Languages (CHANGES 156)
 

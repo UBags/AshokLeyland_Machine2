@@ -13,6 +13,7 @@ flowchart TB
       P5["P5 DB server<br/>persistence/DBServer"]
       P6["P6 Frontend (PySide6)<br/>frontend/AshokLeylandFrontEnd"]
       P7["P7 Heartbeat + alarm<br/>monitorAllConnections"]
+      VT["Vision test camera server (while the window is open)<br/>camera/TestImagesCameraServer · own worker"]
     end
     subgraph OSEXE["OtherServices.exe = OtherServices.py"]
       WS["endpoints/AshokLeylandWebService (Flask)"]
@@ -35,6 +36,9 @@ flowchart TB
   MP --> SUP
   SUP -. restarts .-> P2 & P3 & P4 & P5 & P6 & P7
   P2 -- spawn --> P2W
+  P6 -.->|"spawn: Machine Settings → Test each Vision Check (CHANGES 416)"| VT
+  VT -->|"own RTSP stream"| CAM
+  VT <--> REDIS
   P1 & P2 & P3 & P4 & P5 & P6 & P7 <--> REDIS
   P4 <-->|PLCDataIO| PLC
   P2 -->|RTSP stream, ISAPI keepalive| CAM

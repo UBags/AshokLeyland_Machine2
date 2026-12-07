@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 96 of 463 Python modules (as of CHANGES 409) are reachable from those two (imports at module level and inside functions).
+- **Live:** 99 of 475 Python modules (as of CHANGES 416) are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -68,6 +68,7 @@ flowchart TB
       P5["P5 DB server<br/>persistence/DBServer"]
       P6["P6 Frontend (PySide6)<br/>frontend/AshokLeylandFrontEnd"]
       P7["P7 Heartbeat + alarm<br/>monitorAllConnections"]
+      VT["Vision test camera server (while the window is open)<br/>camera/TestImagesCameraServer · own worker"]
     end
     subgraph OSEXE["OtherServices.exe = OtherServices.py"]
       WS["endpoints/AshokLeylandWebService (Flask)"]
@@ -90,6 +91,9 @@ flowchart TB
   MP --> SUP
   SUP -. restarts .-> P2 & P3 & P4 & P5 & P6 & P7
   P2 -- spawn --> P2W
+  P6 -.->|"spawn: Machine Settings → Test each Vision Check (CHANGES 416)"| VT
+  VT -->|"own RTSP stream"| CAM
+  VT <--> REDIS
   P1 & P2 & P3 & P4 & P5 & P6 & P7 <--> REDIS
   P4 <-->|PLCDataIO| PLC
   P2 -->|RTSP stream, ISAPI keepalive| CAM
@@ -133,6 +137,7 @@ flowchart LR
   DB["P5 DB server"]
   HB["P7 Heartbeat + alarm"]
   LOG["P1 Logging"]
+  VT["Vision test camera server"]
 
   IO -->|"io2qrcode.q · arm read"| QR
   IO -->|"io2qrcodeabort.q · abort read"| QR
@@ -152,6 +157,8 @@ flowchart LR
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
   CAM -->|"oksound.q · OK sound, wavs/ok_sound.wav (CHANGES 406, 409)"| HB
+  FE -->|"visiontest.request.q · check / reset / stop (CHANGES 416)"| VT
+  VT -->|"visiontest.result.q · status, result + pictures"| FE
   HB -->|"hb2io.q · per-server status"| IO
   HB -->|"hb2fe.q · per-server status"| FE
   MP & FE -->|"stopcommandQ"| ALL(("all servers"))
@@ -232,6 +239,7 @@ flowchart TB
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
   W -->|"OK (not a skipped check)"| OUT4["oksound.q"]
+  VTS["TestImagesCameraServer (CHANGES 416)<br/>visiontest.request.q → own RTSPCam → same takeThreePictures /<br/>resizePicturesForState → own worker → visiontest.result.q"] -.->|"same functions"| T & C
 ```
 
 SVG: [`3_camera.svg`](3_camera.svg)
@@ -398,7 +406,7 @@ flowchart LR
     camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>256 lines</small>"]
     camera_BungSegmenter["BungSegmenter<br/><small>2405 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
-    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1763 lines</small>"]
+    camera_CameraProcessorServer["CameraProcessorServer<br/><small>1788 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>413 lines</small>"]
     camera_CapFaceCheck["CapFaceCheck<br/><small>744 lines</small>"]
@@ -418,6 +426,7 @@ flowchart LR
     camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
     camera_ModelManager["ModelManager<br/><small>447 lines</small>"]
     camera_RTSPCam["RTSPCam<br/><small>1239 lines</small>"]
+    camera_TestImagesCameraServer["TestImagesCameraServer<br/><small>293 lines</small>"]
     camera_VisionCheckWorker["VisionCheckWorker<br/><small>384 lines</small>"]
     camera_VisionFrame["VisionFrame<br/><small>358 lines</small>"]
   end
@@ -445,13 +454,14 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2504 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2627 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
-    frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>138 lines</small>"]
+    frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>146 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
     frontend_SimplePopups["SimplePopups<br/><small>2207 lines</small>"]
+    frontend_TestImagesFE["TestImagesFE<br/><small>340 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
     frontend_frontendutils_CosThetaImageUtils["CosThetaImageUtils<br/><small>496 lines</small>"]
@@ -459,8 +469,8 @@ flowchart LR
     frontend_frontendutils_FrontEndLogger["FrontEndLogger<br/><small>83 lines</small>"]
   end
   subgraph pkg_frontend_newwidgets["frontend.newwidgets"]
-    frontend_newwidgets_CosThetaOutcomeContainer["CosThetaOutcomeContainer<br/><small>458 lines</small>"]
-    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>438 lines</small>"]
+    frontend_newwidgets_CosThetaOutcomeContainer["CosThetaOutcomeContainer<br/><small>462 lines</small>"]
+    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>447 lines</small>"]
     frontend_newwidgets_CosThetaSimpleMessageContainer["CosThetaSimpleMessageContainer<br/><small>124 lines</small>"]
     frontend_newwidgets_ToggleMessageContainer["ToggleMessageContainer<br/><small>121 lines</small>"]
   end
@@ -490,6 +500,7 @@ flowchart LR
     utils_ShutdownWait["ShutdownWait<br/><small>47 lines</small>"]
     utils_StateSync["StateSync<br/><small>214 lines</small>"]
     utils_VisionKeyNames["VisionKeyNames<br/><small>140 lines</small>"]
+    utils_VisionTestChecks["VisionTestChecks<br/><small>91 lines</small>"]
   end
   MainProgram --> frontend_SimplePopups
   MainProgram --> persistence_Persistence
@@ -572,6 +583,10 @@ flowchart LR
   camera_KnuckleLocator --> camera_VisionFrame
   camera_KnuckleLocator -.-> camera_ModelManager
   camera_RTSPCam --> utils_IPUtils
+  camera_TestImagesCameraServer -.-> camera_CameraProcessorServer
+  camera_TestImagesCameraServer -.-> camera_RTSPCam
+  camera_TestImagesCameraServer -.-> camera_VisionCheckWorker
+  camera_TestImagesCameraServer -.-> utils_VisionTestChecks
   camera_VisionCheckWorker -.-> camera_CameraProcessorServer
   costhetaio_allenbradley_AllenBradleyPLCDataIO --> costhetaio_commonplc_PLCDataIO
   costhetaio_commonplc_MockPLCDataIO --> costhetaio_commonplc_MockPLC
@@ -606,11 +621,14 @@ flowchart LR
   frontend_AshokLeylandFrontEnd --> frontend_widgets_CosThetaSeparators
   frontend_AshokLeylandFrontEnd --> persistence_Persistence
   frontend_AshokLeylandFrontEnd --> utils_StateSync
+  frontend_AshokLeylandFrontEnd -.-> frontend_TestImagesFE
   frontend_CosThetaMonitorDimensions -.-> frontend_QtMessages
   frontend_FrontendNotices --> frontend_FrontendI18n
   frontend_SimplePopups --> frontend_FrontendI18n
   frontend_SimplePopups --> persistence_Persistence
   frontend_SimplePopups -.-> utils_CameraReboot
+  frontend_TestImagesFE --> utils_VisionTestChecks
+  frontend_TestImagesFE -.-> camera_TestImagesCameraServer
   frontend_frontendutils_CosThetaImageUtils --> frontend_CosThetaMonitorDimensions
   frontend_frontendutils_CosThetaLabelUtils --> frontend_CosThetaStylesheets
   frontend_frontendutils_CosThetaLabelUtils --> frontend_frontendutils_CosThetaImageUtils

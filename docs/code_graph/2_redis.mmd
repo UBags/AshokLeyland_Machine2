@@ -7,6 +7,7 @@ flowchart LR
   DB["P5 DB server"]
   HB["P7 Heartbeat + alarm"]
   LOG["P1 Logging"]
+  VT["Vision test camera server"]
 
   IO -->|"io2qrcode.q · arm read"| QR
   IO -->|"io2qrcodeabort.q · abort read"| QR
@@ -26,6 +27,8 @@ flowchart LR
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
   CAM -->|"oksound.q · OK sound, wavs/ok_sound.wav (CHANGES 406, 409)"| HB
+  FE -->|"visiontest.request.q · check / reset / stop (CHANGES 416)"| VT
+  VT -->|"visiontest.result.q · status, result + pictures"| FE
   HB -->|"hb2io.q · per-server status"| IO
   HB -->|"hb2fe.q · per-server status"| FE
   MP & FE -->|"stopcommandQ"| ALL(("all servers"))
