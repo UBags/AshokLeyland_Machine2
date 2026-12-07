@@ -9799,3 +9799,17 @@ Uddi, 15:48.
 Uddi, 15:58: `vision.<vendor>.knuckle.locator.arm.negative.check` True on **both** machines (code default True,
 allenbradley True; points unchanged, N / E / S / W 100 px from the spindle). Reference commit 3ff7ccf (both manifests).
 Not tested (Uddi: no tests). `Verify_Vision_Config_Equivalence.py` both folders: ALL EQUIVALENT.
+
+## 408. Knuckle boss concentricity 8 -> 14 on Machine 2 - HACK (2026-12-07)
+
+Plant 18:35:04 and 18:43 / 18:47:42 (DOSTPLUS RHS): "left boss not found"; the retakes passed. Sandbox (MobileSAM CPU)
+on the 18:35:04 and 18:47:42 pictures: every left-boss mask passed every boss rule except concentricity (9.9 / 10.9 >
+8). The mask's centre sits below / inward of the pin on every picture - left (+6.2, +7.7), (+6.4, +8.8), (+5.8, +4.2);
+right (-4.0, +3.5), (-4.9, +4.0), (-5.3, +4.3) - because the machined face runs on towards the knuckle body; the left
+boss lands at 7 - 11 px against 8. Gamma 0.8 / 0.9 / 1.2 / 1.5 on 18:47:42: concentricity 10.3 - 11.4, no help.
+
+**Hack (Uddi 19:02):** `vision.siemens.knuckle.locator.boss.concentricity.max` 8.0 -> 14.0 in the 5 properties files
+(allenbradley and the code default stay 8.0). Loosens both bosses. **Robust fix to build:** subtract each boss's usual
+centre-to-pin offset (about +6,+6 left / -5,+4 right, measured on labelled pictures of both models and sides) before
+the limit, then the limit back to 8; check the knuckle pictures and the empty fixture. Properties only - no code
+change, no reference commit. Not tested (Uddi: no checks).
