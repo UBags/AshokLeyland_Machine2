@@ -37,6 +37,10 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
     badComponentSoundFile = f"{wavDirectory}BadComponent.wav"
     okSoundFile = f"{wavDirectory}ok_sound.wav"         # CHANGES 409: the OK sound of a vision check passed
     okSoundOn: bool = CosThetaConfigurator.getTuning("camera.ok.sound", True)
+    chooseModeSoundFile = f"{wavDirectory}Choose Test or Production.wav"   # CHANGES 410: the mode dialog's sound
+    # CHANGES 410: "System is ready" once every connection has been green this long after any time they were not (start
+    # included); 0 = never played
+    readySoundAfterSecs: float = CosThetaConfigurator.getTuning("heartbeat.ready.sound.after.sec", 5.0)
 
     MINIMUM_CONSECUTIVE_DOWNS_NEEDED_FOR_ALARM: int = CosThetaConfigurator.getInstance().getMinimumContinuousDisconnectionsNeededToSendAlarm()
 
@@ -68,6 +72,10 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
         self.redisHealthy: bool = True
         self.redisHealthReason: str = ""
         self.redisChecks: int = 0
+        # CHANGES 410: "System is ready" - set before the monitoring thread starts, which reads them
+        self.readySoundPending: bool = True          # not all green since the last "System is ready" (or since start)
+        self.allGreenSince: Union[float, None] = None    # time.monotonic() since when every connection is green
+        self.seenAlive: set = set()                  # servers heard ALIVE at least once since this server started
         self.launchRedisHealthCheckThread()
         self.launchConnectionAlarmMonitoringThread()
         self.launchThreadForBadComponentAlarm()
@@ -231,6 +239,10 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
 
                     objRef.clearQueue()
 
+                    # CHANGES 410: "System is ready" after every connection has been green for readySoundAfterSecs
+                    objRef.seenAlive.update(name for name, alive in statuses.items() if alive)
+                    objRef.readySoundStep(allok, time.monotonic())
+
                     if not allok:
                         if not objRef.alarmSoundedAtLeastOnceForCurrentDisconnection:
                             objRef.addItem(HeartbeatAndAlarmServer.beepMessage)
@@ -321,6 +333,55 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
 
         threading.Thread(name="OK Sound Thread", target=listenForOk, daemon=True).start()
 
+    READY_SOUND_SERVERS = ("qrcode", "camera", "io", "db", "fe")
+
+    def readySoundStep(self, allok: bool, now: float) -> bool:
+        """CHANGES 410: called by the connection monitoring thread after each status round. Green = the same `allok` as
+        the combined status (every server's lamp up and Redis healthy) and, since the lamps count a server as up until
+        it has missed min.continuous.disconnections.to.send.alarm heartbeats, every server heard ALIVE at least once
+        since this server started. Not green -> "System is ready" is due again; green for readySoundAfterSecs -> it is
+        played once (its own thread; the monitoring loop does not wait). -> True when it was played now."""
+        green = allok and all(name in self.seenAlive for name in HeartbeatAndAlarmServer.READY_SOUND_SERVERS)
+        if not green:
+            if not self.readySoundPending:
+                logBoth('logInfo', HeartbeatAndAlarmServer.logSource,
+                        "Connections not all green - 'System is ready' again once all are green for "
+                        f"{HeartbeatAndAlarmServer.readySoundAfterSecs:g} s", Logger.GENERAL)
+            self.readySoundPending = True
+            self.allGreenSince = None
+            return False
+        if self.allGreenSince is None:
+            self.allGreenSince = now
+        if not self.readySoundPending or HeartbeatAndAlarmServer.readySoundAfterSecs <= 0:
+            return False
+        if now - self.allGreenSince < HeartbeatAndAlarmServer.readySoundAfterSecs:
+            return False
+        self.readySoundPending = False
+        logBoth('logInfo', HeartbeatAndAlarmServer.logSource,
+                f"All connections green for {HeartbeatAndAlarmServer.readySoundAfterSecs:g} s - 'System is ready'",
+                Logger.SUCCESS)
+        threading.Thread(name="Ready Sound", target=HeartbeatAndAlarmServer.playSoundFile,
+                         args=(HeartbeatAndAlarmServer.connectedSoundFile,), daemon=True).start()
+        return True
+
+    @staticmethod
+    def playSoundFile(path: str, wait: bool = True) -> str:
+        """CHANGES 410: plays a WAV file (winsound, SND_NODEFAULT: never Windows' default sound in its place); wait=False
+        returns at once (SND_ASYNC). -> "winsound", "missing" (no file) or "not Windows"."""
+        if not HeartbeatAndAlarmServer.windows:
+            return "not Windows"
+        if not os.path.isfile(path):
+            try:
+                logBoth('logCritical', HeartbeatAndAlarmServer.logSource, f"Sound file missing: {path}", Logger.ISSUE)
+            except Exception:
+                noteSuppressed()
+            return "missing"
+        try:
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_NODEFAULT | (0 if wait else winsound.SND_ASYNC))
+        except Exception:
+            noteSuppressed()              # no sound device: nothing else is affected
+        return "winsound"
+
     @staticmethod
     def playOkSoundFile() -> str:
         """CHANGES 409: plays wavs/ok_sound.wav and returns when it has played (called from the OK Sound Thread, so
@@ -355,6 +416,12 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
 
     def postWorkLoop(self):
         return
+
+def playChooseModeSound() -> str:
+    """CHANGES 410: "Choose Test or Production" as the mode dialog comes up - called by MainProgram just before
+    chooseMode(), when the heartbeat server's process is not running yet (it starts after the login), so this one sound is
+    played in MainProgram's process; the file and the player stay here with every other sound. Does not wait."""
+    return HeartbeatAndAlarmServer.playSoundFile(HeartbeatAndAlarmServer.chooseModeSoundFile, wait=False)
 
 def startHeartbeatAndAlarmServer():
     hdServer=HeartbeatAndAlarmServer()

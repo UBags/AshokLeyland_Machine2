@@ -9846,3 +9846,45 @@ sure every sound of the system is played by the heartbeat server; (3) the heartb
   on real Redis: 1 OK -> 1 sound; 3 OKs sent at once -> 2 sounds (the first read alone, the other two merged); 2 OKs 0.2 s
   apart -> 2 sounds. `DryRun_Heartbeat_And_Startup.py` (machine2): 25 / 29, the same 4 failures as before the change
   (H10, H10b, H11 x2: the frontend's `SimplePopups` cannot be imported in the sandbox). Not run: the sound itself (Windows).
+
+## 410. "System is ready" after 5 s of all connections green; "Choose Test or Production" at the mode dialog (2026-12-07)
+
+Uddi, 19:55.
+- **(1) "System is ready"** (`wavs/System is ready.wav`, declared in the heartbeat server since before this repo, never
+  played): `HeartbeatAndAlarmServer.readySoundStep(allok, now)`, called by the connection monitoring thread after every
+  status round.
+  - Green = the same `allok` as the combined status to the IOServer (QR code, camera, IOServer, DB, frontend lamps up,
+    Redis healthy) **and** every one of the five servers heard ALIVE at least once since the heartbeat server started.
+    The second part is needed because the lamps count a server as up until it has missed
+    `min.continuous.disconnections.to.send.alarm` (3) heartbeats: with no heartbeat at all the first rounds (~4 s at 2 s a
+    round) read green.
+  - Not green -> due again ("Connections not all green ..." logged once); green for `heartbeat.ready.sound.after.sec`
+    (new tuning key, 5.0; 0 = never) -> played once ("All connections green for 5 s - 'System is ready'"), from its own
+    thread (the monitoring loop does not wait). At start it is due from the beginning.
+  - Measured on the status rounds (`combinedheartbeat.connectionstatus.sleepinterval.sec` = 2 s), so it sounds 5 - 7 s
+    after the last lamp turns green.
+- **(2) "Choose Test or Production"**: `wavs/Choose Test or Production.wav`, made here with Kokoro TTS (kokoro-onnx 1.0,
+  voice af_heart - a female US voice, as "System is ready" (its pitch ~215 Hz); speed 0.95), trimmed, peak 0.51 as
+  "System is ready", 24 kHz mono 16-bit PCM (its format), 1.53 s. Played by MainProgram just before `chooseMode()`:
+  `MainProgram.playChooseModeSound` -> the heartbeat module's `playChooseModeSound()` (imported inside the function -
+  Windows child processes re-import MainProgram) -> `HeartbeatAndAlarmServer.playSoundFile(..., wait=False)` (SND_ASYNC: the
+  dialog is not held up; a failure never stops the start). **Exception to "every sound by the heartbeat server":** its
+  process starts only after the login, so this one sound plays in MainProgram's process; the file and the player stay in
+  the heartbeat module. The alternative - starting the heartbeat server before the mode dialog - would need its siren held
+  until the other servers are started; not done.
+- New `HeartbeatAndAlarmServer.playSoundFile(path, wait=True)`: winsound, `SND_FILENAME | SND_NODEFAULT` (+ `SND_ASYNC`),
+  missing file logged -> "missing"; "not Windows" elsewhere.
+- Properties: `heartbeat.ready.sound.after.sec=5.0` in the six files (live, Machine1, Machine2 and the three examples), after
+  `camera.ok.sound`.
+- Still as noted in 409: winsound plays one sound per process, a new one cuts the one playing. "System is ready" needs
+  every lamp green, the siren a lamp red, so the two do not meet; an OK sound within the same second could cut it.
+- Docs: LLD §6, CLAUDE.md (sounds, verification step 31), plant-pc-verification step 31, code graph 6 (line counts).
+- **Run (sandbox, winsound stood in, real Redis):**
+  - `readySoundStep` on made-up times (green 0 - 9 s, red at 10, green 11 - 30, red 31, green 32, red 33, green 34 - 39):
+    played at 5.0, 16 and 39 - never before 5 s of green; servers never heard ALIVE -> never played.
+  - The real server with five stand-in servers beating every 0.5 s: start -> "System is ready" at 8.0 s; camera silent
+    12 - 24 s -> played again at 32.0 s; DB silent 2 s (its lamp stays green) -> not played. Flags 0x20002.
+  - `playChooseModeSound()` -> "winsound", `Choose Test or Production.wav`, flags 0x20003 (async).
+  - `DryRun_Tuning_Keys.py` both folders 287 / 287; `DryRun_Heartbeat_And_Startup.py` (machine2) 25 / 29, the same 4
+    sandbox failures as before (frontend `SimplePopups` not importable here).
+  Not run: the sounds themselves (Windows); MainProgram's start (needs the frontend dialogs).

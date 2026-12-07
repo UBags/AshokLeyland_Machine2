@@ -156,6 +156,15 @@ def startTheFrontendServer(mode : str, username : str, role : str):
 #     from endpoints.AshokLeyland_MI_Light import startMIServer
 #     startMIServer()
 
+def playChooseModeSound() -> None:
+    """CHANGES 410: the heartbeat server's "Choose Test or Production" sound as the mode dialog comes up (imported here,
+    not at the top: child processes re-import this module). A failure never holds up the start."""
+    try:
+        from monitorAllConnections.HeartbeatAndAlarmServer import playChooseModeSound as play
+        play()
+    except Exception:
+        noteSuppressed()
+
 def checkModelFilesPresent() -> bool:
     """True when every file in models.required.files is under the project root and not empty (CHANGES 175).
     Otherwise the missing files are printed, the operator is shown a message for models.missing.message.sec (5 s;
@@ -478,6 +487,7 @@ def main():
     currentMode = "Test"
     printBoldBlue("Choosing mode (TEST or PRODUCTION). Default mode is TEST...")
 
+    playChooseModeSound()            # CHANGES 410: "Choose Test or Production", without waiting
     submitted, currentMode = chooseMode()
 
     if not submitted:

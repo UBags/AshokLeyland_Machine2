@@ -390,7 +390,7 @@ Solid arrow = module-level import; dotted = import inside a function (lazy / pro
 ```mermaid
 flowchart LR
   subgraph pkg__root_["(root)"]
-    MainProgram["MainProgram<br/><small>715 lines</small>"]
+    MainProgram["MainProgram<br/><small>725 lines</small>"]
     OtherServices["OtherServices<br/><small>76 lines</small>"]
   end
   subgraph pkg_camera["camera"]
@@ -473,7 +473,7 @@ flowchart LR
     logutils_CentralLoggers["CentralLoggers<br/><small>542 lines</small>"]
   end
   subgraph pkg_monitorAllConnections["monitorAllConnections"]
-    monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>369 lines</small>"]
+    monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>436 lines</small>"]
   end
   subgraph pkg_persistence["persistence"]
     persistence_DBServer["DBServer<br/><small>725 lines</small>"]

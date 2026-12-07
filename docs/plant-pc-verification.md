@@ -457,3 +457,10 @@ On the laptop: `python test\machine2_dryrun\DryRun_Knuckle_Arm_UI.py` on `test\m
 On the plant PC after the new exe: `D:\AshokLeyland\MainProgram.dist\wavs\ok_sound.wav` present (the build checks `wavs\`);
 every vision check passed gives the short scanner beep (about 0.15 s heard, 0.64 s file), a skipped split pin check none;
 no "OK sound file missing" line in the log. `camera.ok.sound=False` in the properties -> no OK sound.
+
+## Step 31 - "System is ready" and "Choose Test or Production" (CHANGES 410)
+
+On the plant PC after the new exe: "Choose Test or Production" (a voice, 1.5 s) as the mode dialog comes up; "System is
+ready" 5 - 7 s after every lamp is green at start (log: "All connections green for 5 s - 'System is ready'"). During a
+shift: a server killed (or the camera unplugged) -> its lamp red, the siren, "Connections not all green" in the log; once it
+is back and every lamp green, "System is ready" again. A single missed heartbeat (lamp stays green) -> nothing.

@@ -531,9 +531,23 @@ At the end of the cycle (state 28; also at an abort), `doFinalProcessing` -> `fi
 plays `wavs/ok_sound.wav` (`playOkSoundFile`: winsound, `SND_FILENAME | SND_NODEFAULT`, returns when played; `camera.ok.sound`
 False = no sound; file missing -> logged once at start, no sound).
 
-Every sound of the running system is played by this server (CHANGES 409 checked): `Siren.wav` (a server down,
-`processItem`), `BadComponent.wav`, `ok_sound.wav`. `System is ready.wav` is declared but not played. Only the dry-run
-windows play sounds of their own (`utils/VerdictSound.playVerdictSound`, the studies' `verdictSound`).
+**`readySoundStep`** (CHANGES 410), called by the connection monitoring thread after each status round: green = the
+combined status's `allok` (every server's lamp up, Redis healthy) and every server (QR code, camera, IOServer, DB,
+frontend) heard ALIVE at least once since this server started (the lamps count a server as up until it has missed
+`min.continuous.disconnections.to.send.alarm` heartbeats, so a server never heard would otherwise look up). Not green ->
+"System is ready" due again (logged); green for `heartbeat.ready.sound.after.sec` (5; 0 = never) -> `System is ready.wav`
+once, from its own thread. Measured on the status rounds (`combinedheartbeat.connectionstatus.sleepinterval.sec`, 2 s),
+so it sounds 5 - 7 s after the last server's lamp turns green.
+
+**`playSoundFile(path, wait)`** (CHANGES 410): winsound, `SND_FILENAME | SND_NODEFAULT`, `SND_ASYNC` when `wait=False`;
+a missing file is logged. **`playChooseModeSound()`** (module function): `Choose Test or Production.wav`, not waiting -
+called by MainProgram just before `chooseMode()`, when this server's process is not running yet (it starts after the
+login): the one sound played in another process; its file and player are here.
+
+Every sound of the running system is played by this server's code (CHANGES 409 checked, 410): `Siren.wav` (a server
+down, `processItem`), `BadComponent.wav`, `ok_sound.wav`, `System is ready.wav`, and `Choose Test or Production.wav`
+(in MainProgram's process, see above). Only the dry-run windows play sounds of their own
+(`utils/VerdictSound.playVerdictSound`, the studies' `verdictSound`).
 
 **`launchRedisHealthCheckThread`**
 
