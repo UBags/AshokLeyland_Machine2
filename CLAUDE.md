@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 97 live modules (of 459; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 96 live modules (of 463; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -173,8 +173,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   outline pushed out `region.x.past` (5) px for +- `region.x.arc` (45; 30 until CHANGES 350) deg round C -> A, then beyond the straight lines from
   that arc's ends at +- `region.x.edge` (120) deg to C -> A (its tangents). Picture: washer outline dark green 2 px, head
   oval dark blue 2 px, legs red only over the plate washer (outside the scallop outline), line C - A and region X's
-  boundary. The OK beep (the study's, `utils/VerdictSound.py`, `camera.ok.sound`) sounds when a check's OK goes to the frontend
-  (CHANGES 348; not for a skipped check) - since CHANGES 406 played by the heartbeat server, asked for by the camera server on `oksound.q`. `DryRun_SplitPin_Check_UI.py --auto` compares production with the
+  boundary. The OK sound (`camera.ok.sound`) sounds when a check's OK goes to the frontend
+  (CHANGES 348; not for a skipped check) - since CHANGES 406 played by the heartbeat server, asked for by the camera server on `oksound.q`; since CHANGES 409 it is `wavs/ok_sound.wav` (`HeartbeatAndAlarmServer.playOkSoundFile`; before: `utils/VerdictSound`'s generated beep). Every sound of the running system is played by the heartbeat server (Siren, BadComponent, ok_sound). `DryRun_SplitPin_Check_UI.py --auto` compares production with the
   study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
   Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; OFF at every start since CHANGES 370 (`frontend.splitpin.check.on.at.start=False`), not stored;
   camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
@@ -291,6 +291,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 27 Cap steps window: laptop `DryRun_Cap_Steps_UI.py` on the face-check failures - which step goes wrong (masks kept, face / cap, rim walk, points near the face, the points the rim ellipse is fitted to, the max-inliers rim ellipse) (CHANGES 385, 387, 389) | Not reported yet |
 | 28 Straight-through login (no login dialog, admin in the log), OtherServices.exe built by `runNuitkaForOtherServices.bat` and started at logon: web service :8000, MI :8050, show screen :8100 (CHANGES 401); `Start-OtherServices.vbs` for a start of its own, `OtherServicesLauncher.log` / `OtherServices.dist\OtherServices.log` (CHANGES 402) | Not reported yet |
 | 29 Knuckle lower arm (CHANGES 405): negative prompts on the body, Otsu fallback, arm area 35 k; laptop `DryRun_Knuckle_Arm_UI.py` on `knuckle_images` and the 7 Dec plant pictures (sides as labelled), check times; plant knuckle lines of a shift | Not reported yet |
+| 30 OK sound: `wavs/ok_sound.wav` in `MainProgram.dist\wavs`, played by the heartbeat server for every check passed (not a skipped one); no "OK sound file missing" line (CHANGES 409) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

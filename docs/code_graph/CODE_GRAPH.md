@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 97 of 459 Python modules are reachable from those two (imports at module level and inside functions).
+- **Live:** 96 of 463 Python modules (as of CHANGES 409) are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -151,7 +151,7 @@ flowchart LR
   FE -->|"fe2camera.splitpin.q · split pin check ON / OFF, who (logged; CHANGES 307)"| CAM
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
-  CAM -->|"oksound.q · OK beep (CHANGES 406)"| HB
+  CAM -->|"oksound.q · OK sound, wavs/ok_sound.wav (CHANGES 406, 409)"| HB
   HB -->|"hb2io.q · per-server status"| IO
   HB -->|"hb2fe.q · per-server status"| FE
   MP & FE -->|"stopcommandQ"| ALL(("all servers"))
@@ -390,7 +390,7 @@ Solid arrow = module-level import; dotted = import inside a function (lazy / pro
 ```mermaid
 flowchart LR
   subgraph pkg__root_["(root)"]
-    MainProgram["MainProgram<br/><small>710 lines</small>"]
+    MainProgram["MainProgram<br/><small>715 lines</small>"]
     OtherServices["OtherServices<br/><small>76 lines</small>"]
   end
   subgraph pkg_camera["camera"]
@@ -404,7 +404,7 @@ flowchart LR
     camera_CapFaceCheck["CapFaceCheck<br/><small>744 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
     camera_CheckBung["CheckBung<br/><small>598 lines</small>"]
-    camera_CheckCap["CheckCap<br/><small>1230 lines</small>"]
+    camera_CheckCap["CheckCap<br/><small>1248 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
@@ -415,7 +415,7 @@ flowchart LR
     camera_FindHubHoles["FindHubHoles<br/><small>868 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
-    camera_KnuckleLocator["KnuckleLocator<br/><small>491 lines</small>"]
+    camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
     camera_ModelManager["ModelManager<br/><small>447 lines</small>"]
     camera_RTSPCam["RTSPCam<br/><small>1239 lines</small>"]
     camera_VisionCheckWorker["VisionCheckWorker<br/><small>384 lines</small>"]
@@ -445,13 +445,13 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2491 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2504 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>138 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
-    frontend_SimplePopups["SimplePopups<br/><small>2180 lines</small>"]
+    frontend_SimplePopups["SimplePopups<br/><small>2207 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
     frontend_frontendutils_CosThetaImageUtils["CosThetaImageUtils<br/><small>496 lines</small>"]
@@ -473,7 +473,7 @@ flowchart LR
     logutils_CentralLoggers["CentralLoggers<br/><small>542 lines</small>"]
   end
   subgraph pkg_monitorAllConnections["monitorAllConnections"]
-    monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>329 lines</small>"]
+    monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>369 lines</small>"]
   end
   subgraph pkg_persistence["persistence"]
     persistence_DBServer["DBServer<br/><small>725 lines</small>"]
@@ -489,7 +489,6 @@ flowchart LR
     utils_ProcessSupervisor["ProcessSupervisor<br/><small>113 lines</small>"]
     utils_ShutdownWait["ShutdownWait<br/><small>47 lines</small>"]
     utils_StateSync["StateSync<br/><small>214 lines</small>"]
-    utils_VerdictSound["VerdictSound<br/><small>100 lines</small>"]
     utils_VisionKeyNames["VisionKeyNames<br/><small>140 lines</small>"]
   end
   MainProgram --> frontend_SimplePopups
@@ -532,7 +531,6 @@ flowchart LR
   camera_CameraProcessorServer --> camera_FindHubHoles
   camera_CameraProcessorServer --> camera_RTSPCam
   camera_CameraProcessorServer --> camera_VisionFrame
-  camera_CameraProcessorServer --> utils_VerdictSound
   camera_CameraProcessorServer -.-> camera_CameraStateFile
   camera_CameraProcessorServer -.-> camera_ModelManager
   camera_CameraProcessorServer -.-> camera_VisionCheckWorker

@@ -2,6 +2,8 @@
 The OK sound (CHANGES 348, Uddi 2026-12-03; played by the heartbeat server since CHANGES 406, asked for by the camera server on oksound.q): when a vision check's final picture goes to the
 frontend as OK, the same short high beep as Study_SplitPin_Steps_NoColour_v2's verdictSound(True) (CHANGES 303) - a
 barcode scanner's: 2700 Hz for 90 ms, 5 ms fade in / out, at 60 % of full scale.
+Since CHANGES 409 production no longer uses playOkSound: the heartbeat server plays wavs/ok_sound.wav
+(HeartbeatAndAlarmServer.playOkSoundFile). playOkSound is kept; playVerdictSound is still used by the dry-run windows.
 
 NOT OK is not sounded here: it already goes to the heartbeat server's alarm (sendAlarmSignalToHeartbeatServer).
 

@@ -9813,3 +9813,36 @@ boss lands at 7 - 11 px against 8. Gamma 0.8 / 0.9 / 1.2 / 1.5 on 18:47:42: conc
 centre-to-pin offset (about +6,+6 left / -5,+4 right, measured on labelled pictures of both models and sides) before
 the limit, then the limit back to 8; check the knuckle pictures and the empty fixture. Properties only - no code
 change, no reference commit. Not tested (Uddi: no checks).
+
+## 409. OK sound from wavs/ok_sound.wav; every sound played by the heartbeat server (2026-12-07)
+
+Uddi, 19:44: (1) the scanner beep he sent (freesound "store scanner beep", MP3 1.272 s) as `wavs/ok_sound.wav`; (2) make
+sure every sound of the system is played by the heartbeat server; (3) the heartbeat server's OK sound = that file.
+- **(1) File:** `wavs/ok_sound.wav` = the MP3's first half, 0.636 s, 16-bit PCM, 24 kHz, stereo (as the source). Measured
+  in 50 ms windows: the beep is loud for ~0.15 s and fades to near zero by ~0.4 s; from 0.5 s on peak <= 4 of 32767 - the
+  second half was silence. `runNuitka.bat` already copies `wavs\` into the exe (`--include-data-dir=wavs=wavs`) and checks it.
+- **(2) Audit** (every `winsound`, `PlaySound`, `Beep`, `QApplication.beep`, `QSound*` / `QMediaPlayer`, `playsound`,
+  `pygame`, `simpleaudio`, `.wav` / `.mp3`, `VerdictSound` in the Python, JS, HTML, VBS and BAT files outside `archive/`,
+  `bokeh/`, `onvif/`): in the running system only `monitorAllConnections/HeartbeatAndAlarmServer.py` plays sounds -
+  `Siren.wav` (a server down, `processItem`), `BadComponent.wav` (`alarm.q`: NOT OK vision check from the camera server,
+  invalid QR code from the QR code server), the OK sound (`oksound.q`, camera server). The camera, QR code, IOServer, DB
+  server, frontend, MainProgram and OtherServices play nothing. `System is ready.wav` is declared, never played. Only the
+  dry-run windows / studies play their own (`utils/VerdictSound.playVerdictSound`, `verdictSound`, `winsound.Beep`) - not
+  part of the exe. `utils/VerdictSound` is no longer imported by any live module (96 live modules, was 97; diagram 6 regenerated).
+- **(3) Change** (`HeartbeatAndAlarmServer`): `okSoundFile = wavs/ok_sound.wav`, `okSoundOn` = `camera.ok.sound`; the OK
+  Sound Thread now calls the new `playOkSoundFile()` (before: `utils/VerdictSound.playOkSound`, a generated 2700 Hz / 90 ms
+  beep from memory): `winsound.PlaySound(file, SND_FILENAME | SND_NODEFAULT)`, played in the OK Sound Thread and returning
+  when played (nothing else waits; OKs arriving meanwhile give one sound afterwards, as before); returns "winsound" / "off" /
+  "missing" / "not Windows"; a missing file is logged once at start and plays nothing (`SND_NODEFAULT`: never Windows' default
+  sound instead). `VerdictSound.playOkSound` kept (docstring says production no longer uses it).
+- **Known, not changed:** winsound plays one sound per process - a new `PlaySound` stops the one playing. The heartbeat server
+  plays all three from different threads, so an OK sound arriving during the siren / BadComponent cuts it short (and the
+  reverse). It was so before (the generated beep went through the same winsound). Siren / BadComponent calls have no
+  `SND_NODEFAULT`.
+- **Docs:** HLD §4 (`oksound.q`), LLD §6 (OK thread, the sound audit), code graph 2_redis / 6_modules (.mmd, .svg,
+  CODE_GRAPH.md), CLAUDE.md (split pin paragraph, live module count, verification step 30), plant-pc-verification step 30.
+- **Run (sandbox, winsound stood in):** `playOkSoundFile` -> "not Windows" off Windows; as Windows -> PlaySound with
+  `.../wavs/ok_sound.wav`, flags 0x20002; `camera.ok.sound` False -> "off"; file missing -> "missing". The OK Sound Thread
+  on real Redis: 1 OK -> 1 sound; 3 OKs sent at once -> 2 sounds (the first read alone, the other two merged); 2 OKs 0.2 s
+  apart -> 2 sounds. `DryRun_Heartbeat_And_Startup.py` (machine2): 25 / 29, the same 4 failures as before the change
+  (H10, H10b, H11 x2: the frontend's `SimplePopups` cannot be imported in the sandbox). Not run: the sound itself (Windows).

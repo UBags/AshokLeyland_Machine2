@@ -25,7 +25,7 @@ flowchart LR
   FE -->|"fe2camera.splitpin.q · split pin check ON / OFF, who (logged; CHANGES 307)"| CAM
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
-  CAM -->|"oksound.q · OK beep (CHANGES 406)"| HB
+  CAM -->|"oksound.q · OK sound, wavs/ok_sound.wav (CHANGES 406, 409)"| HB
   HB -->|"hb2io.q · per-server status"| IO
   HB -->|"hb2fe.q · per-server status"| FE
   MP & FE -->|"stopcommandQ"| ALL(("all servers"))

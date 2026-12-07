@@ -35,6 +35,8 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
     disconnectedSoundFile = f"{wavDirectory}Siren.wav"
     connectedSoundFile = f"{wavDirectory}System is ready.wav"
     badComponentSoundFile = f"{wavDirectory}BadComponent.wav"
+    okSoundFile = f"{wavDirectory}ok_sound.wav"         # CHANGES 409: the OK sound of a vision check passed
+    okSoundOn: bool = CosThetaConfigurator.getTuning("camera.ok.sound", True)
 
     MINIMUM_CONSECUTIVE_DOWNS_NEEDED_FOR_ALARM: int = CosThetaConfigurator.getInstance().getMinimumContinuousDisconnectionsNeededToSendAlarm()
 
@@ -300,22 +302,41 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
         monitorAlarmThread.start()
 
     def launchThreadForOkSound(self):
-        """CHANGES 406: the OK beep for every vision check passed, asked for by the camera server on oksound.q (it used
-        to play it itself, CHANGES 348) - one place, one sound for every OK. utils/VerdictSound.playOkSound: the study's
-        short high beep from a daemon thread (camera.ok.sound False = no beep; nothing played off Windows)."""
+        """CHANGES 406 / 409: the OK sound for every vision check passed, asked for by the camera server on oksound.q -
+        one place, one sound for every OK. Since CHANGES 409 the sound is wavs/ok_sound.wav (playOkSoundFile; before:
+        utils/VerdictSound.playOkSound's generated beep). OKs that arrive while it plays give one sound after it."""
         objRef = self
+        if HeartbeatAndAlarmServer.okSoundOn and not os.path.isfile(HeartbeatAndAlarmServer.okSoundFile):
+            logBoth('logCritical', HeartbeatAndAlarmServer.logSource,
+                    f"OK sound file missing: {HeartbeatAndAlarmServer.okSoundFile} - no OK sound will be played", Logger.ISSUE)
 
         def listenForOk():
-            from utils.VerdictSound import playOkSound
             while not objRef.stopped:
                 try:
                     if readOkSoundInHeartbeatServer(objRef.redisConnectionQ, block=500):
-                        playOkSound()
+                        objRef.playOkSoundFile()
                 except Exception:
                     objRef.connectToRedis(forceRenew=True)
                     time.sleep(0.5)
 
         threading.Thread(name="OK Sound Thread", target=listenForOk, daemon=True).start()
+
+    @staticmethod
+    def playOkSoundFile() -> str:
+        """CHANGES 409: plays wavs/ok_sound.wav and returns when it has played (called from the OK Sound Thread, so
+        nothing else waits). -> how: "winsound", "off" (camera.ok.sound=False), "missing" (no file) or "not Windows".
+        SND_NODEFAULT: never Windows' default sound in its place."""
+        if not HeartbeatAndAlarmServer.okSoundOn:
+            return "off"
+        if not HeartbeatAndAlarmServer.windows:
+            return "not Windows"
+        if not os.path.isfile(HeartbeatAndAlarmServer.okSoundFile):
+            return "missing"
+        try:
+            winsound.PlaySound(HeartbeatAndAlarmServer.okSoundFile, winsound.SND_FILENAME | winsound.SND_NODEFAULT)
+        except Exception:
+            noteSuppressed()              # no sound device: the check result is not affected
+        return "winsound"
 
     def preWorkLoop(self):
         return

@@ -451,3 +451,9 @@ way and a `[Configuration]` line names the missing keys.
 ## Step 29 - Knuckle lower arm (CHANGES 405)
 
 On the laptop: `python test\machine2_dryrun\DryRun_Knuckle_Arm_UI.py` on `test\machine2_dryrun\knuckle_images` and on the 7 Dec 14:00 - 14:03 knuckle pictures: every side as labelled (RHS for the plant pictures), the right arm's mask on the arm only (green), check times. On the plant: the `CheckKnuckle:` lines of a shift - no "lower arm not found" on a knuckle resting on the back rest.
+
+## Step 30 - OK sound from wavs/ok_sound.wav (CHANGES 409)
+
+On the plant PC after the new exe: `D:\AshokLeyland\MainProgram.dist\wavs\ok_sound.wav` present (the build checks `wavs\`);
+every vision check passed gives the short scanner beep (about 0.15 s heard, 0.64 s file), a skipped split pin check none;
+no "OK sound file missing" line in the log. `camera.ok.sound=False` in the properties -> no OK sound.

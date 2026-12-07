@@ -525,7 +525,15 @@ At the end of the cycle (state 28; also at an abort), `doFinalProcessing` -> `fi
 3. Sends the per-server status to `hb2fe.q` (lamps) and `hb2io.q`, including the `redis` field.
 4. Sounds the siren on a change to down.
 
-**`launchThreadForBadComponentAlarm`** reads `alarm.q` and sounds the siren.
+**`launchThreadForBadComponentAlarm`** reads `alarm.q` (a NOT OK vision check, an invalid QR code) and plays `wavs/BadComponent.wav`.
+
+**`launchThreadForOkSound`** (CHANGES 406, 409) reads `oksound.q` (a vision check passed; read and emptied at once) and
+plays `wavs/ok_sound.wav` (`playOkSoundFile`: winsound, `SND_FILENAME | SND_NODEFAULT`, returns when played; `camera.ok.sound`
+False = no sound; file missing -> logged once at start, no sound).
+
+Every sound of the running system is played by this server (CHANGES 409 checked): `Siren.wav` (a server down,
+`processItem`), `BadComponent.wav`, `ok_sound.wav`. `System is ready.wav` is declared but not played. Only the dry-run
+windows play sounds of their own (`utils/VerdictSound.playVerdictSound`, the studies' `verdictSound`).
 
 **`launchRedisHealthCheckThread`**
 
