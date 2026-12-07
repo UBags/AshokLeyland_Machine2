@@ -9888,3 +9888,44 @@ Uddi, 19:55.
   - `DryRun_Tuning_Keys.py` both folders 287 / 287; `DryRun_Heartbeat_And_Startup.py` (machine2) 25 / 29, the same 4
     sandbox failures as before (frontend `SimplePopups` not importable here).
   Not run: the sounds themselves (Windows); MainProgram's start (needs the frontend dialogs).
+
+## 411. Bypass tiles: dark grey with no text; shown as soon as the QR code is in (2026-12-07)
+
+Uddi, 20:08: with "Bypass Component Press and Second Tightening": (a) the 4 "Bypassed" tiles - the main widget dark grey,
+no lettering in it, the title as it is; (b) "Bypassed" shown as soon as the QR code arrives (it came after the knuckle
+check passed), from the database.
+- **Found:** (a) `CosThetaOutcomeContainer.setBypassed` called `setDefault()` (light-grey picture area with the hint text,
+  e.g. "Component\nPress") then the grey "Bypassed" result. (b) The frontend marked the tiles only in `_handleKnuckleCheck`
+  on an OK, from the IOServer's `cycleSettings:<QR>` - the QR code server sends the QR code to the frontend and the
+  IOServer at the same time, and the IOServer publishes that key only after writing the settings to the PLC in state 2,
+  so at the QR code it may not be there yet.
+- **(a)** `setBypassed`: the picture area cleared and given `bypassedImageStylesheet` (new, `CosThetaStylesheets`: dark grey
+  #2E2E2E - #444444, beige 1 px border as the empty tile); no text, nothing re-shown on a change of language
+  (`_showingHint` False); title unchanged; "Bypassed" below in grey as before. `setDefault()` brings the tile back.
+- **(b)** `updateQRCodeDisplay` -> `_showBypassedStepsFromDatabase`: the QR code's model's `bypass_press_and_tightening2`
+  from `machine_settings` - the same `getMachineSettings(getDatabaseName(), model_name=...)` the IOServer reads in state 2;
+  only with `cycle.settings.source=database` and a QR code with a model and an LHS / RHS side (else the IOServer does not
+  bypass). Read in a thread (a PostgreSQL that does not answer would freeze the screen up to its 5 s connect timeout),
+  handed to the GUI thread by the signal `gotBypassFromDatabase` -> `_applyBypassFromDatabase` (ignored if the QR code has
+  changed or the IOServer has already decided).
+- **The IOServer's decision still wins** (it can run the full cycle although the setting says bypass: the bypass tag not on
+  the PLC, "Bypass not possible ... full run"; settings not written): `_setBypassTiles(bypassed, why)` shows or clears the 4
+  tiles only when that changes them and logs "Bypass tiles shown / cleared for <QR>: <why>"; called with the database
+  value, then with `cycleSettings:<QR>` at the knuckle OK (`_showBypassedStepsIfSet`; key not published -> left as it is) and
+  with Torque 1's `moveToState` (split pin picture = bypassed, else full run -> tiles back to waiting). New
+  `ResultsContainer.pressAndTightening2Tiles()` / `setPressAndTightening2Default()`. Display only: the cycle still jumps on
+  the IOServer's `moveToState`; the record is unchanged.
+- **Run (sandbox; Python 3.12 + PySide6 6.9.1 under Xvfb, python3-tk / libxcb-cursor0 installed for it):**
+  - the results container rendered (picture sent to Uddi): the 4 tiles dark grey, no text, titles kept, "Bypassed"; after
+    `retranslate` still no text; `setPressAndTightening2Default` -> hints and "Result Awaited" back;
+  - the frontend's bypass methods on a stand-in (real QR codes from `_partMappings`): DOST bypassed in the database ->
+    shown at the QR code, IOServer agrees -> kept; DOSTPLUS not -> nothing; database bypass but IOServer full run -> cleared;
+    key not published -> left; a late database answer after the IOServer decided, or for another QR code -> ignored; an
+    invalid QR code or `cycle.settings.source=properties` -> nothing;
+  - `DryRun_FEServer_Cycles.py` F12 extended (both folders): tiles "Bypassed" at the QR code before the knuckle picture,
+    picture areas dark grey and empty, titles kept; DOSTPLUS -> stay waiting with hints. machine2 179 / 181, machine1
+    178 / 181 - the failures (F18 split pin switch at start, F7b counts) the same as before the change (machine2 176 / 178,
+    machine1 175 / 178 before; the 3 new checks pass). `DryRun_Frontend_Languages.py` 96 / 100 before and after (L6
+    title sizes, sandbox fonts).
+  Not run: the exe on the plant PC; the database read against a real machine_settings row (stood in; it is the
+  IOServer's function).

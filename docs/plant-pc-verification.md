@@ -464,3 +464,11 @@ On the plant PC after the new exe: "Choose Test or Production" (a voice, 1.5 s) 
 ready" 5 - 7 s after every lamp is green at start (log: "All connections green for 5 s - 'System is ready'"). During a
 shift: a server killed (or the camera unplugged) -> its lamp red, the siren, "Connections not all green" in the log; once it
 is back and every lamp green, "System is ready" again. A single missed heartbeat (lamp stays green) -> nothing.
+
+## Step 32 - Bypass tiles at the QR code (CHANGES 411)
+
+With "Bypass Component Press and Second Tightening" on for a model: scan a component of that model - the 4 tiles (Bung -
+Comp Press, Component Press, Remove bung, Tightening Torque 2) go dark grey with no text and "Bypassed" below as soon as
+the QR code is shown, before the knuckle picture; the frontend log has "Bypass tiles shown for <QR>: machine settings
+(database)". A component of a model not bypassed: the 4 tiles stay waiting. If the PLC cannot be told to bypass ("Bypass
+not possible ... full run" notice), the tiles go back to waiting at the knuckle OK ("Bypass tiles cleared").

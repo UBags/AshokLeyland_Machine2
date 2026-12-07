@@ -1,6 +1,7 @@
 from utils.SuppressedExceptions import noteSuppressed   # logs exceptions that are caught and ignored
 from datetime import datetime
 import time
+import threading
 from typing import Union, Optional
 
 import numpy as np
@@ -98,7 +99,9 @@ from persistence.Persistence import (
     getComponentsProducedThisWeek,
     getComponentsProducedThisMonth,
     getDatabaseName,
+    getMachineSettings,
 )
+from utils.QRCodeHelper import getModel_LHSRHS_AndTonnage
 
 # From utils.CosThetaPrintUtils
 from utils.StateSync import StateSyncMonitor     # state sync phase A (CHANGES 108): logging only
@@ -125,6 +128,9 @@ populateMonitorDimensions()  # needs to be called to ensure that a QtGui context
 class AshokLeylandFrontEnd(QMainWindow):
 
     shutdownThreads = False
+    # CHANGES 411: the database's bypass for a QR code, read in a thread (a PostgreSQL that does not answer would hold
+    # the screen up to connect_timeout) and handed to the GUI thread: (qrCode, bypass)
+    gotBypassFromDatabase = Signal(str, bool)
     logSource : str = getFullyQualifiedName(__file__)
     windowTitle = CosThetaConfigurator.getInstance().getWindowTitle()
 
@@ -181,6 +187,10 @@ class AshokLeylandFrontEnd(QMainWindow):
     # Machine Setting "Bypass Component Press and Second Tightening" in force for this component: the IOServer
     # answered Torque 1 with moveToState = the split pin picture (states 13-19 skipped)
     bypassedPressAndTightening2: bool = False
+    # CHANGES 411: the 4 tiles show "Bypassed" now (display only; set at the QR code from the database, corrected by
+    # the IOServer's cycle settings and its Torque 1 answer)
+    bypassTilesShown: bool = False
+    bypassDecidedByIOServer: bool = False     # CHANGES 411: the IOServer's word on the bypass is in for this component
 
     currentTighteningTorque1: float = 0.0
     currentTighteningTorque1CheckResult: str = notok
@@ -988,6 +998,8 @@ class AshokLeylandFrontEnd(QMainWindow):
         AshokLeylandFrontEnd.currentQRCode = None
         AshokLeylandFrontEnd.currentQRCodeForDisplay = None
         AshokLeylandFrontEnd.bypassedPressAndTightening2 = False
+        AshokLeylandFrontEnd.bypassTilesShown = False
+        AshokLeylandFrontEnd.bypassDecidedByIOServer = False
         AshokLeylandFrontEnd.currentComponentAssemblyStartDatetime = defaultTime
 
         AshokLeylandFrontEnd.originalKnuckleCheckImage = None
@@ -1119,6 +1131,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         # The heartbeat is sent from its own thread, so it went on while the GUI thread was frozen: it now says DEAD
         # when the GUI thread has not run this timer for heartbeat.work.loop.max.silence.sec (utils/WorkerHealth.py)
         AshokLeylandFrontEnd.lastGuiTickAt = time.monotonic()
+        self.gotBypassFromDatabase.connect(self._applyBypassFromDatabase)      # CHANGES 411
         self._guiTickTimer = QTimer(self)
         self._guiTickTimer.timeout.connect(self._guiTick)
         self._guiTickTimer.start(1000)
@@ -1379,6 +1392,7 @@ class AshokLeylandFrontEnd(QMainWindow):
             self.clearFinishedCycleTiles(self.pendingTilesClear)
         self.hideLargeImageWindow()
         self.setQRCodeContainerDisplay(displayString=displayString)
+        self._showBypassedStepsFromDatabase()          # CHANGES 411: "Bypassed" as soon as the QR code is in
         self.setCurrentState(MachineState.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE)
         self.requestPictureAndResult()
         self.resultsContainer.setInstruction(self.machineState.getCurrentInstruction())
@@ -1459,14 +1473,71 @@ class AshokLeylandFrontEnd(QMainWindow):
             self.setCurrentState(MachineState.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE)
         self.requestPictureAndResult()
 
+    def _setBypassTiles(self, bypassed: bool, why: str) -> None:
+        """CHANGES 411: the 4 tiles "Bypassed" or back to waiting, only when that changes what they show (display only -
+        the cycle jumps on the IOServer's moveToState)."""
+        if bypassed == AshokLeylandFrontEnd.bypassTilesShown:
+            return
+        if bypassed:
+            self.resultsContainer.setPressAndTightening2Bypassed()
+        else:
+            self.resultsContainer.setPressAndTightening2Default()
+        AshokLeylandFrontEnd.bypassTilesShown = bypassed
+        try:
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource,
+                    f"Bypass tiles {'shown' if bypassed else 'cleared'} for {AshokLeylandFrontEnd.currentQRCode}: {why}")
+        except Exception:
+            noteSuppressed()
+
+    def _showBypassedStepsFromDatabase(self):
+        """CHANGES 411: as soon as the QR code is in, the model's Machine Setting "Bypass Component Press and Second
+        Tightening" from machine_settings - the same read the IOServer makes in state 2 (getMachineSettings for the QR
+        code's model; only with cycle.settings.source=database, else the IOServer never bypasses). Read in a thread,
+        shown by _applyBypassFromDatabase. The IOServer's own decision (it can still run the full cycle: the bypass tag
+        not on the PLC, settings not written) corrects it later: _showBypassedStepsIfSet (knuckle OK) and Torque 1's
+        moveToState."""
+        AshokLeylandFrontEnd.bypassTilesShown = False          # a new component: the tiles were cleared
+        AshokLeylandFrontEnd.bypassDecidedByIOServer = False
+        qrCode = AshokLeylandFrontEnd.currentQRCode
+        try:
+            if not qrCode or CosThetaConfigurator.getInstance().getCycleSettingsSource() != "database":
+                return
+        except Exception:
+            noteSuppressed()
+            return
+
+        def read():
+            try:
+                modelName, side, _tonnage = getModel_LHSRHS_AndTonnage(qrCode)
+                model = (modelName or "").strip().upper()
+                # as the IOServer: a QR code without a known side is NOT OK there, so no bypass to show
+                if model and model != "UNKNOWN" and (side or "").strip().upper() in ("LHS", "RHS"):
+                    settings = getMachineSettings(getDatabaseName(), model_name=model) or {}
+                    self.gotBypassFromDatabase.emit(qrCode, bool(settings.get("bypass_press_and_tightening2")))
+            except Exception:
+                noteSuppressed()
+
+        threading.Thread(name="Bypass From Database", target=read, daemon=True).start()
+
+    @Slot(str, bool)
+    def _applyBypassFromDatabase(self, qrCode: str, bypass: bool):
+        """CHANGES 411: GUI thread. Shown only if the component is still this QR code's and nothing later (the IOServer's
+        cycle settings, its Torque 1 answer) has decided already."""
+        if not bypass or qrCode != AshokLeylandFrontEnd.currentQRCode or AshokLeylandFrontEnd.bypassDecidedByIOServer:
+            return
+        self._setBypassTiles(True, "machine settings (database)")
+
     def _showBypassedStepsIfSet(self):
-        """The bypass the IOServer wrote to the PLC in state 2 (cycleSettings:<QR>, published before QR Done): the 4
-        skipped tiles show "Bypassed" from the start. Display only - the cycle jumps on the IOServer's moveToState."""
+        """The bypass the IOServer wrote to the PLC in state 2 (cycleSettings:<QR>, published before QR Done). Since
+        CHANGES 411 the tiles are already set from the database at the QR code; this corrects them to what the IOServer
+        decided (key absent = not published: left as they are)."""
         try:
             settings = readCycleSettingsForQRCode(AshokLeylandFrontEnd.processUpdationRedisConnection,
                                                   AshokLeylandFrontEnd.currentQRCode)
-            if settings.get("bypass_press_and_tightening2"):
-                self.resultsContainer.setPressAndTightening2Bypassed()
+            if settings:
+                AshokLeylandFrontEnd.bypassDecidedByIOServer = True
+                self._setBypassTiles(bool(settings.get("bypass_press_and_tightening2")),
+                                     "the IOServer's cycle settings")
         except Exception:
             noteSuppressed()
 
@@ -1633,9 +1704,12 @@ class AshokLeylandFrontEnd(QMainWindow):
             )
             if AshokLeylandFrontEnd.bypassedPressAndTightening2:
                 # bung, component press, bung removal and second tightening skipped (as the IOServer and the PLC)
-                self.resultsContainer.setPressAndTightening2Bypassed()
+                AshokLeylandFrontEnd.bypassDecidedByIOServer = True
+                self._setBypassTiles(True, "the IOServer's Torque 1 answer")
                 self.setCurrentState(MachineState.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER)
             else:
+                AshokLeylandFrontEnd.bypassDecidedByIOServer = True
+                self._setBypassTiles(False, "the IOServer's Torque 1 answer: full run")
                 # Machine 2: no separate free-rotation step; next is the bung check before component press
                 self.setCurrentState(MachineState.READ_TAKE_PICTURE_FOR_CHECKING_BUNG_FOR_COMPONENT_PRESS)
             self.requestPictureAndResult()

@@ -293,6 +293,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 29 Knuckle lower arm (CHANGES 405): negative prompts on the body, Otsu fallback, arm area 35 k; laptop `DryRun_Knuckle_Arm_UI.py` on `knuckle_images` and the 7 Dec plant pictures (sides as labelled), check times; plant knuckle lines of a shift | Not reported yet |
 | 30 OK sound: `wavs/ok_sound.wav` in `MainProgram.dist\wavs`, played by the heartbeat server for every check passed (not a skipped one); no "OK sound file missing" line (CHANGES 409) | Not reported yet |
 | 31 "System is ready" 5 - 7 s after every lamp is green, at start and after a server / Redis recovers (not after a single missed heartbeat); "Choose Test or Production" as the mode dialog comes up (CHANGES 410) | Not reported yet |
+| 32 Bypassed model (Machine Settings): the 4 tiles dark grey, no text, "Bypassed" as soon as the QR code is shown (before the knuckle picture); a model not bypassed -> the 4 tiles waiting as before; "Bypass tiles shown" in the frontend log (CHANGES 411) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

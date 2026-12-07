@@ -23,7 +23,8 @@ Test_FEServer_Mock_With_Image_Files_UI.py and Test_FEServer_With_Live_Camera_UI.
   F8. Manual abort in the frontend (Ctrl+Alt+Z): the abort is sent to the IOServer on fe2io.q (it then goes back to
       the QR code), the abort screen is shown and the abort record sent.
   F12. Bypass of the component press and second tightening (2026-11-13): the IOServer published the bypass for the QR
-      code -> the 4 skipped tiles show 'Bypassed'; Torque 1 with moveToState = split pin picture -> the frontend skips
+      code -> the 4 skipped tiles show 'Bypassed' (since CHANGES 411 as soon as the QR code is in, from machine_settings,
+      picture areas dark grey with no text); Torque 1 with moveToState = split pin picture -> the frontend skips
       to it; the record: overall OK, 'Bypassed' / no datetime / torque 2 -1.0 / no pictures for the skipped steps,
       marked bypassed; the next component runs in full. Machine Settings: the checkbox, password, Yes / No.
   F18. Split pin and washer check switch (CHANGES 307): ON at start (key "on"); setSplitPinCheck(False) -> key "off", a
@@ -670,8 +671,21 @@ def driver():
         assert wait_for(lambda: state() == MS.READ_QR_CODE, 10)
         time.sleep(1.0); r.delete(fe2dbq)          # F10's abort record (not read there)
         TILES.clear(); SCREENS.clear(); SENT_ORIGINALS.clear()
+        # CHANGES 411: the frontend reads the model's bypass from machine_settings as soon as the QR code is in (stood in
+        # here: DOST bypassed, DOSTPLUS not); the IOServer's published settings confirm it at the knuckle result
+        import frontend.AshokLeylandFrontEnd as _feBypass
+        _origGetMachineSettings = _feBypass.getMachineSettings
+        _feBypass.getMachineSettings = lambda db, model_name=None: {"bypass_press_and_tightening2": model_name == "DOST"}
         publishCycleSettingsForQRCode(r, QR1, {"rotation_rpm": 30.0, "bypass_press_and_tightening2": True})  # IOServer, state 2
         scan(QR1, "DOST - LHS - 2.0T : 11770 : 09.03.2025")
+        check("F12 (CHANGES 411) the 4 skipped tiles show 'Bypassed' as soon as the QR code is in (before the knuckle result)",
+              wait_for(lambda: all(t.getResult() == BYPASSED_TEXT for t in skippedTiles), 4)
+              and state() == MS.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE, [t.getResult() for t in skippedTiles])
+        from frontend.CosThetaStylesheets import bypassedImageStylesheet
+        check("F12 (CHANGES 411) ... their picture areas dark grey with no text in them, titles as they are",
+              all(t.image_label.text() == "" and t.image_label.styleSheet() == bypassedImageStylesheet for t in skippedTiles)
+              and [t.title for t in skippedTiles] == ["Bung - Comp Press", "Component Press", "Remove bung", "Tightening Torque 2"],
+              [(t.title, t.image_label.text()) for t in skippedTiles])
         run_steps(upto=1)
         check("F12 bypass published for the QR code -> the 4 skipped tiles show 'Bypassed' after the knuckle result",
               wait_for(lambda: all(t.getResult() == BYPASSED_TEXT for t in skippedTiles), 4),
@@ -713,6 +727,11 @@ def driver():
         check("F12 next component (no bypass published): the 4 tiles back to 'Result Awaited'",
               wait_for(lambda: all(t.getResult() == "Result Awaited" for t in skippedTiles), 4),
               [t.getResult() for t in skippedTiles])
+        time.sleep(0.5)
+        check("F12 (CHANGES 411) ... and they stay so (DOSTPLUS not bypassed in machine_settings), the hints back",
+              all(t.getResult() == "Result Awaited" and t.image_label.text() != "" for t in skippedTiles),
+              [(t.getResult(), t.image_label.text()) for t in skippedTiles])
+        _feBypass.getMachineSettings = _origGetMachineSettings
         run_steps()
         rec = None
         t0 = time.time()

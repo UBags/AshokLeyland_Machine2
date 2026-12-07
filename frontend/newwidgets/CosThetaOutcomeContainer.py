@@ -8,7 +8,7 @@ from multimethod import multimethod
 from frontend.CosThetaMonitorDimensions import getAppInstance, populateMonitorDimensions
 from frontend.CosThetaStylesheets import okLabelStylesheet, notokLabelStylesheet, noResultLabelStylesheet, \
     outcomeLabelStylesheet, titleLabelStylesheet, emptyImageStylesheet, numberDisplayStylesheet, \
-    bypassedLabelStylesheet, BYPASSED_TEXT
+    bypassedLabelStylesheet, BYPASSED_TEXT, bypassedImageStylesheet
 from numpy import ndarray
 from typing import Union
 import frontend.frontendutils.CosThetaLabelUtils  # noqa: F401 - its stylesheets are the CosThetaStylesheets ones (imported above); kept for its import-time effects
@@ -270,9 +270,13 @@ class CosThetaOutcomeContainer(QFrame):
         self.update()
 
     def setBypassed(self):
-        """A step skipped by the model's Machine Setting: "Bypassed" in grey, the tile's hint left as it is."""
-        self.setDefault()
+        """A step skipped by the model's Machine Setting: the picture area plain dark grey with no text in it (CHANGES
+        411; before: the hint), the title as it is, "Bypassed" in grey below. setDefault() brings the tile back."""
+        self.image_label.clear()
+        self.image_label.setStyleSheet(bypassedImageStylesheet)
+        self._showingHint, self._twoLineArgs, self._displayText = False, None, None     # nothing re-shown on a new language
         self.setResult(BYPASSED_TEXT)
+        self.update()
 
     def displayDefault(self):
         self.setDefault()

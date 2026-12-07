@@ -121,6 +121,8 @@ QR read ─▶ settings to PLC ─▶ knuckle ─▶ hub+bottom bearing ─▶ t
 - The record written at the end carries every result, image file, torque, the settings used and the user.
 - **Bypass (per model, Machine Settings):** with `PC_PLC_Skip_Second_Tightening` True written in state 2, the PLC goes
   from torque 1 straight to the split pin check; the PC skips states 13–19 and records those steps as `Bypassed`.
+  The frontend marks the 4 tiles `Bypassed` (picture area dark grey, no text) as soon as the QR code is in, from the
+  model's `machine_settings`; the IOServer's `cycleSettings:<QR>` and its Torque 1 answer correct it (CHANGES 411).
 
 ## 5a. Vision checks
 

@@ -387,11 +387,20 @@ class CosThetaResultsContainer(QFrame):
     def setCapPressResultDefault(self):
         self.cap_press_result_container.setDefault()
 
+    def pressAndTightening2Tiles(self) -> tuple:
+        """The 4 tiles of the steps "Bypass Component Press and Second Tightening" skips."""
+        return (self.bung_for_component_press_check_container, self.component_press_check_container,
+                self.no_bung_after_component_press_check_container, self.tightening_torque2_check_container)
+
     def setPressAndTightening2Bypassed(self):
         """Machine Setting "Bypass Component Press and Second Tightening": the 4 skipped steps show "Bypassed"."""
-        for tile in (self.bung_for_component_press_check_container, self.component_press_check_container,
-                     self.no_bung_after_component_press_check_container, self.tightening_torque2_check_container):
+        for tile in self.pressAndTightening2Tiles():
             tile.setBypassed()
+
+    def setPressAndTightening2Default(self):
+        """CHANGES 411: the 4 tiles back to waiting (a bypass shown from the database that the IOServer did not make)."""
+        for tile in self.pressAndTightening2Tiles():
+            tile.setDefault()
 
     def setInstructionDefault(self):
         self._instructionSource = "Instruction Label"

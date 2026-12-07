@@ -61,6 +61,14 @@ bypassedLabelStylesheet = "border-style: outset; border-width: 3px; border-radiu
                       "stop: 0.15 #5E5E5E, stop: 0.20 #777777, stop: 0.3 #5E5E5E, stop: 1.0 #444444); " \
                       "color: {}"
 
+# CHANGES 411: the picture area of a "Bypassed" tile - plain dark grey, no hint text in it (the title and the "Bypassed"
+# result stay)
+bypassedImageStylesheet = "border-style: outset; border-width: 1px; border-radius: 2px; " \
+                      "border-color: beige; min-width: 10em; padding: 2px; " \
+                      "background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1, stop: 0 #2E2E2E, " \
+                         "stop: 0.15 #3A3A3A, stop: 0.30 #444444, stop: 1.0 #3A3A3A); " \
+                         "color: #3A3A3A"
+
 # Connection status tiles, connected: a much darker green than okLabelStylesheet (which stays for the OK results)
 connectionOkLabelStylesheet = "border-style: outset; border-width: 3px; border-radius: 5px; " \
                       "border-color: beige; font: bold; min-width: 10em; padding: 2px; " \
