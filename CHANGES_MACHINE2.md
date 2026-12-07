@@ -9732,3 +9732,37 @@ caps were NOT SEATED at annulus stage 1, with centre offsets 7.31 / 8.37 / 7.03 
   (`vision.hubholes.refine.checks`). Check today's caps and the 5 Dec tilted caps in `DryRun_Cap_Seating_UI.py` first.
 Run: `Verify_Vision_Config_Equivalence.py` both folders: ALL EQUIVALENT. Not run: the cap pictures (the sandbox has no YOLO
 weights).
+
+## 405. Knuckle lower arm: negative prompts on the body, Otsu fallback, arm area 35 k (2026-12-07)
+
+Uddi, 14:28 - 15:08. On the plant (7 Dec 13:50 RH 1972; 14:00:54, 14:01:07, 14:02:43 LH QR on an RH knuckle) the
+knuckle check said "lower arm not found on the back rest".
+- **Cause** (`KnuckleLocator._arms`, production run on the four plant pictures): the right arm's MobileSAM mask from its 4
+  points spread over the knuckle's bright machined body: 89 - 97 k px (limit 70 k), grey 78 - 90 (limit < 75), starting
+  114 - 136 px above the spindle (must start 20 - 150 below). At 14:03 the mask held the arm only (21.9 k, grey 37).
+- **Changes in `camera/KnuckleLocator.py`:**
+  - (1) negative prompts on the body, given with each arm's 4 positive points: `vision.<vendor>.knuckle.locator.arm.negative.check`
+    (True on Machine 2; False = code default / Machine 1) and `.negative.points` (N / E / S / W 100 px from the spindle -
+    Uddi's choice over one point at the spindle; both gave 24 / 24);
+  - (2) `arm.area` 8,000 - **35,000** on both machines (70,000 before; real arms 19 - 22 k px);
+  - (3) `arm.otsu.fallback` (True on Machine 2, Uddi's method): an arm mask over the area limit -> Otsu threshold over the
+    mask's own grey values -> the mask's pixels at or below it -> the 8-connected component holding all 4 positive points
+    is the arm, judged by the same rule; no single such component -> the mask as it was (`otsuArm`). Each arm's
+    result carries `fallback`, `positives` and `negatives` for the window.
+  Reference commit f7f102d (both manifests).
+- **Measured** (sandbox, MobileSAM on CPU; 19 knuckles of 13 Nov + empty fixture + the 4 plant pictures):
+  | Variant | Sides right |
+  |---|---|
+  | Production before | 21 / 24 (the 3 plant failures) |
+  | Negative point at the spindle | 24 / 24 |
+  | Negative points N / E / S / W | 24 / 24 |
+  | Otsu fallback alone | 24 / 24 (ran only on the 3 failures: thresholds 70 / 71 / 81 -> arms 20.0 - 20.8 k px) |
+  | Top arm point dropped | 20 / 24 (rejected) |
+  | Production now (siemens properties) | **24 / 24**; arms 19.0 - 20.6 k px, grey 35 - 50; the fallback not needed |
+  Not fixed here: 14:03:00 also fails on "left boss not found". The 13:50 picture was not available.
+- **Window** `test/machine*_dryrun/DryRun_Knuckle_Arm_UI.py` (new): production's arm search picture by picture, with
+  prompts, masks (and the mask before the fallback), the top band and reach line drawn; switches for the negative prompts,
+  the fallback and the area limit; each arm's values and the limits missed in the text box.
+Run: `Verify_Vision_Config_Equivalence.py` both folders ALL EQUIVALENT; production's locator on the 24 pictures 24 / 24;
+the window's check / drawing / report code headless (fallback alone on the 3 plant pictures: RHS, threshold 70 / 71 / 81).
+Not run: the window itself (no Tk next to torch in the sandbox); check times on the GPU (CPU here ~8 - 9 s per picture).
