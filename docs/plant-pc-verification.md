@@ -473,8 +473,9 @@ reports "ready; camera connected" (first start loads the models: up to a minute 
 order: Knuckle, Hub and bottom bearing, Top bearing, Nut and plate washer, the bungs, split pin, cap - each "Take Picture
 and Check Image" gives OK / NOT OK, the picture and its time (against 1.5 s / 2 s). Top bearing / nut / cap before what
 they need -> "run first: ...", no picture. A cycle running meanwhile is not disturbed (no picture, result or sound of the
-test reaches it). Close the window: the "VisionTestCameraServer" process is gone (Task Manager), the camera's stream count
-back to one. Main log: "Vision test window opened / closed".
+test reaches it). Close the window (also once while it is still starting): the log has "[VisionTest] stopped (pid N): camera stream closed,
+vision check worker pid M ended" and "Vision test camera server pid N ended by itself in x s (exit code 0); its processes
+ended: ..." - no "terminated", "killed" or "LEFT OVER" (CHANGES 417); Task Manager shows no extra MainProgram.exe.
 
 ## Step 32 - Bypass tiles at the QR code (CHANGES 411)
 

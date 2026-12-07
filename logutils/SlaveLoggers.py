@@ -2,6 +2,7 @@
 Concrete slave logger implementations for file and console logging.
 """
 import sys
+import time
 import threading
 import warnings
 from typing import Optional
@@ -213,6 +214,29 @@ def logBoth(level: str, source: str, message: str, messageType: int = Logger.GEN
                 pass
     finally:
         callerOverride.value = None
+
+
+def flushSlaveLoggers(timeoutSecs: float = 2.0) -> bool:
+    """Wait until both slave loggers have handed every queued message to Redis (CHANGES 417). For a process about to
+    end with os._exit, which would otherwise drop the messages still in the in-process queue. True when drained."""
+    end = time.monotonic() + max(0.0, timeoutSecs)
+    loggers = []
+    for loggerClass in (SlaveFileLogger, SlaveConsoleLogger):
+        try:
+            loggers.append(loggerClass.getInstance())
+        except Exception:
+            pass
+    quietSince = None
+    while time.monotonic() < end:
+        busy = any(lg.processingQueue.qsize() > 0 or len(lg.pending) > 0 for lg in loggers)
+        if busy:
+            quietSince = None
+        elif quietSince is None:
+            quietSince = time.monotonic()
+        elif time.monotonic() - quietSince >= 0.2:      # a message taken from the queue is in pending within this
+            return True
+        time.sleep(0.02)
+    return False
 
 
 def stopSlaveLoggingThreads() -> None:

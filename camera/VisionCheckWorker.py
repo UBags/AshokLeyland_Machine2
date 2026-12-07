@@ -195,6 +195,8 @@ class VisionCheckWorker:
                     _log('logInfo', f"Vision check worker ready (pid {process.pid})")
                 return
         except Exception as e:
+            if process is not self._process:
+                return                      # stopped on purpose while it was starting (CHANGES 417): not a failure
             _log('logCritical', f"Vision check worker did not start: {e}")
         if process is self._process:
             with self._lock:

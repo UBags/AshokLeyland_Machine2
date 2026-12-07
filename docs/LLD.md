@@ -520,7 +520,7 @@ it (`_setBypassTiles`, logged "Bypass tiles shown / cleared ..."): `cycleSetting
 `openVisionTest` opens one `frontend/TestImagesFE.TestImagesFE` window (English only), which spawns
 `camera/TestImagesCameraServer.startTestImagesCameraServer(parentPid)` as its own process (`VisionTestCameraServer`, not
 supervised, not in the heartbeat) and stops it when the window closes (`stop` request, then terminate / kill after
-`frontend.visiontest.stop.wait.sec`); `closeVisionTest` at the frontend's shutdown. It runs beside the cycle, at any state:
+`frontend.visiontest.stop.wait.sec`; the outcome logged by `frontend.TestImagesFE`: "Vision test camera server pid N ended by itself / terminated / killed (exit code), its processes ended", any process it started still running killed and named - CHANGES 417); `closeVisionTest` at the frontend's shutdown. The server's last line, "[VisionTest] stopped (pid N): camera stream closed, vision check worker pid M ended", is flushed to the logger before `os._exit` (`SlaveLoggers.flushSlaveLoggers`). It runs beside the cycle, at any state:
 no PLC, no IOServer, no production queue, no DB row.
 - **Window:** component (a test QR code `<prefix>$VISIONTEST$<time>` per QR code pattern of `QRCodeHelper`, or any QR code
   typed), "New component" (reset), the 9 checks in the machine's order with the line of what each needs

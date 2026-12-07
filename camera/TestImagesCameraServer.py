@@ -114,6 +114,7 @@ class VisionTestServer:
     def stop(self) -> None:
         from utils.RedisUtils import sendVisionTestStatusFromTestCameraServerToFEServer as status
         self.stopped = True
+        workerProcess = getattr(self.worker, "_process", None)
         for what, call in (("camera", lambda: self.camera.stop() if self.camera is not None else None),
                            ("worker", lambda: self.worker.stop() if self.worker is not None else None)):
             try:
@@ -124,7 +125,13 @@ class VisionTestServer:
             status(self.redis, "stopped")
         except Exception:
             pass
-        _log('logInfo', "stopped")
+        if workerProcess is None:
+            workerText = "no vision check worker running"
+        elif workerProcess.is_alive():
+            workerText = f"vision check worker pid {workerProcess.pid} STILL RUNNING"
+        else:
+            workerText = f"vision check worker pid {workerProcess.pid} ended (exit code {workerProcess.exitcode})"
+        _log('logInfo', f"stopped (pid {os.getpid()}): camera stream closed, {workerText}")
 
     # ------------------------------------------------------------------------------------------------ loop
     def serveForever(self) -> None:
@@ -290,4 +297,9 @@ def startTestImagesCameraServer(parentPid: Optional[int] = None) -> None:
         _log('logCritical', f"stopped by an error: {traceback.format_exc()}")
         if server is not None and not server.stopped:
             server.stop()
-    os._exit(0)          # no waiting on logger / camera threads; the worker ends when its pipe closes
+    try:                 # os._exit drops what the log threads still hold: hand it to the logger first (CHANGES 417)
+        from logutils.SlaveLoggers import flushSlaveLoggers
+        flushSlaveLoggers(2.0)
+    except Exception:
+        pass
+    os._exit(0)          # no waiting on camera threads; the worker ends when its pipe closes

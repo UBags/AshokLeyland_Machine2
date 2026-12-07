@@ -34,6 +34,53 @@ from Configuration import CosThetaConfigurator
 from utils.VisionTestChecks import VISION_TEST_CHECKS, CHECK_NAMES, prerequisitesText, componentChoices, testQRCode
 
 STOP_WAIT_SECS = CosThetaConfigurator.getTuning("frontend.visiontest.stop.wait.sec", 15.0, minimum=1.0)
+LOG_SOURCE = "frontend.TestImagesFE"
+
+
+def logWindow(level: str, message: str) -> None:
+    try:
+        from logutils.SlaveLoggers import logBoth
+        logBoth(level, LOG_SOURCE, message)
+    except Exception:
+        print(message, flush=True)
+
+
+def serverChildren(pid: int) -> list:
+    """The processes the test camera server started (recursive), taken while it runs (CHANGES 417)."""
+    try:
+        import psutil
+        return psutil.Process(pid).children(recursive=True)
+    except Exception:
+        return []
+
+
+def children_text(children: list) -> list:
+    out = []
+    for child in children:
+        try:
+            out.append(f"{child.pid}")
+        except Exception:
+            pass
+    return out
+
+
+def endLeftovers(children: list) -> list:
+    """Kill any of those still running once the server is gone (on Windows terminating a process leaves its children
+    running); returns 'pid name' of each one killed."""
+    left = []
+    try:
+        import psutil
+    except Exception:
+        return left
+    for child in children:
+        try:
+            if child.is_running() and child.status() != psutil.STATUS_ZOMBIE:
+                name = child.name()
+                child.kill()
+                left.append(f"{child.pid} {name}")
+        except Exception:
+            pass
+    return left
 POLL_MSEC = 100
 OK_STYLE = "background: #1E7B34; color: white; font: bold; padding: 6px;"
 NOTOK_STYLE = "background: #B3261E; color: white; font: bold; padding: 6px;"
@@ -224,14 +271,25 @@ class TestImagesFE(QMainWindow):
         self.process = None
         if process is None:
             return
+        children = serverChildren(process.pid)          # its vision check worker (and its ffmpeg)
+        started = time.monotonic()
 
         def waitAndEnd():
             process.join(STOP_WAIT_SECS)
+            how = f"ended by itself in {time.monotonic() - started:.1f} s"
             if process.is_alive():
                 process.terminate()
                 process.join(5)
+                how = f"did not stop in {STOP_WAIT_SECS:g} s - terminated"
                 if process.is_alive():
                     process.kill()
+                    process.join(5)
+                    how = f"did not stop in {STOP_WAIT_SECS:g} s - killed"
+            left = endLeftovers(children)
+            logWindow('logInfo' if not left and not process.is_alive() else 'logWarning',
+                      f"Vision test camera server pid {process.pid} {how} (exit code {process.exitcode})"
+                      + (f"; its processes ended: {', '.join(children_text(children))}" if children else "")
+                      + (f"; LEFT OVER and killed: {', '.join(left)}" if left else ""))
         threading.Thread(target=waitAndEnd, name="Vision test server stop", daemon=True).start()
 
     # ------------------------------------------------------------------------------------------------ checks

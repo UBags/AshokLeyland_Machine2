@@ -10063,3 +10063,28 @@ a check cannot do without is asked for first, otherwise the check's fallback; bo
   Not run: a real camera, the YOLO models (laptop / plant, step 33).
 - Docs: HLD §4, LLD §3 / §5, code graph 1 / 2 / 3 / 6 (+ SVGs; 99 live modules of 475), CLAUDE.md, plant-pc-verification
   step 33, both test READMEs.
+
+## 417. Vision test: its server's end proven in the log (2026-12-08)
+
+Uddi's plant log (8 Dec 02:00 - 02:03, two openings of the vision test) asked: is the test camera server killed when the
+window closes? **The log could not say.**
+- The frontend logged "Vision test window closed (its camera server stopped)" the moment the window closed, before
+  anything had stopped. The server's own last line ("[VisionTest] stopped") never reached the log: log lines wait in an
+  in-process queue for the log thread, and the server ends with `os._exit`, which drops them. The window's stop thread
+  (stop request, terminate after 15 s, kill) logged nothing. What the log did show: the camera stream released 1 ms after
+  each close (second opening: "frame update thread exited after 1008 frames"); in the first opening the window was closed
+  while the server was still starting, and the worker being started was stopped ("did not start: [WinError 6] The handle
+  is invalid" - the start cut short, logged as critical although intended).
+- Also a risk: on Windows, terminating a process leaves its children running - had the server been terminated, its vision
+  check worker (models on the GPU) could have stayed.
+- **Changed:** `SlaveLoggers.flushSlaveLoggers(timeout)` (waits until both slave loggers have handed every message to
+  Redis); the test server flushes for up to 2 s before `os._exit`, and its last line names the worker:
+  "[VisionTest] stopped (pid N): camera stream closed, vision check worker pid M ended (exit code ...)". The window takes
+  the server's child processes when it closes and, once the server has ended, logs "Vision test camera server pid N ended
+  by itself in x s / did not stop in 15 s - terminated / killed (exit code ...); its processes ended: ..." and kills and
+  names any still running ("LEFT OVER and killed"). The frontend's line now says "stopping its camera server".
+  `VisionCheckWorker`: a start cut short by `stop()` is no longer logged as "did not start".
+- **Run (sandbox):** `DryRun_Vision_Test.py` 59 / 59 on both machines (new: the worker is a child of the server; after
+  closing, the server ended by itself with exit code 0 and the worker is gone; closed while starting: the same, nothing
+  left over); `DryRun_Vision_Check_Timeout` 23 / 23; `DryRun_Tuning_Keys` 299 / 299 both. Not checked here: the new log
+  lines reaching the log file (no logging process in these runs) - plant step 33.

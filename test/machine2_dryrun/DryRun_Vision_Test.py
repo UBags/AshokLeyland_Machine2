@@ -443,10 +443,40 @@ def main():
                 app.processEvents(); time.sleep(0.1)
             check("T6 a check gets an answer (here NOT OK: no camera in the sandbox)", win.pendingJob is None
                   and "NOT OK" in win.resultLabel.text(), win.details.toPlainText().splitlines()[-3:])
+            import psutil
+            kids = psutil.Process(process.pid).children(recursive=True)
+            print(f"       server pid {process.pid}, its processes: {[(k.pid, k.name()) for k in kids]}", flush=True)
+            check("T6 the server runs its own vision check worker (a child process)", len(kids) >= 1)
             win.close()
             app.processEvents()
-            process.join(30)
-            check("T6 closing the window stops the server process", not process.is_alive(), process.exitcode)
+            waitFor(lambda: process.exitcode is not None, 30, 0.1)   # the window's stop thread joins it too
+            check("T6 closing the window stops the server process", process.exitcode is not None, process.exitcode)
+            check("T6 ... it stopped by itself (exit code 0, not terminated)", process.exitcode == 0, process.exitcode)
+            time.sleep(1)
+            left = [k.pid for k in kids if k.is_running() and k.status() != psutil.STATUS_ZOMBIE]
+            check("T6 ... and every process it started (the worker) is gone", not left, left)
+
+            # closed while it is still starting (the plant's first try, 8 Dec 02:01): stops, nothing left over
+            clearStreams()
+            win = TestImagesFE(redisConnection=r, startServer=True)
+            win.show()
+            process = win.process
+            kids = []
+            end = time.monotonic() + 60
+            while time.monotonic() < end and not kids:
+                app.processEvents(); time.sleep(0.2)
+                try:
+                    kids = psutil.Process(process.pid).children(recursive=True)
+                except Exception:
+                    break
+            check("T6 closed while starting: the worker had been started", len(kids) >= 1, win.statusLabel.text())
+            win.close()
+            app.processEvents()
+            waitFor(lambda: process.exitcode is not None, 30, 0.1)   # the window's stop thread joins it too
+            time.sleep(1)
+            left = [k.pid for k in kids if k.is_running() and k.status() != psutil.STATUS_ZOMBIE]
+            check("T6 closed while starting: the server process ended, exit code 0, no process left over",
+                  process.exitcode == 0 and not left, (process.exitcode, left))
     except Exception:
         check("T6 crashed", False, traceback.format_exc())
 

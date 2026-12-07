@@ -1367,7 +1367,7 @@ class AshokLeylandFrontEnd(QMainWindow):
     def _visionTestClosed(self):
         self.visionTestWindow = None
         try:
-            logBoth('logInfo', AshokLeylandFrontEnd.logSource, "Vision test window closed (its camera server stopped)")
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource, "Vision test window closed; stopping its camera server (outcome logged by frontend.TestImagesFE)")
         except Exception:
             noteSuppressed()
 
