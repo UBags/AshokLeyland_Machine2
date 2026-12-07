@@ -290,6 +290,7 @@ width.min.mode=off, stage2.check=True give it back. Recorded alternative (not us
 OK only if offset < 6.5 and score < 15 and opposite < 13.8 and p90 < 47.7 and max < 49.6 (also 0 errors). Known miss:
 a tilted cap whose rim stays round and centred in the bore (old test picture `DOST_skewed_03`) passes both rules.
 Marked picture: hole circle and annulus edges blue (thin), inner ellipse green / red, hub-centre cross.
+**HACK (CHANGES 404, Uddi 2026-12-07):** on Machine 2 (`vision.siemens.dost.cap.annulus.notok.offset` / `.opposite`) the limits were 7 / 15; they are now 8.5 / 17 as a quick fix so that seated silver caps pass (plant 7 Dec: offsets 7.03 / 7.31 / 8.37, w_opp_max 16.74). The offset is measured from the raw hub-hole centre, which jumps ~2 px between the two SAM hole-circle modes (r ~147.4 / ~149.2), while a seated cap already sits ~5 px north of it. A stronger, more robust method must replace it (offset from the hub centre + the cap offset, or a stable hole circle, limits re-set on labelled caps).
 
 **Seating steps (Machine 2):** cap (`vision.cap.seating.check`): brass (CHANGES §128, no MobileSAM): the picture unwrapped
 round the cap centre, per angle the strongest fall of R-B in `vision.dostplus.cap.seating.edge.band` (55-112 px: the cap edge) and of

@@ -9711,3 +9711,24 @@ Uddi, 03:02: a copy of the production launcher, to run in the background.
   (logutils) is unchanged.
 - Use one of the two launchers in `shell:startup`, not both: the second finds MainProgram running and does nothing.
 Not run: VBScript (Windows only).
+
+## 404. HACK: silver cap annulus limits 7 / 15 -> 8.5 / 17 on Machine 2 (2026-12-07)
+
+Uddi, 13:27: a quick fix, in configuration only. On the plant (7 Dec 13:05:46, 13:06:12, 13:06:19) seated DOST silver
+caps were NOT SEATED at annulus stage 1, with centre offsets 7.31 / 8.37 / 7.03 > 7 (13:06:12 also w_opp_max 16.74 > 15).
+- **Cause:** the cap's inner-ellipse centre stayed put (y 335.3 - 336.9). The hub-hole circle it is measured from jumped:
+  r ~147.4 at y ~343.7 in the failures, r 149.2 at y 341.5 in the pass of 13:06:26 (offset 4.97). This is the DOST
+  two-mode effect of the SAM hole finder (CHANGES 165 / 166; refinement off since 184). The offset is the ellipse centre
+  minus the raw hub-hole centre, and a seated cap sits ~5 px north of that centre (cf. the cap offset 0.3, -4.7). The
+  study's worst good cap was 5.32 against the limit of 7, so the ~2 px jump uses up the whole margin.
+- **Change:** `vision.siemens.dost.cap.annulus.notok.offset` **7.0 -> 8.5** and `.notok.opposite` **15.0 -> 17.0**, in
+  the five properties files (Machine1 / Machine2 / live and the two examples), each with a HACK comment.
+  The allenbradley values (= code defaults 7.0 / 15.0) and the code are unchanged.
+- **Risk:** the 27 Nov study's closest NOT OK offset was 8.46, measured with the widths before CHANGES 381, so the margin
+  is thin. Raising opposite to 17 relaxes the w_opp_max limit; tilted caps then rely on the other limits and on the face
+  check after SEATED.
+- **To do - a stronger, more robust method:** measure the offset from the hub centre + the cap offset (and w_opp_max
+  likewise) and re-set the limits on labelled good / tilted caps; or make the hole circle stable for the cap
+  (`vision.hubholes.refine.checks`). Check today's caps and the 5 Dec tilted caps in `DryRun_Cap_Seating_UI.py` first.
+Run: `Verify_Vision_Config_Equivalence.py` both folders: ALL EQUIVALENT. Not run: the cap pictures (the sandbox has no YOLO
+weights).

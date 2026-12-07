@@ -350,7 +350,7 @@ No per-check times were recorded with the report; when they are, put them in the
   alike - the annulus cannot see a cap tipped in the bore. Window: `DryRun_Cap_Seating_UI.py`.
 - **Silver (DOST) cap seating by the annulus** (CHANGES 212, Uddi 2026-11-27): `camera/CapAnnulus.py`, default
   `vision.dost.cap.seating.method=annulus` (`colour` = the rules below, kept); since CHANGES 362 the study window's rule
-  (stage 1 only: offset 7, score 16, w_opp_max 15, p90 55, width_max 65, width_min / mean 0.70; islands and stage 2 off -
+  (stage 1 only: offset 7, score 16, w_opp_max 15, p90 55, width_max 65, width_min / mean 0.70 - **HACK (CHANGES 404, Uddi 2026-12-07):** on Machine 2 (`vision.siemens.dost.cap.annulus.notok.offset` / `.opposite`) the limits were 7 / 15; they are now 8.5 / 17 as a quick fix so that seated silver caps pass (plant 7 Dec: offsets 7.03 / 7.31 / 8.37, w_opp_max 16.74). The offset is measured from the raw hub-hole centre, which jumps ~2 px between the two SAM hole-circle modes (r ~147.4 / ~149.2), while a seated cap already sits ~5 px north of it. A stronger, more robust method must replace it (offset from the hub centre + the cap offset, or a stable hole circle, limits re-set on labelled caps). - islands and stage 2 off -
   all keys; the 27 Nov two-stage rule by its properties); the AND alternative recorded in its docstring. Seated
   DOST_cap_01 reads w_opp_max 15.5 with the sandbox's dark-blob holes (NOT OK) - to be confirmed with the SAM holes. Known miss: a tilted cap with a round, centred rim
   (`DOST_skewed_03`) passes. Brass unchanged.
