@@ -24,12 +24,11 @@ from logutils.Logger import Logger
 from statemachine.StateMachine import MachineState
 from utils.RedisUtils import (
     readComponentQRCodeInCameraServerFromQRCodeServer, readDataInCameraServerFromIOServer,
-    sendAlarmSignalToHeartbeatServer, sendDataFromCameraServerToFEServer, sendDataFromCameraServerToIOServer,
+    sendAlarmSignalToHeartbeatServer, sendOkSoundFromCameraServerToHeartbeatServer, sendDataFromCameraServerToFEServer, sendDataFromCameraServerToIOServer,
     sendHeartbeatFromCameraServerToHeartbeatServer, sendStoppedResponse, setFrontendNotice, readSplitPinCheckSwitch,
     readSplitPinCheckSwitchMessagesInCameraServerFromFEServer)
 from processors.GenericQueueProcessor import GenericQueueProcessor
 from utils.CosThetaFileUtils import getFileNameForSaving, saveFileWithFullPath
-from utils.VerdictSound import playOkSound
 import utils.RedisUtils  # noqa: F401 - was "from utils.RedisUtils import *"; nothing used from it, imported for its import-time effects
 import BaseUtils  # noqa: F401 - was "from BaseUtils import *"; nothing used from it, imported for its import-time effects
 from logutils import SlaveLoggers
@@ -650,7 +649,8 @@ class ConverterScalerAndProcessor(GenericQueueProcessor):
                     setFrontendNotice(self.redisConnection, "check", f"Picture NOT OK: {reason}", ttlSecs=15)
 
             if allok and not skipped:
-                playOkSound()               # CHANGES 348: the study's OK beep (NOT OK goes to the alarm above)
+                # CHANGES 348 / 406: the OK beep - played by the heartbeat server (oksound.q), one sound for every OK
+                sendOkSoundFromCameraServerToHeartbeatServer(redisConnection=self.redisConnection)
             sendDataFromCameraServerToFEServer(redisConnection=self.redisConnection, originalImage=chosenOriginalImage,
                                                processedImage=chosenProcessedImage, result=ok if allok else notok,
                                                currentMachineState=currentMachineState, requestId=requestId,

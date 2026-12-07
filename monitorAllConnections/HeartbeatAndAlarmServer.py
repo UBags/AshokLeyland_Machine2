@@ -16,7 +16,7 @@ import sys
 
 import Configuration  # noqa: F401 - was "from Configuration import *"; nothing used from it, imported for its import-time effects
 
-from utils.RedisUtils import (readAlarmInHeartbeatServer, sendCombinedHeartbeatFromHeartbeatServerToIOServer, sendHeartbeatsFromHeartbeatServerToFEServer, ALIVE, DEAD, readAllHeartbeatsInHeartbeatServer, checkRedisHealth)
+from utils.RedisUtils import (readAlarmInHeartbeatServer, readOkSoundInHeartbeatServer, sendCombinedHeartbeatFromHeartbeatServerToIOServer, sendHeartbeatsFromHeartbeatServerToFEServer, ALIVE, DEAD, readAllHeartbeatsInHeartbeatServer, checkRedisHealth)
 
 CosThetaConfigurator.getInstance()
 
@@ -69,6 +69,7 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
         self.launchRedisHealthCheckThread()
         self.launchConnectionAlarmMonitoringThread()
         self.launchThreadForBadComponentAlarm()
+        self.launchThreadForOkSound()
         logBoth('logCritical', HeartbeatAndAlarmServer.logSource, "************", Logger.SUCCESS)
         logBoth('logCritical', HeartbeatAndAlarmServer.logSource, "Started Connection and Alarm Monitoring Thread", Logger.SUCCESS)
         logBoth('logCritical', HeartbeatAndAlarmServer.logSource, "************", Logger.SUCCESS)
@@ -297,6 +298,24 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
                     noteSuppressed()
         monitorAlarmThread = threading.Thread(name="Alarm Monitoring Thread", target=sniffForAlarm, args=(), daemon = True)
         monitorAlarmThread.start()
+
+    def launchThreadForOkSound(self):
+        """CHANGES 406: the OK beep for every vision check passed, asked for by the camera server on oksound.q (it used
+        to play it itself, CHANGES 348) - one place, one sound for every OK. utils/VerdictSound.playOkSound: the study's
+        short high beep from a daemon thread (camera.ok.sound False = no beep; nothing played off Windows)."""
+        objRef = self
+
+        def listenForOk():
+            from utils.VerdictSound import playOkSound
+            while not objRef.stopped:
+                try:
+                    if readOkSoundInHeartbeatServer(objRef.redisConnectionQ, block=500):
+                        playOkSound()
+                except Exception:
+                    objRef.connectToRedis(forceRenew=True)
+                    time.sleep(0.5)
+
+        threading.Thread(name="OK Sound Thread", target=listenForOk, daemon=True).start()
 
     def preWorkLoop(self):
         return

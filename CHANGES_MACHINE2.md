@@ -9766,3 +9766,30 @@ knuckle check said "lower arm not found on the back rest".
 Run: `Verify_Vision_Config_Equivalence.py` both folders ALL EQUIVALENT; production's locator on the 24 pictures 24 / 24;
 the window's check / drawing / report code headless (fallback alone on the 3 plant pictures: RHS, threshold 70 / 71 / 81).
 Not run: the window itself (no Tk next to torch in the sandbox); check times on the GPU (CPU here ~8 - 9 s per picture).
+
+## 406. Knuckle: Otsu fallback on both machines, arm values in the log line; OK beep played by the heartbeat server (2026-12-07)
+
+Uddi, 15:48.
+- **Knuckle (1):** `vision.<vendor>.knuckle.locator.arm.otsu.fallback` is now True on **both** machines (code default True,
+  allenbradley True). The negative prompts stay on Machine 2 only.
+- **Knuckle (2):** `KnuckleLocator.summary` (the `CheckKnuckle:` log line) now gives, for each arm (ARM_L / ARM_R):
+  - arm / not an arm, grey, area, rect fill, and the top of the mask in px from the spindle;
+  - when the fallback ran: the mask's area, the Otsu threshold, and whether it was used.
+  Example (allenbradley settings, the 14:00:54 picture): "ARM_R arm - grey 39.3, area 20041, rect fill 0.398, top +64 px
+  from the spindle, Otsu fallback (mask 95230 px, threshold 70.0): used". Reference commit ac18ccb (both manifests).
+- **OK beep (3):** the premise "the frontend plays it" did not hold: the **camera server** played the OK beep
+  (`playOkSound()` in `ConverterScalerAndProcessor`, CHANGES 348). Moved to the heartbeat server:
+  - the camera server now sends `sendOkSoundFromCameraServerToHeartbeatServer` on a new stream `oksound.q`
+    (`oksound.queue`, `CosThetaConfigurator.getOkSoundQueue`; in `applicationQueues`, so it is cleared at start);
+  - the heartbeat server's new "OK Sound Thread" (`launchThreadForOkSound`) reads it (`readOkSoundInHeartbeatServer`:
+    reads and empties the stream, so OKs arriving together give one beep) and plays `utils/VerdictSound.playOkSound`
+    (the same beep, from a daemon thread; `camera.ok.sound` still switches it).
+  NOT OK stays on `alarm.q`. The frontend had no beep code; nothing removed there.
+  Docs: HLD §4 (queue table), LLD (camera server step 3), code graph 2_redis / 3_camera (.mmd, .svg, CODE_GRAPH.md).
+- **Run:**
+  - `Verify_Vision_Config_Equivalence.py` both folders: ALL EQUIVALENT;
+  - the knuckle log line printed on the 14:00:54 picture (allenbradley settings: RHS, by the fallback);
+  - Redis: empty read False, 3 sends -> one True, then False; `oksound.q` in `applicationQueues`;
+  - the heartbeat server's OK thread with a stand-in sound: 2 OKs 1.5 s apart -> 2 beeps;
+  - every changed module compiles.
+  Not run: the sound itself (winsound, Windows only).

@@ -74,6 +74,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `hb2fe.q`, `hb2io.q` | Heartbeat server → FE / IO | Per-server status, including redis |
 | `emergency.q` | IO → FE | Emergency abort (also sent by a restarted IOServer) |
 | `alarm.q` | Camera, QR → heartbeat server | Bad component (camera) or invalid QR code scanned (QR code server): the siren / bad-component sound. Only the newest message is kept (every message means the same) |
+| `oksound.q` | Camera → heartbeat server | A vision check passed (not a skipped split pin check): the heartbeat server plays the OK beep (`utils/VerdictSound`, `camera.ok.sound`; CHANGES 406). Read and emptied at once: OKs that arrive together give one beep |
 | `stopcommandQ`, `stoppedresponseQ` | MainProgram ↔ all | Orderly stop |
 | `publishTags`, `receiveTags` | Test windows ↔ IO | Dump of every PLC tag's value (diagnostics) |
 

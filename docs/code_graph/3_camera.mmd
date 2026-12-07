@@ -38,3 +38,4 @@ flowchart TB
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
+  W -->|"OK (not a skipped check)"| OUT4["oksound.q"]

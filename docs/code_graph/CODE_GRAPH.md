@@ -151,6 +151,7 @@ flowchart LR
   FE -->|"fe2camera.splitpin.q · split pin check ON / OFF, who (logged; CHANGES 307)"| CAM
   CAM & QR & IO & FE & DB -->|"*2hb.q · ALIVE / DEAD"| HB
   CAM & QR -->|"alarm.q · siren"| HB
+  CAM -->|"oksound.q · OK beep (CHANGES 406)"| HB
   HB -->|"hb2io.q · per-server status"| IO
   HB -->|"hb2fe.q · per-server status"| FE
   MP & FE -->|"stopcommandQ"| ALL(("all servers"))
@@ -230,6 +231,7 @@ flowchart TB
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
+  W -->|"OK (not a skipped check)"| OUT4["oksound.q"]
 ```
 
 SVG: [`3_camera.svg`](3_camera.svg)

@@ -2632,6 +2632,7 @@ class CosThetaConfigurator():
     HEARTBEAT_2_IO_QUEUE_KEY = "heartbeat.2.io.queue"
 
     ALARM_QUEUE_KEY = "alarm.queue"
+    OK_SOUND_QUEUE_KEY = "oksound.queue"            # CHANGES 406: camera server -> heartbeat server, OK beep
     EMERGENCY_QUEUE_KEY = "emergency.queue"
 
     @classmethod
@@ -2710,6 +2711,11 @@ class CosThetaConfigurator():
     @classmethod
     def getAlarmQueue(cls) -> str:
         return CosThetaConfigurator.getValue(CosThetaConfigurator.ALARM_QUEUE_KEY, default="alarm.q")
+
+    @classmethod
+    def getOkSoundQueue(cls) -> str:
+        """CHANGES 406: the camera server asks the heartbeat server to play the OK beep (one per check passed)."""
+        return CosThetaConfigurator.getValue(CosThetaConfigurator.OK_SOUND_QUEUE_KEY, default="oksound.q")
 
     @classmethod
     def getEmergencyQueue(cls) -> str:

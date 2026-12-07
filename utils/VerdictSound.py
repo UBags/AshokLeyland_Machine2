@@ -1,5 +1,5 @@
 """
-The OK sound of the camera server (CHANGES 348, Uddi 2026-12-03): when a vision check's final picture goes to the
+The OK sound (CHANGES 348, Uddi 2026-12-03; played by the heartbeat server since CHANGES 406, asked for by the camera server on oksound.q): when a vision check's final picture goes to the
 frontend as OK, the same short high beep as Study_SplitPin_Steps_NoColour_v2's verdictSound(True) (CHANGES 303) - a
 barcode scanner's: 2700 Hz for 90 ms, 5 ms fade in / out, at 60 % of full scale.
 
@@ -11,7 +11,7 @@ Switched by the tuning key camera.ok.sound (True / False).
 
 playVerdictSound(ok) (CHANGES 365, Uddi 2026-12-04, for the dry-run windows - the bung window first): OK = that beep,
 NOT OK = the study's grating buzz (verdictSound(False): a 110 Hz sawtooth with a little noise, 0.45 s, at 50 %); not
-switched by camera.ok.sound (the window has its own box). The camera server still plays only the OK beep.
+switched by camera.ok.sound (the window has its own box). Since CHANGES 406 the heartbeat server plays the OK beep (the camera server asks for it on oksound.q).
 """
 import io
 import sys

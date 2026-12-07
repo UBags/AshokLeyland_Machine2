@@ -200,6 +200,7 @@ db2hbq : str = CosThetaConfigurator.getInstance().getDatabaseToHeartbeatQueue()
 hb2feq : str = CosThetaConfigurator.getInstance().getHeartbeatToFrontendQueue()
 hb2ioq : str = CosThetaConfigurator.getInstance().getHeartbeatToIOQueue()
 alarmq : str = CosThetaConfigurator.getInstance().getAlarmQueue()
+oksoundq : str = CosThetaConfigurator.getInstance().getOkSoundQueue()      # CHANGES 406
 emergencyq : str = CosThetaConfigurator.getInstance().getEmergencyQueue()
 stopQ : str = CosThetaConfigurator.getInstance().getStopCommandQueue()
 stoppedResponseQ : str = CosThetaConfigurator.getInstance().getStoppedResponseQueue()
@@ -2286,6 +2287,21 @@ def readAlarmInHeartbeatServer(redisConnection: redis.client.Redis, block : int 
         return False
     return False
 
+def readOkSoundInHeartbeatServer(redisConnection: redis.client.Redis, block: int = 500) -> bool:
+    """CHANGES 406: True when the camera server asked for the OK beep since the last read (oksound.q). Every message
+    means the same, so the stream is read and emptied at once: OKs that pile up while a beep plays give one beep."""
+    if redisConnection is None:
+        printBoldRed("Redis connection is None in readOkSoundInHeartbeatServer(). Cannot receive data.")
+        return False
+    try:
+        resp = redisConnection.xread({oksoundq: 0}, count=100, block=block)
+        if resp:
+            redisConnection.xtrim(oksoundq, 0)
+            return True
+    except Exception as e:
+        printBoldRed(f"readOkSoundInHeartbeatServer: {e}")
+    return False
+
 def readAllHeartbeatsInHeartbeatServer(redisConnection: redis.client.Redis, block: int = 500) -> dict:
     """
     Heartbeat server: read the latest heartbeat of all 5 servers (IO, QR code, camera, DB, frontend) in 3 Redis
@@ -2809,7 +2825,7 @@ def applicationQueues() -> list:
     as the senders and readers use them); the logging streams are not included (getLoggingQueues())."""
     return [io2feq, io2cameraq, io2qrcodeq, io2qrcodeabortq, io2hbq, qrcode2ioq, qrcode2feq, qrcode2hbq, qrcode2cameraq,
             fe2ioq, fe2dbq, fe2hbq, camera2ioq, camera2feq, camera2hbq, db2hbq, hb2feq, hb2ioq,
-            alarmq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM]
+            alarmq, oksoundq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM]
 
 
 def getLoggingQueues() -> list:
@@ -2845,6 +2861,11 @@ def reportMessageCount(redisConnection: redis.client.Redis):
 
 
 # *********************************************** OTHER METHODS ***************************************
+
+def sendOkSoundFromCameraServerToHeartbeatServer(redisConnection: redis.client.Redis):
+    """CHANGES 406: a vision check passed - the heartbeat server plays the OK beep (oksound.q)."""
+    return sendData(redisConnection=redisConnection, data={alarmStatusKeyString: ok}, queueName=oksoundq,
+                    aProducer="CameraServer")
 
 def sendAlarmSignalToHeartbeatServer(redisConnection : redis.client.Redis, status : ResultType = ok, aProducer : str = "CameraServer"):
     return sendData(redisConnection=redisConnection, data={alarmStatusKeyString: status}, queueName=alarmq, aProducer=f"{aProducer}")

@@ -173,8 +173,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   outline pushed out `region.x.past` (5) px for +- `region.x.arc` (45; 30 until CHANGES 350) deg round C -> A, then beyond the straight lines from
   that arc's ends at +- `region.x.edge` (120) deg to C -> A (its tangents). Picture: washer outline dark green 2 px, head
   oval dark blue 2 px, legs red only over the plate washer (outside the scallop outline), line C - A and region X's
-  boundary. The camera server beeps (the study's OK beep, `utils/VerdictSound.py`, `camera.ok.sound`) when a check's OK
-  goes to the frontend (CHANGES 348; not for a skipped check). `DryRun_SplitPin_Check_UI.py --auto` compares production with the
+  boundary. The OK beep (the study's, `utils/VerdictSound.py`, `camera.ok.sound`) sounds when a check's OK goes to the frontend
+  (CHANGES 348; not for a skipped check) - since CHANGES 406 played by the heartbeat server, asked for by the camera server on `oksound.q`. `DryRun_SplitPin_Check_UI.py --auto` compares production with the
   study's own functions picture by picture (must be identical) - run it after changing either. On / off: Machine
   Settings checkbox (FE -> Redis key `camera:splitPinCheck` + `fe2camera.splitpin.q`; OFF at every start since CHANGES 370 (`frontend.splitpin.check.on.at.start=False`), not stored;
   camera server reads the key at every split pin check, missing = ON); OFF = OK, no check, "(OFF)" in the tile's title,
@@ -312,7 +312,7 @@ No per-check times were recorded with the report; when they are, put them in the
   `*`; to convert more later, re-run the tool on a copy (its docstring has the steps).
 - **Machine 1 vision values for the segmentation knuckle method**: need Machine 1 pictures (knuckles of each type /
   side and an empty fixture; hub, bearing, nut, bung, cap of the same parts).
-- **Knuckle lower arm** (CHANGES 405, Uddi 2026-12-07): on the plant (7 Dec 13:50 - 14:02) the right arm's MobileSAM mask spread over the knuckle's bright body (89 - 97 k px, starting above the spindle) -> "lower arm not found". `KnuckleLocator._arms`: negative prompts N / E / S / W 100 px from the spindle (`vision.<vendor>.knuckle.locator.arm.negative.check` True on Machine 2, `.points`), `arm.area` 8,000 - 35,000 on both machines (70,000 before), and `arm.otsu.fallback` (True on Machine 2): a mask over the area limit -> Otsu over its own grey values, the dark component holding all 4 positive points = the arm (`otsuArm`). Sandbox (MobileSAM CPU): 24 / 24 sides (19 knuckles of 13 Nov + empty fixture + 4 plant pictures; before 21 / 24). Reference commit f7f102d. Window: `DryRun_Knuckle_Arm_UI.py`.
+- **Knuckle lower arm** (CHANGES 405, Uddi 2026-12-07): on the plant (7 Dec 13:50 - 14:02) the right arm's MobileSAM mask spread over the knuckle's bright body (89 - 97 k px, starting above the spindle) -> "lower arm not found". `KnuckleLocator._arms`: negative prompts N / E / S / W 100 px from the spindle (`vision.<vendor>.knuckle.locator.arm.negative.check` True on Machine 2, `.points`), `arm.area` 8,000 - 35,000 on both machines (70,000 before), and `arm.otsu.fallback` (True on both machines since CHANGES 406): a mask over the area limit -> Otsu over its own grey values, the dark component holding all 4 positive points = the arm (`otsuArm`). Sandbox (MobileSAM CPU): 24 / 24 sides (19 knuckles of 13 Nov + empty fixture + 4 plant pictures; before 21 / 24). Reference commit ac18ccb (CHANGES 406: the fallback on for allenbradley too, each arm's grey / area / rect fill / top and the fallback in the `CheckKnuckle:` log line; f7f102d for 405). Window: `DryRun_Knuckle_Arm_UI.py`.
 - PLC programmer: an address for `PC_PLC_CycleAborted` (optional tag, not written until it exists).
   `PC_PLC_Skip_Second_Tightening` has `DB500,X48.0` (CHANGES 121).
 - **Silver cap face check after the annulus** (CHANGES 382, Uddi 2026-12-06 01:57 / 02:08): `camera/CapFaceCheck.py`, called

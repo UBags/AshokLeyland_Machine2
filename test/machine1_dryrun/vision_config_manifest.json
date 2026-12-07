@@ -11,7 +11,7 @@
     "camera/BungAnnulus_v2.py": "7e24a98",
     "camera/BungAnnulus.py": "9c4a94f",
     "camera/HubAndBearingSegmenter.py": "da41733",
-    "camera/KnuckleLocator.py": "f7f102d",
+    "camera/KnuckleLocator.py": "ac18ccb",
     "camera/VisionFrame.py": "dba9135",
     "camera/CheckNoBung.py": "cb8e3c8",
     "camera/CapMaskFinder.py": "c53b7c7",
