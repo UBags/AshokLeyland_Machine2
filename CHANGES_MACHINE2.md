@@ -10195,3 +10195,21 @@ Uddi (22:47): check whether it helps to segment (a) the picture with a bilateral
   (> 1,500 washer px) on: original 20 + 20, (a) 12 + 20, (b) 14 + 20 of 20.
 - So (b) helps (least spread onto the seal, fewer pieces without a mask); (a) spreads further onto the seal. Neither stops the
   larger masks taking the washer, and on some pictures the head / legs are still not the kept mask. Default now (b).
+
+## 424. Study v3: masks of the prepared pictures before MobileSAM; values on rows 2 - 4 (2026-12-10)
+
+Uddi (00:11): move some values to lines 3 and 4; before SAM: (a) background normalisation (40, 40), (b) bilateral (5, 50,
+75), (c) three pictures at gamma 0.5 / 1.5 / 3.0, (d) masks, kept between 20 and 250 px, (e) of those the ones overlapping
+the positive points, (f) shown. (00:25): conf 0.05, IoU 0.85; no test by Claude - he tests.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): steps (4) - (8) in the top-right picture after (3) prompts: (4)
+  `pixBackgroundNorm` (utils/ImageNormalisation) of the grey crop, tiles `bgTile` 40; (5) bilateral 5 / 50 / 75; (6) gamma
+  0.5 / 1.5 / 3.0 by `CapMaskFinder.applyGamma` (the repo's convention, 255 (v / 255) ^ (1 / gamma): 0.5 darker); (7) masks on
+  each gamma picture by production's generator `HubAndBearingSegmenter.MobileSAMv2AutomaticMaskGenerator` (YOLO boxes
+  conf 0.05 / IoU 0.85 -> MobileSAM, grid points 32 per side when under 5 masks; `CapFaceCheck._NoBoxes` = grid alone where
+  the YOLO weights are missing), on the whole crop, masks of 20 - 250 px kept (each gamma's tile, masks in random colours);
+  (8) those holding a positive prompt (prompt tolerance 0 px; 4th tile: all kept, outlined per gamma on the original). The
+  generated masks are cached per picture and generator values (area range and prompt tolerance re-applied at once). (9) =
+  the earlier MobileSAM step. Rows: 2 = circle / open / pepper / prompts, 3 = background tile, grid, YOLO conf / IoU, mask px
+  range, prompt tolerance, 4 = SAM mode / input / shares / score, Defaults. Values in the text box per gamma: all masks, the
+  areas in range, the kept ones (px, score, prompts held).
+- Not run here (Uddi tests on the laptop); compiled only.
