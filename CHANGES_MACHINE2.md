@@ -10146,3 +10146,18 @@ the radial lines from the washer's centre through the plate washer ones; (2) Mob
   1.08 - 1.51 s on the CPU (embedding included). Window offscreen to step 12 (screenshot checked). Seen: with the head's
   prompt the larger two masks take the whole washer (6,800 - 7,150 px) despite the washer's negative prompts; the smallest
   is the head region (~430 - 610 px) - for Uddi's next step.
+
+## 421. Study v3: more prompts - negatives every 10 deg, positives round the black pieces (2026-12-09)
+
+Uddi (22:09, five window pictures: the larger MobileSAM masks take the washer): (a) more negative prompts along the angular
+direction, (b) more positive prompts just inside the periphery of the black blobs, each 4 px from the nearest one.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): `NEG_STEP_DEG` 30 -> 10 (plate washer and washer, same radial
+  lines); positive prompts per black piece: the innermost point, then the points `POS_DEPTH_PX` (2) in from its edge walked
+  round the piece (a piece thinner than 4 px: its middle line), each kept only if >= `POS_SPACING_PX` (4) from every positive
+  prompt kept before. Window boxes "neg. every deg", "pos. apart px", "in from edge px" (re-run at once); MobileSAM's
+  embedding kept per picture (`set_image` only for a new picture), so a change re-runs only the prediction.
+- Run (sandbox, `--holes morphology`, CPU): `--auto` 79 / 79; hit-miss = connected components 79 / 79; positive prompts
+  4 - 18 (median 8), negative on the plate washer 25 - 33 (and as many on the washer). Masks: the smallest (1) never takes
+  the washer (max 3,130 px, washer px median 57, > 1,000 washer px on 0 / 79 pictures); the other two still do - mask 2 on
+  68 / 79 (median 5,916 px), mask 3 on 79 / 79 (median 8,379 px). The two-point-type prompt alone does not keep MobileSAM's
+  larger masks off the washer.

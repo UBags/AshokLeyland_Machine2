@@ -17,10 +17,12 @@ pictures on the right 75 %); the image processing after the washer is new.
   (2) hit-miss (leptonica's pixHMT): black spots (pepper) of up to PEPPER_MAX_PX (7; 5 until CHANGES 420) px in total
      cleared - one Sel per 8-connected shape of 1 - 7 px (28,197 Sels: hit = the shape, miss = the ring of pixels round it),
      so a spot is cleared only when white all round
-  (3) prompts (CHANGES 420): positive - one in each black piece of (2)'s picture (its innermost point); negative - on the
-     plate washer (between the outer profile and the circle) every NEG_STEP_DEG round the centre, midway out, where no
-     black piece is within NEG_CLEAR_PX; and on the washer mask, on the radial line from the centre through each of those
-     plate washer prompts, midway across the mask
+  (3) prompts (CHANGES 420, 421): positive - in each black piece of (2)'s picture its innermost point, then points just
+     inside its periphery (POS_DEPTH_PX in from the edge; thinner pieces: their middle line), each at least POS_SPACING_PX
+     (4) from every positive prompt kept before it; negative - on the plate washer (between the outer profile and the
+     circle) every NEG_STEP_DEG (10; 30 in CHANGES 420) round the centre, midway out, where no black piece is within
+     NEG_CLEAR_PX; and on the washer mask, on the radial line from the centre through each of those plate washer prompts,
+     midway across the mask
   (4) MobileSAM on the original crop with all the prompts (multimask: its 3 masks), each mask shown zoomed in
 (3) and (4) are shown in the top-right picture.
 CHANGES 419 (Uddi 21:16): v3's first steps e) (Image A) and g) (Image B) removed; (1) and (2) added after f).
@@ -49,7 +51,9 @@ from Study_Legs_Profile_UI import picturesIn                                    
 CIRCLE_R = 60                    # b) the circle round the washer's centre, px
 OPEN_K = 13                      # (1) the open's circular kernel, px
 PEPPER_MAX_PX = 7                # (2) black spots of up to this many px in total cleared by the hit-miss Sels (5 until CHANGES 420)
-NEG_STEP_DEG = 30                # (3) a negative prompt on the plate washer every so many degrees round the centre
+NEG_STEP_DEG = 10                # (3) a negative prompt on the plate washer every so many degrees round the centre (30 in 420)
+POS_DEPTH_PX = 2.0               # (3) the positive prompts round a black piece: this far in from its edge
+POS_SPACING_PX = 4.0             # (3) ... each at least this far from every positive prompt kept before it
 NEG_CLEAR_PX = 6                 # (3) ... only where no black piece of (2) is within this distance
 SAM_VIEW_HALF = CIRCLE_R + 6     # (4) the masks shown zoomed in: the crop +- this round the washer's centre
 POS_COLOUR, NEG_COLOUR = (0, 220, 0), (0, 0, 255)
@@ -73,7 +77,8 @@ STEPS = (
     ("sam", "(4) MobileSAM on the original with these prompts: its 3 masks, zoomed in (bottom right: all three outlines)"),
 )
 SAM_KEYS = ("p", "sam")                # shown in the top-right picture
-OPTIONS = {"openOn": OPEN_ON[0]}       # the window's "Open" box
+OPTIONS = {"openOn": OPEN_ON[0], "negStep": NEG_STEP_DEG, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX}
+SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
 
 
 def pepperSels(maxPx=PEPPER_MAX_PX):
@@ -146,16 +151,27 @@ def prompts(geo, res):
     pos = []
     n, lab, st, _ = cv2.connectedComponentsWithStats(cleanedBlack.astype(np.uint8), 8)
     dist = cv2.distanceTransform(np.pad(cleanedBlack, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    spacing, depth = float(OPTIONS["posSpacing"]), float(OPTIONS["posDepth"])
     for q in range(1, n):
         d = np.where(lab == q, dist, -1)
         y, x = np.unravel_index(int(np.argmax(d)), d.shape)
-        pos.append((float(x), float(y), int(st[q, cv2.CC_STAT_AREA])))
+        kept = [(float(x), float(y))]                                         # the innermost point first
+        dIn = min(depth, float(d.max()))                                      # a piece thinner than 2 x depth: its middle line
+        band = (lab == q) & (np.abs(dist - dIn) <= 0.5) if dIn > 1.0 else (lab == q)
+        cs, _ = cv2.findContours(((lab == q) & (dist >= dIn - 0.5)).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cand = [(float(c[0][0]), float(c[0][1])) for cnt in cs for c in cnt]     # walked round the piece, in order
+        cand = [c for c in cand if band[int(c[1]), int(c[0])]] or cand
+        for cx_, cy_ in cand:
+            if all(np.hypot(cx_ - a, cy_ - b) >= spacing for a, b in kept) and \
+                    all(np.hypot(cx_ - a, cy_ - b) >= spacing for a, b, _ in pos):
+                kept.append((cx_, cy_))
+        pos += [(a, b, int(st[q, cv2.CC_STAT_AREA])) for a, b in kept]
     clear = cv2.distanceTransform((~cleanedBlack).astype(np.uint8), cv2.DIST_L2, 5)
     cx, cy = res["centre"]
     h, w = cleanedBlack.shape
     rs = np.arange(0, CIRCLE_R + 0.01, 0.5)
     negPlate, negWasher, skipped = [], [], []
-    for deg in np.arange(0, 360, NEG_STEP_DEG):
+    for deg in np.arange(0, 360, float(OPTIONS["negStep"])):
         c, s_ = np.cos(np.deg2rad(deg)), np.sin(np.deg2rad(deg))
         xs = np.clip(np.round(cx + rs * c).astype(int), 0, w - 1)
         ys = np.clip(np.round(cy + rs * s_).astype(int), 0, h - 1)
@@ -186,7 +202,10 @@ def samStep(geo, res, pred):
     pts = [(x, y) for x, y, _ in pr["pos"]] + [(x, y) for x, y, _ in pr["negPlate"]] + [(x, y) for x, y, _ in pr["negWasher"]]
     lab = [1] * len(pr["pos"]) + [0] * (len(pr["negPlate"]) + len(pr["negWasher"]))
     with torch.inference_mode():
-        pred.set_image(cv2.cvtColor(np.ascontiguousarray(geo["crop"]), cv2.COLOR_BGR2RGB))
+        key = (geo["name"], geo.get("model"), id(geo["crop"]))
+        if SAM_IMAGE["key"] != key:                       # the embedding once per picture
+            pred.set_image(cv2.cvtColor(np.ascontiguousarray(geo["crop"]), cv2.COLOR_BGR2RGB))
+            SAM_IMAGE["key"] = key
         masks, scores, _ = pred.predict(point_coords=np.array(pts, np.float32), point_labels=np.array(lab, np.int32),
                                         multimask_output=True)
     res["samMasks"] = [(np.asarray(m, bool), float(sc)) for m, sc in zip(masks, scores)]
@@ -405,8 +424,12 @@ def stepLines(geo, res, upto):
                          f"check against connected components of <= {PEPPER_MAX_PX} px: {'the same' if same else 'DIFFERENT'}")
         elif k == "p":
             pr = res.get("prompts") or {}
-            lines.append(f"   positive {len(pr.get('pos', []))}: " + ", ".join(f"({x:.0f}, {y:.0f}) piece {a} px" for x, y, a in pr.get("pos", [])))
-            lines.append(f"   negative on the plate washer {len(pr.get('negPlate', []))} (every {NEG_STEP_DEG} deg, midway out; "
+            pieces = sorted({a for _, _, a in pr.get("pos", [])}, reverse=True)
+            lines.append(f"   positive {len(pr.get('pos', []))} in {len(pieces)} black pieces (innermost point, then {OPTIONS['posDepth']:g} px in "
+                         f"from the edge, >= {OPTIONS['posSpacing']:g} px apart): " +
+                         "; ".join(f"piece {a} px: {sum(1 for _, _, b in pr['pos'] if b == a)}" for a in pieces))
+            lines.append("      " + ", ".join(f"({x:.0f}, {y:.0f})" for x, y, _ in pr.get("pos", [])))
+            lines.append(f"   negative on the plate washer {len(pr.get('negPlate', []))} (every {OPTIONS['negStep']:g} deg, midway out; "
                          f"skipped near black at {', '.join(f'{d:.0f}' for d in pr.get('skipped', [])) or 'none'} deg), "
                          f"on the washer {len(pr.get('negWasher', []))} (same radial lines, midway across the mask)")
         elif k == "sam":
@@ -459,7 +482,7 @@ def runAuto(folder, model):
 def main():
     from PySide6.QtCore import Qt, QObject, Signal
     from PySide6.QtGui import QImage, QPixmap
-    from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                    QMainWindow, QPlainTextEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
     class Picture(QLabel):
@@ -531,9 +554,18 @@ def main():
             self.stepLabel = QLabel("")
             self.openOn = QComboBox()
             self.openOn.addItems(OPEN_ON)
-            self.openOn.currentTextChanged.connect(self.reprocess)
+            self.openOn.currentTextChanged.connect(lambda t: self.reprocess(openOn=t))
+            self.negStep, self.posSpacing, self.posDepth = QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
+            for sp, key, lo, hi, st_ in ((self.negStep, "negStep", 2.0, 90.0, 1.0), (self.posSpacing, "posSpacing", 1.0, 30.0, 0.5),
+                                         (self.posDepth, "posDepth", 0.0, 10.0, 0.5)):
+                sp.setDecimals(1)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(st_)
+                sp.setValue(float(OPTIONS[key]))
+                sp.valueChanged.connect(lambda v, k=key: self.reprocess(**{k: v}))
             for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side,
-                        self.nextButton, back, runAll, reset, QLabel("Open"), self.openOn, self.stepLabel):
+                        self.nextButton, back, runAll, reset, QLabel("Open"), self.openOn, QLabel("neg. every deg"), self.negStep,
+                        QLabel("pos. apart px"), self.posSpacing, QLabel("in from edge px"), self.posDepth, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
             lay.addLayout(row)
@@ -637,8 +669,8 @@ def main():
             self.runAllAfterLoad = True
             self.pictureBox.setCurrentIndex(i + 1)
 
-        def reprocess(self, text):
-            OPTIONS["openOn"] = text
+        def reprocess(self, **changed):
+            OPTIONS.update(changed)
             if self.geo is not None and self.res is not None:
                 t1 = time.perf_counter()
                 self.res = process(self.geo)
