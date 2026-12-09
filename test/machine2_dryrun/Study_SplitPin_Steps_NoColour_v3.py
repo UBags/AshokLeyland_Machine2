@@ -37,6 +37,12 @@ pictures on the right 75 %); the image processing after the washer is new.
   pixBackgroundNorm_masked (40, 40) on it, (5) bilateral (5, 50, 75), (6) gamma 0.5 / 1.5 / 3.0 (its LUT = applyGamma),
   (7) MobileSAMv2AutomaticMaskGenerator on each (YOLO conf 0.1 / IoU 0.85, masks 20 - 250 px, grid points when under 5
   masks), (8) the union of the three sets, (9) of those the masks holding a positive prompt - the shortlist.
+  CHANGES 426 (Uddi 00:49): masks up to 800 px; the head side and the leg side - the pin's axis through the washer's
+  centre (the QR code's side: LH 116.7 / RH 64.5 deg as v2; auto: the pieces' own axis, the doubled-angle mean weighted by
+  area), the black pieces split by which side of the centre they lie along it, the head side = the side holding the
+  largest piece (the head's loop; the legs come as two thinner pieces); no shortlisted mask on the head side -> the
+  generator at gamma 2.0, 2.5, 3.5, 4.0 in turn, the first giving a mask holding a head-side point taken; the time per
+  picture in the text, the status line and the terminal; the masks drawn reddish.
   Before CHANGES 425 - (4) - (8) CHANGES 424 (Uddi 2026-12-10 00:11), before MobileSAM: (4) background normalisation (pixBackgroundNorm,
      tiles BG_TILE 40 x 40), (5) bilateral (5, 50, 75), (6) three pictures at gamma 0.5 / 1.5 / 3.0 (the repo's convention,
      CapMaskFinder.applyGamma: 255 (v / 255) ^ (1 / gamma) - 0.5 darker, 3.0 brighter), (7) masks on each by production's
@@ -78,7 +84,10 @@ NEG_OUTER_PX = 0                 # (3) negative prompts also this far outside th
                                  #     tried at 10 on the 30 Nov pictures - the kept masks spread further onto the seal)
 BG_TILE = 40                     # (4) background normalisation tiles (sx = sy), CHANGES 424
 GAMMAS = (0.5, 1.5, 3.0)         # (6)
-MASK_AREA_MIN, MASK_AREA_MAX = 20, 250     # (7) automatic masks kept by area, px
+MASK_AREA_MIN, MASK_AREA_MAX = 20, 800     # (7) automatic masks kept by area, px (250 in 425; 800 since CHANGES 426, Uddi:
+                                           #     "with max area 700 this works much better")
+HEAD_GAMMAS = (2.0, 2.5, 3.5, 4.0)         # (10) CHANGES 426: no mask on the head side -> the generator again at these gammas
+HEAD_COLOUR, LEG_COLOUR = (0, 255, 255), (0, 220, 0)   # head-side points yellow, leg-side points green
 GEN_POINTS_PER_SIDE = 32         # (7) the generator's grid (its grid points when the YOLO boxes give under 5 masks)
 GEN_YOLO_CONF, GEN_YOLO_IOU = 0.10, 0.85   # (7) the YOLO boxes' conf / IoU (Uddi 00:35; 0.05 at 00:25)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
@@ -114,7 +123,7 @@ STEPS = (
     ("gam", "(6) gamma 0.5 (top left), 1.5 (top right), 3.0 (bottom left); bottom right: (5)"),
     ("gen", "(7) the generator's masks of 20 - 250 px on each gamma picture"),
     ("union", "(8) the union of the three sets of masks, on the original"),
-    ("keep", "(9) the shortlist: the masks holding a positive point, on the original"),
+    ("keep", "(9) the shortlist: the masks holding a positive point, on the original; head-side points yellow, leg-side green"),
 )
 SAM_KEYS = ("p", "bg", "bil", "gam", "gen", "union", "keep")     # shown in the top-right picture
 DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperMax": PEPPER_MAX_PX, "negStep": NEG_STEP_DEG,
@@ -437,26 +446,29 @@ def maskStep(geo, res, pred):
     key = (geo["name"], geo.get("model"), id(geo["crop"]), int(OPTIONS["bgTile"]), int(OPTIONS["pointsPerSide"]),
            float(OPTIONS["yoloConf"]), float(OPTIONS["yoloIou"]), yolo is not None, float(OPTIONS["discR"]),
            int(OPTIONS["areaMin"]), int(OPTIONS["areaMax"]))
-    if key not in _GEN_CACHE:
+    def generate(pictures):
         import torch
         import camera.HubAndBearingSegmenter as H
         from camera.CapFaceCheck import _NoBoxes
-        gen = H.MobileSAMv2AutomaticMaskGenerator(
+        gen_ = H.MobileSAMv2AutomaticMaskGenerator(
             sam_predictor=pred, yolo_model=yolo if yolo is not None else _NoBoxes(),
             conf_threshold=float(OPTIONS["yoloConf"]), iou_threshold=float(OPTIONS["yoloIou"]),
             min_mask_region_area=int(OPTIONS["areaMin"]), max_mask_region_area=int(OPTIONS["areaMax"]), use_grid_points=True,
             points_per_side=int(OPTIONS["pointsPerSide"]))
-        out = []
+        out_ = []
         with torch.inference_mode():
-            for g in gams:
-                ms = gen.generate(cv2.cvtColor(g, cv2.COLOR_GRAY2RGB))
-                out.append([dict(mask=np.asarray(m["segmentation"]).astype(bool), area=int(np.asarray(m["segmentation"]).sum()),
-                                 iou=float(m.get("predicted_iou", 0.0)), stab=float(m.get("stability_score", 0.0)))
-                            for m in ms])
+            for g in pictures:
+                ms = gen_.generate(cv2.cvtColor(g, cv2.COLOR_GRAY2RGB))
+                out_.append([dict(mask=np.asarray(m["segmentation"]).astype(bool), area=int(np.asarray(m["segmentation"]).sum()),
+                                  iou=float(m.get("predicted_iou", 0.0)), stab=float(m.get("stability_score", 0.0)))
+                             for m in ms])
         SAM_IMAGE["key"] = None                     # the generator set its own pictures on the shared predictor
+        return out_
+
+    if key not in _GEN_CACHE:
         _GEN_CACHE.clear()
-        _GEN_CACHE[key] = out
-    allMasks = _GEN_CACHE[key]
+        _GEN_CACHE[key] = {"main": generate(gams)}
+    allMasks = _GEN_CACHE[key]["main"]
     lo, hi, tol = int(OPTIONS["areaMin"]), int(OPTIONS["areaMax"]), int(OPTIONS["pointTol"])
     pts = [(int(round(x)), int(round(y))) for x, y, *_ in pr["pos"]]
     gen = []
@@ -474,13 +486,74 @@ def maskStep(geo, res, pred):
     res["shortlist"] = [dict(m, gamma=gd["gamma"]) for gd in gen for m in gd["kept"]]
     res["gen"], res["genBox"], res["tGen"] = gen, (x0, y0, x1, y1), time.perf_counter() - t0
     res["genNote"] = "YOLO boxes" if yolo is not None else "no YOLO weights: the generator's grid alone"
+    # (10) CHANGES 426: the head side and the leg side; no shortlisted mask holding a head-side point -> more gammas
+    sides = pinSides(res, pr)
+    res["sides"] = sides
+    headPts = set(sides["head"])
+    res["headFound"] = any(headPts & set(m["held"]) for m in res["shortlist"])
+    res["headTries"] = []
+    if headPts and not res["headFound"]:
+        from camera.CapMaskFinder import applyGamma
+        for g in HEAD_GAMMAS:
+            if g not in _GEN_CACHE[key]:
+                _GEN_CACHE[key][g] = generate([applyGamma(bil, g)])[0]
+            found = []
+            for m in _GEN_CACHE[key][g]:
+                if not (lo <= m["area"] <= hi):
+                    continue
+                mk = m["mask"] if tol <= 0 else cv2.dilate(m["mask"].astype(np.uint8), np.ones((2 * tol + 1,) * 2, np.uint8)) > 0
+                held = [i for i in headPts if 0 <= pts[i][1] < h and 0 <= pts[i][0] < w and mk[pts[i][1], pts[i][0]]]
+                if held:
+                    found.append(dict(m, held=held, gamma=g, extra=True))
+            res["headTries"].append((g, len(_GEN_CACHE[key][g]), len(found)))
+            if found:
+                res["shortlist"] += found
+                res["headFound"] = True
+                break
+    res["tGen"] = time.perf_counter() - t0
     return res
 
 
+def pinSides(res, pr):
+    """CHANGES 426: the pin's axis through the washer's centre and the black pieces on each side of the centre along it.
+    Axis: the QR code's side (v2's PIN_AXES, LH 116.7 / RH 64.5 deg) - auto: the pieces' own axis (mean of the doubled
+    angles of their centroids round the centre, weighted by area). Head side = the side holding the largest piece.
+    Returns dict(axis deg, how, head = indices of head-side points, legs = indices of leg-side points, pieces)."""
+    cx, cy = res["centre"]
+    pieces = {}
+    for i, (x, y, area, q) in enumerate(pr["pos"]):
+        pc = pieces.setdefault(q, dict(q=q, area=area, pts=[]))
+        pc["pts"].append(i)
+    for pc in pieces.values():
+        xs = [pr["pos"][i][0] for i in pc["pts"]]
+        ys = [pr["pos"][i][1] for i in pc["pts"]]
+        pc["c"] = (float(np.mean(xs)), float(np.mean(ys)))
+    side = V2.PIN_SIDE.get("side", "auto")
+    if side in V2.PIN_AXES:
+        axis, how = float(V2.PIN_AXES[side]), f"the QR code's side {side}"
+    elif pieces:
+        a2 = [(2 * np.arctan2(pc["c"][1] - cy, pc["c"][0] - cx), pc["area"]) for pc in pieces.values()]
+        sx_, sy_ = sum(np.cos(a) * w_ for a, w_ in a2), sum(np.sin(a) * w_ for a, w_ in a2)
+        axis, how = float(np.degrees(np.arctan2(sy_, sx_) / 2) % 180), "the pieces' own axis (side auto)"
+    else:
+        return dict(axis=None, how="no black piece", head=[], legs=[], pieces=[])
+    u = (np.cos(np.radians(axis)), np.sin(np.radians(axis)))
+    for pc in pieces.values():
+        pc["t"] = (pc["c"][0] - cx) * u[0] + (pc["c"][1] - cy) * u[1]
+    biggest = max(pieces.values(), key=lambda pc: pc["area"])
+    headSign = 1 if biggest["t"] >= 0 else -1
+    head, legs = [], []
+    for pc in pieces.values():
+        pc["side"] = "head" if (pc["t"] >= 0) == (headSign > 0) else "legs"
+        (head if pc["side"] == "head" else legs).extend(pc["pts"])
+    return dict(axis=axis, how=how, head=head, legs=legs, headDeg=(axis if headSign > 0 else axis + 180) % 360,
+                pieces=sorted(pieces.values(), key=lambda pc: -pc["area"]))
+
+
 def _colour(i):
+    """A reddish colour per mask (BGR; CHANGES 426: red high, blue / green low, so the masks stand out)."""
     rng = np.random.default_rng(i * 7919 + 13)
-    c = rng.integers(60, 256, 3)
-    return int(c[0]), int(c[1]), int(c[2])
+    return int(rng.integers(0, 110)), int(rng.integers(0, 140)), int(rng.integers(200, 256))
 
 
 def genPicture(geo, res, key):
@@ -489,10 +562,19 @@ def genPicture(geo, res, key):
     sep = lambda a: cv2.copyMakeBorder(a, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(128, 128, 128))
     grid = lambda ts: np.vstack([np.hstack([sep(t) for t in ts[:2]]), np.hstack([sep(t) for t in ts[2:4]])])
     pos = [(x, y) for x, y, *_ in (res.get("prompts") or {}).get("pos", [])]
+    sides = res.get("sides") or {}
+    headSet = set(sides.get("head", []))
 
     def dots(img):
-        for x, y in pos:
-            cv2.circle(img, (int(round(x)), int(round(y))), 1, POS_COLOUR, -1)
+        if sides.get("axis") is not None and key in ("union", "keep"):
+            cx, cy = res["centre"]
+            r = float(OPTIONS["discR"])
+            a = np.radians(sides["headDeg"])
+            cv2.line(img, (int(round(cx - r * np.cos(a))), int(round(cy - r * np.sin(a)))),
+                     (int(round(cx + r * np.cos(a))), int(round(cy + r * np.sin(a)))), (150, 150, 150), 1, cv2.LINE_AA)
+        for i, (x, y) in enumerate(pos):
+            col = (HEAD_COLOUR if i in headSet else LEG_COLOUR) if sides else POS_COLOUR
+            cv2.circle(img, (int(round(x)), int(round(y))), 1, col, -1)
         return img
     if key == "bg":
         return view(geo, res, res["bg"], half)
@@ -666,7 +748,7 @@ def stepLines(geo, res, upto):
     keys = [k for k, _ in STEPS[:upto + 1]]
     cx, cy = res["centre"]
     lines = [f"{geo['name']} ({geo['label'] or '-'}), model {geo.get('model', '-')}",
-             f"v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - (2) {res.get('tSteps', 0) * 1000:.1f} ms; masks (4) - (9) {res.get('tGen', 0):.2f} s"]
+             f"TIME {res.get('tTotal', 0):.2f} s for this picture - v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - (2) {res.get('tSteps', 0) * 1000:.1f} ms; masks (4) - (10) {res.get('tGen', 0):.2f} s"]
     for i, (k, title) in enumerate(STEPS[:upto + 1]):
         lines.append(f"{i + 1}. {title}")
         if k == "a":
@@ -737,8 +819,20 @@ def stepLines(geo, res, upto):
                     s_ |= m["mask"]
                 lines.append(f"   shortlist: {len(res['shortlist'])} of the {len(res['union'])} masks hold a positive point (tolerance "
                              f"{OPTIONS['pointTol']:g} px), {int(s_.sum())} px together:")
+                sd = res.get("sides") or {}
+                headSet = set(sd.get("head", []))
                 for m in res["shortlist"]:
-                    lines.append(f"      gamma {m['gamma']:g}: {m['area']} px, score {m['iou']:.2f}, points {len(m['held'])}")
+                    where = "head" if headSet & set(m["held"]) else "legs"
+                    lines.append(f"      gamma {m['gamma']:g}{' (head retry)' if m.get('extra') else ''}: {m['area']} px, score {m['iou']:.2f}, "
+                                 f"points {len(m['held'])}, {where} side")
+                if sd.get("axis") is not None:
+                    lines.append(f"   pin axis {sd['axis']:.1f} deg ({sd['how']}), head towards {sd['headDeg']:.0f} deg (the side of the largest piece); "
+                                 f"pieces: " + ", ".join(f"{pc['area']} px {pc['side']}" for pc in sd["pieces"]))
+                    lines.append(f"   head side: {len(sd['head'])} points, mask " + ("found" if res.get("headFound") else "NOT found")
+                                 + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} on the head)" for g, n, k in res["headTries"])
+                                    if res.get("headTries") else "") + f"; leg side: {len(sd['legs'])} points")
+                else:
+                    lines.append(f"   pin sides: {sd.get('how', '-')}")
         elif k == "sam":
             if res.get("samNote"):
                 lines.append(f"   {res['samNote']}")
@@ -776,6 +870,9 @@ def loadOne(path, label, model, models):
     res = process(geo)
     res["tSteps"] = time.perf_counter() - t1
     maskStep(geo, res, models[0] if models else None)       # CHANGES 425: samStep (prompted MobileSAM) no longer run
+    res["tTotal"] = time.perf_counter() - t0
+    print(f"TIME {geo['name']}: {res['tTotal']:.2f} s per picture (v2's geometry {geo['tLoad']:.2f} s, steps b) - (2) "
+          f"{res['tSteps']:.2f} s, masks (4) - (10) {res.get('tGen', 0):.2f} s)", flush=True)
     return geo, res
 
 
@@ -1005,7 +1102,8 @@ def main():
             self.busy = False
             self.nextButton.setEnabled(True)
             self.geo, self.res = out
-            self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) {self.geo.get('note', '')}")
+            self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) {self.geo.get('note', '')}"
+                                + (f" - {self.res['tTotal']:.2f} s" if self.res is not None and 'tTotal' in self.res else ""))
             if self.res is None:
                 for pic in self.pics:
                     pic.show_(None)

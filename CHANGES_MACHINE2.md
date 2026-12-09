@@ -10231,3 +10231,20 @@ points, (h) shown. No test by Claude - he tests.
   (`samStep`, `samPicture`, CHANGES 420 - 423) no longer run; the functions are kept. Rows: 2 = circle / open / pepper, 3 =
   positive points, disc r, bg tile, 4 = grid, YOLO conf / IoU, mask px range, point tolerance, Defaults.
 - Not run here (Uddi tests); compiled, and (4) - (6) checked on a synthetic crop (shapes, types).
+
+## 426. Study v3: masks up to 800 px; head side / leg side, head retried at more gammas; time per picture; reddish masks (2026-12-10)
+
+Uddi (00:49, his laptop log): with max area 700 it works much better - raise to 800; find which side is the pin's leg side
+and which its head side; no mask for the head -> SAM again at gamma 2.0, 2.5, 3.5, 4.0 to get one there; publish the time
+per picture; masks with a reddish tinge.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): `MASK_AREA_MAX` 800. `pinSides`: the pin's axis through the washer's
+  centre - the QR code's side (v2's `PIN_AXES`, LH 116.7 / RH 64.5 deg; the window's Side box / `--side`), auto = the
+  pieces' own axis (doubled-angle mean of their centroids round the centre, weighted by area); each black piece on one side
+  of the centre along it; head side = the side of the largest piece (the head's loop; the legs come as two thinner pieces).
+  No shortlisted mask holding a head-side point -> the generator on the bilateral picture at `HEAD_GAMMAS` 2.0, 2.5, 3.5,
+  4.0 in turn (cached per gamma), the first giving masks (in the area range) holding a head-side point added to the
+  shortlist. Shortlist picture: head-side points yellow, leg-side green, the axis grey; text: each mask's side, the axis,
+  the pieces' sides, head found / not and the retries. Mask colours reddish (BGR blue 0 - 110, green 0 - 140, red 200 -
+  255). Time per picture (`tTotal`, geometry + steps + masks) in the text box's first lines, the status line and a
+  `TIME <picture>: ...` line in the terminal (and `--auto`).
+- Not run here (Uddi tests); compiled, `pinSides` checked on made-up pieces (auto / LH / RH).
