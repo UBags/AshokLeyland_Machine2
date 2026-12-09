@@ -10,11 +10,17 @@ pictures on the right 75 %); the image processing after the washer is new.
      cut out of the original picture
   c) Otsu in that circle, the threshold from the circle's pixels only
   d) a white copy of the original
-  e) the Otsu picture through the washer mask (between the outer and the inner profile), laid on the white copy = Image A
   f) the mask from the outer profile outward to the circle's edge, applied to the Otsu picture, its pixels inverted
-  g) that inverted picture laid on Image A = Image B
-Every step is shown in the top-left picture (Next Step / Back / Run all / Reset); Image A, the inverted ring and Image B
-also in the other three pictures once reached. No text or values on the pictures: they go to the text box on the left.
+     (outside the mask white)
+  (1) open with a circular (elliptical) kernel of OPEN_K (13): the white opens, the black grows (OpenCV's open on the
+     white; the window's "Open" box switches to the black opening, v2's step-5 convention)
+  (2) hit-miss (leptonica's pixHMT): black spots (pepper) of up to PEPPER_MAX_PX (5) px in total cleared - one Sel per
+     8-connected shape of 1 - 5 px (773 Sels: hit = the shape, miss = the ring of pixels round it), so a spot is cleared
+     only when white all round
+CHANGES 419 (Uddi 21:16): v3's first steps e) (Image A) and g) (Image B) removed; (1) and (2) added after f).
+Every step is shown in the top-left picture (Next Step / Back / Run all / Reset); the inverted ring, the opened picture and
+the picture without pepper also in the other three pictures once reached. No text or values on the pictures: they go to
+the text box on the left.
 
 Run from the project root (laptop: GPU and the YOLO weights):
     python test\\machine2_dryrun\\Study_SplitPin_Steps_NoColour_v3.py [<folder>] [--side LH|RH|auto] [--model DOST] [--holes morphology]
@@ -35,6 +41,9 @@ import numpy as np                                                              
 from Study_Legs_Profile_UI import picturesIn                                                   # noqa: E402
 
 CIRCLE_R = 60                    # b) the circle round the washer's centre, px
+OPEN_K = 13                      # (1) the open's circular kernel, px
+PEPPER_MAX_PX = 5                # (2) black spots of up to this many px in total cleared by the hit-miss Sels
+OPEN_ON = ("the white opens (black grows)", "the black opens (white grows)")
 VIEW_HALF = 80                   # the pictures show the crop +- this round the washer's centre (the circle fits)
 OUTER_COLOUR, INNER_COLOUR, CIRCLE_COLOUR, CENTRE_COLOUR = (0, 200, 0), (0, 220, 255), (255, 0, 0), (0, 0, 255)
 
@@ -45,11 +54,66 @@ STEPS = (
     ("circle", "b) the circle cut out of the original (outside it white)"),
     ("c", "c) Otsu in the circle (threshold from the circle's pixels only)"),
     ("d", "d) a white copy of the original"),
-    ("e", "e) Image A: the Otsu picture through the washer mask, on the white copy"),
     ("fmask", "f) the mask from the outer profile out to the circle's edge (white)"),
     ("f", "f) that mask on the Otsu picture, inverted (outside the mask white)"),
-    ("g", "g) Image B: the inverted picture laid on Image A"),
+    ("h", "(1) open, circular kernel %d" % OPEN_K),
+    ("i", "(2) hit-miss: black spots of up to %d px cleared" % PEPPER_MAX_PX),
 )
+OPTIONS = {"openOn": OPEN_ON[0]}       # the window's "Open" box
+
+
+def pepperSels(maxPx=PEPPER_MAX_PX):
+    """Every 8-connected shape of 1 - maxPx pixels (fixed, i.e. each rotation / reflection its own) as a hit-miss Sel:
+    1 = hit (the shape, black), -1 = miss (the 8-neighbour ring round it, white), 0 = don't care. Returns a list of
+    (kernel, shape offsets from the kernel's anchor)."""
+    nb = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+
+    def norm(cells):
+        y0, x0 = min(c[0] for c in cells), min(c[1] for c in cells)
+        return frozenset((y - y0, x - x0) for y, x in cells)
+    level, shapes = {frozenset({(0, 0)})}, [frozenset({(0, 0)})]
+    for _ in range(maxPx - 1):
+        nxt = set()
+        for sh in level:
+            for y, x in sh:
+                for dy, dx in nb:
+                    c = (y + dy, x + dx)
+                    if c not in sh:
+                        nxt.add(norm(sh | {c}))
+        shapes += sorted(nxt, key=sorted)
+        level = nxt
+    sels = []
+    for sh in shapes:
+        hgt, wid = max(c[0] for c in sh) + 3, max(c[1] for c in sh) + 3
+        k = np.zeros((hgt, wid), np.int32)
+        for y, x in sh:
+            for dy, dx in nb:
+                k[y + 1 + dy, x + 1 + dx] = -1
+        for y, x in sh:
+            k[y + 1, x + 1] = 1
+        ay, ax = hgt // 2, wid // 2                                # OpenCV's default anchor (size // 2, also for even sizes)
+        sels.append((k, [(y + 1 - ay, x + 1 - ax) for y, x in sh]))
+    return sels
+
+
+PEPPER_SELS = pepperSels()
+
+
+def removePepperHMT(black):
+    """(2) black (bool) -> (cleaned, removed): every Sel's matches, the shape's pixels at each match cleared."""
+    src = black.astype(np.uint8) * 255
+    h, w = black.shape
+    removed = np.zeros_like(black)
+    for k, offs in PEPPER_SELS:
+        m = cv2.morphologyEx(src, cv2.MORPH_HITMISS, k, borderType=cv2.BORDER_CONSTANT, borderValue=0) > 0
+        if not m.any():
+            continue
+        ys, xs = np.nonzero(m)
+        for dy, dx in offs:
+            yy, xx = ys + dy, xs + dx
+            ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+            removed[yy[ok], xx[ok]] = True
+    return black & ~removed, removed
 
 
 def innerProfile(geo):
@@ -102,20 +166,27 @@ def process(geo) -> dict:
     otsu[circle] = np.where(grey[circle] > t, 255, 0).astype(np.uint8)
     # d) the white copy
     white = np.full((h, w), 255, np.uint8)
-    # e) Image A
-    imageA = white.copy()
-    imageA[washer] = otsu[washer]
     # f) the mask from the outer profile out to the circle's edge; the Otsu picture through it, inverted
     ring = circle & ~insideOuter
     ringInv = np.full((h, w), 255, np.uint8)
     ringInv[ring] = 255 - otsu[ring]
-    # g) Image B
-    imageB = imageA.copy()
-    imageB[ring] = ringInv[ring]
+    # (1) open, circular kernel OPEN_K: the white opens (OpenCV) or the black opens (v2's convention)
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (OPEN_K, OPEN_K))
+    if OPTIONS["openOn"] == OPEN_ON[0]:
+        opened = cv2.morphologyEx(ringInv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=255)
+    else:
+        opened = 255 - cv2.morphologyEx(255 - ringInv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=0)
+    # (2) hit-miss: black spots of up to PEPPER_MAX_PX px cleared
+    t2 = time.perf_counter()
+    cleanedBlack, pepper = removePepperHMT(opened == 0)
+    tHmt = time.perf_counter() - t2
+    cleaned = np.where(cleanedBlack, 0, 255).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats((opened == 0).astype(np.uint8), 8)     # cross-check of (2)
+    small = np.isin(lab, [q for q in range(1, n) if st[q, cv2.CC_STAT_AREA] <= PEPPER_MAX_PX])
     clipped = int((insideOuter & ~circle).sum())       # washer pixels outside the circle (outer profile beyond r 60)
     return dict(insideOuter=insideOuter, insideInner=insideInner, washer=washer, centre=(cx, cy), circle=circle,
-                circleCut=circleCut, otsuT=float(t), otsu=otsu, white=white, imageA=imageA, ring=ring, ringInv=ringInv,
-                imageB=imageB, clipped=clipped,
+                circleCut=circleCut, otsuT=float(t), otsu=otsu, white=white, ring=ring, ringInv=ringInv,
+                opened=opened, cleaned=cleaned, pepper=pepper, pepperCC=small, tHmt=tHmt, clipped=clipped,
                 rOuter=np.hypot(pts[:, 0] - cx, pts[:, 1] - cy))
 
 
@@ -157,10 +228,10 @@ def stepPicture(geo, res, key):
             "circle": lambda: res["circleCut"],
             "c": lambda: res["otsu"],
             "d": lambda: res["white"],
-            "e": lambda: res["imageA"],
             "fmask": lambda: _mask(res["ring"]),
             "f": lambda: res["ringInv"],
-            "g": lambda: res["imageB"]}
+            "h": lambda: res["opened"],
+            "i": lambda: res["cleaned"]}
     return view(geo, res, pics[key]())
 
 
@@ -168,7 +239,7 @@ def stepLines(geo, res, upto):
     keys = [k for k, _ in STEPS[:upto + 1]]
     cx, cy = res["centre"]
     lines = [f"{geo['name']} ({geo['label'] or '-'}), model {geo.get('model', '-')}",
-             f"v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - g) {res.get('tSteps', 0) * 1000:.1f} ms"]
+             f"v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - (2) {res.get('tSteps', 0) * 1000:.1f} ms"]
     for i, (k, title) in enumerate(STEPS[:upto + 1]):
         lines.append(f"{i + 1}. {title}")
         if k == "a":
@@ -188,17 +259,19 @@ def stepLines(geo, res, upto):
         elif k == "c":
             lines.append(f"   Otsu threshold {res['otsuT']:.0f} (from the circle's {int(res['circle'].sum())} px); "
                          f"black {int(((res['otsu'] == 0) & res['circle']).sum())} px, white {int(((res['otsu'] == 255) & res['circle']).sum())} px")
-        elif k == "e":
-            lines.append(f"   Image A: black {int((res['imageA'] == 0).sum())} px, all in the washer mask "
-                         f"({100 * (res['imageA'] == 0).sum() / max(res['washer'].sum(), 1):.1f} % of it)")
         elif k == "fmask":
             lines.append(f"   ring mask {int(res['ring'].sum())} px (outer profile to r {CIRCLE_R})")
         elif k == "f":
             lines.append(f"   inverted: black (was white in Otsu) {int(((res['ringInv'] == 0) & res['ring']).sum())} px, "
                          f"white (was black) {int(((res['ringInv'] == 255) & res['ring']).sum())} px")
-        elif k == "g":
-            lines.append(f"   Image B: black {int((res['imageB'] == 0).sum())} px (washer {int(((res['imageB'] == 0) & res['washer']).sum())}, "
-                         f"ring {int(((res['imageB'] == 0) & res['ring']).sum())})")
+        elif k == "h":
+            lines.append(f"   {OPTIONS['openOn']}: black {int((res['opened'] == 0).sum())} px "
+                         f"(before {int((res['ringInv'] == 0).sum())})")
+        elif k == "i":
+            same = bool(np.array_equal(res["pepper"], res["pepperCC"]))
+            lines.append(f"   {len(PEPPER_SELS)} Sels (8-connected shapes of 1 - {PEPPER_MAX_PX} px), {res['tHmt'] * 1000:.0f} ms: "
+                         f"{int(res['pepper'].sum())} px of pepper cleared; black left {int((res['cleaned'] == 0).sum())} px; "
+                         f"check against connected components of <= {PEPPER_MAX_PX} px: {'the same' if same else 'DIFFERENT'}")
     return lines
 
 
@@ -275,7 +348,7 @@ def main():
     class Window(QMainWindow):
         def __init__(self, folder):
             super().__init__()
-            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - washer, circle r %d, Otsu, Image A / Image B" % CIRCLE_R)
+            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - washer, circle r %d, Otsu, ring inverted, open, pepper" % CIRCLE_R)
             self.items, self.geo, self.res, self.models, self.step, self.busy = [], None, None, None, -1, False
             self.runAllAfterLoad = False
             self.bridge = Bridge()
@@ -308,15 +381,18 @@ def main():
             self.nextRunAll = QPushButton("Load next Picture and Run all")
             self.nextRunAll.clicked.connect(self.loadNextRunAll)
             self.stepLabel = QLabel("")
+            self.openOn = QComboBox()
+            self.openOn.addItems(OPEN_ON)
+            self.openOn.currentTextChanged.connect(self.reprocess)
             for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side,
-                        self.nextButton, back, runAll, reset, self.stepLabel):
+                        self.nextButton, back, runAll, reset, QLabel("Open"), self.openOn, self.stepLabel):
                 row.addWidget(wdg)
             row.addStretch(1)
             lay.addLayout(row)
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
-            self.pics = [Picture(t) for t in ("Steps", "Image A", "f) the ring, inverted", "Image B")]
+            self.pics = [Picture(t) for t in ("Steps", "f) the ring, inverted", "(1) opened", "(2) pepper cleared")]
             self.captions = []
             for i, pic in enumerate(self.pics):
                 box = QWidget()
@@ -413,6 +489,14 @@ def main():
             self.runAllAfterLoad = True
             self.pictureBox.setCurrentIndex(i + 1)
 
+        def reprocess(self, text):
+            OPTIONS["openOn"] = text
+            if self.geo is not None and self.res is not None:
+                t1 = time.perf_counter()
+                self.res = process(self.geo)
+                self.res["tSteps"] = time.perf_counter() - t1
+                self.goto(self.step)
+
         def goto(self, step):
             if self.res is None:
                 return
@@ -421,7 +505,7 @@ def main():
             self.pics[0].show_(stepPicture(self.geo, self.res, key))
             self.captions[0].setText(f"Step {self.step + 1} of {len(STEPS)}: {title}")
             reached = {k for k, _ in STEPS[:self.step + 1]}
-            for pic, k in ((self.pics[1], "e"), (self.pics[2], "f"), (self.pics[3], "g")):
+            for pic, k in ((self.pics[1], "f"), (self.pics[2], "h"), (self.pics[3], "i")):
                 pic.show_(stepPicture(self.geo, self.res, k) if k in reached else None)
             self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}")
             self.text.setPlainText("\n".join(stepLines(self.geo, self.res, self.step)))

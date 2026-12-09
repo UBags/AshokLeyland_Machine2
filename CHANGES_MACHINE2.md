@@ -10105,3 +10105,22 @@ Uddi (19:17): a new split pin study, v3 - v2's window, different image processin
 - Run (sandbox, `--holes morphology` - no YOLO): `--auto` on `splitpin_images`: 79 / 79 pictures through every step;
   outer profile r 44 - 50 round the centre (inside the circle r 60 on every picture); steps (b) - (g) about 4 ms; the window
   offscreen to step 10 (screenshot checked).
+
+## 419. Study v3: Image A / B out; open 13 and the pepper hit-miss in (2026-12-09)
+
+Uddi (21:16): remove step e) (Image A) and g) (Image B); add after f): (1) a morph open with a circular kernel of 13,
+(2) a pixHMT removing black spots (pepper) of up to 5 px in total, with various Sels.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): steps now a) profiles, washer mask, b) centre / circle, circle cut,
+  c) Otsu, d) white copy, f) ring mask, f) ring inverted, (1) open (`OPEN_K` 13, `cv2.MORPH_ELLIPSE`), (2) hit-miss.
+  (1): which colour opens is not fixed by the request - default "the white opens (black grows)" (OpenCV's open on the white):
+  on the inverted ring the head is black with a white eye, and this fills the eye and keeps the head; "the black opens"
+  (v2's step-5 convention, a box in the window) erases the 4 - 6 px head wire and every other black piece (sandbox: nothing
+  left). (2): one Sel per 8-connected shape of 1 - 5 px, each rotation / reflection its own (1 + 4 + 20 + 110 + 638 = 773
+  Sels; hit = the shape, miss = its 8-neighbour ring), `cv2.MORPH_HITMISS`, the shape's pixels cleared at every match - so a
+  black spot goes only when white all round. Found while testing: the anchor of an even-sized Sel is OpenCV's size // 2,
+  not (size - 1) // 2 (first run cleared the wrong pixels - 73 of 79 pictures differed from the connected-component check).
+  The text box gives the pepper cleared and the check against connected components of <= 5 px.
+- Run (sandbox, `--holes morphology`): `--auto` 79 / 79 pictures through every step; hit-miss = connected-component check
+  on 79 / 79; 0 - 11 px of pepper cleared per picture; hit-miss 33 - 65 ms (median 38); random test pictures: identical to the
+  connected-component filter away from the border (a spot touching the picture's edge is not cleared - the border counts as
+  black for the misses; the ring never reaches the crop's edge).
