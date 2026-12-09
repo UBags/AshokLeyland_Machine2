@@ -10088,3 +10088,20 @@ window closes? **The log could not say.**
   closing, the server ended by itself with exit code 0 and the worker is gone; closed while starting: the same, nothing
   left over); `DryRun_Vision_Check_Timeout` 23 / 23; `DryRun_Tuning_Keys` 299 / 299 both. Not checked here: the new log
   lines reaching the log file (no logging process in these runs) - plant step 33.
+
+## 418. Study_SplitPin_Steps_NoColour_v3: washer, circle r 60, Otsu, Image A / Image B (2026-12-09)
+
+Uddi (19:17): a new split pin study, v3 - v2's window, different image processing; the next steps to follow.
+- `test/machine*_dryrun/Study_SplitPin_Steps_NoColour_v3.py` (new, both folders): (a) the washer's outer profile (fitted
+  scallop outline) and inner profile exactly as v2 - v2 is imported and its `geometry()` used unchanged; the inner edge by
+  v2's default method ("longest bright run", d 12 - 16, drop 0.10, else ring's edge; `innerProfile` = the same code as v2's
+  `Window.compute`, v2's constants); (b) the centre = the centroid of the mask inside the outer profile, a circle r
+  `CIRCLE_R` (60) cut out of the original; (c) Otsu with the threshold from the circle's pixels only; (d) a white copy;
+  (e) Image A = the Otsu picture through the washer mask (outer to inner profile) on the white copy; (f) the ring from the
+  outer profile to r 60 on the Otsu picture, inverted; (g) Image B = (f) laid on Image A. Window: picture / model / side /
+  Next Step / Back / Run all / Reset / Load next Picture and Run all; the steps in the top-left picture, Image A, the
+  inverted ring and Image B in the other three; values in the text box (none on the pictures); the crop +- 80 px round the
+  centre shown. `--auto`: no window, every picture's values printed. v2 not changed; production not touched.
+- Run (sandbox, `--holes morphology` - no YOLO): `--auto` on `splitpin_images`: 79 / 79 pictures through every step;
+  outer profile r 44 - 50 round the centre (inside the circle r 60 on every picture); steps (b) - (g) about 4 ms; the window
+  offscreen to step 10 (screenshot checked).
