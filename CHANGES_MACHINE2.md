@@ -10124,3 +10124,25 @@ Uddi (21:16): remove step e) (Image A) and g) (Image B); add after f): (1) a mor
   on 79 / 79; 0 - 11 px of pepper cleared per picture; hit-miss 33 - 65 ms (median 38); random test pictures: identical to the
   connected-component filter away from the border (a spot touching the picture's edge is not cleared - the border counts as
   black for the misses; the ring never reaches the crop's edge).
+
+## 420. Study v3: pepper up to 7 px; prompts and MobileSAM masks in the top-right picture (2026-12-09)
+
+Uddi (21:45): the hit-miss to clear black spots of up to 7 px; in the panel at (0, 1): (1) positive prompts in the black
+pieces of the final picture, negative prompts on the plate washer outside them and on the washer mask, the washer ones on
+the radial lines from the washer's centre through the plate washer ones; (2) MobileSAM masks on the original, zoomed in.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): `PEPPER_MAX_PX` 7 - 28,197 Sels (every 8-connected shape of 1 - 7
+  px; 1 + 4 + 20 + 110 + 638 + 3,832 + 23,592), run on the black pixels' bounding box only. Step (3) `prompts`: positive =
+  the innermost point (distance transform) of each black piece of (2) inside the ring; negative on the plate washer every
+  `NEG_STEP_DEG` (30) deg round the centre, midway between the outer profile and r 60, skipped where a black piece is within
+  `NEG_CLEAR_PX` (6); negative on the washer on the same radial line, at the middle of the washer mask's run along it.
+  Step (4) `samStep`: the MobileSAM predictor of v2's set-up, `set_image` on the original crop (RGB), all prompts in one call,
+  `multimask_output=True` - its 3 masks with scores. Top-right picture: (3) the prompts on the original (green / red dots,
+  the radial lines grey), (4) 2 x 2 tiles zoomed (crop +- 66 px): one mask per tile, the 4th all three outlines. The
+  top-left picture keeps the last step of its own; the bottom ones (1) opened, (2) pepper cleared. Text: each prompt, the
+  skipped angles, each mask's px / score / px on the washer, the plate washer ring and inside the inner profile.
+- Run (sandbox, `--holes morphology`, MobileSAM on the CPU): `--auto` 79 / 79 pictures through every step; hit-miss = the
+  connected-component check on 79 / 79; positive prompts 1 - 5 per picture (23 with 1, 29 with 2, 20 with 3); every
+  picture got masks. Times: hit-miss 0.54 - 2.08 s (median 1.05 s - 36 x the 5 px version: the Sel count); MobileSAM
+  1.08 - 1.51 s on the CPU (embedding included). Window offscreen to step 12 (screenshot checked). Seen: with the head's
+  prompt the larger two masks take the whole washer (6,800 - 7,150 px) despite the washer's negative prompts; the smallest
+  is the head region (~430 - 610 px) - for Uddi's next step.
