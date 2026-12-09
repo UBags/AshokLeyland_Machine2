@@ -23,7 +23,15 @@ pictures on the right 75 %); the image processing after the washer is new.
      circle) every NEG_STEP_DEG (10; 30 in CHANGES 420) round the centre, midway out, where no black piece is within
      NEG_CLEAR_PX; and on the washer mask, on the radial line from the centre through each of those plate washer prompts,
      midway across the mask
-  (4) MobileSAM on the original crop with all the prompts (multimask: its 3 masks), each mask shown zoomed in
+  (4) MobileSAM on the original crop (CHANGES 422: SAM_MODES; default "per black piece"): each black piece prompted on
+     its own - its positive prompts and every negative - MobileSAM's 3 masks, the largest one covering at most
+     WASHER_SHARE_MAX (0.25) of the washer mask and INNER_SHARE_MAX (0.10) of the inside of the inner profile kept (none passes ->
+     no mask for that piece), with score >= SAM_SCORE_MIN; the pin = the
+     union of the pieces' masks. "all prompts, one call" = CHANGES 420 / 421 (one call, its 3 masks shown).
+     Why (CHANGES 422): the pin is the same bright metal as the washer it lies on; with all the pieces in one prompt,
+     MobileSAM's larger two masks were the washer on 68 / 79 and 79 / 79 pictures however many prompts were added, its
+     smallest never - the "whole object" guesses are the washer. Prompting a piece alone and rejecting a mask by its share of
+     the washer keeps the largest guess that is still the pin.
 (3) and (4) are shown in the top-right picture.
 CHANGES 419 (Uddi 21:16): v3's first steps e) (Image A) and g) (Image B) removed; (1) and (2) added after f).
 Every step is shown in the top-left picture (Next Step / Back / Run all / Reset); the inverted ring, the opened picture and
@@ -54,8 +62,16 @@ PEPPER_MAX_PX = 7                # (2) black spots of up to this many px in tota
 NEG_STEP_DEG = 10                # (3) a negative prompt on the plate washer every so many degrees round the centre (30 in 420)
 POS_DEPTH_PX = 2.0               # (3) the positive prompts round a black piece: this far in from its edge
 POS_SPACING_PX = 4.0             # (3) ... each at least this far from every positive prompt kept before it
+NEG_OUTER_PX = 0                 # (3) negative prompts also this far outside the circle (the seal); 0 = none (CHANGES 422:
+                                 #     tried at 10 on the 30 Nov pictures - the kept masks spread further onto the seal)
+SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
+SAM_BILATERAL = dict(d=5, sigmaColor=50, sigmaSpace=75)
 NEG_CLEAR_PX = 6                 # (3) ... only where no black piece of (2) is within this distance
 SAM_VIEW_HALF = CIRCLE_R + 6     # (4) the masks shown zoomed in: the crop +- this round the washer's centre
+SAM_MODES = ("per black piece", "all prompts, one call")
+WASHER_SHARE_MAX = 0.25          # (4) per piece: a mask covering more of the washer mask than this is the washer, not the pin
+INNER_SHARE_MAX = 0.10           # (4) per piece: ... or more of the area inside the inner profile (the nut / spindle) than this
+SAM_SCORE_MIN = 0.50             # (4) per piece: masks scored under this not kept
 POS_COLOUR, NEG_COLOUR = (0, 220, 0), (0, 0, 255)
 MASK_COLOURS = ((255, 0, 255), (255, 200, 0), (0, 165, 255))
 OPEN_ON = ("the white opens (black grows)", "the black opens (white grows)")
@@ -65,19 +81,22 @@ OUTER_COLOUR, INNER_COLOUR, CIRCLE_COLOUR, CENTRE_COLOUR = (0, 200, 0), (0, 220,
 STEPS = (
     ("a", "a) the washer's outer profile (green) and inner profile (yellow), as in v2"),
     ("mask", "a) the washer mask - between the outer and the inner profile (white)"),
-    ("b", "b) the washer's centre (red) and the circle of radius %d round it (blue)" % CIRCLE_R),
+    ("b", "b) the washer's centre (red) and the circle round it (blue)"),
     ("circle", "b) the circle cut out of the original (outside it white)"),
     ("c", "c) Otsu in the circle (threshold from the circle's pixels only)"),
     ("d", "d) a white copy of the original"),
     ("fmask", "f) the mask from the outer profile out to the circle's edge (white)"),
     ("f", "f) that mask on the Otsu picture, inverted (outside the mask white)"),
-    ("h", "(1) open, circular kernel %d" % OPEN_K),
-    ("i", "(2) hit-miss: black spots of up to %d px cleared" % PEPPER_MAX_PX),
+    ("h", "(1) open, circular kernel"),
+    ("i", "(2) hit-miss: small black spots (pepper) cleared"),
     ("p", "(3) prompts: positive (green) in the black pieces, negative (red) on the plate washer and the washer"),
-    ("sam", "(4) MobileSAM on the original with these prompts: its 3 masks, zoomed in (bottom right: all three outlines)"),
+    ("sam", "(4) MobileSAM on the original with these prompts, zoomed in"),
 )
 SAM_KEYS = ("p", "sam")                # shown in the top-right picture
-OPTIONS = {"openOn": OPEN_ON[0], "negStep": NEG_STEP_DEG, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX}
+DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperMax": PEPPER_MAX_PX, "negStep": NEG_STEP_DEG,
+            "negClear": NEG_CLEAR_PX, "negOuter": NEG_OUTER_PX, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX, "samMode": SAM_MODES[0], "samInput": SAM_INPUTS[2],
+            "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
+OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
 SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
 
 
@@ -115,7 +134,16 @@ def pepperSels(maxPx=PEPPER_MAX_PX):
     return sels
 
 
-PEPPER_SELS = pepperSels()
+_SELS = {}
+
+
+def selsFor(maxPx):
+    if maxPx not in _SELS:
+        _SELS[maxPx] = pepperSels(maxPx)
+    return _SELS[maxPx]
+
+
+PEPPER_SELS = selsFor(PEPPER_MAX_PX)
 
 
 def removePepperHMT(black):
@@ -125,14 +153,15 @@ def removePepperHMT(black):
     ys0, xs0 = np.nonzero(full)
     if not len(ys0):
         return full.copy(), removedFull
-    m0 = PEPPER_MAX_PX + 2                     # the work on the black pixels' bounding box (+ the Sels' reach) only
+    maxPx = int(OPTIONS["pepperMax"])
+    m0 = maxPx + 2                     # the work on the black pixels' bounding box (+ the Sels' reach) only
     y0, y1 = max(ys0.min() - m0, 0), min(ys0.max() + m0 + 1, full.shape[0])
     x0, x1 = max(xs0.min() - m0, 0), min(xs0.max() + m0 + 1, full.shape[1])
     black = full[y0:y1, x0:x1]
     src = black.astype(np.uint8) * 255
     h, w = black.shape
     removed = np.zeros_like(black)
-    for k, offs in PEPPER_SELS:
+    for k, offs in selsFor(maxPx):
         m = cv2.morphologyEx(src, cv2.MORPH_HITMISS, k, borderType=cv2.BORDER_CONSTANT, borderValue=0) > 0
         if not m.any():
             continue
@@ -163,13 +192,14 @@ def prompts(geo, res):
         cand = [c for c in cand if band[int(c[1]), int(c[0])]] or cand
         for cx_, cy_ in cand:
             if all(np.hypot(cx_ - a, cy_ - b) >= spacing for a, b in kept) and \
-                    all(np.hypot(cx_ - a, cy_ - b) >= spacing for a, b, _ in pos):
+                    all(np.hypot(cx_ - a, cy_ - b) >= spacing for a, b, *_ in pos):
                 kept.append((cx_, cy_))
-        pos += [(a, b, int(st[q, cv2.CC_STAT_AREA])) for a, b in kept]
+        pos += [(a, b, int(st[q, cv2.CC_STAT_AREA]), q) for a, b in kept]
     clear = cv2.distanceTransform((~cleanedBlack).astype(np.uint8), cv2.DIST_L2, 5)
     cx, cy = res["centre"]
     h, w = cleanedBlack.shape
-    rs = np.arange(0, CIRCLE_R + 0.01, 0.5)
+    R = float(OPTIONS["circleR"])
+    rs = np.arange(0, R + 0.01, 0.5)
     negPlate, negWasher, skipped = [], [], []
     for deg in np.arange(0, 360, float(OPTIONS["negStep"])):
         c, s_ = np.cos(np.deg2rad(deg)), np.sin(np.deg2rad(deg))
@@ -177,9 +207,9 @@ def prompts(geo, res):
         ys = np.clip(np.round(cy + rs * s_).astype(int), 0, h - 1)
         inOuter = res["insideOuter"][ys, xs]
         rOut = float(rs[inOuter].max()) if inOuter.any() else 0.0
-        r = (rOut + CIRCLE_R) / 2
+        r = (rOut + R) / 2
         px, py = cx + r * c, cy + r * s_
-        if clear[int(round(py)), int(round(px))] < NEG_CLEAR_PX:
+        if clear[int(round(py)), int(round(px))] < float(OPTIONS["negClear"]):
             skipped.append(float(deg))
             continue
         negPlate.append((float(px), float(py), float(deg)))
@@ -187,28 +217,85 @@ def prompts(geo, res):
         if onWasher.any():
             rw = float(rs[onWasher].mean())
             negWasher.append((float(cx + rw * c), float(cy + rw * s_), float(deg)))
-    return dict(pos=pos, negPlate=negPlate, negWasher=negWasher, skipped=skipped)
+    # CHANGES 422: negative prompts on the seal / dark rings just outside the circle (MobileSAM's masks spread there on
+    # the 30 Nov unpainted pictures), on the same angles, none on an angle skipped near black or next to it (the pin goes
+    # on outward there)
+    negOuter = []
+    if float(OPTIONS["negOuter"]) > 0:
+        step = float(OPTIONS["negStep"])
+        ro = R + float(OPTIONS["negOuter"])
+        for _, _, deg in negPlate:
+            if any(abs((deg - sd + 180) % 360 - 180) <= step + 1e-6 for sd in skipped):
+                continue
+            px, py = cx + ro * np.cos(np.deg2rad(deg)), cy + ro * np.sin(np.deg2rad(deg))
+            if 0 <= px < w and 0 <= py < h:
+                negOuter.append((float(px), float(py), float(deg)))
+    return dict(pos=pos, negPlate=negPlate, negWasher=negWasher, negOuter=negOuter, skipped=skipped)
+
+
+def samInput(crop, mode):
+    """(4) CHANGES 423: the picture MobileSAM sees - the original crop; each channel through a bilateral filter
+    (d 5, sigmaColor 50, sigmaSpace 75) and merged back; or grey, the bilateral, then 3 equal channels. BGR in and out."""
+    crop = np.ascontiguousarray(crop)
+    if mode == SAM_INPUTS[1]:
+        return cv2.merge([cv2.bilateralFilter(ch, **SAM_BILATERAL) for ch in cv2.split(crop)])
+    if mode == SAM_INPUTS[2]:
+        g = cv2.bilateralFilter(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), **SAM_BILATERAL)
+        return cv2.merge([g, g, g])
+    return crop
+
+
+def _embed(geo, pred):
+    key = (geo["name"], geo.get("model"), id(geo["crop"]), OPTIONS["samInput"])
+    if SAM_IMAGE["key"] != key:                           # the embedding once per picture and input
+        pred.set_image(cv2.cvtColor(samInput(geo["crop"], OPTIONS["samInput"]), cv2.COLOR_BGR2RGB))
+        SAM_IMAGE["key"] = key
 
 
 def samStep(geo, res, pred):
-    """(4) MobileSAM on the original crop, all the prompts at once, multimask: its 3 masks with their scores."""
+    """(4) MobileSAM on the original crop. "per black piece": one call per piece (its positives + every negative), the
+    largest of its 3 masks covering <= washerShare of the washer mask (score >= scoreMin; none -> the smallest); the pin =
+    their union. "all prompts, one call": CHANGES 420 / 421's single call, its 3 masks."""
     pr = prompts(geo, res)
-    res["prompts"], res["samMasks"], res["tSam"] = pr, [], 0.0
+    res.update(prompts=pr, samMasks=[], pieces=[], pin=None, tSam=0.0, samMode=OPTIONS["samMode"])
     if pred is None or not pr["pos"]:
         res["samNote"] = "no positive prompt (no black piece left)" if pred is not None else "no MobileSAM predictor"
         return res
     import torch
     t0 = time.perf_counter()
-    pts = [(x, y) for x, y, _ in pr["pos"]] + [(x, y) for x, y, _ in pr["negPlate"]] + [(x, y) for x, y, _ in pr["negWasher"]]
-    lab = [1] * len(pr["pos"]) + [0] * (len(pr["negPlate"]) + len(pr["negWasher"]))
+    negs = [(x, y) for x, y, _ in pr["negPlate"] + pr["negWasher"] + pr["negOuter"]]
+    washerPx = max(int(res["washer"].sum()), 1)
+    innerPx = max(int(res["insideInner"].sum()), 1)
     with torch.inference_mode():
-        key = (geo["name"], geo.get("model"), id(geo["crop"]))
-        if SAM_IMAGE["key"] != key:                       # the embedding once per picture
-            pred.set_image(cv2.cvtColor(np.ascontiguousarray(geo["crop"]), cv2.COLOR_BGR2RGB))
-            SAM_IMAGE["key"] = key
-        masks, scores, _ = pred.predict(point_coords=np.array(pts, np.float32), point_labels=np.array(lab, np.int32),
-                                        multimask_output=True)
-    res["samMasks"] = [(np.asarray(m, bool), float(sc)) for m, sc in zip(masks, scores)]
+        _embed(geo, pred)
+        if OPTIONS["samMode"] == SAM_MODES[1]:
+            pts = [(x, y) for x, y, *_ in pr["pos"]] + negs
+            lab = [1] * len(pr["pos"]) + [0] * len(negs)
+            masks, scores, _ = pred.predict(point_coords=np.array(pts, np.float32), point_labels=np.array(lab, np.int32),
+                                            multimask_output=True)
+            res["samMasks"] = [(np.asarray(m, bool), float(sc)) for m, sc in zip(masks, scores)]
+        else:
+            pin = np.zeros(res["washer"].shape, bool)
+            for q in sorted({p[3] for p in pr["pos"]}):
+                posQ = [(x, y) for x, y, _, qq in pr["pos"] if qq == q]
+                pts, lab = posQ + negs, [1] * len(posQ) + [0] * len(negs)
+                masks, scores, _ = pred.predict(point_coords=np.array(pts, np.float32), point_labels=np.array(lab, np.int32),
+                                                multimask_output=True)
+                cands = []
+                for i, (m, sc) in enumerate(zip(masks, scores)):
+                    m = np.asarray(m, bool)
+                    share = float((m & res["washer"]).sum()) / washerPx
+                    shareIn = float((m & res["insideInner"]).sum()) / innerPx
+                    cands.append(dict(i=i, px=int(m.sum()), score=float(sc), share=share, shareIn=shareIn, mask=m,
+                                      ok=share <= float(OPTIONS["washerShare"]) and shareIn <= float(OPTIONS["innerShare"])
+                                      and sc >= float(OPTIONS["scoreMin"])))
+                good = [c for c in cands if c["ok"]]
+                pick = max(good, key=lambda c: c["px"]) if good else None    # none passes: no mask for this piece
+                res["pieces"].append(dict(q=q, area=next(a for _, _, a, qq in pr["pos"] if qq == q), nPos=len(posQ),
+                                          cands=cands, pick=pick, fallback=not good))
+                if pick is not None:
+                    pin |= pick["mask"]
+            res["pin"] = pin
     res["tSam"] = time.perf_counter() - t0
     res["samNote"] = ""
     return res
@@ -220,9 +307,9 @@ def promptPicture(geo, res):
     cx, cy = res["centre"]
     for x, y, _ in pr.get("negPlate", []):
         cv2.line(out, (int(round(cx)), int(round(cy))), (int(round(x)), int(round(y))), (90, 90, 90), 1, cv2.LINE_AA)
-    for x, y, _ in pr.get("negPlate", []) + pr.get("negWasher", []):
+    for x, y, _ in pr.get("negPlate", []) + pr.get("negWasher", []) + pr.get("negOuter", []):
         cv2.circle(out, (int(round(x)), int(round(y))), 2, NEG_COLOUR, -1, cv2.LINE_AA)
-    for x, y, _ in pr.get("pos", []):
+    for x, y, *_ in pr.get("pos", []):
         cv2.circle(out, (int(round(x)), int(round(y))), 2, POS_COLOUR, -1, cv2.LINE_AA)
     return out
 
@@ -232,11 +319,12 @@ def samPicture(geo, res):
     outlined), the 4th tile all three outlines; the prompts as dots on each."""
     pr = res.get("prompts") or {}
     masks = res.get("samMasks", [])
+    half = int(OPTIONS["circleR"]) + 6
 
     def dots(img):
-        for x, y, _ in pr.get("negPlate", []) + pr.get("negWasher", []):
+        for x, y, _ in pr.get("negPlate", []) + pr.get("negWasher", []) + pr.get("negOuter", []):
             cv2.circle(img, (int(round(x)), int(round(y))), 1, NEG_COLOUR, -1)
-        for x, y, _ in pr.get("pos", []):
+        for x, y, *_ in pr.get("pos", []):
             cv2.circle(img, (int(round(x)), int(round(y))), 1, POS_COLOUR, -1)
         return img
 
@@ -244,7 +332,28 @@ def samPicture(geo, res):
         cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         cv2.drawContours(img, cs, -1, col, 1, cv2.LINE_AA)
 
+    if res.get("pin") is not None:            # per black piece: the pin (union), then up to 3 pieces' masks (largest pieces)
+        layers = [(res["pin"], (0, 220, 0))] + [(pc["pick"]["mask"] if pc["pick"] else np.zeros_like(res["pin"]), col)
+                                                 for pc, col in zip(sorted(res["pieces"], key=lambda pc: -pc["area"])[:3], MASK_COLOURS)]
+        masks = [(m, 0.0) for m, _ in layers]
+        cols = [c for _, c in layers]
+    else:
+        cols = list(MASK_COLOURS)
     tiles = []
+    if res.get("pin") is not None:
+        for m, col in zip([m for m, _ in masks] + [None] * 4, cols + [None] * 4):
+            t = geo["crop"].copy()
+            if m is not None:
+                over = t.copy()
+                over[m] = col
+                t = cv2.addWeighted(over, 0.45, t, 0.55, 0)
+                outline(t, m, col)
+            tiles.append(view(geo, res, dots(t), half))
+            if len(tiles) == 4:
+                break
+        sep = lambda a: cv2.copyMakeBorder(a, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(128, 128, 128))
+        tiles = [sep(x) for x in tiles]
+        return np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
     for i in range(3):
         t = geo["crop"].copy()
         if i < len(masks):
@@ -253,11 +362,11 @@ def samPicture(geo, res):
             over[m] = col
             t = cv2.addWeighted(over, 0.45, t, 0.55, 0)
             outline(t, m, col)
-        tiles.append(view(geo, res, dots(t), SAM_VIEW_HALF))
+        tiles.append(view(geo, res, dots(t), half))
     t = geo["crop"].copy()
     for (m, _), col in zip(masks, MASK_COLOURS):
         outline(t, m, col)
-    tiles.append(view(geo, res, dots(t), SAM_VIEW_HALF))
+    tiles.append(view(geo, res, dots(t), half))
     sep = lambda a: cv2.copyMakeBorder(a, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(128, 128, 128))
     tiles = [sep(x) for x in tiles]
     return np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
@@ -303,7 +412,7 @@ def process(geo) -> dict:
     # b) the centre and the circle
     mo = cv2.moments(insideOuter.astype(np.uint8), binaryImage=True)
     cx, cy = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
-    circle = np.hypot(xx - cx, yy - cy) <= CIRCLE_R
+    circle = np.hypot(xx - cx, yy - cy) <= float(OPTIONS["circleR"])
     circleCut = np.full_like(crop, 255)
     circleCut[circle] = crop[circle]
     # c) Otsu, the threshold from the circle's pixels only
@@ -318,7 +427,7 @@ def process(geo) -> dict:
     ringInv = np.full((h, w), 255, np.uint8)
     ringInv[ring] = 255 - otsu[ring]
     # (1) open, circular kernel OPEN_K: the white opens (OpenCV) or the black opens (v2's convention)
-    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (OPEN_K, OPEN_K))
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(OPTIONS["openK"]), int(OPTIONS["openK"])))
     if OPTIONS["openOn"] == OPEN_ON[0]:
         opened = cv2.morphologyEx(ringInv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=255)
     else:
@@ -329,7 +438,7 @@ def process(geo) -> dict:
     tHmt = time.perf_counter() - t2
     cleaned = np.where(cleanedBlack, 0, 255).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats((opened == 0).astype(np.uint8), 8)     # cross-check of (2)
-    small = np.isin(lab, [q for q in range(1, n) if st[q, cv2.CC_STAT_AREA] <= PEPPER_MAX_PX])
+    small = np.isin(lab, [q for q in range(1, n) if st[q, cv2.CC_STAT_AREA] <= int(OPTIONS["pepperMax"])])
     clipped = int((insideOuter & ~circle).sum())       # washer pixels outside the circle (outer profile beyond r 60)
     return dict(insideOuter=insideOuter, insideInner=insideInner, washer=washer, centre=(cx, cy), circle=circle,
                 circleCut=circleCut, otsuT=float(t), otsu=otsu, white=white, ring=ring, ringInv=ringInv,
@@ -364,7 +473,7 @@ def drawProfiles(geo, img, centre=None, circle=False):
         c = (int(round(centre[0])), int(round(centre[1])))
         cv2.drawMarker(out, c, CENTRE_COLOUR, cv2.MARKER_CROSS, 9, 1)
         if circle:
-            cv2.circle(out, c, CIRCLE_R, CIRCLE_COLOUR, 1, cv2.LINE_AA)
+            cv2.circle(out, c, int(OPTIONS["circleR"]), CIRCLE_COLOUR, 1, cv2.LINE_AA)
     return out
 
 
@@ -402,41 +511,55 @@ def stepLines(geo, res, upto):
             lines.append(f"   washer mask {int(res['washer'].sum())} px (inside the outer profile {int(res['insideOuter'].sum())} px)")
         elif k == "b":
             lines.append(f"   centre ({cx:.1f}, {cy:.1f}) in the crop = ({cx + geo['x0']:.1f}, {cy + geo['y0']:.1f}) in the picture; "
-                         f"outer profile r {res['rOuter'].min():.1f} - {res['rOuter'].max():.1f} round it; circle r {CIRCLE_R}: "
+                         f"outer profile r {res['rOuter'].min():.1f} - {res['rOuter'].max():.1f} round it; circle r {OPTIONS['circleR']:g}: "
                          f"{int(res['circle'].sum())} px")
             if res["clipped"]:
-                lines.append(f"   WARNING: {res['clipped']} px of the washer lie outside the circle (outer profile beyond r {CIRCLE_R})")
+                lines.append(f"   WARNING: {res['clipped']} px of the washer lie outside the circle (outer profile beyond r {OPTIONS['circleR']:g})")
         elif k == "c":
             lines.append(f"   Otsu threshold {res['otsuT']:.0f} (from the circle's {int(res['circle'].sum())} px); "
                          f"black {int(((res['otsu'] == 0) & res['circle']).sum())} px, white {int(((res['otsu'] == 255) & res['circle']).sum())} px")
         elif k == "fmask":
-            lines.append(f"   ring mask {int(res['ring'].sum())} px (outer profile to r {CIRCLE_R})")
+            lines.append(f"   ring mask {int(res['ring'].sum())} px (outer profile to r {OPTIONS['circleR']:g})")
         elif k == "f":
             lines.append(f"   inverted: black (was white in Otsu) {int(((res['ringInv'] == 0) & res['ring']).sum())} px, "
                          f"white (was black) {int(((res['ringInv'] == 255) & res['ring']).sum())} px")
         elif k == "h":
-            lines.append(f"   {OPTIONS['openOn']}: black {int((res['opened'] == 0).sum())} px "
+            lines.append(f"   kernel {OPTIONS['openK']:g}, {OPTIONS['openOn']}: black {int((res['opened'] == 0).sum())} px "
                          f"(before {int((res['ringInv'] == 0).sum())})")
         elif k == "i":
             same = bool(np.array_equal(res["pepper"], res["pepperCC"]))
-            lines.append(f"   {len(PEPPER_SELS)} Sels (8-connected shapes of 1 - {PEPPER_MAX_PX} px), {res['tHmt'] * 1000:.0f} ms: "
+            lines.append(f"   {len(selsFor(int(OPTIONS['pepperMax'])))} Sels (8-connected shapes of 1 - {OPTIONS['pepperMax']:g} px), {res['tHmt'] * 1000:.0f} ms: "
                          f"{int(res['pepper'].sum())} px of pepper cleared; black left {int((res['cleaned'] == 0).sum())} px; "
-                         f"check against connected components of <= {PEPPER_MAX_PX} px: {'the same' if same else 'DIFFERENT'}")
+                         f"check against connected components of <= {OPTIONS['pepperMax']:g} px: {'the same' if same else 'DIFFERENT'}")
         elif k == "p":
             pr = res.get("prompts") or {}
-            pieces = sorted({a for _, _, a in pr.get("pos", [])}, reverse=True)
+            pieces = sorted({a for _, _, a, *_ in pr.get("pos", [])}, reverse=True)
             lines.append(f"   positive {len(pr.get('pos', []))} in {len(pieces)} black pieces (innermost point, then {OPTIONS['posDepth']:g} px in "
                          f"from the edge, >= {OPTIONS['posSpacing']:g} px apart): " +
-                         "; ".join(f"piece {a} px: {sum(1 for _, _, b in pr['pos'] if b == a)}" for a in pieces))
-            lines.append("      " + ", ".join(f"({x:.0f}, {y:.0f})" for x, y, _ in pr.get("pos", [])))
+                         "; ".join(f"piece {a} px: {sum(1 for _, _, b, *_ in pr['pos'] if b == a)}" for a in pieces))
+            lines.append("      " + ", ".join(f"({x:.0f}, {y:.0f})" for x, y, *_ in pr.get("pos", [])))
             lines.append(f"   negative on the plate washer {len(pr.get('negPlate', []))} (every {OPTIONS['negStep']:g} deg, midway out; "
                          f"skipped near black at {', '.join(f'{d:.0f}' for d in pr.get('skipped', [])) or 'none'} deg), "
-                         f"on the washer {len(pr.get('negWasher', []))} (same radial lines, midway across the mask)")
+                         f"on the washer {len(pr.get('negWasher', []))} (same radial lines, midway across the mask), outside the circle "
+                         f"{len(pr.get('negOuter', []))} (r + {OPTIONS['negOuter']:g}, not on or next to a skipped angle)")
         elif k == "sam":
             if res.get("samNote"):
                 lines.append(f"   {res['samNote']}")
+            elif res.get("pin") is not None:
+                lines.append(f"   per black piece, input {OPTIONS['samInput']}, MobileSAM {res['tSam'] * 1000:.0f} ms: pin (union, green, top left) {int(res['pin'].sum())} px - "
+                             f"on the washer {int((res['pin'] & res['washer']).sum())} px "
+                             f"({100 * (res['pin'] & res['washer']).sum() / max(res['washer'].sum(), 1):.1f} % of it), on the plate washer ring "
+                             f"{int((res['pin'] & res['ring']).sum())} px; kept: the largest mask with <= {OPTIONS['washerShare']:.2f} of the washer, "
+                             f"<= {OPTIONS['innerShare']:.2f} of the inside of the inner profile "
+                             f"and score >= {OPTIONS['scoreMin']:.2f}")
+                for k_, pc in enumerate(sorted(res["pieces"], key=lambda pc: -pc["area"])):
+                    where = ("top right, magenta", "bottom left, light blue", "bottom right, orange")[k_] if k_ < 3 else "not shown"
+                    lines.append(f"   piece {pc['area']} px ({pc['nPos']} positive, {where}): "
+                                 + (f"kept mask {pc['pick']['i'] + 1} - {pc['pick']['px']} px" if pc["pick"] else "no mask passed - none kept"))
+                    lines.append("      " + "; ".join(f"mask {c['i'] + 1}: {c['px']} px, score {c['score']:.2f}, washer share {c['share']:.2f}, inner share {c['shareIn']:.2f}"
+                                                     + ("" if c["ok"] else " - rejected") for c in pc["cands"]))
             else:
-                lines.append(f"   MobileSAM {res['tSam'] * 1000:.0f} ms (embedding + prediction): {len(res['samMasks'])} masks")
+                lines.append(f"   all prompts, one call, input {OPTIONS['samInput']}, MobileSAM {res['tSam'] * 1000:.0f} ms: {len(res['samMasks'])} masks")
                 names = ("1 (top left, magenta)", "2 (top right, light blue)", "3 (bottom left, orange)")
                 for (m, sc), nm in zip(res["samMasks"], names):
                     lines.append(f"   {nm}: {int(m.sum())} px, score {sc:.3f}; on the washer {int((m & res['washer']).sum())} px, "
@@ -482,7 +605,7 @@ def runAuto(folder, model):
 def main():
     from PySide6.QtCore import Qt, QObject, Signal
     from PySide6.QtGui import QImage, QPixmap
-    from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
+    from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                    QMainWindow, QPlainTextEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
     class Picture(QLabel):
@@ -519,7 +642,7 @@ def main():
     class Window(QMainWindow):
         def __init__(self, folder):
             super().__init__()
-            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - washer, circle r %d, Otsu, ring inverted, open, pepper" % CIRCLE_R)
+            self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - washer, circle, Otsu, ring inverted, open, pepper, MobileSAM")
             self.items, self.geo, self.res, self.models, self.step, self.busy = [], None, None, None, -1, False
             self.runAllAfterLoad = False
             self.bridge = Bridge()
@@ -552,23 +675,56 @@ def main():
             self.nextRunAll = QPushButton("Load next Picture and Run all")
             self.nextRunAll.clicked.connect(self.loadNextRunAll)
             self.stepLabel = QLabel("")
-            self.openOn = QComboBox()
-            self.openOn.addItems(OPEN_ON)
-            self.openOn.currentTextChanged.connect(lambda t: self.reprocess(openOn=t))
-            self.negStep, self.posSpacing, self.posDepth = QDoubleSpinBox(), QDoubleSpinBox(), QDoubleSpinBox()
-            for sp, key, lo, hi, st_ in ((self.negStep, "negStep", 2.0, 90.0, 1.0), (self.posSpacing, "posSpacing", 1.0, 30.0, 0.5),
-                                         (self.posDepth, "posDepth", 0.0, 10.0, 0.5)):
-                sp.setDecimals(1)
-                sp.setRange(lo, hi)
-                sp.setSingleStep(st_)
-                sp.setValue(float(OPTIONS[key]))
-                sp.valueChanged.connect(lambda v, k=key: self.reprocess(**{k: v}))
             for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side,
-                        self.nextButton, back, runAll, reset, QLabel("Open"), self.openOn, QLabel("neg. every deg"), self.negStep,
-                        QLabel("pos. apart px"), self.posSpacing, QLabel("in from edge px"), self.posDepth, self.stepLabel):
+                        self.nextButton, back, runAll, reset, self.stepLabel):
                 row.addWidget(wdg)
+            # CHANGES 422: the values on a second row, each with its default in the label
+            row2 = QHBoxLayout()
+            self.valueBoxes = {}
+
+            def combo(key, label, items):
+                c = QComboBox()
+                c.addItems(items)
+                c.setCurrentText(OPTIONS[key])
+                c.currentTextChanged.connect(lambda t, k=key: self.reprocess(**{k: t}))
+                row2.addWidget(QLabel(f"{label} [{DEFAULTS[key]}]"))
+                row2.addWidget(c)
+                self.valueBoxes[key] = c
+
+            def spin(key, label, lo, hi, step, dec):
+                sp = QDoubleSpinBox() if dec else QSpinBox()
+                if dec:
+                    sp.setDecimals(dec)
+                sp.setRange(lo, hi)
+                sp.setSingleStep(step)
+                sp.setValue(OPTIONS[key])
+                sp.setKeyboardTracking(False)
+                sp.valueChanged.connect(lambda v, k=key: self.reprocess(**{k: v}))
+                row2.addWidget(QLabel(f"{label} [{DEFAULTS[key]:g}]"))
+                row2.addWidget(sp)
+                self.valueBoxes[key] = sp
+
+            spin("circleR", "circle r", 30, 78, 1, 0)
+            spin("openK", "open kernel", 1, 31, 2, 0)
+            combo("openOn", "open", OPEN_ON)
+            spin("pepperMax", "pepper <= px", 1, 7, 1, 0)
+            spin("negStep", "neg. every deg", 2.0, 90.0, 1.0, 1)
+            spin("negClear", "neg. clear of black px", 0.0, 20.0, 1.0, 1)
+            spin("negOuter", "neg. outside circle px", 0.0, 30.0, 1.0, 1)
+            spin("posSpacing", "pos. apart px", 1.0, 30.0, 0.5, 1)
+            spin("posDepth", "pos. in from edge px", 0.0, 10.0, 0.5, 1)
+            combo("samMode", "SAM", SAM_MODES)
+            combo("samInput", "SAM input", SAM_INPUTS)
+            spin("washerShare", "max washer share", 0.0, 1.0, 0.05, 2)
+            spin("innerShare", "max inner share", 0.0, 1.0, 0.05, 2)
+            spin("scoreMin", "min score", 0.0, 1.0, 0.05, 2)
+            defaults = QPushButton("Defaults")
+            defaults.clicked.connect(self.setDefaults)
+            row2.addWidget(defaults)
+            row2.addStretch(1)
             row.addStretch(1)
             lay.addLayout(row)
+            lay.addLayout(row2)
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
@@ -669,6 +825,13 @@ def main():
             self.runAllAfterLoad = True
             self.pictureBox.setCurrentIndex(i + 1)
 
+        def setDefaults(self):
+            for k, wdg in self.valueBoxes.items():
+                wdg.blockSignals(True)
+                (wdg.setCurrentText if isinstance(wdg, QComboBox) else wdg.setValue)(DEFAULTS[k])
+                wdg.blockSignals(False)
+            self.reprocess(**DEFAULTS)
+
         def reprocess(self, **changed):
             OPTIONS.update(changed)
             if self.geo is not None and self.res is not None:
@@ -707,7 +870,7 @@ def main():
         pass
     flagsWithValue = {S.arg(f) for f in ("--model", "--holes", "--sam", "--marker", "--side")}
     folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
-    w = Window(folder or str(HERE / "splitpin_images"))
+    w = Window(folder or str(HERE / "splitpin_images_30nov"))
     w.resize(1600, 1000)
     w.show()
     sys.exit(app.exec())
@@ -719,6 +882,6 @@ if __name__ == "__main__":
     if "--auto" in sys.argv:
         flagsWithValue = {S.arg(f) for f in ("--model", "--holes", "--sam", "--marker", "--side")}
         folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
-        runAuto(pathlib.Path(folder) if folder else HERE / "splitpin_images", S.arg("--model", "DOST").upper())
+        runAuto(pathlib.Path(folder) if folder else HERE / "splitpin_images_30nov", S.arg("--model", "DOST").upper())
     else:
         main()

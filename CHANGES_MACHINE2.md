@@ -10161,3 +10161,37 @@ direction, (b) more positive prompts just inside the periphery of the black blob
   the washer (max 3,130 px, washer px median 57, > 1,000 washer px on 0 / 79 pictures); the other two still do - mask 2 on
   68 / 79 (median 5,916 px), mask 3 on 79 / 79 (median 8,379 px). The two-point-type prompt alone does not keep MobileSAM's
   larger masks off the washer.
+
+## 422. Study v3: values on a second row; MobileSAM per black piece; the 30 Nov unpainted pictures (2026-12-09)
+
+Uddi (22:30): check the defaults, put the parameter choices with their defaults on a second line; the head and legs are still
+not found - think of a remedy. (22:36): use no colour-marked pictures - `splitpin_images` holds the 19 Nov blue-legged ones;
+he sent the 20 unpainted pictures of 30 Nov.
+- `test/machine*_dryrun/splitpin_images_30nov/` (new, 20 pictures as sent) - the window's and `--auto`'s default folder.
+- Second row: circle r [60], open kernel [13], open [white opens], pepper <= px [7], neg. every deg [10], neg. clear of black
+  px [6], neg. outside circle px [0], pos. apart px [4], pos. in from edge px [2], SAM [per black piece], SAM input (423), max
+  washer share [0.25], max inner share [0.10], min score [0.5], Defaults. Each re-runs at once; the Sels per pepper size cached;
+  every step reads `OPTIONS` (was module constants).
+- Remedy tried - SAM "per black piece" (default; "all prompts, one call" = 420 / 421): each piece prompted alone (its
+  positives + all negatives), MobileSAM's 3 masks, kept = the largest with <= 0.25 of the washer mask, <= 0.10 of the inside of
+  the inner profile and score >= 0.5; none passes -> no mask for that piece; the pin = the union. Top-right tiles: the pin,
+  then the 3 largest pieces' masks; the text gives every candidate with its shares and why rejected.
+- Also tried: negative prompts 10 px outside the circle (on the seal) - on the 30 Nov pictures the kept masks spread further
+  onto the seal (pin px outside r 70 grew); kept as a box, default 0.
+- Result (30 Nov, sandbox `--holes morphology`, CPU): the head loop and the legs are segmented on part of the pictures; on
+  the others the kept mask of a piece is the dark seal ring outside the washer (it passes the washer / inner rules) - pin px
+  outside r 70: median 1,518, > 1,000 px on 12 / 20 pictures; 21 of 62 pieces got no mask.
+
+## 423. Study v3: MobileSAM's input - original / bilateral per channel / grey + bilateral (2026-12-09)
+
+Uddi (22:47): check whether it helps to segment (a) the picture with a bilateral (5, 50, 75) on each channel, merged back, or
+(b) grey, then the bilateral (5, 50, 75).
+- `samInput`: "original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)" (grey copied to 3 channels);
+  MobileSAM's embedding per picture and input. Window box "SAM input"; the text names the input.
+- Compared on the 20 unpainted 30 Nov pictures (one geometry per picture, the three inputs x both SAM modes; sandbox,
+  `--holes morphology`, CPU). Per black piece - pin px median / px outside r 70 median / pictures with > 1,000 px outside /
+  pieces without a mask: original 2,729 / 1,518 / 12 / 21 of 62; (a) 3,177 / 2,458 / 13 / 15; (b) 1,084 / 579 / 8 / 15.
+  One call - smallest mask px / outside: original 1,034 / 586, (a) 796 / 490, (b) 174 / 11; the larger two take the washer
+  (> 1,500 washer px) on: original 20 + 20, (a) 12 + 20, (b) 14 + 20 of 20.
+- So (b) helps (least spread onto the seal, fewer pieces without a mask); (a) spreads further onto the seal. Neither stops the
+  larger masks taking the washer, and on some pictures the head / legs are still not the kept mask. Default now (b).
