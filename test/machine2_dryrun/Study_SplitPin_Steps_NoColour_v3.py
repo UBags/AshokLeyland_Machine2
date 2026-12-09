@@ -32,7 +32,12 @@ pictures on the right 75 %); the image processing after the washer is new.
      MobileSAM's larger two masks were the washer on 68 / 79 and 79 / 79 pictures however many prompts were added, its
      smallest never - the "whole object" guesses are the washer. Prompting a piece alone and rejecting a mask by its share of
      the washer keeps the largest guess that is still the pin.
-  (4) - (8) CHANGES 424 (Uddi 2026-12-10 00:11), before MobileSAM: (4) background normalisation (pixBackgroundNorm,
+  CHANGES 425 (Uddi 2026-12-10 00:35): no negative prompts and no prompted MobileSAM any more (the code is kept, not run);
+  the masks as SAMSegmentation_v0.996: (4) the disc of DISC_R round the washer's centre cut out (outside 0) and
+  pixBackgroundNorm_masked (40, 40) on it, (5) bilateral (5, 50, 75), (6) gamma 0.5 / 1.5 / 3.0 (its LUT = applyGamma),
+  (7) MobileSAMv2AutomaticMaskGenerator on each (YOLO conf 0.1 / IoU 0.85, masks 20 - 250 px, grid points when under 5
+  masks), (8) the union of the three sets, (9) of those the masks holding a positive prompt - the shortlist.
+  Before CHANGES 425 - (4) - (8) CHANGES 424 (Uddi 2026-12-10 00:11), before MobileSAM: (4) background normalisation (pixBackgroundNorm,
      tiles BG_TILE 40 x 40), (5) bilateral (5, 50, 75), (6) three pictures at gamma 0.5 / 1.5 / 3.0 (the repo's convention,
      CapMaskFinder.applyGamma: 255 (v / 255) ^ (1 / gamma) - 0.5 darker, 3.0 brighter), (7) masks on each by production's
      generator (HubAndBearingSegmenter.MobileSAMv2AutomaticMaskGenerator: YOLO boxes conf 0.05 / IoU 0.85 -> MobileSAM,
@@ -75,7 +80,8 @@ BG_TILE = 40                     # (4) background normalisation tiles (sx = sy),
 GAMMAS = (0.5, 1.5, 3.0)         # (6)
 MASK_AREA_MIN, MASK_AREA_MAX = 20, 250     # (7) automatic masks kept by area, px
 GEN_POINTS_PER_SIDE = 32         # (7) the generator's grid (its grid points when the YOLO boxes give under 5 masks)
-GEN_YOLO_CONF, GEN_YOLO_IOU = 0.05, 0.85   # (7) the YOLO boxes' conf / IoU (Uddi 00:25)
+GEN_YOLO_CONF, GEN_YOLO_IOU = 0.10, 0.85   # (7) the YOLO boxes' conf / IoU (Uddi 00:35; 0.05 at 00:25)
+DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
 SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
 SAM_BILATERAL = dict(d=5, sigmaColor=50, sigmaSpace=75)
@@ -102,18 +108,18 @@ STEPS = (
     ("f", "f) that mask on the Otsu picture, inverted (outside the mask white)"),
     ("h", "(1) open, circular kernel"),
     ("i", "(2) hit-miss: small black spots (pepper) cleared"),
-    ("p", "(3) prompts: positive (green) in the black pieces, negative (red) on the plate washer and the washer"),
-    ("bg", "(4) background normalisation (tiles 40 x 40)"),
+    ("p", "(3) positive points (green) in the black pieces"),
+    ("bg", "(4) the disc round the centre, background normalised (40 x 40)"),
     ("bil", "(5) bilateral (5, 50, 75)"),
     ("gam", "(6) gamma 0.5 (top left), 1.5 (top right), 3.0 (bottom left); bottom right: (5)"),
-    ("gen", "(7) MobileSAM's automatic masks of 20 - 250 px on each gamma picture"),
-    ("keep", "(8) of those, the masks holding a positive prompt; bottom right: all of them on the original"),
-    ("sam", "(9) MobileSAM on the original with the prompts, zoomed in"),
+    ("gen", "(7) the generator's masks of 20 - 250 px on each gamma picture"),
+    ("union", "(8) the union of the three sets of masks, on the original"),
+    ("keep", "(9) the shortlist: the masks holding a positive point, on the original"),
 )
-SAM_KEYS = ("p", "bg", "bil", "gam", "gen", "keep", "sam")     # shown in the top-right picture
+SAM_KEYS = ("p", "bg", "bil", "gam", "gen", "union", "keep")     # shown in the top-right picture
 DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperMax": PEPPER_MAX_PX, "negStep": NEG_STEP_DEG,
             "negClear": NEG_CLEAR_PX, "negOuter": NEG_OUTER_PX, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX, "samMode": SAM_MODES[0], "samInput": SAM_INPUTS[2],
-            "bgTile": BG_TILE, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
+            "bgTile": BG_TILE, "discR": DISC_R, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
             "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
 OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
@@ -325,11 +331,7 @@ def promptPicture(geo, res):
     out = drawProfiles(geo, geo["crop"], res["centre"], circle=True)
     pr = res.get("prompts") or {}
     cx, cy = res["centre"]
-    for x, y, _ in pr.get("negPlate", []):
-        cv2.line(out, (int(round(cx)), int(round(cy))), (int(round(x)), int(round(y))), (90, 90, 90), 1, cv2.LINE_AA)
-    for x, y, _ in pr.get("negPlate", []) + pr.get("negWasher", []) + pr.get("negOuter", []):
-        cv2.circle(out, (int(round(x)), int(round(y))), 2, NEG_COLOUR, -1, cv2.LINE_AA)
-    for x, y, *_ in pr.get("pos", []):
+    for x, y, *_ in pr.get("pos", []):                    # CHANGES 425: no negative prompts
         cv2.circle(out, (int(round(x)), int(round(y))), 2, POS_COLOUR, -1, cv2.LINE_AA)
     return out
 
@@ -398,12 +400,22 @@ _GEN_CACHE = {}
 def preSam(geo, res):
     """(4) - (6): background normalised (grey, pixBackgroundNorm with tiles bgTile), bilateral (5, 50, 75), the gamma
     pictures. Grey pictures the size of the crop."""
-    from utils.ImageNormalisation import pixBackgroundNorm
+    # CHANGES 425: as SAMSegmentation_v0.996 - the disc cut out (outside 0), pixBackgroundNorm_masked on it (RGB in,
+    # grey out), then the bilateral and the gamma LUTs (applyGamma = its _create_gamma_lut: 255 (v / 255) ^ (1 / gamma))
+    from utils.ImageNormalisationWithMask import pixBackgroundNorm_masked
     from camera.CapMaskFinder import applyGamma
-    grey = cv2.cvtColor(np.ascontiguousarray(geo["crop"]), cv2.COLOR_BGR2GRAY)
+    rgb = cv2.cvtColor(np.ascontiguousarray(geo["crop"]), cv2.COLOR_BGR2RGB)
+    h, w = rgb.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    disc = np.hypot(xx - res["centre"][0], yy - res["centre"][1]) <= float(OPTIONS["discR"])
+    rgb[~disc] = 0
     t = int(OPTIONS["bgTile"])
-    bg = pixBackgroundNorm(grey, sx=t, sy=t)
+    bg = pixBackgroundNorm_masked(rgb, disc, sx=t, sy=t)                  # bool mask (it indexes with it)
+    if bg.ndim == 3:
+        bg = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY)
+    bg = np.where(disc, bg, 0).astype(np.uint8)
     bil = cv2.bilateralFilter(bg, **SAM_BILATERAL)
+    res["disc"] = disc
     return bg, bil, [applyGamma(bil, g) for g in GAMMAS]
 
 
@@ -423,7 +435,8 @@ def maskStep(geo, res, pred):
     x0, y0, x1, y1 = 0, 0, w, h
     yolo = S.yoloModel()
     key = (geo["name"], geo.get("model"), id(geo["crop"]), int(OPTIONS["bgTile"]), int(OPTIONS["pointsPerSide"]),
-           float(OPTIONS["yoloConf"]), float(OPTIONS["yoloIou"]), yolo is not None)
+           float(OPTIONS["yoloConf"]), float(OPTIONS["yoloIou"]), yolo is not None, float(OPTIONS["discR"]),
+           int(OPTIONS["areaMin"]), int(OPTIONS["areaMax"]))
     if key not in _GEN_CACHE:
         import torch
         import camera.HubAndBearingSegmenter as H
@@ -431,12 +444,12 @@ def maskStep(geo, res, pred):
         gen = H.MobileSAMv2AutomaticMaskGenerator(
             sam_predictor=pred, yolo_model=yolo if yolo is not None else _NoBoxes(),
             conf_threshold=float(OPTIONS["yoloConf"]), iou_threshold=float(OPTIONS["yoloIou"]),
-            min_mask_region_area=1, max_mask_region_area=10 ** 7, use_grid_points=True,
+            min_mask_region_area=int(OPTIONS["areaMin"]), max_mask_region_area=int(OPTIONS["areaMax"]), use_grid_points=True,
             points_per_side=int(OPTIONS["pointsPerSide"]))
         out = []
         with torch.inference_mode():
             for g in gams:
-                ms = gen.generate(cv2.merge([g, g, g]))
+                ms = gen.generate(cv2.cvtColor(g, cv2.COLOR_GRAY2RGB))
                 out.append([dict(mask=np.asarray(m["segmentation"]).astype(bool), area=int(np.asarray(m["segmentation"]).sum()),
                                  iou=float(m.get("predicted_iou", 0.0)), stab=float(m.get("stability_score", 0.0)))
                             for m in ms])
@@ -456,6 +469,9 @@ def maskStep(geo, res, pred):
             if held:
                 kept.append(dict(m, held=held))
         gen.append(dict(gamma=g, all=len(masks), inRange=inRange, kept=kept))
+    # (8) CHANGES 425: the union of the three sets (each mask with its gamma); (9) the shortlist = those holding a point
+    res["union"] = [dict(m, gamma=gd["gamma"]) for gd in gen for m in gd["inRange"]]
+    res["shortlist"] = [dict(m, gamma=gd["gamma"]) for gd in gen for m in gd["kept"]]
     res["gen"], res["genBox"], res["tGen"] = gen, (x0, y0, x1, y1), time.perf_counter() - t0
     res["genNote"] = "YOLO boxes" if yolo is not None else "no YOLO weights: the generator's grid alone"
     return res
@@ -469,7 +485,7 @@ def _colour(i):
 
 def genPicture(geo, res, key):
     """(4) - (8) pictures for the top-right panel, zoomed as (9)."""
-    half = int(OPTIONS["circleR"]) + 6
+    half = int(OPTIONS["discR"]) + 4
     sep = lambda a: cv2.copyMakeBorder(a, 2, 2, 2, 2, cv2.BORDER_CONSTANT, value=(128, 128, 128))
     grid = lambda ts: np.vstack([np.hstack([sep(t) for t in ts[:2]]), np.hstack([sep(t) for t in ts[2:4]])])
     pos = [(x, y) for x, y, *_ in (res.get("prompts") or {}).get("pos", [])]
@@ -487,6 +503,17 @@ def genPicture(geo, res, key):
     gen = res.get("gen")
     if not gen:
         return view(geo, res, geo["crop"], half)
+    if key in ("union", "keep"):
+        masks = res["union"] if key == "union" else res["shortlist"]
+        img = geo["crop"].copy()
+        over = img.copy()
+        for j, m in enumerate(masks):
+            over[m["mask"]] = _colour(j)
+        img = cv2.addWeighted(over, 0.5, img, 0.5, 0)
+        for j, m in enumerate(masks):
+            cs, _ = cv2.findContours(m["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            cv2.drawContours(img, cs, -1, _colour(j), 1)
+        return view(geo, res, dots(img), half)
     tiles = []
     for gi, gd in enumerate(gen):
         img = _bgr(res["gams"][gi])
@@ -630,7 +657,7 @@ def stepPicture(geo, res, key):
             "i": lambda: res["cleaned"],
             "p": lambda: promptPicture(geo, res),
             "sam": lambda: samPicture(geo, res)}
-    if key in ("bg", "bil", "gam", "gen", "keep"):
+    if key in ("bg", "bil", "gam", "gen", "union", "keep"):
         return genPicture(geo, res, key)
     return pics[key]() if key == "sam" else view(geo, res, pics[key]())
 
@@ -639,7 +666,7 @@ def stepLines(geo, res, upto):
     keys = [k for k, _ in STEPS[:upto + 1]]
     cx, cy = res["centre"]
     lines = [f"{geo['name']} ({geo['label'] or '-'}), model {geo.get('model', '-')}",
-             f"v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - (2) {res.get('tSteps', 0) * 1000:.1f} ms; MobileSAM {res.get('tSam', 0) * 1000:.0f} ms"]
+             f"v2's geometry {geo.get('tLoad', 0):.2f} s; steps b) - (2) {res.get('tSteps', 0) * 1000:.1f} ms; masks (4) - (9) {res.get('tGen', 0):.2f} s"]
     for i, (k, title) in enumerate(STEPS[:upto + 1]):
         lines.append(f"{i + 1}. {title}")
         if k == "a":
@@ -679,12 +706,9 @@ def stepLines(geo, res, upto):
                          f"from the edge, >= {OPTIONS['posSpacing']:g} px apart): " +
                          "; ".join(f"piece {a} px: {sum(1 for _, _, b, *_ in pr['pos'] if b == a)}" for a in pieces))
             lines.append("      " + ", ".join(f"({x:.0f}, {y:.0f})" for x, y, *_ in pr.get("pos", [])))
-            lines.append(f"   negative on the plate washer {len(pr.get('negPlate', []))} (every {OPTIONS['negStep']:g} deg, midway out; "
-                         f"skipped near black at {', '.join(f'{d:.0f}' for d in pr.get('skipped', [])) or 'none'} deg), "
-                         f"on the washer {len(pr.get('negWasher', []))} (same radial lines, midway across the mask), outside the circle "
-                         f"{len(pr.get('negOuter', []))} (r + {OPTIONS['negOuter']:g}, not on or next to a skipped angle)")
         elif k == "bg":
-            lines.append(f"   pixBackgroundNorm on the grey crop, tiles {OPTIONS['bgTile']:g} x {OPTIONS['bgTile']:g} (thresh 100, bgval 200)")
+            lines.append(f"   the disc r {OPTIONS['discR']:g} round the centre cut out (outside 0), pixBackgroundNorm_masked on it, tiles "
+                         f"{OPTIONS['bgTile']:g} x {OPTIONS['bgTile']:g} (thresh 100, bgval 200) - as SAMSegmentation_v0.996")
         elif k == "bil":
             lines.append("   bilateral d 5, sigmaColor 50, sigmaSpace 75")
         elif k == "gam":
@@ -699,13 +723,22 @@ def stepLines(geo, res, upto):
                                  + ", ".join(str(m["area"]) for m in sorted(gd["inRange"], key=lambda m: -m["area"])))
             else:
                 lines.append(f"   {res.get('genNote', '')}")
+        elif k == "union":
+            if res.get("gen"):
+                u = np.zeros(geo["crop"].shape[:2], bool)
+                for m in res["union"]:
+                    u |= m["mask"]
+                lines.append(f"   union: {len(res['union'])} masks (" + ", ".join(f"gamma {gd['gamma']:g}: {len(gd['inRange'])}" for gd in res["gen"])
+                             + f"), {int(u.sum())} px together")
         elif k == "keep":
             if res.get("gen"):
-                for gd in res["gen"]:
-                    lines.append(f"   gamma {gd['gamma']:g}: {len(gd['kept'])} masks hold a positive prompt (tolerance {OPTIONS['pointTol']:g} px): "
-                                 + "; ".join(f"{m['area']} px, score {m['iou']:.2f}, prompts {len(m['held'])}"
-                                             for m in gd["kept"]))
-                lines.append("   bottom right: gamma 0.5 magenta, 1.5 light blue, 3.0 orange on the original")
+                s_ = np.zeros(geo["crop"].shape[:2], bool)
+                for m in res["shortlist"]:
+                    s_ |= m["mask"]
+                lines.append(f"   shortlist: {len(res['shortlist'])} of the {len(res['union'])} masks hold a positive point (tolerance "
+                             f"{OPTIONS['pointTol']:g} px), {int(s_.sum())} px together:")
+                for m in res["shortlist"]:
+                    lines.append(f"      gamma {m['gamma']:g}: {m['area']} px, score {m['iou']:.2f}, points {len(m['held'])}")
         elif k == "sam":
             if res.get("samNote"):
                 lines.append(f"   {res['samNote']}")
@@ -742,8 +775,7 @@ def loadOne(path, label, model, models):
     t1 = time.perf_counter()
     res = process(geo)
     res["tSteps"] = time.perf_counter() - t1
-    maskStep(geo, res, models[0] if models else None)
-    samStep(geo, res, models[0] if models else None)
+    maskStep(geo, res, models[0] if models else None)       # CHANGES 425: samStep (prompted MobileSAM) no longer run
     return geo, res
 
 
@@ -874,25 +906,18 @@ def main():
             spin("openK", "open kernel", 1, 31, 2, 0)
             combo("openOn", "open", OPEN_ON)
             spin("pepperMax", "pepper <= px", 1, 7, 1, 0)
-            spin("negStep", "neg. every deg", 2.0, 90.0, 1.0, 1)
-            spin("negClear", "neg. clear of black px", 0.0, 20.0, 1.0, 1)
-            spin("negOuter", "neg. outside circle px", 0.0, 30.0, 1.0, 1)
+            target[0] = row3
             spin("posSpacing", "pos. apart px", 1.0, 30.0, 0.5, 1)
             spin("posDepth", "pos. in from edge px", 0.0, 10.0, 0.5, 1)
-            target[0] = row3
+            spin("discR", "disc r", 30, 118, 2, 0)
             spin("bgTile", "bg norm tile", 4, 120, 2, 0)
+            target[0] = row4
             spin("pointsPerSide", "auto grid per side", 4, 64, 2, 0)
             spin("yoloConf", "YOLO conf", 0.0, 1.0, 0.01, 2)
             spin("yoloIou", "YOLO IoU", 0.0, 1.0, 0.01, 2)
             spin("areaMin", "mask px from", 1, 5000, 5, 0)
             spin("areaMax", "to", 1, 20000, 10, 0)
-            spin("pointTol", "prompt tolerance px", 0, 10, 1, 0)
-            target[0] = row4
-            combo("samMode", "SAM", SAM_MODES)
-            combo("samInput", "SAM input", SAM_INPUTS)
-            spin("washerShare", "max washer share", 0.0, 1.0, 0.05, 2)
-            spin("innerShare", "max inner share", 0.0, 1.0, 0.05, 2)
-            spin("scoreMin", "min score", 0.0, 1.0, 0.05, 2)
+            spin("pointTol", "point tolerance px", 0, 10, 1, 0)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
             row4.addWidget(defaults)
@@ -906,7 +931,7 @@ def main():
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
-            self.pics = [Picture(t) for t in ("Steps", "(3) - (4) prompts, MobileSAM masks", "(1) opened", "(2) pepper cleared")]
+            self.pics = [Picture(t) for t in ("Steps", "(3) - (9) positive points, masks, shortlist", "(1) opened", "(2) pepper cleared")]
             self.captions = []
             for i, pic in enumerate(self.pics):
                 box = QWidget()
@@ -1017,7 +1042,6 @@ def main():
                 self.res = process(self.geo)
                 self.res["tSteps"] = time.perf_counter() - t1
                 maskStep(self.geo, self.res, self.models[0] if self.models else None)
-                samStep(self.geo, self.res, self.models[0] if self.models else None)
                 self.goto(self.step)
 
         def goto(self, step):
@@ -1033,7 +1057,7 @@ def main():
                 self.captions[1].setText(f"Step {self.step + 1} of {len(STEPS)}: {title}")
             else:
                 self.pics[1].show_(None)
-                self.captions[1].setText("(3) - (4) prompts, MobileSAM masks")
+                self.captions[1].setText("(3) - (9) positive points, masks, shortlist")
             reached = {k for k, _ in STEPS[:self.step + 1]}
             for pic, k in ((self.pics[2], "h"), (self.pics[3], "i")):
                 pic.show_(stepPicture(self.geo, self.res, k) if k in reached else None)

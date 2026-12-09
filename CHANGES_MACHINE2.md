@@ -10213,3 +10213,21 @@ the positive points, (f) shown. (00:25): conf 0.05, IoU 0.85; no test by Claude 
   range, prompt tolerance, 4 = SAM mode / input / shares / score, Defaults. Values in the text box per gamma: all masks, the
   areas in range, the kept ones (px, score, prompts held).
 - Not run here (Uddi tests on the laptop); compiled only.
+
+## 425. Study v3: masks as SAMSegmentation_v0.996 - union of three gammas, shortlist by the positive points (2026-12-10)
+
+Uddi (00:35, SAMSegmentation_v0.996.py attached): no need for the positive / negative prompt step; the method of the
+attached: (a) background normalisation (40, 40), (b) bilateral 5 / 50 / 75, (c) gamma 0.5 / 1.5 / 3.0, (d) YOLO conf 0.1 /
+IoU 0.85, (e) masks of all three, kept at 20 - 250 px, (f) their union, (g) of those the masks overlapping the positive
+points, (h) shown. No test by Claude - he tests.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): (4) the disc `discR` (80) round the washer's centre cut out of the
+  crop (outside 0) and `pixBackgroundNorm_masked` (RGB in, grey out, tiles 40 x 40, bool disc mask) - as the attached's
+  annular region + BgNorm; (5) bilateral 5 / 50 / 75; (6) gamma LUTs (`applyGamma` = its `_create_gamma_lut`); (7)
+  `HubAndBearingSegmenter.MobileSAMv2AutomaticMaskGenerator` (the attached's class) on each, conf 0.1, IoU 0.85, min / max
+  area 20 / 250 in the generator as the attached, grid points when under 5 masks (grid alone without the YOLO weights);
+  (8) the union (all masks of the three gammas, each tagged with its gamma); (9) the shortlist = masks holding a positive
+  point (tolerance 0 px). Top-right picture: (3) the positive points only, (4) - (6), (7) one tile per gamma, (8) the union,
+  (9) the shortlist, both filled on the original, zoomed to the disc. Negative prompts and the prompted MobileSAM step
+  (`samStep`, `samPicture`, CHANGES 420 - 423) no longer run; the functions are kept. Rows: 2 = circle / open / pepper, 3 =
+  positive points, disc r, bg tile, 4 = grid, YOLO conf / IoU, mask px range, point tolerance, Defaults.
+- Not run here (Uddi tests); compiled, and (4) - (6) checked on a synthetic crop (shapes, types).
