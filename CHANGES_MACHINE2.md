@@ -10318,3 +10318,18 @@ the oval's area exceeds a minimum.
   the HEAD line; each candidate's `dLine` and oval area in the text. Four spinners on a new row 6 (with Defaults).
 - Compiled; `pickHead` checked on made-up candidates (clear winner by angle; tie -> smallest aspect; small oval left
   out of the tie-break). Not run on pictures (Uddi tests).
+
+## 432. Study v3: the head judged at both ends of the axis; shorter grating sound (2026-12-10)
+
+Uddi (10:43, 30 Nov 16:37:40.870, RH): the legs' oval was still the candidate, and then rejected - grating sound; make
+the grating sound short. Cause (his text): no piece leg-like (126 px blob elong 1.4 at the legs' end over the plate
+washer, 93 px crescent elong 2.1 = the head's loop), so 430 fell back to the largest piece - the legs' end - and only
+that end's masks (aspect 5.1 - 5.2) were candidates; the head's masks at the other end (489 - 498 px) were never judged.
+- `confirmHead`: candidates = every shortlisted mask of BOTH ends of the axis (each labelled with its end) plus a union
+  per end when it has several; the direction rule against the axis at either end (`dDir` modulo 180). The winner
+  (431's `pickHead`) decides the sides: its end = head side, points / pieces relabelled; pinSides' guess only stands
+  when no head is confirmed. No head confirmed -> the generator at gamma 2.0, 2.5, 3.5, 4.0, masks holding any point
+  added, judged again after each gamma, stopped at the first confirmed head.
+- `playHeadSound`: grating 2 x (180 + 140 Hz, 70 ms) ~0.3 s (was ~0.9 s).
+- Compiled; checked on a made-up long leg mask at one end and a compact head at the other, with the sides guessed the
+  wrong way round: the head confirmed at its own end, the leg rejected (aspect). Not run on pictures (Uddi tests).

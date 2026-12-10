@@ -512,30 +512,46 @@ def maskStep(geo, res, pred):
     res["gen"], res["genBox"], res["tGen"] = gen, (x0, y0, x1, y1), time.perf_counter() - t0
     res["genNote"] = "YOLO boxes" if yolo is not None else "no YOLO weights: the generator's grid alone"
     # (10) CHANGES 426: the head side and the leg side; no shortlisted mask holding a head-side point -> more gammas
+    # CHANGES 432 (Uddi 10:43): the head is no longer looked for on a side decided beforehand - the black pieces cannot
+    # tell (the legs' end over the plate washer can be the larger piece, the head's loop a thin crescent). The candidates
+    # of BOTH ends are judged by the head rules; the winner's end is the head side, the other the legs. pinSides gives the
+    # axis (and a first guess of the sides, used only when no head is confirmed). No head confirmed -> more gammas.
     sides = pinSides(res, pr)
     res["sides"] = sides
-    headPts = set(sides["head"])
-    res["headFound"] = any(headPts & set(m["held"]) for m in res["shortlist"])
     res["headTries"] = []
-    if headPts and not res["headFound"]:
+    res["head"] = confirmHead(res)
+    if not res["head"]["confirmed"] and pts:
         from camera.CapMaskFinder import applyGamma
+        allPts = range(len(pts))
         for g in HEAD_GAMMAS:
             if g not in _GEN_CACHE[key]:
                 _GEN_CACHE[key][g] = generate([applyGamma(bil, g)])[0]
             found = []
             for m in _GEN_CACHE[key][g]:
-                if not (lo <= m["area"] <= hi):
+                if not (lo <= m["area"] <= hi) or any(m is e for e in res["shortlist"]):
                     continue
                 mk = m["mask"] if tol <= 0 else cv2.dilate(m["mask"].astype(np.uint8), np.ones((2 * tol + 1,) * 2, np.uint8)) > 0
-                held = [i for i in headPts if 0 <= pts[i][1] < h and 0 <= pts[i][0] < w and mk[pts[i][1], pts[i][0]]]
+                held = [i for i in allPts if 0 <= pts[i][1] < h and 0 <= pts[i][0] < w and mk[pts[i][1], pts[i][0]]]
                 if held:
                     found.append(dict(m, held=held, gamma=g, extra=True))
-            res["headTries"].append((g, len(_GEN_CACHE[key][g]), len(found)))
-            if found:
-                res["shortlist"] += found
-                res["headFound"] = True
+            res["shortlist"] += found
+            res["head"] = confirmHead(res)
+            res["headTries"].append((g, len(_GEN_CACHE[key][g]), len(found), res["head"]["confirmed"]))
+            if res["head"]["confirmed"]:
                 break
-    res["head"] = confirmHead(res)
+    res["headFound"] = res["head"]["confirmed"]
+    if res["head"]["confirmed"] and sides.get("axis") is not None:
+        # the sides from the confirmed head: points on its end of the axis = head side, the rest = legs
+        b = res["head"]["best"]
+        cx, cy = res["centre"]
+        u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
+        sgn = 1 if (b["cx"] - cx) * u[0] + (b["cy"] - cy) * u[1] >= 0 else -1
+        sides["headDeg"] = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
+        sides["head"] = [i for i, (x, y) in enumerate(pts) if ((x - cx) * u[0] + (y - cy) * u[1] >= 0) == (sgn > 0)]
+        sides["legs"] = [i for i in range(len(pts)) if i not in set(sides["head"])]
+        for pc in sides.get("pieces", []):
+            pc["side"] = "head" if (pc["t"] >= 0) == (sgn > 0) else "legs"
+        sides["how"] += "; sides set by the confirmed head"
     res["tGen"] = time.perf_counter() - t0
     return res
 
@@ -565,7 +581,7 @@ def headMetrics(mask, res, sides, gapMap):
     along = "major" if dMajor <= 45 else "minor"
     dAxis = dMajor if along == "major" else 90.0 - dMajor
     dirDeg = float(np.degrees(np.arctan2(ey - cy, ex - cx)) % 360)
-    dDir = abs((dirDeg - sides["headDeg"] + 180) % 360 - 180)
+    dDir = _angDiff180(dirDeg, sides["axis"])      # CHANGES 432: either end of the axis (the head's end is not known yet)
     ys, xs = np.nonzero(mask)
     cross = (ex - cx) * (ys - cy) - (ey - cy) * (xs - cx)
     nL, nR = int((cross > 0).sum()), int((cross < 0).sum())
@@ -585,18 +601,31 @@ def confirmHead(res):
     if sides.get("axis") is None:
         out["note"] = "no pin axis (no black piece)"
         return out
-    headSet = set(sides.get("head", []))
-    heads = [m for m in res.get("shortlist", []) if headSet & set(m["held"])]
-    if not heads:
-        out["note"] = "no mask on the head side"
+    masks = res.get("shortlist", [])
+    if not masks:
+        out["note"] = "no mask in the shortlist"
         return out
     gapMap = cv2.distanceTransform((~res["insideInner"]).astype(np.uint8), cv2.DIST_L2, 5)   # to the spindle (inner profile)
-    cands = [(f"mask {i + 1} (gamma {m['gamma']:g})", m["mask"]) for i, m in enumerate(heads)]
-    if len(heads) > 1:
-        u = np.zeros_like(heads[0]["mask"])
-        for m in heads:
-            u |= m["mask"]
-        cands.append((f"union of the {len(heads)} head-side masks", u))
+    # CHANGES 432: every shortlisted mask, of both ends of the axis; per end the union when it has several
+    cx, cy = res["centre"]
+    u_ = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
+    ends = {1: [], -1: []}
+    cands = []
+    for i, m in enumerate(masks):
+        ys, xs = np.nonzero(m["mask"])
+        if not len(xs):
+            continue
+        sgn = 1 if (xs.mean() - cx) * u_[0] + (ys.mean() - cy) * u_[1] >= 0 else -1
+        end = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
+        ends[sgn].append(m)
+        cands.append((f"mask {i + 1} (gamma {m['gamma']:g}{', retry' if m.get('extra') else ''}) at the {end:.0f} deg end", m["mask"]))
+    for sgn, ms in ends.items():
+        if len(ms) > 1:
+            un = np.zeros_like(ms[0]["mask"])
+            for m in ms:
+                un |= m["mask"]
+            end = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
+            cands.append((f"union of the {len(ms)} masks at the {end:.0f} deg end", un))
     for name, mk in cands:
         mt = headMetrics(mk, res, sides, gapMap)
         if mt is None:
@@ -995,7 +1024,7 @@ def stepLines(geo, res, upto):
                     lines.append(f"   pin axis {sd['axis']:.1f} deg ({sd['how']}), head towards {sd['headDeg']:.0f} deg; "
                                  f"pieces: " + ", ".join(f"{pc['area']} px {pc['side']} (elong {pc.get('elong', 1):.1f}{', leg-like' if pc.get('legLike') else ''})" for pc in sd["pieces"]))
                     lines.append(f"   head side: {len(sd['head'])} points, mask " + ("found" if res.get("headFound") else "NOT found")
-                                 + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} on the head)" for g, n, k in res["headTries"])
+                                 + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} holding a point{', head confirmed' if ok else ''})" for g, n, k, ok in res["headTries"])
                                     if res.get("headTries") else "") + f"; leg side: {len(sd['legs'])} points")
                 else:
                     lines.append(f"   pin sides: {sd.get('how', '-')}")
@@ -1003,7 +1032,7 @@ def stepLines(geo, res, upto):
             hd = res.get("head") or {}
             lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: ellipse IoU >= "
                          f"{OPTIONS['headIou']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
-                         f"{OPTIONS['headDirTol']:g} deg of the head direction, balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
+                         f"{OPTIONS['headDirTol']:g} deg of the pin axis (either end), balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
                          f"(washer's inner profile) <= {OPTIONS['headGap']:g} px")
             for c in hd.get("cands", []):
                 ck = c["checks"]
@@ -1086,9 +1115,9 @@ def playHeadSound(confirmed):
             if confirmed:
                 winsound.Beep(1800, 120)
             else:
-                for _ in range(4):
-                    winsound.Beep(180, 110)
-                    winsound.Beep(140, 110)
+                for _ in range(2):                  # CHANGES 432: short grating (~0.3 s; ~0.9 s before)
+                    winsound.Beep(180, 70)
+                    winsound.Beep(140, 70)
         except Exception:
             print("\a" if confirmed else "\a\a\a", end="", flush=True)
     threading.Thread(target=play, daemon=True).start()
