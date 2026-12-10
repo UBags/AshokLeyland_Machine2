@@ -10348,3 +10348,27 @@ Uddi (17:30): keep and show the number of pictures processed and how many OK / N
 "processed N: OK x, NOT OK y" (bold) and "Reset counts". Counted after every load and every recomputation; the latest
 verdict per picture (a picture run again replaces its own entry, not counted twice); OK = head confirmed, NOT OK = not
 confirmed or not processed. A new folder starts the counts again. Both folders. Compiled; not run.
+
+## 435. Study v3: head by solidity, legs from the masks, retry only without a compact mask, masks de-duplicated (2026-12-10)
+
+Uddi (23:22, 30 Nov 16:48:15.950, RH): legs and head both found, the wrong end shown, NOT OK. Diagnosis (his text): the
+64 deg end's masks (463 - 515 px) were the head's teardrop-shaped eye and passed every rule but ellipse IoU (0.62 - 0.67
+< 0.70); the 244 deg end held the two splayed legs (130 / 212 - 219 px, aspect 5.4 - 6.6, axes 91 / 35 deg); the black
+pieces (elong 1.4 - 2.3) showed no leg; four gamma retries brought back the same masks (24 candidates, 5 distinct,
+~3 s). Uddi 23:28: build 1 - 5.
+1. `headMetrics`: `solidity` = pixel area / convex hull area (hull area + half its perimeter + 1, so a filled shape ->
+   1.0); rule `solid` >= `headSolid` (`HEAD_SOLIDITY_MIN` 0.85) replaces the ellipse IoU rule (IoU still shown).
+2. `confirmHead`: every shortlisted mask measured; leg mask = aspect >= `legAspect` (4.0) and gap to the spindle <=
+   `headGap`; the legs' end = the end with a V (two leg masks whose long axes differ by >= `legSpread`, 15 deg) when only
+   one end has one, else the only end with leg masks, else unknown; head candidates only at the other end (both when
+   unknown), plus that end's union. Without a confirmed head the sides follow the legs' end. Legs outlined (2 px, light
+   blue) in (11); a "legs:" line in the text.
+3. Gamma retries only when no single candidate mask passes the aspect rule (`compactThere`); stopped once one does.
+4. `mergeMask`: a mask overlapping a kept one by IoU > `MASK_DUP_IOU` (0.90) is the same mask - only its gamma is noted
+   ("gamma 0.5/1.5/3"); union, shortlist and retries de-duplicated.
+5. Text: "N of the M distinct masks" (retries now go into the union too, so N <= M).
+Spinners: "head: solidity >=" replaces the IoU one; "leg aspect >=", "legs' V >= deg" on row 6.
+Checked: a made-up teardrop head at 64.5 deg and a V of two thin legs at 244.5 deg, sides guessed the wrong way round,
+masks given at two gammas -> 3 distinct masks, legs = the 244.5 end (V 75 deg), head confirmed (solidity 0.92, ellipse
+IoU 0.78); a filled rectangle -> solidity 1.0; two repo 30 Nov pictures through loadOne / stepLines / pictures without
+error (sandbox: no YOLO, grid only - 0 - 1 masks, nothing judged). Not run on the laptop (Uddi tests).

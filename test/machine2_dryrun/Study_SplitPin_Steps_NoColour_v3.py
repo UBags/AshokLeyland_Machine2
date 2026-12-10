@@ -109,7 +109,14 @@ HEAD_LINE_LH_DEG, HEAD_LINE_RH_DEG = 116.7, 64.5   # the desired line per side (
                                                   # be at either end; = v2's PIN_AXES); side auto: the pieces' axis
 HEAD_LINE_SIG_DEG = 5.0          # "significantly" closer: by at least this many degrees
 HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in the aspect tie-break
+# CHANGES 435 (Uddi 23:28; the 30 Nov 16:48:15.950 picture: the head's teardrop scored ellipse IoU 0.62 - 0.67 and failed)
+HEAD_SOLIDITY_MIN = 0.85         # (1) replaces the ellipse IoU rule: mask area / its convex hull's area, at least (a teardrop
+                                 #     is convex; a hollow or partial mask is not)
+LEG_ASPECT_MIN = 4.0             # (2) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
+LEG_SPREAD_DEG = 15.0            # (2) two leg masks at one end whose long axes differ by at least this = the legs' V
+MASK_DUP_IOU = 0.90              # (4) a mask overlapping a kept one by more than this (IoU) is the same mask (another gamma)
 HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 255, 0), (0, 0, 255)
+LEGS_DRAW_COLOUR = (255, 160, 0)  # the leg masks' outlines in (11)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
 SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
@@ -151,7 +158,8 @@ DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperM
             "negClear": NEG_CLEAR_PX, "negOuter": NEG_OUTER_PX, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX, "samMode": SAM_MODES[0], "samInput": SAM_INPUTS[2],
             "bgTile": BG_TILE, "discR": DISC_R, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
-            "headIou": HEAD_ELL_IOU_MIN, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
+            "headIou": HEAD_ELL_IOU_MIN, "headSolid": HEAD_SOLIDITY_MIN, "legAspect": LEG_ASPECT_MIN,
+            "legSpread": LEG_SPREAD_DEG, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
             "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX, "headAspect": HEAD_ASPECT_MAX,
             "headLineLH": HEAD_LINE_LH_DEG, "headLineRH": HEAD_LINE_RH_DEG, "headLineSig": HEAD_LINE_SIG_DEG,
             "headOvalMin": HEAD_OVAL_AREA_MIN,
@@ -507,8 +515,18 @@ def maskStep(geo, res, pred):
                 kept.append(dict(m, held=held))
         gen.append(dict(gamma=g, all=len(masks), inRange=inRange, kept=kept))
     # (8) CHANGES 425: the union of the three sets (each mask with its gamma); (9) the shortlist = those holding a point
-    res["union"] = [dict(m, gamma=gd["gamma"]) for gd in gen for m in gd["inRange"]]
-    res["shortlist"] = [dict(m, gamma=gd["gamma"]) for gd in gen for m in gd["kept"]]
+    # CHANGES 435 (4): the same mask from several gammas kept once (IoU > MASK_DUP_IOU), with every gamma it came from
+    res["union"] = []
+    for gd in gen:
+        for m in gd["inRange"]:
+            mergeMask(res["union"], m, gd["gamma"])
+    res["shortlist"] = []
+    for m in res["union"]:
+        mk = m["mask"] if tol <= 0 else cv2.dilate(m["mask"].astype(np.uint8), np.ones((2 * tol + 1,) * 2, np.uint8)) > 0
+        held = [i for i, (x, y) in enumerate(pts) if 0 <= y < h and 0 <= x < w and mk[y, x]]
+        if held:
+            m["held"] = held
+            res["shortlist"].append(m)
     res["gen"], res["genBox"], res["tGen"] = gen, (x0, y0, x1, y1), time.perf_counter() - t0
     res["genNote"] = "YOLO boxes" if yolo is not None else "no YOLO weights: the generator's grid alone"
     # (10) CHANGES 426: the head side and the leg side; no shortlisted mask holding a head-side point -> more gammas
@@ -520,40 +538,72 @@ def maskStep(geo, res, pred):
     res["sides"] = sides
     res["headTries"] = []
     res["head"] = confirmHead(res)
-    if not res["head"]["confirmed"] and pts:
+    # CHANGES 435 (3): more gammas only when the head end (both ends when the legs are not known) has no compact mask -
+    # a mask that is there but fails a figure is not helped by another gamma (the same masks came back every time)
+    if not res["head"]["confirmed"] and not res["head"]["compactThere"] and pts:
         from camera.CapMaskFinder import applyGamma
-        allPts = range(len(pts))
         for g in HEAD_GAMMAS:
             if g not in _GEN_CACHE[key]:
                 _GEN_CACHE[key][g] = generate([applyGamma(bil, g)])[0]
-            found = []
+            new = 0
             for m in _GEN_CACHE[key][g]:
-                if not (lo <= m["area"] <= hi) or any(m is e for e in res["shortlist"]):
+                if not (lo <= m["area"] <= hi):
                     continue
-                mk = m["mask"] if tol <= 0 else cv2.dilate(m["mask"].astype(np.uint8), np.ones((2 * tol + 1,) * 2, np.uint8)) > 0
-                held = [i for i in allPts if 0 <= pts[i][1] < h and 0 <= pts[i][0] < w and mk[pts[i][1], pts[i][0]]]
-                if held:
-                    found.append(dict(m, held=held, gamma=g, extra=True))
-            res["shortlist"] += found
+                e = mergeMask(res["union"], m, g, extra=True)
+                if e.get("extra") and len(e["gammas"]) == 1 and "held" not in e:     # a mask not seen at any gamma before
+                    mk = e["mask"] if tol <= 0 else cv2.dilate(e["mask"].astype(np.uint8), np.ones((2 * tol + 1,) * 2, np.uint8)) > 0
+                    held = [i for i, (x, y) in enumerate(pts) if 0 <= y < h and 0 <= x < w and mk[y, x]]
+                    e["held"] = held
+                    if held:
+                        res["shortlist"].append(e)
+                        new += 1
             res["head"] = confirmHead(res)
-            res["headTries"].append((g, len(_GEN_CACHE[key][g]), len(found), res["head"]["confirmed"]))
-            if res["head"]["confirmed"]:
+            res["headTries"].append((g, len(_GEN_CACHE[key][g]), new, res["head"]["confirmed"]))
+            if res["head"]["confirmed"] or res["head"]["compactThere"]:
                 break
     res["headFound"] = res["head"]["confirmed"]
-    if res["head"]["confirmed"] and sides.get("axis") is not None:
-        # the sides from the confirmed head: points on its end of the axis = head side, the rest = legs
-        b = res["head"]["best"]
+    hd_ = res["head"]
+    sgn = None
+    if hd_["confirmed"]:
+        b = hd_["best"]
         cx, cy = res["centre"]
         u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
         sgn = 1 if (b["cx"] - cx) * u[0] + (b["cy"] - cy) * u[1] >= 0 else -1
+    elif hd_.get("legsEnd"):
+        sgn = -hd_["legsEnd"]
+    if sgn is not None and sides.get("axis") is not None:
+        # the sides from the confirmed head (or, without one, the legs' end): its end of the axis = head side
+        cx, cy = res["centre"]
+        u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
         sides["headDeg"] = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
         sides["head"] = [i for i, (x, y) in enumerate(pts) if ((x - cx) * u[0] + (y - cy) * u[1] >= 0) == (sgn > 0)]
         sides["legs"] = [i for i in range(len(pts)) if i not in set(sides["head"])]
         for pc in sides.get("pieces", []):
             pc["side"] = "head" if (pc["t"] >= 0) == (sgn > 0) else "legs"
-        sides["how"] += "; sides set by the confirmed head"
+        sides["how"] += "; sides set by the confirmed head" if hd_["confirmed"] else "; sides set by the legs' masks"
     res["tGen"] = time.perf_counter() - t0
     return res
+
+
+def mergeMask(kept, m, gamma, extra=False):
+    """CHANGES 435 (4): add mask m (from gamma) to the list kept unless it overlaps one there by IoU > MASK_DUP_IOU - then
+    only its gamma is noted on that one. Returns the entry of kept that holds it."""
+    a = m["mask"]
+    na = int(m["area"])
+    for e in kept:
+        inter = int((e["mask"] & a).sum())
+        if inter and inter / max(na + int(e["area"]) - inter, 1) > MASK_DUP_IOU:
+            if gamma not in e["gammas"]:
+                e["gammas"].append(gamma)
+            return e
+    e = dict(m, gamma=gamma, gammas=[gamma], extra=extra)
+    e.pop("held", None)
+    kept.append(e)
+    return e
+
+
+def _gam(m):
+    return "/".join(f"{g:g}" for g in m.get("gammas", [m.get("gamma")]))
 
 
 def _angDiff180(a, b):
@@ -576,6 +626,11 @@ def headMetrics(mask, res, sides, gapMap):
     ell = np.zeros_like(m8)
     cv2.ellipse(ell, (int(round(ex)), int(round(ey))), (max(int(round(a)), 1), max(int(round(b)), 1)), theta, 0, 360, 1, -1)
     inter, union = int((ell.astype(bool) & mask).sum()), int((ell.astype(bool) | mask).sum())
+    # CHANGES 435 (1): solidity = pixel area / convex hull's area; the hull through the pixel centres is short of the pixel
+    # area by about half its perimeter + 1 (Pick), so that is added back (a filled rectangle / disc -> 1.0)
+    hull = cv2.convexHull(cv2.findNonZero(m8))
+    hullArea = cv2.contourArea(hull) + cv2.arcLength(hull, True) / 2 + 1
+    solidity = min(1.0, mo["m00"] / max(hullArea, 1.0))
     cx, cy = res["centre"]
     dMajor = _angDiff180(theta, sides["axis"])
     along = "major" if dMajor <= 45 else "minor"
@@ -587,17 +642,20 @@ def headMetrics(mask, res, sides, gapMap):
     nL, nR = int((cross > 0).sum()), int((cross < 0).sum())
     side = V2.PIN_SIDE.get("side", "auto")
     line = float(OPTIONS["headLineLH"] if side == "LH" else OPTIONS["headLineRH"] if side == "RH" else sides["axis"])
-    return dict(line=line, dLine=_angDiff180(dirDeg, line), ovalArea=float(np.pi * a * b),
+    return dict(line=line, dLine=_angDiff180(dirDeg, line), ovalArea=float(np.pi * a * b), solidity=float(solidity),
                 cx=ex, cy=ey, a=float(a), b=float(b), theta=theta, ellIou=inter / max(union, 1), along=along, dAxis=dAxis,
                 dirDeg=dirDeg, dDir=dDir, balance=min(nL, nR) / max(nL, nR, 1), gap=float(gapMap[mask].min()), area=int(mask.sum()))
 
 
 def confirmHead(res):
-    """CHANGES 428 (Uddi 09:38): is the pin head among the masks? Candidates: every shortlisted mask holding a head-side
-    point, and their union when more than one; each judged by headMetrics against the HEAD_* limits; confirmed when one
-    passes all - the one with the best ellipse IoU taken."""
+    """Is the pin head among the masks? (428; 432: both ends; CHANGES 435, Uddi 23:28: solidity instead of ellipse IoU,
+    the legs found from the masks.) Every shortlisted mask is measured (headMetrics). Leg masks: aspect >= legAspect and
+    touching the spindle (gap <= headGap). The legs' end = the end with a V (two leg masks whose long axes differ by >=
+    legSpread deg) when only one end has one, else the only end with leg masks; none -> unknown. Head candidates = the masks
+    of the other end (both ends when unknown) and per such end their union; confirmed = one passes every rule; pickHead
+    chooses among those passing. compactThere = a single mask of those ends passes the aspect rule (the retry needs none)."""
     sides = res.get("sides") or {}
-    out = dict(confirmed=False, cands=[], best=None, note="")
+    out = dict(confirmed=False, cands=[], best=None, note="", legsEnd=None, legs=[], legsHow="", compactThere=False)
     if sides.get("axis") is None:
         out["note"] = "no pin axis (no black piece)"
         return out
@@ -606,42 +664,63 @@ def confirmHead(res):
         out["note"] = "no mask in the shortlist"
         return out
     gapMap = cv2.distanceTransform((~res["insideInner"]).astype(np.uint8), cv2.DIST_L2, 5)   # to the spindle (inner profile)
-    # CHANGES 432: every shortlisted mask, of both ends of the axis; per end the union when it has several
     cx, cy = res["centre"]
     u_ = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
-    ends = {1: [], -1: []}
-    cands = []
+    endDeg = lambda sgn: (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
+    measured = []
     for i, m in enumerate(masks):
-        ys, xs = np.nonzero(m["mask"])
-        if not len(xs):
-            continue
-        sgn = 1 if (xs.mean() - cx) * u_[0] + (ys.mean() - cy) * u_[1] >= 0 else -1
-        end = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
-        ends[sgn].append(m)
-        cands.append((f"mask {i + 1} (gamma {m['gamma']:g}{', retry' if m.get('extra') else ''}) at the {end:.0f} deg end", m["mask"]))
-    for sgn, ms in ends.items():
-        if len(ms) > 1:
-            un = np.zeros_like(ms[0]["mask"])
-            for m in ms:
-                un |= m["mask"]
-            end = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
-            cands.append((f"union of the {len(ms)} masks at the {end:.0f} deg end", un))
-    for name, mk in cands:
-        mt = headMetrics(mk, res, sides, gapMap)
+        mt = headMetrics(m["mask"], res, sides, gapMap)
         if mt is None:
             continue
-        checks = dict(elliptical=mt["ellIou"] >= float(OPTIONS["headIou"]),
-                      compact=mt["a"] / max(mt["b"], 1e-6) <= float(OPTIONS["headAspect"]),
+        sgn = 1 if (mt["cx"] - cx) * u_[0] + (mt["cy"] - cy) * u_[1] >= 0 else -1
+        mt.update(sgn=sgn, mask=m["mask"], aspect=mt["a"] / max(mt["b"], 1e-6),
+                  name=f"mask {i + 1} (gamma {_gam(m)}{', retry' if m.get('extra') else ''}) at the {endDeg(sgn):.0f} deg end")
+        measured.append(mt)
+    # (2) the legs from the masks
+    legs = {sg: [mt for mt in measured if mt["sgn"] == sg and mt["aspect"] >= float(OPTIONS["legAspect"])
+                 and mt["gap"] <= float(OPTIONS["headGap"])] for sg in (1, -1)}
+    spread = {sg: max((_angDiff180(p_["theta"], q_["theta"]) for k_, p_ in enumerate(L) for q_ in L[k_ + 1:]), default=0.0)
+              for sg, L in legs.items()}
+    vee = {sg: len(legs[sg]) >= 2 and spread[sg] >= float(OPTIONS["legSpread"]) for sg in (1, -1)}
+    if vee[1] != vee[-1]:
+        le = 1 if vee[1] else -1
+        out["legsHow"] = f"a V of {len(legs[le])} thin masks, {spread[le]:.0f} deg apart"
+    elif not vee[1] and bool(legs[1]) != bool(legs[-1]):
+        le = 1 if legs[1] else -1
+        out["legsHow"] = f"{len(legs[le])} thin mask(s) only at that end (no V)"
+    else:
+        le = None
+        out["legsHow"] = ("a V at both ends" if vee[1] else "thin masks at both ends" if legs[1] else "no thin mask") + " - legs not known"
+    out["legsEnd"], out["legs"] = le, (legs[le] if le else [])
+    out["legsDeg"] = endDeg(le) if le else None
+    ends = [-le] if le else [1, -1]
+    cands = [mt for mt in measured if mt["sgn"] in ends and not any(mt is l_ for l_ in out["legs"])]
+    for sg in ends:
+        ms = [mt for mt in cands if mt["sgn"] == sg]
+        if len(ms) > 1:
+            un = np.zeros_like(ms[0]["mask"])
+            for mt in ms:
+                un |= mt["mask"]
+            mt = headMetrics(un, res, sides, gapMap)
+            if mt is not None:
+                mt.update(sgn=sg, mask=un, aspect=mt["a"] / max(mt["b"], 1e-6), union=True,
+                          name=f"union of the {len(ms)} masks at the {endDeg(sg):.0f} deg end")
+                cands.append(mt)
+    for mt in cands:
+        checks = dict(solid=mt["solidity"] >= float(OPTIONS["headSolid"]),
+                      compact=mt["aspect"] <= float(OPTIONS["headAspect"]),
                       axis=mt["dAxis"] <= float(OPTIONS["headAxisTol"]),
                       direction=mt["dDir"] <= float(OPTIONS["headDirTol"]),
                       balance=mt["balance"] >= float(OPTIONS["headBalance"]),
                       touching=mt["gap"] <= float(OPTIONS["headGap"]))
-        out["cands"].append(dict(mt, name=name, mask=mk, checks=checks, ok=all(checks.values())))
+        out["cands"].append(dict(mt, checks=checks, ok=all(checks.values())))
+    out["compactThere"] = any(c["checks"]["compact"] for c in out["cands"] if not c.get("union"))
     passing = [c for c in out["cands"] if c["ok"]]
     if passing:
         out["confirmed"] = True
         out["best"], out["pick"] = pickHead(passing)
-    out["note"] = ("head confirmed - " + out["pick"]) if passing else "no candidate passes every rule"
+    out["note"] = ("head confirmed - " + out["pick"]) if passing else ("no candidate passes every rule" if out["cands"]
+                                                                         else "no head candidate")
     return out
 
 
@@ -774,6 +853,9 @@ def genPicture(geo, res, key):
             over[c["mask"]] = _colour(j)
         img = cv2.addWeighted(over, 0.5, img, 0.5, 0)
         # CHANGES 433: every other oval thin red first, the head finally identified last, thick green, on top of them
+        for l_ in hd.get("legs", []):
+            cs, _ = cv2.findContours(l_["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            cv2.drawContours(img, cs, -1, LEGS_DRAW_COLOUR, 2)
         best = hd.get("best") if hd.get("confirmed") else None
         order = [c for c in hd.get("cands", []) if c is not best] + ([best] if best is not None else [])
         for c in order:
@@ -1008,40 +1090,45 @@ def stepLines(geo, res, upto):
                 u = np.zeros(geo["crop"].shape[:2], bool)
                 for m in res["union"]:
                     u |= m["mask"]
-                lines.append(f"   union: {len(res['union'])} masks (" + ", ".join(f"gamma {gd['gamma']:g}: {len(gd['inRange'])}" for gd in res["gen"])
+                lines.append(f"   union: {len(res['union'])} distinct masks (same mask at several gammas kept once, IoU > {MASK_DUP_IOU:g}; "
+                             + ", ".join(f"gamma {gd['gamma']:g}: {len(gd['inRange'])}" for gd in res["gen"])
                              + f"), {int(u.sum())} px together")
         elif k == "keep":
             if res.get("gen"):
                 s_ = np.zeros(geo["crop"].shape[:2], bool)
                 for m in res["shortlist"]:
                     s_ |= m["mask"]
-                lines.append(f"   shortlist: {len(res['shortlist'])} of the {len(res['union'])} masks hold a positive point (tolerance "
+                lines.append(f"   shortlist: {len(res['shortlist'])} of the {len(res['union'])} distinct masks hold a positive point (tolerance "
                              f"{OPTIONS['pointTol']:g} px), {int(s_.sum())} px together:")
                 sd = res.get("sides") or {}
                 headSet = set(sd.get("head", []))
                 for m in res["shortlist"]:
                     where = "head" if headSet & set(m["held"]) else "legs"
-                    lines.append(f"      gamma {m['gamma']:g}{' (head retry)' if m.get('extra') else ''}: {m['area']} px, score {m['iou']:.2f}, "
+                    lines.append(f"      gamma {_gam(m)}{' (head retry)' if m.get('extra') else ''}: {m['area']} px, score {m['iou']:.2f}, "
                                  f"points {len(m['held'])}, {where} side")
                 if sd.get("axis") is not None:
                     lines.append(f"   pin axis {sd['axis']:.1f} deg ({sd['how']}), head towards {sd['headDeg']:.0f} deg; "
                                  f"pieces: " + ", ".join(f"{pc['area']} px {pc['side']} (elong {pc.get('elong', 1):.1f}{', leg-like' if pc.get('legLike') else ''})" for pc in sd["pieces"]))
                     lines.append(f"   head side: {len(sd['head'])} points, mask " + ("found" if res.get("headFound") else "NOT found")
-                                 + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} holding a point{', head confirmed' if ok else ''})" for g, n, k, ok in res["headTries"])
+                                 + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} new holding a point{', head confirmed' if ok else ''})" for g, n, k, ok in res["headTries"])
                                     if res.get("headTries") else "") + f"; leg side: {len(sd['legs'])} points")
                 else:
                     lines.append(f"   pin sides: {sd.get('how', '-')}")
         elif k == "head":
             hd = res.get("head") or {}
-            lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: ellipse IoU >= "
-                         f"{OPTIONS['headIou']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
+            lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: solidity >= "
+                         f"{OPTIONS['headSolid']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
                          f"{OPTIONS['headDirTol']:g} deg of the pin axis (either end), balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
                          f"(washer's inner profile) <= {OPTIONS['headGap']:g} px")
+            lines.append(f"   legs: " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-")
+                         + (" (" + "; ".join(f"{l_['area']} px, aspect {l_['aspect']:.1f}, axis {l_['theta']:.0f} deg" for l_ in hd.get("legs", [])) + ")"
+                            if hd.get("legs") else "") + f"; leg mask = aspect >= {OPTIONS['legAspect']:g}, touching the spindle; V = "
+                         f">= {OPTIONS['legSpread']:g} deg apart; head candidates only at the other end when the legs are known")
             for c in hd.get("cands", []):
                 ck = c["checks"]
                 yn = lambda b: "ok" if b else "FAIL"
                 lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: {c['area']} px, oval {2 * c['a']:.1f} x {2 * c['b']:.1f} at "
-                             f"{c['theta']:.0f} deg; ellipse IoU {c['ellIou']:.2f} {yn(ck['elliptical'])}; aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
+                             f"{c['theta']:.0f} deg; solidity {c['solidity']:.2f} {yn(ck['solid'])} (ellipse IoU {c['ellIou']:.2f}); aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
                              f"{yn(ck['axis'])}; direction {c['dirDeg']:.0f} deg, {c['dDir']:.0f} off {yn(ck['direction'])}; balance "
                              f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}; "
                              f"off the head line {c['line']:.1f}: {c['dLine']:.1f} deg; oval area {c['ovalArea']:.0f} px")
@@ -1243,7 +1330,7 @@ def main():
             spin("pointTol", "point tolerance px", 0, 10, 1, 0)
             row5 = QHBoxLayout()
             target[0] = row5
-            spin("headIou", "head: ellipse IoU >=", 0.0, 1.0, 0.02, 2)
+            spin("headSolid", "head: solidity >=", 0.0, 1.0, 0.01, 2)
             spin("headAxisTol", "axis tol deg", 0.0, 45.0, 1.0, 1)
             spin("headDirTol", "direction tol deg", 0.0, 90.0, 1.0, 1)
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
@@ -1255,6 +1342,8 @@ def main():
             spin("headLineRH", "RH deg", 0.0, 180.0, 0.5, 1)
             spin("headLineSig", "significantly closer by deg", 0.0, 45.0, 0.5, 1)
             spin("headOvalMin", "tie-break oval area >= px", 0.0, 2000.0, 5.0, 0)
+            spin("legAspect", "leg aspect >=", 1.0, 20.0, 0.5, 1)
+            spin("legSpread", "legs' V >= deg", 0.0, 90.0, 1.0, 0)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
             row6.addWidget(defaults)
