@@ -10379,3 +10379,11 @@ Uddi (23:43, 30 Nov 16:47:05.53, RH): OK before 435, NOT OK now. Cause (his text
 passed every rule but solidity, 0.84 < 0.85 (its ellipse IoU 0.73 had passed 435's predecessor); the partial masks at
 that end scored 0.62. The legs lay together as one mask of aspect 3.8 < 4.0 - "legs not known". Uddi 23:44: change.
 `HEAD_SOLIDITY_MIN` 0.85 -> 0.75, `LEG_ASPECT_MIN` 4.0 -> 3.5 (both folders). Compiled; not run (Uddi tests).
+
+## 437. Study v3: the NOT OK sound = the machine's BadComponent.wav (2026-12-10)
+
+Uddi (23:45, sent `BadComponent.wav` - the repo's `wavs/BadComponent.wav`, byte for byte): the odd-sounding NOT OK sound
+to resemble it. `playHeadSound`: not confirmed -> `winsound.PlaySound(<repo>/wavs/BadComponent.wav)` (1.8 s, the sound
+the heartbeat server plays for a bad component); 432's grating beeps only if the file is missing; the OK beep unchanged.
+"Run pictures one after another" waits for the next picture's processing (3 s or more), so the sound plays out. Both
+folders. Compiled, file path resolved from both folders; not played here (no sound in the sandbox).

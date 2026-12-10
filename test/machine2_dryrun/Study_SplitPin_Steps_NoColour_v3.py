@@ -1196,16 +1196,22 @@ def runAuto(folder, model):
     print(f"RESULT {done} of {len(items)} pictures through every step; pin head confirmed on {heads}", flush=True)
 
 
+NOT_OK_WAV = HERE.parents[1] / "wavs" / "BadComponent.wav"   # CHANGES 437: the machine's own NOT OK sound (1.8 s)
+
+
 def playHeadSound(confirmed):
-    """CHANGES 428: a short high beep for a confirmed head, a longer low grating buzz when not (Windows winsound; elsewhere
-    the terminal bell). In a thread, so the window does not wait."""
+    """CHANGES 428: a short high beep for a confirmed head; not confirmed: since CHANGES 437 (Uddi 23:45) the machine's
+    BadComponent.wav (as the heartbeat server plays it; the grating beeps of 432 only if the file is missing). Windows
+    winsound; elsewhere the terminal bell. In a thread, so the window does not wait."""
     def play():
         try:
             import winsound
             if confirmed:
                 winsound.Beep(1800, 120)
+            elif NOT_OK_WAV.is_file():
+                winsound.PlaySound(str(NOT_OK_WAV), winsound.SND_FILENAME)
             else:
-                for _ in range(2):                  # CHANGES 432: short grating (~0.3 s; ~0.9 s before)
+                for _ in range(2):
                     winsound.Beep(180, 70)
                     winsound.Beep(140, 70)
         except Exception:
