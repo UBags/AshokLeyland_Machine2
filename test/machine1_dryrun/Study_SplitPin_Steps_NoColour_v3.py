@@ -1261,6 +1261,16 @@ def main():
             self.runPics = QPushButton("Run pictures one after another")
             self.runPics.clicked.connect(self.toggleRunPictures)
             row5.addWidget(self.runPics)
+            # CHANGES 434: pictures processed and their verdicts (the latest per picture; a picture run again replaces
+            # its own entry, so it is not counted twice)
+            self.verdicts = {}
+            self.countLabel = QLabel("")
+            self.countLabel.setStyleSheet("QLabel { font-weight: bold; }")
+            row5.addWidget(self.countLabel)
+            countReset = QPushButton("Reset counts")
+            countReset.clicked.connect(lambda: (self.verdicts.clear(), self.showCounts()))
+            row5.addWidget(countReset)
+            self.showCounts()
             self.autoRun, self.autoStarted = False, False
             for r_ in (row2, row3, row4, row5, row6):
                 r_.addStretch(1)
@@ -1314,7 +1324,21 @@ def main():
             if chosen:
                 self.setFolder(pathlib.Path(chosen))
 
+        def showCounts(self):
+            n, ok = len(self.verdicts), sum(self.verdicts.values())
+            self.countLabel.setText(f"processed {n}: OK {ok}, NOT OK {n - ok}")
+
+        def countVerdict(self):
+            """CHANGES 434: the shown picture's verdict (head confirmed = OK; not processed = NOT OK) into the counts."""
+            if self.geo is None:
+                return
+            self.verdicts[self.geo["name"]] = bool(self.res is not None and (self.res.get("head") or {}).get("confirmed"))
+            self.showCounts()
+
         def setFolder(self, folder):
+            self.verdicts = {}
+            if hasattr(self, "countLabel"):
+                self.showCounts()
             self.items = picturesIn(folder)
             self.pictureBox.blockSignals(True)
             self.pictureBox.clear()
@@ -1377,6 +1401,7 @@ def main():
             self.nextButton.setEnabled(True)
             self.geo, self.res = out
             self.loadedKey = self.pendingKey
+            self.countVerdict()
             if self.res is not None:
                 self.res["opts"] = self.pendingOpts
             self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) {self.geo.get('note', '')}"
@@ -1449,6 +1474,7 @@ def main():
             maskStep(self.geo, self.res, self.models[0] if self.models else None)
             self.res["tTotal"] = self.geo.get("tLoad", 0) + time.perf_counter() - t0
             self.res["opts"] = dict(OPTIONS)
+            self.countVerdict()
             self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) - recomputed in {time.perf_counter() - t0:.2f} s")
 
         def goto(self, step):

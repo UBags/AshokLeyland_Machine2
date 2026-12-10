@@ -10341,3 +10341,10 @@ drawn 1 px in the order of the candidates, so the union (drawn after its masks, 
 winner's thin green line in red. Step (11)'s picture now draws every other candidate's oval 1 px red first, then the
 confirmed head's oval 3 px green (pure green, 0,255,0) and its centre line 2 px on top; no head confirmed -> all red.
 Both folders. Compiled; not run on pictures.
+
+## 434. Study v3: count of pictures processed, OK and NOT OK (2026-12-10)
+
+Uddi (17:30): keep and show the number of pictures processed and how many OK / NOT OK among them. Window row 5:
+"processed N: OK x, NOT OK y" (bold) and "Reset counts". Counted after every load and every recomputation; the latest
+verdict per picture (a picture run again replaces its own entry, not counted twice); OK = head confirmed, NOT OK = not
+confirmed or not processed. A new folder starts the counts again. Both folders. Compiled; not run.
