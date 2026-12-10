@@ -110,9 +110,9 @@ HEAD_LINE_LH_DEG, HEAD_LINE_RH_DEG = 116.7, 64.5   # the desired line per side (
 HEAD_LINE_SIG_DEG = 5.0          # "significantly" closer: by at least this many degrees
 HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in the aspect tie-break
 # CHANGES 435 (Uddi 23:28; the 30 Nov 16:48:15.950 picture: the head's teardrop scored ellipse IoU 0.62 - 0.67 and failed)
-HEAD_SOLIDITY_MIN = 0.85         # (1) replaces the ellipse IoU rule: mask area / its convex hull's area, at least (a teardrop
+HEAD_SOLIDITY_MIN = 0.75         # (1) (0.85 in 435; 0.75 since CHANGES 436 - good head 0.84, partial masks 0.62) replaces the ellipse IoU rule: mask area / its convex hull's area, at least (a teardrop
                                  #     is convex; a hollow or partial mask is not)
-LEG_ASPECT_MIN = 4.0             # (2) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
+LEG_ASPECT_MIN = 3.5             # (2) (4.0 in 435; 3.5 since CHANGES 436 - legs lying together as one mask: 3.8) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
 LEG_SPREAD_DEG = 15.0            # (2) two leg masks at one end whose long axes differ by at least this = the legs' V
 MASK_DUP_IOU = 0.90              # (4) a mask overlapping a kept one by more than this (IoU) is the same mask (another gamma)
 HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 255, 0), (0, 0, 255)

@@ -10372,3 +10372,10 @@ Checked: a made-up teardrop head at 64.5 deg and a V of two thin legs at 244.5 d
 masks given at two gammas -> 3 distinct masks, legs = the 244.5 end (V 75 deg), head confirmed (solidity 0.92, ellipse
 IoU 0.78); a filled rectangle -> solidity 1.0; two repo 30 Nov pictures through loadOne / stepLines / pictures without
 error (sandbox: no YOLO, grid only - 0 - 1 masks, nothing judged). Not run on the laptop (Uddi tests).
+
+## 436. Study v3: solidity limit 0.75, leg aspect 3.5 (2026-12-10)
+
+Uddi (23:43, 30 Nov 16:47:05.53, RH): OK before 435, NOT OK now. Cause (his text): the head's mask (64 deg end, 520 px)
+passed every rule but solidity, 0.84 < 0.85 (its ellipse IoU 0.73 had passed 435's predecessor); the partial masks at
+that end scored 0.62. The legs lay together as one mask of aspect 3.8 < 4.0 - "legs not known". Uddi 23:44: change.
+`HEAD_SOLIDITY_MIN` 0.85 -> 0.75, `LEG_ASPECT_MIN` 4.0 -> 3.5 (both folders). Compiled; not run (Uddi tests).
