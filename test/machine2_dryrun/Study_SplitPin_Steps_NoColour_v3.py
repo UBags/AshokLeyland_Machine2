@@ -938,7 +938,8 @@ def main():
             super().__init__()
             self.setWindowTitle("Study_SplitPin_Steps_NoColour_v3 - washer, circle, Otsu, ring inverted, open, pepper, MobileSAM")
             self.items, self.geo, self.res, self.models, self.step, self.busy = [], None, None, None, -1, False
-            self.runAllAfterLoad = False
+            self.afterLoadStep = 0          # CHANGES 427: the step an action button asked for, shown once the picture is loaded
+            self.loadedKey = None           # (picture index, model, side) of the picture now loaded
             self.bridge = Bridge()
             self.bridge.loaded.connect(self.onLoaded)
             self.bridge.status.connect(lambda s: self.status.setText(s))
@@ -949,23 +950,21 @@ def main():
             fb.clicked.connect(self.chooseFolder)
             self.pictureBox = QComboBox()
             self.pictureBox.setMinimumWidth(320)
-            self.pictureBox.currentIndexChanged.connect(lambda i: self.load())
+            # CHANGES 427 (Uddi 09:28): no listeners on the input boxes - only the action buttons read them and compute
             prev, nxt = QPushButton("< Picture"), QPushButton("Picture >")
-            prev.clicked.connect(lambda: self.pictureBox.setCurrentIndex(max(self.pictureBox.currentIndex() - 1, 0)))
-            nxt.clicked.connect(lambda: self.pictureBox.setCurrentIndex(min(self.pictureBox.currentIndex() + 1, self.pictureBox.count() - 1)))
+            prev.clicked.connect(lambda: self.act(0, move=-1))
+            nxt.clicked.connect(lambda: self.act(0, move=+1))
             self.model = QComboBox()
             self.model.addItems(["DOST", "DOSTPLUS"])
             self.model.setCurrentText(S.arg("--model", "DOST").upper())
-            self.model.currentIndexChanged.connect(lambda i: self.load())
             self.side = QComboBox()
             self.side.addItems(["LH", "RH", "auto"])
             self.side.setCurrentText(V2.PIN_SIDE["side"])
-            self.side.currentTextChanged.connect(lambda t: (V2.PIN_SIDE.update(side=t), self.load()))
             self.nextButton, back, runAll, reset = QPushButton("Next Step"), QPushButton("Back"), QPushButton("Run all"), QPushButton("Reset")
-            self.nextButton.clicked.connect(lambda: self.goto(self.step + 1))
-            back.clicked.connect(lambda: self.goto(self.step - 1))
-            runAll.clicked.connect(lambda: self.goto(len(STEPS) - 1))
-            reset.clicked.connect(lambda: self.goto(0))
+            self.nextButton.clicked.connect(lambda: self.act(self.step + 1))
+            back.clicked.connect(lambda: self.act(self.step - 1))
+            runAll.clicked.connect(lambda: self.act(len(STEPS) - 1))
+            reset.clicked.connect(lambda: self.act(0))
             self.nextRunAll = QPushButton("Load next Picture and Run all")
             self.nextRunAll.clicked.connect(self.loadNextRunAll)
             self.stepLabel = QLabel("")
@@ -981,7 +980,6 @@ def main():
                 c = QComboBox()
                 c.addItems(items)
                 c.setCurrentText(OPTIONS[key])
-                c.currentTextChanged.connect(lambda t, k=key: self.reprocess(**{k: t}))
                 target[0].addWidget(QLabel(f"{label} [{DEFAULTS[key]}]"))
                 target[0].addWidget(c)
                 self.valueBoxes[key] = c
@@ -993,8 +991,6 @@ def main():
                 sp.setRange(lo, hi)
                 sp.setSingleStep(step)
                 sp.setValue(OPTIONS[key])
-                sp.setKeyboardTracking(False)
-                sp.valueChanged.connect(lambda v, k=key: self.reprocess(**{k: v}))
                 target[0].addWidget(QLabel(f"{label} [{DEFAULTS[key]:g}]"))
                 target[0].addWidget(sp)
                 self.valueBoxes[key] = sp
@@ -1075,8 +1071,34 @@ def main():
             self.pictureBox.addItems([f"{lab or '-'}  {p.name}" for p, lab in self.items])
             self.pictureBox.blockSignals(False)
             self.status.setText(f"{len(self.items)} pictures in {folder}")
+            self.loadedKey = None
             if self.items:
+                self.act(0)
+
+        def readBoxes(self):
+            """CHANGES 427: the input boxes' current values into OPTIONS and the side (read only by the action buttons)."""
+            for k, wdg in self.valueBoxes.items():
+                OPTIONS[k] = wdg.currentText() if isinstance(wdg, QComboBox) else wdg.value()
+            V2.PIN_SIDE["side"] = self.side.currentText()
+
+        def act(self, step, move=0):
+            """CHANGES 427: every action button. Reads the boxes; a different picture / model / side -> load it (and go to
+            `step` when loaded); other values changed since the last computation -> recompute; then show `step`."""
+            if self.busy:
+                self.status.setText("still working - wait")
+                return
+            if move:
+                self.pictureBox.setCurrentIndex(max(0, min(self.pictureBox.currentIndex() + move, self.pictureBox.count() - 1)))
+            self.readBoxes()
+            key = (self.pictureBox.currentIndex(), self.model.currentText(), self.side.currentText())
+            if self.res is None or key != self.loadedKey:
+                self.afterLoadStep = step
                 self.load()
+            elif self.res.get("opts") != OPTIONS:
+                self.reprocess()
+                self.goto(step)
+            else:
+                self.goto(step)
 
         def load(self):
             i = self.pictureBox.currentIndex()
@@ -1085,6 +1107,8 @@ def main():
             self.busy = True
             self.nextButton.setEnabled(False)
             p, lab = self.items[i]
+            self.pendingKey = (i, self.model.currentText(), self.side.currentText())
+            self.pendingOpts = dict(OPTIONS)
             self.status.setText(f"{p.name}: holes, washer, outline, inner edge ...")
             threading.Thread(target=self._load, args=(p, lab, self.model.currentText()), daemon=True).start()
 
@@ -1102,6 +1126,9 @@ def main():
             self.busy = False
             self.nextButton.setEnabled(True)
             self.geo, self.res = out
+            self.loadedKey = self.pendingKey
+            if self.res is not None:
+                self.res["opts"] = self.pendingOpts
             self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) {self.geo.get('note', '')}"
                                 + (f" - {self.res['tTotal']:.2f} s" if self.res is not None and 'tTotal' in self.res else ""))
             if self.res is None:
@@ -1112,35 +1139,34 @@ def main():
                 self.text.setPlainText(f"{self.geo['name']}: not processed - {self.geo.get('note')}")
                 self.stepLabel.setText("")
                 return
-            if self.runAllAfterLoad:
-                self.runAllAfterLoad = False
-                self.goto(len(STEPS) - 1)
-            else:
-                self.goto(0)
+            step, self.afterLoadStep = self.afterLoadStep, 0
+            self.goto(step)
 
         def loadNextRunAll(self):
             i = self.pictureBox.currentIndex()
             if self.busy or i + 1 >= self.pictureBox.count():
                 self.status.setText("last picture" if i + 1 >= self.pictureBox.count() else "still loading")
                 return
-            self.runAllAfterLoad = True
-            self.pictureBox.setCurrentIndex(i + 1)
+            self.act(len(STEPS) - 1, move=+1)
 
         def setDefaults(self):
+            """Only fills the boxes with the defaults (CHANGES 427: nothing computed until an action button)."""
             for k, wdg in self.valueBoxes.items():
-                wdg.blockSignals(True)
                 (wdg.setCurrentText if isinstance(wdg, QComboBox) else wdg.setValue)(DEFAULTS[k])
-                wdg.blockSignals(False)
-            self.reprocess(**DEFAULTS)
 
-        def reprocess(self, **changed):
-            OPTIONS.update(changed)
-            if self.geo is not None and self.res is not None:
-                t1 = time.perf_counter()
-                self.res = process(self.geo)
-                self.res["tSteps"] = time.perf_counter() - t1
-                maskStep(self.geo, self.res, self.models[0] if self.models else None)
-                self.goto(self.step)
+        def reprocess(self):
+            """Recompute steps b) - (10) with OPTIONS (called by act only)."""
+            if self.geo is None or self.res is None:
+                return
+            self.status.setText(f"{self.geo['name']}: recomputing ...")
+            QApplication.processEvents()
+            t0 = time.perf_counter()
+            self.res = process(self.geo)
+            self.res["tSteps"] = time.perf_counter() - t0
+            maskStep(self.geo, self.res, self.models[0] if self.models else None)
+            self.res["tTotal"] = self.geo.get("tLoad", 0) + time.perf_counter() - t0
+            self.res["opts"] = dict(OPTIONS)
+            self.status.setText(f"{self.geo['name']} ({self.geo['label'] or '-'}) - recomputed in {time.perf_counter() - t0:.2f} s")
 
         def goto(self, step):
             if self.res is None:

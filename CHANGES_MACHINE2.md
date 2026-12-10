@@ -10248,3 +10248,16 @@ per picture; masks with a reddish tinge.
   255). Time per picture (`tTotal`, geometry + steps + masks) in the text box's first lines, the status line and a
   `TIME <picture>: ...` line in the terminal (and `--auto`).
 - Not run here (Uddi tests); compiled, `pinSides` checked on made-up pieces (auto / LH / RH).
+
+## 427. Study v3: no listeners on the input boxes; the action buttons read them (2026-12-10)
+
+Uddi (09:28): every change of a spinner or box started a computation; the values must be changeable fast, and only the
+action buttons (< Picture / Picture >, Load next Picture and Run all, Next Step, Back, Run all, Reset) take the boxes'
+current values and do their work.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): the `valueChanged` / `currentTextChanged` /
+  `currentIndexChanged` connections of the value boxes, the picture list, Model and Side removed. `Window.act(step,
+  move)` behind every action button: `readBoxes` (all boxes into `OPTIONS`, Side into `V2.PIN_SIDE`); a picture / model /
+  side other than the loaded one -> load it and show `step` when loaded; other values than those the shown result was
+  computed with (`res["opts"]`) -> `reprocess` (steps b) - (10), status "recomputing ...", time in the status line); then
+  `goto(step)`. Defaults only fills the boxes. Choosing a picture in the list loads it at the next action button.
+- Not run here (Uddi tests); compiled.
