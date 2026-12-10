@@ -10333,3 +10333,11 @@ that end's masks (aspect 5.1 - 5.2) were candidates; the head's masks at the oth
 - `playHeadSound`: grating 2 x (180 + 140 Hz, 70 ms) ~0.3 s (was ~0.9 s).
 - Compiled; checked on a made-up long leg mask at one end and a compact head at the other, with the sides guessed the
   wrong way round: the head confirmed at its own end, the leg rejected (aspect). Not run on pictures (Uddi tests).
+
+## 433. Study v3: the identified head's oval thick green, the others red (2026-12-10)
+
+Uddi (10:57): the final identified pin head's ellipse must be thick green, all others red - not so. Cause: every oval was
+drawn 1 px in the order of the candidates, so the union (drawn after its masks, nearly the same oval) covered the
+winner's thin green line in red. Step (11)'s picture now draws every other candidate's oval 1 px red first, then the
+confirmed head's oval 3 px green (pure green, 0,255,0) and its centre line 2 px on top; no head confirmed -> all red.
+Both folders. Compiled; not run on pictures.

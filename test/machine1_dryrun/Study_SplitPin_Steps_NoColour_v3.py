@@ -109,7 +109,7 @@ HEAD_LINE_LH_DEG, HEAD_LINE_RH_DEG = 116.7, 64.5   # the desired line per side (
                                                   # be at either end; = v2's PIN_AXES); side auto: the pieces' axis
 HEAD_LINE_SIG_DEG = 5.0          # "significantly" closer: by at least this many degrees
 HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in the aspect tie-break
-HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
+HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 255, 0), (0, 0, 255)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
 SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
@@ -773,12 +773,15 @@ def genPicture(geo, res, key):
         for j, c in enumerate(hd.get("cands", [])):
             over[c["mask"]] = _colour(j)
         img = cv2.addWeighted(over, 0.5, img, 0.5, 0)
-        for c in hd.get("cands", []):
-            col = HEAD_OK_COLOUR if c is hd.get("best") else HEAD_NOTOK_COLOUR
+        # CHANGES 433: every other oval thin red first, the head finally identified last, thick green, on top of them
+        best = hd.get("best") if hd.get("confirmed") else None
+        order = [c for c in hd.get("cands", []) if c is not best] + ([best] if best is not None else [])
+        for c in order:
+            col, th = (HEAD_OK_COLOUR, 3) if c is best else (HEAD_NOTOK_COLOUR, 1)
             cv2.ellipse(img, (int(round(c["cx"])), int(round(c["cy"]))), (max(int(round(c["a"])), 1), max(int(round(c["b"])), 1)),
-                        c["theta"], 0, 360, col, 1, cv2.LINE_AA)
+                        c["theta"], 0, 360, col, th, cv2.LINE_AA)
             cv2.line(img, (int(round(res["centre"][0])), int(round(res["centre"][1]))), (int(round(c["cx"])), int(round(c["cy"]))),
-                     col, 1, cv2.LINE_AA)
+                     col, 2 if c is best else 1, cv2.LINE_AA)
         return view(geo, res, dots(img), half)
     if key in ("union", "keep"):
         masks = res["union"] if key == "union" else res["shortlist"]
