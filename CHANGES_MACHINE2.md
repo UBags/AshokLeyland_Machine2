@@ -10283,3 +10283,9 @@ another - a short beep when the head is confirmed, a longer grating sound when n
   profile is not used. Limits are first guesses - to be set on the 30 Nov pictures.
 - Not run on pictures here (Uddi tests); compiled, `confirmHead` checked on a made-up oval (confirmed on the head side,
   not when the head direction is the other end).
+
+## 429. Study v3: the head's gap measured to the spindle = the washer's inner profile (2026-12-10)
+
+Uddi (10:19): "spindle" = the washer's inner profile. `confirmHead`'s gap is now the distance from the candidate mask to
+the inside of the inner profile (`res["insideInner"]`; 428: the outer profile); limit `headGap` unchanged (3 px), its
+spinner up to 60 px, labels and text say "spindle (washer's inner profile)". Both folders. Compiled; not run on pictures.

@@ -93,12 +93,13 @@ GEN_YOLO_CONF, GEN_YOLO_IOU = 0.05, 0.90   # (7) the YOLO boxes' conf / IoU (CHA
 # (11) CHANGES 428: the pin head confirmed - a head-side candidate (each head-side shortlisted mask, and their union when
 # several) passes all of: broadly elliptical (IoU with its moment ellipse), its major OR minor axis along the pin axis,
 # its centre in the head's direction from the washer's centre, its pixels about evenly split by the line washer centre ->
-# its centre, and close to / touching the washer's outer profile (the spindle side)
+# its centre, and close to / touching the spindle (the washer's inner profile, CHANGES 429)
 HEAD_ELL_IOU_MIN = 0.70          # IoU of the mask with the ellipse of the same second moments, at least
 HEAD_AXIS_TOL_DEG = 20.0         # the major or the minor axis within this of the pin axis
 HEAD_DIR_TOL_DEG = 30.0          # the oval's centre within this of the head direction (washer centre -> head)
 HEAD_BALANCE_MIN = 0.60          # the smaller / the larger pixel count on the two sides of the line centre -> oval centre
-HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far from the washer's outer profile (0 = touching)
+HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far from the spindle = the washer's inner profile
+                                 # (0 = touching; CHANGES 429, Uddi 10:19 - the outer profile in 428)
 HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
@@ -575,7 +576,7 @@ def confirmHead(res):
     if not heads:
         out["note"] = "no mask on the head side"
         return out
-    gapMap = cv2.distanceTransform((~res["insideOuter"]).astype(np.uint8), cv2.DIST_L2, 5)
+    gapMap = cv2.distanceTransform((~res["insideInner"]).astype(np.uint8), cv2.DIST_L2, 5)   # to the spindle (inner profile)
     cands = [(f"mask {i + 1} (gamma {m['gamma']:g})", m["mask"]) for i, m in enumerate(heads)]
     if len(heads) > 1:
         u = np.zeros_like(heads[0]["mask"])
@@ -936,8 +937,8 @@ def stepLines(geo, res, upto):
             hd = res.get("head") or {}
             lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: ellipse IoU >= "
                          f"{OPTIONS['headIou']:.2f}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
-                         f"{OPTIONS['headDirTol']:g} deg of the head direction, balance >= {OPTIONS['headBalance']:.2f}, gap to the washer's "
-                         f"outer profile <= {OPTIONS['headGap']:g} px")
+                         f"{OPTIONS['headDirTol']:g} deg of the head direction, balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
+                         f"(washer's inner profile) <= {OPTIONS['headGap']:g} px")
             for c in hd.get("cands", []):
                 ck = c["checks"]
                 yn = lambda b: "ok" if b else "FAIL"
@@ -1147,7 +1148,7 @@ def main():
             spin("headAxisTol", "axis tol deg", 0.0, 45.0, 1.0, 1)
             spin("headDirTol", "direction tol deg", 0.0, 90.0, 1.0, 1)
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
-            spin("headGap", "gap to washer <= px", 0.0, 30.0, 0.5, 1)
+            spin("headGap", "gap to spindle <= px", 0.0, 60.0, 0.5, 1)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
             row5.addWidget(defaults)
