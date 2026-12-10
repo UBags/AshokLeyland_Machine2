@@ -10304,3 +10304,17 @@ head's small loop; and 428's rules let a long, thin oval through (nothing limite
   spinner on row 5).
 - Compiled; `pinSides` checked on a made-up small loop + larger long leg piece (head = the loop's side, auto and LH).
   Not run on pictures (Uddi tests).
+
+## 431. Study v3: choosing among head candidates - the head line first, then the aspect (2026-12-10)
+
+Uddi (10:36): among competing candidates the one significantly better aligned - the line oval centre -> washer centre
+against a fixed desired angle per side (LH, RH) - wins; two or more within that: the smaller major / minor ratio, provided
+the oval's area exceeds a minimum.
+- `headMetrics`: `line` (LH `headLineLH` 116.7 / RH `headLineRH` 64.5 deg; side auto: the pieces' axis), `dLine` = the
+  line oval centre -> washer centre against it (modulo 180 - the head may be at either end), `ovalArea` = pi a b.
+- `pickHead` (replaces 428's "best ellipse IoU"), among the candidates passing every rule: the smallest `dLine` wins
+  when every other is at least `headLineSig` (5 deg) further off; else among those within 5 deg of it, the smallest
+  aspect among those with `ovalArea` >= `headOvalMin` (50 px); none that large -> the smallest `dLine`. The reason in
+  the HEAD line; each candidate's `dLine` and oval area in the text. Four spinners on a new row 6 (with Defaults).
+- Compiled; `pickHead` checked on made-up candidates (clear winner by angle; tie -> smallest aspect; small oval left
+  out of the tie-break). Not run on pictures (Uddi tests).

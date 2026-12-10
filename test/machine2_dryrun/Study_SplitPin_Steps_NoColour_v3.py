@@ -102,6 +102,13 @@ HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far fro
                                  # (0 = touching; CHANGES 429, Uddi 10:19 - the outer profile in 428)
 HEAD_ASPECT_MAX = 2.5            # CHANGES 430: the head's oval at most this long for its width (the legs are long, thin)
 LEG_AXIS_TOL_DEG = 30.0          # CHANGES 430: a piece counts as a leg when its long axis lies within this of the pin axis
+# CHANGES 431 (Uddi 10:36): among the candidates passing every rule, the one whose line oval centre -> washer centre lies
+# closest to the side's fixed head line wins, if significantly closer (by HEAD_LINE_SIG_DEG); those within that margin of
+# the closest: the smallest aspect (long / short) wins, among those whose oval area (pi a b) >= HEAD_OVAL_AREA_MIN
+HEAD_LINE_LH_DEG, HEAD_LINE_RH_DEG = 116.7, 64.5   # the desired line per side (image deg, y down, modulo 180 - the head may
+                                                  # be at either end; = v2's PIN_AXES); side auto: the pieces' axis
+HEAD_LINE_SIG_DEG = 5.0          # "significantly" closer: by at least this many degrees
+HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in the aspect tie-break
 HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
@@ -146,6 +153,8 @@ DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperM
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
             "headIou": HEAD_ELL_IOU_MIN, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
             "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX, "headAspect": HEAD_ASPECT_MAX,
+            "headLineLH": HEAD_LINE_LH_DEG, "headLineRH": HEAD_LINE_RH_DEG, "headLineSig": HEAD_LINE_SIG_DEG,
+            "headOvalMin": HEAD_OVAL_AREA_MIN,
             "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
 OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
 SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
@@ -560,7 +569,10 @@ def headMetrics(mask, res, sides, gapMap):
     ys, xs = np.nonzero(mask)
     cross = (ex - cx) * (ys - cy) - (ey - cy) * (xs - cx)
     nL, nR = int((cross > 0).sum()), int((cross < 0).sum())
-    return dict(cx=ex, cy=ey, a=float(a), b=float(b), theta=theta, ellIou=inter / max(union, 1), along=along, dAxis=dAxis,
+    side = V2.PIN_SIDE.get("side", "auto")
+    line = float(OPTIONS["headLineLH"] if side == "LH" else OPTIONS["headLineRH"] if side == "RH" else sides["axis"])
+    return dict(line=line, dLine=_angDiff180(dirDeg, line), ovalArea=float(np.pi * a * b),
+                cx=ex, cy=ey, a=float(a), b=float(b), theta=theta, ellIou=inter / max(union, 1), along=along, dAxis=dAxis,
                 dirDeg=dirDeg, dDir=dDir, balance=min(nL, nR) / max(nL, nR, 1), gap=float(gapMap[mask].min()), area=int(mask.sum()))
 
 
@@ -598,9 +610,30 @@ def confirmHead(res):
         out["cands"].append(dict(mt, name=name, mask=mk, checks=checks, ok=all(checks.values())))
     passing = [c for c in out["cands"] if c["ok"]]
     if passing:
-        out["confirmed"], out["best"] = True, max(passing, key=lambda c: c["ellIou"])
-    out["note"] = "head confirmed" if passing else "no candidate passes every rule"
+        out["confirmed"] = True
+        out["best"], out["pick"] = pickHead(passing)
+    out["note"] = ("head confirmed - " + out["pick"]) if passing else "no candidate passes every rule"
     return out
+
+
+def pickHead(passing):
+    """CHANGES 431: the closest to the side's head line (dLine) wins when significantly closer than every other; else,
+    among those within HEAD_LINE_SIG_DEG of the closest, the smallest aspect among those with oval area >= the minimum
+    (none large enough -> the closest)."""
+    ranked = sorted(passing, key=lambda c: c["dLine"])
+    best = ranked[0]
+    if len(ranked) == 1:
+        return best, "the only candidate passing every rule"
+    sig = float(OPTIONS["headLineSig"])
+    close = [c for c in ranked if c["dLine"] - best["dLine"] < sig]
+    if len(close) == 1:
+        return best, f"closest to the head line ({best['dLine']:.1f} deg, next {ranked[1]['dLine']:.1f})"
+    big = [c for c in close if c["ovalArea"] >= float(OPTIONS["headOvalMin"])]
+    if not big:
+        return best, f"{len(close)} within {sig:g} deg of the head line, none with oval area >= {OPTIONS['headOvalMin']:g}: the closest"
+    win = min(big, key=lambda c: c["a"] / max(c["b"], 1e-6))
+    return win, (f"{len(close)} within {sig:g} deg of the head line: the smallest aspect {win['a'] / max(win['b'], 1e-6):.2f} "
+                 f"among those with oval area >= {OPTIONS['headOvalMin']:g}")
 
 
 def pinSides(res, pr):
@@ -978,7 +1011,8 @@ def stepLines(geo, res, upto):
                 lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: {c['area']} px, oval {2 * c['a']:.1f} x {2 * c['b']:.1f} at "
                              f"{c['theta']:.0f} deg; ellipse IoU {c['ellIou']:.2f} {yn(ck['elliptical'])}; aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
                              f"{yn(ck['axis'])}; direction {c['dirDeg']:.0f} deg, {c['dDir']:.0f} off {yn(ck['direction'])}; balance "
-                             f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}")
+                             f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}; "
+                             f"off the head line {c['line']:.1f}: {c['dLine']:.1f} deg; oval area {c['ovalArea']:.0f} px")
         elif k == "sam":
             if res.get("samNote"):
                 lines.append(f"   {res['samNote']}")
@@ -1183,14 +1217,20 @@ def main():
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
             spin("headGap", "gap to spindle <= px", 0.0, 60.0, 0.5, 1)
             spin("headAspect", "aspect <=", 1.0, 10.0, 0.1, 1)
+            row6 = QHBoxLayout()
+            target[0] = row6
+            spin("headLineLH", "head line LH deg", 0.0, 180.0, 0.5, 1)
+            spin("headLineRH", "RH deg", 0.0, 180.0, 0.5, 1)
+            spin("headLineSig", "significantly closer by deg", 0.0, 45.0, 0.5, 1)
+            spin("headOvalMin", "tie-break oval area >= px", 0.0, 2000.0, 5.0, 0)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
-            row5.addWidget(defaults)
+            row6.addWidget(defaults)
             self.runPics = QPushButton("Run pictures one after another")
             self.runPics.clicked.connect(self.toggleRunPictures)
             row5.addWidget(self.runPics)
             self.autoRun, self.autoStarted = False, False
-            for r_ in (row2, row3, row4, row5):
+            for r_ in (row2, row3, row4, row5, row6):
                 r_.addStretch(1)
             row.addStretch(1)
             lay.addLayout(row)
@@ -1198,6 +1238,7 @@ def main():
             lay.addLayout(row3)
             lay.addLayout(row4)
             lay.addLayout(row5)
+            lay.addLayout(row6)
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
