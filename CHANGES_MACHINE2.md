@@ -10289,3 +10289,18 @@ another - a short beep when the head is confirmed, a longer grating sound when n
 Uddi (10:19): "spindle" = the washer's inner profile. `confirmHead`'s gap is now the distance from the candidate mask to
 the inside of the inner profile (`res["insideInner"]`; 428: the outer profile); limit `headGap` unchanged (3 px), its
 spinner up to 60 px, labels and text say "spindle (washer's inner profile)". Both folders. Compiled; not run on pictures.
+
+## 430. Study v3: the legs no longer taken for the head (2026-12-10)
+
+Uddi (10:22, two screenshots): the legs were taken for the pin head (red ovals on the long pieces, the head's loop on
+the other end). Cause: 426 put the head on the side of the LARGEST black piece - the legs' long piece is larger than the
+head's small loop; and 428's rules let a long, thin oval through (nothing limited its length).
+- `pinSides`: each black piece's oval of the same second moments (from the piece label image, now returned by
+  `prompts` as `pieceLab`): elongation long / short; leg-like when longer than `headAspect` and its long axis within
+  `LEG_AXIS_TOL_DEG` (30) of the pin axis; a side's legness = area-weighted elongation if it holds a leg-like piece, else
+  0; head = the side with the smaller legness (also when it holds no piece - then no head mask, NOT confirmed); no
+  leg-like piece on either side -> the largest piece as before. Text: each piece's elongation and "leg-like".
+- `confirmHead`: new rule `compact` - the candidate's oval aspect (long / short) <= `headAspect` (`HEAD_ASPECT_MAX` 2.5,
+  spinner on row 5).
+- Compiled; `pinSides` checked on a made-up small loop + larger long leg piece (head = the loop's side, auto and LH).
+  Not run on pictures (Uddi tests).

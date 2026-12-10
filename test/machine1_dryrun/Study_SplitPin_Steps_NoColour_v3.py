@@ -100,6 +100,8 @@ HEAD_DIR_TOL_DEG = 30.0          # the oval's centre within this of the head dir
 HEAD_BALANCE_MIN = 0.60          # the smaller / the larger pixel count on the two sides of the line centre -> oval centre
 HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far from the spindle = the washer's inner profile
                                  # (0 = touching; CHANGES 429, Uddi 10:19 - the outer profile in 428)
+HEAD_ASPECT_MAX = 2.5            # CHANGES 430: the head's oval at most this long for its width (the legs are long, thin)
+LEG_AXIS_TOL_DEG = 30.0          # CHANGES 430: a piece counts as a leg when its long axis lies within this of the pin axis
 HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
@@ -143,7 +145,7 @@ DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperM
             "bgTile": BG_TILE, "discR": DISC_R, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
             "headIou": HEAD_ELL_IOU_MIN, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
-            "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX,
+            "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX, "headAspect": HEAD_ASPECT_MAX,
             "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
 OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
 SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
@@ -279,7 +281,7 @@ def prompts(geo, res):
             px, py = cx + ro * np.cos(np.deg2rad(deg)), cy + ro * np.sin(np.deg2rad(deg))
             if 0 <= px < w and 0 <= py < h:
                 negOuter.append((float(px), float(py), float(deg)))
-    return dict(pos=pos, negPlate=negPlate, negWasher=negWasher, negOuter=negOuter, skipped=skipped)
+    return dict(pos=pos, negPlate=negPlate, negWasher=negWasher, negOuter=negOuter, skipped=skipped, pieceLab=lab)
 
 
 def samInput(crop, mode):
@@ -588,6 +590,7 @@ def confirmHead(res):
         if mt is None:
             continue
         checks = dict(elliptical=mt["ellIou"] >= float(OPTIONS["headIou"]),
+                      compact=mt["a"] / max(mt["b"], 1e-6) <= float(OPTIONS["headAspect"]),
                       axis=mt["dAxis"] <= float(OPTIONS["headAxisTol"]),
                       direction=mt["dDir"] <= float(OPTIONS["headDirTol"]),
                       balance=mt["balance"] >= float(OPTIONS["headBalance"]),
@@ -604,6 +607,11 @@ def pinSides(res, pr):
     """CHANGES 426: the pin's axis through the washer's centre and the black pieces on each side of the centre along it.
     Axis: the QR code's side (v2's PIN_AXES, LH 116.7 / RH 64.5 deg) - auto: the pieces' own axis (mean of the doubled
     angles of their centroids round the centre, weighted by area). Head side = the side holding the largest piece.
+    CHANGES 430 (Uddi 10:22 - the legs were taken for the head): head side = the side whose pieces look least like legs.
+    Each piece's oval of the same second moments: elongation = long / short axis; it is leg-like when the long axis lies
+    within LEG_AXIS_TOL_DEG of the pin axis; a side's legness = the area-weighted elongation of its leg-like pieces (1 per
+    other piece). The side with the larger legness = the legs, the other the head (even when it holds no piece: then no
+    head mask). Equal (no leg-like piece) -> the side of the largest piece, as in 426.
     Returns dict(axis deg, how, head = indices of head-side points, legs = indices of leg-side points, pieces)."""
     cx, cy = res["centre"]
     pieces = {}
@@ -626,8 +634,33 @@ def pinSides(res, pr):
     u = (np.cos(np.radians(axis)), np.sin(np.radians(axis)))
     for pc in pieces.values():
         pc["t"] = (pc["c"][0] - cx) * u[0] + (pc["c"][1] - cy) * u[1]
-    biggest = max(pieces.values(), key=lambda pc: pc["area"])
-    headSign = 1 if biggest["t"] >= 0 else -1
+    lab = pr.get("pieceLab")
+    for pc in pieces.values():
+        pc["elong"], pc["legLike"] = 1.0, False
+        if lab is None:
+            continue
+        mo = cv2.moments((lab == pc["q"]).astype(np.uint8), binaryImage=True)
+        if mo["m00"] < 5:
+            continue
+        mu20, mu02, mu11 = mo["mu20"] / mo["m00"], mo["mu02"] / mo["m00"], mo["mu11"] / mo["m00"]
+        cm, df = (mu20 + mu02) / 2, np.sqrt(((mu20 - mu02) / 2) ** 2 + mu11 ** 2)
+        pc["elong"] = float(np.sqrt(max(cm + df, 1e-9) / max(cm - df, 1e-9)))
+        pc["theta"] = float(np.degrees(0.5 * np.arctan2(2 * mu11, mu20 - mu02)) % 180)
+        pc["legLike"] = _angDiff180(pc["theta"], axis) <= LEG_AXIS_TOL_DEG and pc["elong"] > float(OPTIONS["headAspect"])
+    legness = {}
+    for sgn in (1, -1):
+        on = [pc for pc in pieces.values() if (pc["t"] >= 0) == (sgn > 0)]
+        tot = sum(pc["area"] for pc in on)
+        legness[sgn] = sum(pc["area"] * (pc["elong"] if pc["legLike"] else 1.0) for pc in on) / tot if tot else 0.0
+        if not any(pc["legLike"] for pc in on):
+            legness[sgn] = 0.0
+    if legness[1] != legness[-1]:
+        headSign = 1 if legness[1] < legness[-1] else -1
+        how += f"; head = the side without / with fewer leg-like pieces (legness {max(legness.values()):.1f} vs {min(legness.values()):.1f})"
+    else:
+        biggest = max(pieces.values(), key=lambda pc: pc["area"])
+        headSign = 1 if biggest["t"] >= 0 else -1
+        how += "; no leg-like piece: head = the side of the largest piece"
     head, legs = [], []
     for pc in pieces.values():
         pc["side"] = "head" if (pc["t"] >= 0) == (headSign > 0) else "legs"
@@ -926,8 +959,8 @@ def stepLines(geo, res, upto):
                     lines.append(f"      gamma {m['gamma']:g}{' (head retry)' if m.get('extra') else ''}: {m['area']} px, score {m['iou']:.2f}, "
                                  f"points {len(m['held'])}, {where} side")
                 if sd.get("axis") is not None:
-                    lines.append(f"   pin axis {sd['axis']:.1f} deg ({sd['how']}), head towards {sd['headDeg']:.0f} deg (the side of the largest piece); "
-                                 f"pieces: " + ", ".join(f"{pc['area']} px {pc['side']}" for pc in sd["pieces"]))
+                    lines.append(f"   pin axis {sd['axis']:.1f} deg ({sd['how']}), head towards {sd['headDeg']:.0f} deg; "
+                                 f"pieces: " + ", ".join(f"{pc['area']} px {pc['side']} (elong {pc.get('elong', 1):.1f}{', leg-like' if pc.get('legLike') else ''})" for pc in sd["pieces"]))
                     lines.append(f"   head side: {len(sd['head'])} points, mask " + ("found" if res.get("headFound") else "NOT found")
                                  + (" - retried at gamma " + ", ".join(f"{g:g} ({n} masks, {k} on the head)" for g, n, k in res["headTries"])
                                     if res.get("headTries") else "") + f"; leg side: {len(sd['legs'])} points")
@@ -936,14 +969,14 @@ def stepLines(geo, res, upto):
         elif k == "head":
             hd = res.get("head") or {}
             lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: ellipse IoU >= "
-                         f"{OPTIONS['headIou']:.2f}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
+                         f"{OPTIONS['headIou']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
                          f"{OPTIONS['headDirTol']:g} deg of the head direction, balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
                          f"(washer's inner profile) <= {OPTIONS['headGap']:g} px")
             for c in hd.get("cands", []):
                 ck = c["checks"]
                 yn = lambda b: "ok" if b else "FAIL"
                 lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: {c['area']} px, oval {2 * c['a']:.1f} x {2 * c['b']:.1f} at "
-                             f"{c['theta']:.0f} deg; ellipse IoU {c['ellIou']:.2f} {yn(ck['elliptical'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
+                             f"{c['theta']:.0f} deg; ellipse IoU {c['ellIou']:.2f} {yn(ck['elliptical'])}; aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
                              f"{yn(ck['axis'])}; direction {c['dirDeg']:.0f} deg, {c['dDir']:.0f} off {yn(ck['direction'])}; balance "
                              f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}")
         elif k == "sam":
@@ -1149,6 +1182,7 @@ def main():
             spin("headDirTol", "direction tol deg", 0.0, 90.0, 1.0, 1)
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
             spin("headGap", "gap to spindle <= px", 0.0, 60.0, 0.5, 1)
+            spin("headAspect", "aspect <=", 1.0, 10.0, 0.1, 1)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
             row5.addWidget(defaults)
