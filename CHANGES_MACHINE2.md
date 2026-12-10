@@ -10261,3 +10261,25 @@ current values and do their work.
   computed with (`res["opts"]`) -> `reprocess` (steps b) - (10), status "recomputing ...", time in the status line); then
   `goto(step)`. Defaults only fills the boxes. Choosing a picture in the list loads it at the next action button.
 - Not run here (Uddi tests); compiled.
+
+## 428. Study v3: conf 0.05 / IoU 0.90; pin head confirmed by its oval; run pictures one after another with sounds (2026-12-10)
+
+Uddi (09:38): defaults conf 0.05, IoU 0.9, max area 800; after the masks, a technique to make sure the pin head was found
+(broadly elliptical, major or minor axis along the expected LH / RH angle, evenly spread on both sides of the line from
+the oval's centre to the washer's centre, close to / touching the spindle, ...); a button processing one picture after
+another - a short beep when the head is confirmed, a longer grating sound when not.
+- `Study_SplitPin_Steps_NoColour_v3.py` (both folders): `GEN_YOLO_CONF` / `GEN_YOLO_IOU` 0.05 / 0.90 (area max already
+  800). New step (11) `head` - `confirmHead`: candidates = every shortlisted mask holding a head-side point, plus their
+  union when several; `headMetrics` per candidate: the ellipse of the mask's second moments, IoU of mask and ellipse >=
+  `headIou` (0.70); the major or the minor axis within `headAxisTol` (20 deg) of the pin axis; the oval's centre within
+  `headDirTol` (30 deg) of the head direction from the washer's centre; balance (smaller / larger pixel count on the two
+  sides of the line washer centre -> oval centre) >= `headBalance` (0.60); gap from the mask to the washer's outer profile
+  (distance transform) <= `headGap` (3 px). Confirmed = one candidate passes all; the best ellipse IoU taken. Picture:
+  candidates reddish, each oval and its centre line green (the confirmed head) / red; text: every figure with ok / FAIL.
+  The five limits on a fifth row of the window. Button "Run pictures one after another" (Stop when pressed again): Run
+  all on the picture shown, then on each next one; `playHeadSound` - winsound 1800 Hz 120 ms when confirmed, 180 / 140 Hz
+  buzz ~0.9 s when not. `--auto` ends with the count of confirmed heads.
+- "Spindle": taken as the washer's outer profile (the head lies on the plate washer against it); the gap to the inner
+  profile is not used. Limits are first guesses - to be set on the 30 Nov pictures.
+- Not run on pictures here (Uddi tests); compiled, `confirmHead` checked on a made-up oval (confirmed on the head side,
+  not when the head direction is the other end).

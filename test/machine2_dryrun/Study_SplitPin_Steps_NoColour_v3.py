@@ -89,7 +89,17 @@ MASK_AREA_MIN, MASK_AREA_MAX = 20, 800     # (7) automatic masks kept by area, p
 HEAD_GAMMAS = (2.0, 2.5, 3.5, 4.0)         # (10) CHANGES 426: no mask on the head side -> the generator again at these gammas
 HEAD_COLOUR, LEG_COLOUR = (0, 255, 255), (0, 220, 0)   # head-side points yellow, leg-side points green
 GEN_POINTS_PER_SIDE = 32         # (7) the generator's grid (its grid points when the YOLO boxes give under 5 masks)
-GEN_YOLO_CONF, GEN_YOLO_IOU = 0.10, 0.85   # (7) the YOLO boxes' conf / IoU (Uddi 00:35; 0.05 at 00:25)
+GEN_YOLO_CONF, GEN_YOLO_IOU = 0.05, 0.90   # (7) the YOLO boxes' conf / IoU (CHANGES 428, Uddi 09:38; 0.10 / 0.85 before)
+# (11) CHANGES 428: the pin head confirmed - a head-side candidate (each head-side shortlisted mask, and their union when
+# several) passes all of: broadly elliptical (IoU with its moment ellipse), its major OR minor axis along the pin axis,
+# its centre in the head's direction from the washer's centre, its pixels about evenly split by the line washer centre ->
+# its centre, and close to / touching the washer's outer profile (the spindle side)
+HEAD_ELL_IOU_MIN = 0.70          # IoU of the mask with the ellipse of the same second moments, at least
+HEAD_AXIS_TOL_DEG = 20.0         # the major or the minor axis within this of the pin axis
+HEAD_DIR_TOL_DEG = 30.0          # the oval's centre within this of the head direction (washer centre -> head)
+HEAD_BALANCE_MIN = 0.60          # the smaller / the larger pixel count on the two sides of the line centre -> oval centre
+HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far from the washer's outer profile (0 = touching)
+HEAD_OK_COLOUR, HEAD_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
 SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
@@ -121,15 +131,18 @@ STEPS = (
     ("bg", "(4) the disc round the centre, background normalised (40 x 40)"),
     ("bil", "(5) bilateral (5, 50, 75)"),
     ("gam", "(6) gamma 0.5 (top left), 1.5 (top right), 3.0 (bottom left); bottom right: (5)"),
-    ("gen", "(7) the generator's masks of 20 - 250 px on each gamma picture"),
+    ("gen", "(7) the generator's masks of 20 - 800 px on each gamma picture"),
     ("union", "(8) the union of the three sets of masks, on the original"),
     ("keep", "(9) the shortlist: the masks holding a positive point, on the original; head-side points yellow, leg-side green"),
+    ("head", "(11) the pin head: head-side candidates and their ovals (green = confirmed head, red = not)"),
 )
-SAM_KEYS = ("p", "bg", "bil", "gam", "gen", "union", "keep")     # shown in the top-right picture
+SAM_KEYS = ("p", "bg", "bil", "gam", "gen", "union", "keep", "head")     # shown in the top-right picture
 DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperMax": PEPPER_MAX_PX, "negStep": NEG_STEP_DEG,
             "negClear": NEG_CLEAR_PX, "negOuter": NEG_OUTER_PX, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX, "samMode": SAM_MODES[0], "samInput": SAM_INPUTS[2],
             "bgTile": BG_TILE, "discR": DISC_R, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
+            "headIou": HEAD_ELL_IOU_MIN, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
+            "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX,
             "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
 OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
 SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
@@ -510,8 +523,80 @@ def maskStep(geo, res, pred):
                 res["shortlist"] += found
                 res["headFound"] = True
                 break
+    res["head"] = confirmHead(res)
     res["tGen"] = time.perf_counter() - t0
     return res
+
+
+def _angDiff180(a, b):
+    """Difference of two axis directions (deg, modulo 180), 0 - 90."""
+    d = abs((a - b) % 180.0)
+    return min(d, 180.0 - d)
+
+
+def headMetrics(mask, res, sides, gapMap):
+    """CHANGES 428: the figures that say whether a mask is the pin head (see HEAD_* above)."""
+    m8 = mask.astype(np.uint8)
+    mo = cv2.moments(m8, binaryImage=True)
+    if mo["m00"] < 5:
+        return None
+    ex, ey = mo["m10"] / mo["m00"], mo["m01"] / mo["m00"]
+    mu20, mu02, mu11 = mo["mu20"] / mo["m00"], mo["mu02"] / mo["m00"], mo["mu11"] / mo["m00"]
+    common, diff = (mu20 + mu02) / 2, np.sqrt(((mu20 - mu02) / 2) ** 2 + mu11 ** 2)
+    a, b = 2 * np.sqrt(max(common + diff, 1e-9)), 2 * np.sqrt(max(common - diff, 1e-9))   # semi-axes of the same moments
+    theta = float(np.degrees(0.5 * np.arctan2(2 * mu11, mu20 - mu02)) % 180)             # the major axis, image deg
+    ell = np.zeros_like(m8)
+    cv2.ellipse(ell, (int(round(ex)), int(round(ey))), (max(int(round(a)), 1), max(int(round(b)), 1)), theta, 0, 360, 1, -1)
+    inter, union = int((ell.astype(bool) & mask).sum()), int((ell.astype(bool) | mask).sum())
+    cx, cy = res["centre"]
+    dMajor = _angDiff180(theta, sides["axis"])
+    along = "major" if dMajor <= 45 else "minor"
+    dAxis = dMajor if along == "major" else 90.0 - dMajor
+    dirDeg = float(np.degrees(np.arctan2(ey - cy, ex - cx)) % 360)
+    dDir = abs((dirDeg - sides["headDeg"] + 180) % 360 - 180)
+    ys, xs = np.nonzero(mask)
+    cross = (ex - cx) * (ys - cy) - (ey - cy) * (xs - cx)
+    nL, nR = int((cross > 0).sum()), int((cross < 0).sum())
+    return dict(cx=ex, cy=ey, a=float(a), b=float(b), theta=theta, ellIou=inter / max(union, 1), along=along, dAxis=dAxis,
+                dirDeg=dirDeg, dDir=dDir, balance=min(nL, nR) / max(nL, nR, 1), gap=float(gapMap[mask].min()), area=int(mask.sum()))
+
+
+def confirmHead(res):
+    """CHANGES 428 (Uddi 09:38): is the pin head among the masks? Candidates: every shortlisted mask holding a head-side
+    point, and their union when more than one; each judged by headMetrics against the HEAD_* limits; confirmed when one
+    passes all - the one with the best ellipse IoU taken."""
+    sides = res.get("sides") or {}
+    out = dict(confirmed=False, cands=[], best=None, note="")
+    if sides.get("axis") is None:
+        out["note"] = "no pin axis (no black piece)"
+        return out
+    headSet = set(sides.get("head", []))
+    heads = [m for m in res.get("shortlist", []) if headSet & set(m["held"])]
+    if not heads:
+        out["note"] = "no mask on the head side"
+        return out
+    gapMap = cv2.distanceTransform((~res["insideOuter"]).astype(np.uint8), cv2.DIST_L2, 5)
+    cands = [(f"mask {i + 1} (gamma {m['gamma']:g})", m["mask"]) for i, m in enumerate(heads)]
+    if len(heads) > 1:
+        u = np.zeros_like(heads[0]["mask"])
+        for m in heads:
+            u |= m["mask"]
+        cands.append((f"union of the {len(heads)} head-side masks", u))
+    for name, mk in cands:
+        mt = headMetrics(mk, res, sides, gapMap)
+        if mt is None:
+            continue
+        checks = dict(elliptical=mt["ellIou"] >= float(OPTIONS["headIou"]),
+                      axis=mt["dAxis"] <= float(OPTIONS["headAxisTol"]),
+                      direction=mt["dDir"] <= float(OPTIONS["headDirTol"]),
+                      balance=mt["balance"] >= float(OPTIONS["headBalance"]),
+                      touching=mt["gap"] <= float(OPTIONS["headGap"]))
+        out["cands"].append(dict(mt, name=name, mask=mk, checks=checks, ok=all(checks.values())))
+    passing = [c for c in out["cands"] if c["ok"]]
+    if passing:
+        out["confirmed"], out["best"] = True, max(passing, key=lambda c: c["ellIou"])
+    out["note"] = "head confirmed" if passing else "no candidate passes every rule"
+    return out
 
 
 def pinSides(res, pr):
@@ -566,7 +651,7 @@ def genPicture(geo, res, key):
     headSet = set(sides.get("head", []))
 
     def dots(img):
-        if sides.get("axis") is not None and key in ("union", "keep"):
+        if sides.get("axis") is not None and key in ("union", "keep", "head"):
             cx, cy = res["centre"]
             r = float(OPTIONS["discR"])
             a = np.radians(sides["headDeg"])
@@ -585,6 +670,20 @@ def genPicture(geo, res, key):
     gen = res.get("gen")
     if not gen:
         return view(geo, res, geo["crop"], half)
+    if key == "head":
+        hd = res.get("head") or {}
+        img = geo["crop"].copy()
+        over = img.copy()
+        for j, c in enumerate(hd.get("cands", [])):
+            over[c["mask"]] = _colour(j)
+        img = cv2.addWeighted(over, 0.5, img, 0.5, 0)
+        for c in hd.get("cands", []):
+            col = HEAD_OK_COLOUR if c is hd.get("best") else HEAD_NOTOK_COLOUR
+            cv2.ellipse(img, (int(round(c["cx"])), int(round(c["cy"]))), (max(int(round(c["a"])), 1), max(int(round(c["b"])), 1)),
+                        c["theta"], 0, 360, col, 1, cv2.LINE_AA)
+            cv2.line(img, (int(round(res["centre"][0])), int(round(res["centre"][1]))), (int(round(c["cx"])), int(round(c["cy"]))),
+                     col, 1, cv2.LINE_AA)
+        return view(geo, res, dots(img), half)
     if key in ("union", "keep"):
         masks = res["union"] if key == "union" else res["shortlist"]
         img = geo["crop"].copy()
@@ -739,7 +838,7 @@ def stepPicture(geo, res, key):
             "i": lambda: res["cleaned"],
             "p": lambda: promptPicture(geo, res),
             "sam": lambda: samPicture(geo, res)}
-    if key in ("bg", "bil", "gam", "gen", "union", "keep"):
+    if key in ("bg", "bil", "gam", "gen", "union", "keep", "head"):
         return genPicture(geo, res, key)
     return pics[key]() if key == "sam" else view(geo, res, pics[key]())
 
@@ -833,6 +932,19 @@ def stepLines(geo, res, upto):
                                     if res.get("headTries") else "") + f"; leg side: {len(sd['legs'])} points")
                 else:
                     lines.append(f"   pin sides: {sd.get('how', '-')}")
+        elif k == "head":
+            hd = res.get("head") or {}
+            lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: ellipse IoU >= "
+                         f"{OPTIONS['headIou']:.2f}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
+                         f"{OPTIONS['headDirTol']:g} deg of the head direction, balance >= {OPTIONS['headBalance']:.2f}, gap to the washer's "
+                         f"outer profile <= {OPTIONS['headGap']:g} px")
+            for c in hd.get("cands", []):
+                ck = c["checks"]
+                yn = lambda b: "ok" if b else "FAIL"
+                lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: {c['area']} px, oval {2 * c['a']:.1f} x {2 * c['b']:.1f} at "
+                             f"{c['theta']:.0f} deg; ellipse IoU {c['ellIou']:.2f} {yn(ck['elliptical'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
+                             f"{yn(ck['axis'])}; direction {c['dirDeg']:.0f} deg, {c['dDir']:.0f} off {yn(ck['direction'])}; balance "
+                             f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}")
         elif k == "sam":
             if res.get("samNote"):
                 lines.append(f"   {res['samNote']}")
@@ -880,7 +992,7 @@ def runAuto(folder, model):
     items = picturesIn(folder)
     models = S.setUp()[:3]
     print(f"{len(items)} pictures in {folder}", flush=True)
-    done = 0
+    done = heads = 0
     for p, lab in items:
         try:
             geo, res = loadOne(p, lab, model, models)
@@ -892,12 +1004,30 @@ def runAuto(folder, model):
             print(f"{p.name} ({lab or '-'}): not processed - {geo.get('note')}", flush=True)
             continue
         done += 1
+        heads += bool((res.get("head") or {}).get("confirmed"))
         print("\n".join(stepLines(geo, res, len(STEPS) - 1)) + "\n", flush=True)
-    print(f"RESULT {done} of {len(items)} pictures through every step", flush=True)
+    print(f"RESULT {done} of {len(items)} pictures through every step; pin head confirmed on {heads}", flush=True)
+
+
+def playHeadSound(confirmed):
+    """CHANGES 428: a short high beep for a confirmed head, a longer low grating buzz when not (Windows winsound; elsewhere
+    the terminal bell). In a thread, so the window does not wait."""
+    def play():
+        try:
+            import winsound
+            if confirmed:
+                winsound.Beep(1800, 120)
+            else:
+                for _ in range(4):
+                    winsound.Beep(180, 110)
+                    winsound.Beep(140, 110)
+        except Exception:
+            print("\a" if confirmed else "\a\a\a", end="", flush=True)
+    threading.Thread(target=play, daemon=True).start()
 
 
 def main():
-    from PySide6.QtCore import Qt, QObject, Signal
+    from PySide6.QtCore import Qt, QObject, Signal, QTimer
     from PySide6.QtGui import QImage, QPixmap
     from PySide6.QtWidgets import (QApplication, QComboBox, QDoubleSpinBox, QSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                    QMainWindow, QPlainTextEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
@@ -1011,16 +1141,28 @@ def main():
             spin("areaMin", "mask px from", 1, 5000, 5, 0)
             spin("areaMax", "to", 1, 20000, 10, 0)
             spin("pointTol", "point tolerance px", 0, 10, 1, 0)
+            row5 = QHBoxLayout()
+            target[0] = row5
+            spin("headIou", "head: ellipse IoU >=", 0.0, 1.0, 0.02, 2)
+            spin("headAxisTol", "axis tol deg", 0.0, 45.0, 1.0, 1)
+            spin("headDirTol", "direction tol deg", 0.0, 90.0, 1.0, 1)
+            spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
+            spin("headGap", "gap to washer <= px", 0.0, 30.0, 0.5, 1)
             defaults = QPushButton("Defaults")
             defaults.clicked.connect(self.setDefaults)
-            row4.addWidget(defaults)
-            for r_ in (row2, row3, row4):
+            row5.addWidget(defaults)
+            self.runPics = QPushButton("Run pictures one after another")
+            self.runPics.clicked.connect(self.toggleRunPictures)
+            row5.addWidget(self.runPics)
+            self.autoRun, self.autoStarted = False, False
+            for r_ in (row2, row3, row4, row5):
                 r_.addStretch(1)
             row.addStretch(1)
             lay.addLayout(row)
             lay.addLayout(row2)
             lay.addLayout(row3)
             lay.addLayout(row4)
+            lay.addLayout(row5)
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
@@ -1138,9 +1280,13 @@ def main():
                 self.pics[0].show_(None if im is None else np.ascontiguousarray(im))
                 self.text.setPlainText(f"{self.geo['name']}: not processed - {self.geo.get('note')}")
                 self.stepLabel.setText("")
+                if self.autoRun:
+                    self.autoDone()
                 return
             step, self.afterLoadStep = self.afterLoadStep, 0
             self.goto(step)
+            if self.autoRun:
+                self.autoDone()
 
         def loadNextRunAll(self):
             i = self.pictureBox.currentIndex()
@@ -1148,6 +1294,35 @@ def main():
                 self.status.setText("last picture" if i + 1 >= self.pictureBox.count() else "still loading")
                 return
             self.act(len(STEPS) - 1, move=+1)
+
+        def toggleRunPictures(self):
+            """CHANGES 428: every picture from the one shown on, Run all on each; a short beep when the head is confirmed, a
+            longer grating sound when not. Pressed again: stops after the current picture."""
+            if self.autoRun:
+                self.autoRun = False
+                self.runPics.setText("Run pictures one after another")
+                return
+            self.autoRun, self.autoStarted = True, False
+            self.runPics.setText("Stop")
+            self.autoStep()
+
+        def autoStep(self):
+            if not self.autoRun:
+                return
+            self.act(len(STEPS) - 1, move=+1 if self.autoStarted else 0)
+            self.autoStarted = True
+            if not self.busy:                       # nothing to load: shown at once
+                self.autoDone()
+
+        def autoDone(self):
+            confirmed = bool(self.res is not None and (self.res.get("head") or {}).get("confirmed"))
+            playHeadSound(confirmed)
+            if self.pictureBox.currentIndex() >= self.pictureBox.count() - 1:
+                self.autoRun = False
+                self.runPics.setText("Run pictures one after another")
+                self.status.setText(self.status.text() + " - last picture")
+                return
+            QTimer.singleShot(400, self.autoStep)
 
         def setDefaults(self):
             """Only fills the boxes with the defaults (CHANGES 427: nothing computed until an action button)."""
