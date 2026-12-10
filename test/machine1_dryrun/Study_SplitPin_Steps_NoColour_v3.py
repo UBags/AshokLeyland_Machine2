@@ -112,6 +112,11 @@ HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in 
 # CHANGES 435 (Uddi 23:28; the 30 Nov 16:48:15.950 picture: the head's teardrop scored ellipse IoU 0.62 - 0.67 and failed)
 HEAD_SOLIDITY_MIN = 0.75         # (1) (0.85 in 435; 0.75 since CHANGES 436 - good head 0.84, partial masks 0.62) replaces the ellipse IoU rule: mask area / its convex hull's area, at least (a teardrop
                                  #     is convex; a hollow or partial mask is not)
+# CHANGES 438 (Uddi 00:07): the solidity rule scrapped - SAM outlines the eye's wire, and whether the hole inside it is in the
+# mask changes the solidity (a good head 0.66 - 0.84). Now the head's OUTER PROFILE (the mask's outer contour, filled -
+# the eye's hole included) is measured: its area / the area of its oval (same second moments), within these limits; the
+# oval, aspect, axis, direction, balance and line are all taken from that filled outer profile
+HEAD_FILL_MIN, HEAD_FILL_MAX = 0.85, 1.15   # a filled ellipse 1.00, a teardrop ~0.95, a rectangle 0.955; an open C / sliver less
 LEG_ASPECT_MIN = 3.5             # (2) (4.0 in 435; 3.5 since CHANGES 436 - legs lying together as one mask: 3.8) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
 LEG_SPREAD_DEG = 15.0            # (2) two leg masks at one end whose long axes differ by at least this = the legs' V
 MASK_DUP_IOU = 0.90              # (4) a mask overlapping a kept one by more than this (IoU) is the same mask (another gamma)
@@ -158,7 +163,7 @@ DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperM
             "negClear": NEG_CLEAR_PX, "negOuter": NEG_OUTER_PX, "posSpacing": POS_SPACING_PX, "posDepth": POS_DEPTH_PX, "samMode": SAM_MODES[0], "samInput": SAM_INPUTS[2],
             "bgTile": BG_TILE, "discR": DISC_R, "areaMin": MASK_AREA_MIN, "areaMax": MASK_AREA_MAX, "pointsPerSide": GEN_POINTS_PER_SIDE,
             "yoloConf": GEN_YOLO_CONF, "yoloIou": GEN_YOLO_IOU, "pointTol": POINT_TOL,
-            "headIou": HEAD_ELL_IOU_MIN, "headSolid": HEAD_SOLIDITY_MIN, "legAspect": LEG_ASPECT_MIN,
+            "headIou": HEAD_ELL_IOU_MIN, "headSolid": HEAD_SOLIDITY_MIN, "headFillMin": HEAD_FILL_MIN, "headFillMax": HEAD_FILL_MAX, "legAspect": LEG_ASPECT_MIN,
             "legSpread": LEG_SPREAD_DEG, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
             "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX, "headAspect": HEAD_ASPECT_MAX,
             "headLineLH": HEAD_LINE_LH_DEG, "headLineRH": HEAD_LINE_RH_DEG, "headLineSig": HEAD_LINE_SIG_DEG,
@@ -613,8 +618,13 @@ def _angDiff180(a, b):
 
 
 def headMetrics(mask, res, sides, gapMap):
-    """CHANGES 428: the figures that say whether a mask is the pin head (see HEAD_* above)."""
-    m8 = mask.astype(np.uint8)
+    """CHANGES 428: the figures that say whether a mask is the pin head (see HEAD_* above). CHANGES 438: measured on the
+    mask's outer profile, filled (the eye's hole inside it counted)."""
+    rawArea = int(mask.sum())
+    outline, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    m8 = np.zeros(mask.shape, np.uint8)
+    cv2.drawContours(m8, outline, -1, 1, -1)
+    mask = m8 > 0
     mo = cv2.moments(m8, binaryImage=True)
     if mo["m00"] < 5:
         return None
@@ -643,6 +653,7 @@ def headMetrics(mask, res, sides, gapMap):
     side = V2.PIN_SIDE.get("side", "auto")
     line = float(OPTIONS["headLineLH"] if side == "LH" else OPTIONS["headLineRH"] if side == "RH" else sides["axis"])
     return dict(line=line, dLine=_angDiff180(dirDeg, line), ovalArea=float(np.pi * a * b), solidity=float(solidity),
+                fill=float(mo["m00"] / max(np.pi * a * b, 1e-6)), rawArea=rawArea, outline=outline,
                 cx=ex, cy=ey, a=float(a), b=float(b), theta=theta, ellIou=inter / max(union, 1), along=along, dAxis=dAxis,
                 dirDeg=dirDeg, dDir=dDir, balance=min(nL, nR) / max(nL, nR, 1), gap=float(gapMap[mask].min()), area=int(mask.sum()))
 
@@ -707,7 +718,7 @@ def confirmHead(res):
                           name=f"union of the {len(ms)} masks at the {endDeg(sg):.0f} deg end")
                 cands.append(mt)
     for mt in cands:
-        checks = dict(solid=mt["solidity"] >= float(OPTIONS["headSolid"]),
+        checks = dict(fill=float(OPTIONS["headFillMin"]) <= mt["fill"] <= float(OPTIONS["headFillMax"]),
                       compact=mt["aspect"] <= float(OPTIONS["headAspect"]),
                       axis=mt["dAxis"] <= float(OPTIONS["headAxisTol"]),
                       direction=mt["dDir"] <= float(OPTIONS["headDirTol"]),
@@ -860,6 +871,7 @@ def genPicture(geo, res, key):
         order = [c for c in hd.get("cands", []) if c is not best] + ([best] if best is not None else [])
         for c in order:
             col, th = (HEAD_OK_COLOUR, 3) if c is best else (HEAD_NOTOK_COLOUR, 1)
+            cv2.drawContours(img, c["outline"], -1, col, 1)                 # CHANGES 438: the outer profile traced
             cv2.ellipse(img, (int(round(c["cx"])), int(round(c["cy"]))), (max(int(round(c["a"])), 1), max(int(round(c["b"])), 1)),
                         c["theta"], 0, 360, col, th, cv2.LINE_AA)
             cv2.line(img, (int(round(res["centre"][0])), int(round(res["centre"][1]))), (int(round(c["cx"])), int(round(c["cy"]))),
@@ -1116,8 +1128,8 @@ def stepLines(geo, res, upto):
                     lines.append(f"   pin sides: {sd.get('how', '-')}")
         elif k == "head":
             hd = res.get("head") or {}
-            lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules: solidity >= "
-                         f"{OPTIONS['headSolid']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
+            lines.append(f"   HEAD {'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'} - {hd.get('note', '-')}; rules (on the filled outer profile): area / oval area "
+                         f"{OPTIONS['headFillMin']:.2f} - {OPTIONS['headFillMax']:.2f}, aspect <= {OPTIONS['headAspect']:g}, major / minor axis within {OPTIONS['headAxisTol']:g} deg of the pin axis, centre within "
                          f"{OPTIONS['headDirTol']:g} deg of the pin axis (either end), balance >= {OPTIONS['headBalance']:.2f}, gap to the spindle "
                          f"(washer's inner profile) <= {OPTIONS['headGap']:g} px")
             lines.append(f"   legs: " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-")
@@ -1128,7 +1140,7 @@ def stepLines(geo, res, upto):
                 ck = c["checks"]
                 yn = lambda b: "ok" if b else "FAIL"
                 lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: {c['area']} px, oval {2 * c['a']:.1f} x {2 * c['b']:.1f} at "
-                             f"{c['theta']:.0f} deg; solidity {c['solidity']:.2f} {yn(ck['solid'])} (ellipse IoU {c['ellIou']:.2f}); aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
+                             f"{c['theta']:.0f} deg; outer profile {c['area']} px (mask {c['rawArea']} px) / oval {c['ovalArea']:.0f} px = {c['fill']:.2f} {yn(ck['fill'])} (ellipse IoU {c['ellIou']:.2f}, solidity {c['solidity']:.2f}); aspect {c['a'] / max(c['b'], 1e-6):.1f} {yn(ck['compact'])}; {c['along']} axis {c['dAxis']:.0f} deg off "
                              f"{yn(ck['axis'])}; direction {c['dirDeg']:.0f} deg, {c['dDir']:.0f} off {yn(ck['direction'])}; balance "
                              f"{c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px {yn(ck['touching'])}; "
                              f"off the head line {c['line']:.1f}: {c['dLine']:.1f} deg; oval area {c['ovalArea']:.0f} px")
@@ -1336,7 +1348,8 @@ def main():
             spin("pointTol", "point tolerance px", 0, 10, 1, 0)
             row5 = QHBoxLayout()
             target[0] = row5
-            spin("headSolid", "head: solidity >=", 0.0, 1.0, 0.01, 2)
+            spin("headFillMin", "head: outer profile / oval from", 0.0, 2.0, 0.01, 2)
+            spin("headFillMax", "to", 0.0, 2.0, 0.01, 2)
             spin("headAxisTol", "axis tol deg", 0.0, 45.0, 1.0, 1)
             spin("headDirTol", "direction tol deg", 0.0, 90.0, 1.0, 1)
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)

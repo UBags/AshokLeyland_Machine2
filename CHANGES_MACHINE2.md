@@ -10387,3 +10387,19 @@ to resemble it. `playHeadSound`: not confirmed -> `winsound.PlaySound(<repo>/wav
 the heartbeat server plays for a bad component); 432's grating beeps only if the file is missing; the OK beep unchanged.
 "Run pictures one after another" waits for the next picture's processing (3 s or more), so the sound plays out. Both
 folders. Compiled, file path resolved from both folders; not played here (no sound in the sandbox).
+
+## 438. Study v3: head judged on its filled outer profile - area / oval area; solidity rule scrapped (2026-12-11)
+
+Uddi (00:07, 30 Nov 16:49:13.300, RH; screenshots of (8) / (9)): SAM outlined the head very accurately; scrap or rework
+the solidity rule - trace the head's outer profile and check the area inside the outer edge against the ellipse's area.
+Cause of the NOT OK: SAM's head mask follows the eye's wire (399 / 444 px, solidity 0.66 / 0.72, covering 0.54 / 0.62 of
+its oval); with the hole inside the mask (16:47:05) it scored 0.84 - solidity measured how SAM drew the eye.
+- `headMetrics`: the mask's outer contour (`RETR_EXTERNAL`) filled = the head's outer profile, eye hole included; every
+  figure (oval of the same second moments, aspect, axis, direction, balance, head line) from it; new `fill` = outer
+  profile area / oval area (pi a b); `rawArea` = the mask's own pixels; `outline` kept for the picture.
+- `confirmHead`: rule `fill` = `headFillMin` <= fill <= `headFillMax` (`HEAD_FILL_MIN / MAX` 0.85 / 1.15) replaces
+  `solid`; solidity and ellipse IoU still shown. Leg masks measured the same way (no hole in a leg).
+- (11): each candidate's traced outer profile drawn with its oval (green for the head, red otherwise).
+- Spinners: "head: outer profile / oval from ... to ..." replace "head: solidity >=".
+- Checked on made-up shapes: filled teardrop fill 0.94, the same teardrop as a hollow wire outline 0.96 (outer profile
+  636 px from a 398 px mask), an open C 0.40. Not run on pictures (Uddi tests).
