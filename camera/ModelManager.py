@@ -510,7 +510,7 @@ class ModelManager:
         try:
             sets = self.getModelSets(len(items) if parallel else 1)
             if not parallel or len(items) <= 1:
-                return [fn(sets[0], it) for it in items], None
+                return [ModelManager._onSet(fn, sets[0], it) for it in items], None
             with concurrent.futures.ThreadPoolExecutor(max_workers=len(items)) as ex:
                 futs = [ex.submit(ModelManager._inThread, fn, sets[i], it) for i, it in enumerate(items)]
             errs = [f.exception() for f in futs]
@@ -529,7 +529,7 @@ class ModelManager:
                 ModelManager.freeGpuCache()
                 tr = time.perf_counter()
                 for i in bad:
-                    res[i] = fn(sets[0], items[i])
+                    res[i] = ModelManager._onSet(fn, sets[0], items[i])
                 note = (f"GPU out of memory with {len(items)} sets in parallel ({msg}) - item(s) "
                         f"{', '.join(str(i) for i in bad)} run again on one set ({time.perf_counter() - tr:.2f} s)")
             return res, note
@@ -541,9 +541,45 @@ class ModelManager:
     def _inThread(fn, mset, item):
         ModelManager._parallelOwner.active = True        # marks the pool's threads: runParallel from inside fn raises
         try:
-            return fn(mset, item)
+            return ModelManager._onSet(fn, mset, item)
         finally:
             ModelManager._parallelOwner.active = False
+
+    @staticmethod
+    def _onSet(fn, mset, item):
+        """fn(mset, item), then the set's picture let go (CHANGES 460): the predictor's image embedding (the features of
+        the last set_image) dropped, so that no picture stays in GPU memory between calls."""
+        try:
+            return fn(mset, item)
+        finally:
+            try:
+                mset["pred"].reset_image()
+            except Exception:
+                pass
+
+    def generateMasks(self, generator, images: List[Any], parallel: bool = True) -> Tuple[List[Any], Optional[str]]:
+        """CHANGES 460 (Uddi 2026-12-12): a mask generator's generate() on several pictures at once - picture i on model
+        set i (runParallel), each with a copy of `generator` (its settings as they are now: thresholds, areas, grid) on that
+        set's MobileSAM predictor and YOLO, under inference mode and on the set's own CUDA stream. The generators of the
+        checks hold no state between calls, so each picture's masks are those generate() gives it alone.
+        -> ([(masks, generator.last_counts or {}) per picture], note). PyTorch's GPU cache is given back afterwards."""
+        import contextlib
+        import copy
+
+        def one(mset, image):
+            g = copy.copy(generator)
+            g.predictor, g.yolo_model = mset["pred"], mset["yolo"]
+            own = mset.get("stream") is not None
+            with torch.inference_mode(), (torch.cuda.stream(mset["stream"]) if own else contextlib.nullcontext()):
+                masks = g.generate(image)
+                if own:
+                    mset["stream"].synchronize()
+            return masks, dict(getattr(g, "last_counts", None) or {})
+
+        try:
+            return self.runParallel(one, list(images), parallel=parallel)
+        finally:
+            ModelManager.freeGpuCache()
 
 # =============================================================================
 # TESTING

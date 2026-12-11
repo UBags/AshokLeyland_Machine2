@@ -67,6 +67,11 @@ INNER_DISC_RADIUS = INNER_DISC_RADIUS_DOST
 # Gamma values - FIXED SEQUENCE (no brightness-based selection)
 # not configurable: _preprocess_image needs a LUT for every gamma of get_gamma_sequence_for_model (CHANGES 154)
 GAMMA_SEQUENCE = [7.75, 6.5, 4.0, 2.0, 1.0]
+# CHANGES 460 (Uddi 2026-12-12): the bung checks' gammas (get_gamma_sequence_for_model's order) made GAMMAS_BATCH at a
+# time, each on its own ModelManager model set in its own thread; judged one by one in that order by the check as before
+# (the first definitive gamma decides) - the same result. False = one gamma after another (before). GammaBatches.
+GAMMAS_PARALLEL = True
+GAMMAS_BATCH = 3
 
 # Area filtering (applied to masks in inner disc)
 MIN_MASK_AREA_DOST = vInt("vision.dost.bung.min.mask.area", 325)
@@ -1811,14 +1816,18 @@ class BungSegmenter:
             result.append(dict(masks[best], votes=int(votes[best]), blob_size=len(group)))
         return result
 
-    def _holes_in_preprocessed(self, preprocessed: np.ndarray, gamma: float, expected_count: int, model_type: str
-                               ) -> Tuple[int, List[Tuple[Tuple[float, float], np.ndarray]], bool]:
+    def _holes_in_preprocessed(self, preprocessed: np.ndarray, gamma: float, expected_count: int, model_type: str,
+                               generated=None) -> Tuple[int, List[Tuple[Tuple[float, float], np.ndarray]], bool]:
         """One gamma: masks (YOLO boxes + dense grid) -> size filter in the inner disc -> one mask per blob ->
         contours -> shape filter -> hole pattern. Logs one line (the candidates, what was dropped and why, the
-        decision) and leaves it in self.last_gamma_text."""
+        decision) and leaves it in self.last_gamma_text. generated: (masks, generator counts) of this picture already
+        made (CHANGES 460, GammaBatches); None = made here by self.mask_generator."""
         _src = getFullyQualifiedName(__file__, BungSegmenter)
-        masks = self.mask_generator.generate(preprocessed)
-        gen = dict(self.mask_generator.last_counts)
+        if generated is not None:
+            masks, gen = generated[0], dict(generated[1])
+        else:
+            masks = self.mask_generator.generate(preprocessed)
+            gen = dict(self.mask_generator.last_counts)
         masks, size_counts = self._keep_masks_in_inner_disc(masks, preprocessed.shape)
         blobs = self._one_mask_per_blob(masks)
         components, _ = self._extract_and_filter_masks_in_inner_disc(blobs, preprocessed)
@@ -1943,7 +1952,8 @@ class BungSegmenter:
             preprocessed_image: np.ndarray,
             gamma: float,
             expected_count: int,
-            model_type: str
+            model_type: str,
+            generated=None
     ) -> Tuple[int, List[Tuple[Tuple[float, float], np.ndarray]], bool]:
         """
         Process a single preprocessed image (single gamma) with early termination capability.
@@ -1970,7 +1980,7 @@ class BungSegmenter:
 
         with torch.inference_mode():
             count, components, definitive = self._holes_in_preprocessed(
-                preprocessed_image, gamma, expected_count, model_type)
+                preprocessed_image, gamma, expected_count, model_type, generated)
 
             if PRINT_BATCH_PROCESSING:
                 logBoth('logDebug', _src, f"[BungSegmenter] Result: count={count}, definitive={definitive}", MessageType.GENERAL)
@@ -1980,6 +1990,35 @@ class BungSegmenter:
             torch.cuda.empty_cache()
 
         return count, components, definitive
+
+class GammaBatches:
+    """CHANGES 460: the masks of a bung check's gammas, GAMMAS_BATCH at a time (ModelManager.generateMasks: a model set and
+    a thread each, a copy of the segmenter's mask generator with its settings of the moment). The check's loop is
+    unchanged: it asks masksFor(index, its preprocessed picture) for the gamma it is judging; the first time it reaches a
+    batch, that batch's gammas are preprocessed and their masks made together; a check that stops early makes no later
+    batch. Each gamma's masks are those the generator gives that picture alone, so the loop decides as before. None
+    (GAMMAS_PARALLEL False or a batch of one): the loop makes the masks itself, as before."""
+
+    def __init__(self, segmenter, gammas, preprocess):
+        self.segmenter, self.gammas, self.preprocess = segmenter, list(gammas), preprocess
+        self.batch = max(1, int(GAMMAS_BATCH)) if bool(GAMMAS_PARALLEL) else 1
+        self.made = {}
+        self.note = None
+
+    def masksFor(self, index: int, preprocessed: np.ndarray):
+        if self.batch <= 1:
+            return None
+        if index not in self.made:
+            start = (index // self.batch) * self.batch
+            indices = list(range(start, min(start + self.batch, len(self.gammas))))
+            images = [preprocessed if i == index else self.preprocess(self.gammas[i]) for i in indices]
+            results, note = ModelManager.get_instance().generateMasks(self.segmenter.mask_generator, images)
+            if note:
+                self.note = note
+                logBoth('logWarning', getFullyQualifiedName(__file__, BungSegmenter), f"[Bung] {note}", MessageType.RISK)
+            self.made.update(zip(indices, results))
+        return self.made.pop(index)
+
 
 # The top-face mask's prompt (CHANGES 371, 5 Dec 2026: on the new DOST bungs - turned centre, bright machined holes -
 # the one point at the hole-pattern centre gave MobileSAM the centre's turning mark (r 6 - 24) or the whole hub

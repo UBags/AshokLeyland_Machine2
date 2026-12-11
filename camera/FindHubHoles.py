@@ -75,6 +75,11 @@ class FindHubHoles:
     SAM_SEED_BOLTS_OFFSET_DOSTPLUS = vTuple("vision.dostplus.hubholes.sam.seed.bolts.offset", (-0.7, 3.7))
     SAM_WIDE_SEED_MAX = vFloat("vision.hubholes.sam.wide.seed.max", 15.0)  # px, a seed from the hub check's annulus from hub.segment.center (parts: within 13)
     SAM_CACHE_SIZE = vInt("vision.hubholes.sam.cache.size", 12)  # pictures whose result is kept
+    # CHANGES 460 (Uddi 2026-12-12): the gammas of the wide-annulus searches (pass 1 and the holes) made GAMMAS_BATCH at a
+    # time, each on its own ModelManager model set in its own thread, in checkHub()'s order; judged one by one in that
+    # order, the first gamma that decides wins as before - the same result. False = one gamma after another (before)
+    GAMMAS_PARALLEL = True
+    GAMMAS_BATCH = 3
     # Each hole of the group found, refined on the picture as taken (CHANGES 166): MobileSAM box prompt of +-half px round
     # it, three masks, the largest with an area in refine.area taken (the hole's whole outline), centred again on it and
     # prompted once more (iterations). Without it the DOST groups came either as the whole outlines or as their darker
@@ -154,6 +159,10 @@ class FindHubHoles:
     _sharedYolo = None
     _cache: "OrderedDict" = OrderedDict()
     _cacheLock = threading.Lock()
+    # CHANGES 460: how often a search was asked for and answered from the cache / computed (YOLO + MobileSAM run) -
+    # per kind ("wide" = the holes, "centre" = pass 1); the dry runs read and reset it
+    stats: Dict[str, int] = {"wide.asked": 0, "wide.cached": 0, "wide.computed": 0,
+                             "centre.asked": 0, "centre.cached": 0, "centre.computed": 0}
     _keyLocks: Dict = {}
 
     # ------------------------------------------------------------------ either method
@@ -487,7 +496,9 @@ class FindHubHoles:
         key = ("wide", zlib.crc32(small.tobytes()), anImage.shape, model, (round(centre[0], 1), round(centre[1], 1)),
                bool(refine))
         with FindHubHoles._cacheLock:
+            FindHubHoles.stats["wide.asked"] += 1
             if key in FindHubHoles._cache:
+                FindHubHoles.stats["wide.cached"] += 1
                 FindHubHoles._cache.move_to_end(key)
                 return dict(FindHubHoles._cache[key])
             keyLock = FindHubHoles._keyLocks.setdefault(key, threading.Lock())
@@ -495,6 +506,7 @@ class FindHubHoles:
             with FindHubHoles._cacheLock:
                 if key in FindHubHoles._cache:
                     return dict(FindHubHoles._cache[key])
+            FindHubHoles.stats["wide.computed"] += 1
             try:
                 result = FindHubHoles._holesInWideAnnulus(cv2.cvtColor(anImage, cv2.COLOR_BGR2RGB), model, centre,
                                                           refine=bool(refine))
@@ -562,7 +574,9 @@ class FindHubHoles:
         small = np.ascontiguousarray(anImage[::4, ::4])
         key = ("centre", zlib.crc32(small.tobytes()), anImage.shape, model, centre)
         with FindHubHoles._cacheLock:
+            FindHubHoles.stats["centre.asked"] += 1
             if key in FindHubHoles._cache:
+                FindHubHoles.stats["centre.cached"] += 1
                 FindHubHoles._cache.move_to_end(key)
                 return dict(FindHubHoles._cache[key])
             keyLock = FindHubHoles._keyLocks.setdefault(key, threading.Lock())
@@ -570,6 +584,7 @@ class FindHubHoles:
             with FindHubHoles._cacheLock:
                 if key in FindHubHoles._cache:
                     return dict(FindHubHoles._cache[key])
+            FindHubHoles.stats["centre.computed"] += 1
             try:
                 result = FindHubHoles._centreInWideAnnulus(cv2.cvtColor(anImage, cv2.COLOR_BGR2RGB), model, centre, n)
             except Exception as e:
@@ -583,7 +598,6 @@ class FindHubHoles:
 
     @staticmethod
     def _centreInWideAnnulus(rgb: np.ndarray, model: str, centre, n: int) -> Dict:
-        from camera.CheckHubAndBottomBearing import determine_smart_gamma_order
         seg = FindHubHoles._engine()
         seg.annular_center = (int(round(centre[0])), int(round(centre[1])))
         seg.annular_inner_radius = int(FindHubHoles.WIDE_ANNULUS_INNER)
@@ -596,10 +610,7 @@ class FindHubHoles:
         dx, dy = (float(v) for v in (FindHubHoles.SAM_SEED_BOLTS_OFFSET_DOSTPLUS if model == DOSTPLUS
                                      else FindHubHoles.SAM_SEED_BOLTS_OFFSET_DOST))
         tries = []
-        for gamma in determine_smart_gamma_order(rgb):
-            preprocessed, _ = seg.preprocess_image(rgb, gamma=gamma, bg_sx=10, bg_sy=10, cn_sx=10, cn_sy=10,
-                                                   apply_bilateral=True, alter_gamma=True)
-            candidates, masks, others = FindHubHoles._candidateSets(seg, preprocessed, n)
+        for gamma, (candidates, masks, others) in FindHubHoles._gammaCandidates(seg, rgb, n):   # CHANGES 460
             if not candidates:
                 tries.append(f"gamma {gamma}: no set of {n}")
                 continue
@@ -654,15 +665,19 @@ class FindHubHoles:
         return None, None
 
     @staticmethod
-    def _candidateSets(seg, preprocessed: np.ndarray, n: int):
+    def _candidateSets(seg, preprocessed: np.ndarray, n: int, generated=None):
         """checkHub()'s steps (HubAndBearingSegmenter.segment_holes, steps 1 - 7, and filter_subgroups_by_equispacing
         steps 1 - 3) on one preprocessed annulus, without the final pick: (candidates of K = n that pass the equidistant
-        and equal-angle filters, masks, count of other-K candidates that passed)."""
+        and equal-angle filters, masks, count of other-K candidates that passed). generated: the masks of this picture
+        already made (CHANGES 460, _gammaCandidates); None = made here by seg's generator."""
         import torch
         import camera.HubAndBearingSegmenter as H
-        rgb = cv2.cvtColor(preprocessed, cv2.COLOR_GRAY2RGB) if preprocessed.ndim == 2 else preprocessed
-        with torch.inference_mode():
-            masks = seg.mask_generator.generate(rgb)
+        if generated is not None:
+            masks = generated
+        else:
+            rgb = cv2.cvtColor(preprocessed, cv2.COLOR_GRAY2RGB) if preprocessed.ndim == 2 else preprocessed
+            with torch.inference_mode():
+                masks = seg.mask_generator.generate(rgb)
         if not masks:
             return [], [], 0
         for mask_data in masks:
@@ -694,8 +709,34 @@ class FindHubHoles:
         return ours, masks, len(passed) - len(ours)
 
     @staticmethod
-    def _holesInWideAnnulus(rgb: np.ndarray, model: str, centre, refine: bool = False) -> Dict:
+    def _gammaCandidates(seg, rgb: np.ndarray, n: int):
+        """CHANGES 460: for each gamma of checkHub()'s order (determine_smart_gamma_order), in that order: (gamma,
+        _candidateSets of its preprocessed annulus). With GAMMAS_PARALLEL the masks are made GAMMAS_BATCH gammas at a time
+        (ModelManager.generateMasks: a model set and a thread each); a batch is made only when the caller asks for its
+        first gamma, so a search that stops early makes no later batch. The judging (_candidateSets after the masks) is
+        done gamma by gamma in order, here, as before."""
         from camera.CheckHubAndBottomBearing import determine_smart_gamma_order
+        order = list(determine_smart_gamma_order(rgb))
+        batch = max(1, int(FindHubHoles.GAMMAS_BATCH)) if bool(FindHubHoles.GAMMAS_PARALLEL) else 1
+        for start in range(0, len(order), batch):
+            gammas = order[start:start + batch]
+            pres = [seg.preprocess_image(rgb, gamma=g, bg_sx=10, bg_sy=10, cn_sx=10, cn_sy=10, apply_bilateral=True,
+                                         alter_gamma=True)[0] for g in gammas]
+            made = [None] * len(gammas)
+            if batch > 1:
+                from camera.ModelManager import ModelManager
+                images = [cv2.cvtColor(p, cv2.COLOR_GRAY2RGB) if p.ndim == 2 else p for p in pres]
+                results, note = ModelManager.get_instance().generateMasks(seg.mask_generator, images)
+                made = [m for m, _ in results]
+                if note:
+                    from logutils.Logger import MessageType
+                    from logutils.SlaveLoggers import logBoth
+                    logBoth('logWarning', "camera.FindHubHoles", f"FindHubHoles: {note}", MessageType.RISK)
+            for gamma, pre, masks in zip(gammas, pres, made):
+                yield gamma, FindHubHoles._candidateSets(seg, pre, n, masks)
+
+    @staticmethod
+    def _holesInWideAnnulus(rgb: np.ndarray, model: str, centre, refine: bool = False) -> Dict:
         n = FindHubHoles.holeCount(model)
         seg = FindHubHoles._engine()
         seg.annular_center = (int(round(centre[0])), int(round(centre[1])))
@@ -706,10 +747,7 @@ class FindHubHoles:
         areaMax = float(FindHubHoles.HOLES_AREA_MAX_DOSTPLUS if model == DOSTPLUS else FindHubHoles.HOLES_AREA_MAX_DOST)
         low, high = (float(v) for v in FindHubHoles.HOLES_CIRCLE_RADIUS)
         tries, looked = [], []
-        for gamma in determine_smart_gamma_order(rgb):
-            preprocessed, _ = seg.preprocess_image(rgb, gamma=gamma, bg_sx=10, bg_sy=10, cn_sx=10, cn_sy=10,
-                                                   apply_bilateral=True, alter_gamma=True)
-            candidates, masks, others = FindHubHoles._candidateSets(seg, preprocessed, n)
+        for gamma, (candidates, masks, others) in FindHubHoles._gammaCandidates(seg, rgb, n):   # CHANGES 460
             if not candidates:
                 tries.append(f"gamma {gamma}: no set of {n}" + (f" ({others} of the other count)" if others else ""))
                 continue

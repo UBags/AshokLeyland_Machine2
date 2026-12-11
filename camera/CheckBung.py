@@ -301,6 +301,10 @@ class CheckBung:
             """Preprocess a single gamma variant."""
             return segmenter._preprocess_image(anImage_rgb, gamma)
 
+        # CHANGES 460: the masks GAMMAS_BATCH gammas at a time on ModelManager's model sets (BungSegmenter.GammaBatches);
+        # this loop judges the gammas in the same order and stops where it did before
+        batches = BS_MODULE.GammaBatches(segmenter, gamma_sequence, preprocess_single_gamma)
+
         # STEP 2: LAZY EVALUATION with parallel preprocessing
         try:
             # Use ThreadPoolExecutor for parallel preprocessing
@@ -344,7 +348,8 @@ class CheckBung:
                             preprocessed,
                             gamma,
                             expected_count=expected_count,
-                            model_type=model
+                            model_type=model,
+                            generated=batches.masksFor(idx, preprocessed)
                         )
 
                     if PRINT_BATCH_SEGMENTATION:
