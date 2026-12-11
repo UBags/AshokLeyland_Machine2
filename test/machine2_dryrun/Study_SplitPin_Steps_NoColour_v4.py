@@ -648,6 +648,47 @@ def _layer(img, masks, alpha=0.6):
     return out
 
 
+def distinctColours(masks, minHueGap=0.12):
+    """CHANGES 445 (as SAMSegmentation_v0.996, CHANGES 440 - 442): BGR colour per mask, painted largest first - each its
+    own hue (golden-ratio hues), one overlapping a mask already painted gets the hue farthest from those it overlaps;
+    shade by layer: a mask lying on a light one dark, on a dark one light (the mask showing under most of its pixels),
+    on none light. Returns (paint order, colours)."""
+    import colorsys
+    order = sorted(range(len(masks)), key=lambda k: -int(masks[k].sum()))
+    golden = [(k * 0.618033988749895) % 1.0 for k in range(96)]
+    hd = lambda a, b: min(abs(a - b) % 1.0, 1.0 - abs(a - b) % 1.0)
+    hues, layer, cols = {}, {}, [None] * len(masks)
+    top = np.full(masks[0].shape, -1, np.int32) if masks else None
+    for n_, i in enumerate(order):
+        under = top[masks[i]]
+        under = under[under >= 0]
+        nbrs = set(int(v) for v in np.unique(under))
+        h = golden[n_ % len(golden)]
+        if nbrs and min(hd(h, hues[j]) for j in nbrs) < minHueGap:
+            h = max(golden, key=lambda x: min(hd(x, hues[j]) for j in nbrs))
+        hues[i] = h
+        layer[i] = 1 + layer[int(np.bincount(under).argmax())] if len(under) else 0
+        sat, val = (0.40, 1.00) if layer[i] % 2 == 0 else (1.00, 0.45)
+        r, g, b = colorsys.hsv_to_rgb(h, sat, val)
+        cols[i] = (int(b * 255), int(g * 255), int(r * 255))
+        top[masks[i]] = i
+    return order, cols
+
+
+def _distinctLayer(img, masks, alpha=0.75):
+    """The masks in distinctColours' colours, largest first, each outlined in its colour."""
+    if not masks:
+        return img.copy()
+    order, cols = distinctColours(masks)
+    out = img.copy()
+    for j in order:                         # each mask filled then outlined, so a smaller one covers a larger one's outline
+        col = np.array(cols[j], np.float32)
+        out[masks[j]] = (alpha * col + (1 - alpha) * img[masks[j]].astype(np.float32)).astype(np.uint8)
+        cs, _ = cv2.findContours(masks[j].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(out, cs, -1, cols[j], 1)
+    return out
+
+
 def _discBGR(geo):
     ox, oy = geo["sp"]["origin"]
     d = geo["sp"]["disc"]
@@ -730,7 +771,7 @@ def washerPicture(geo, res):
 def uniquePicture(geo, res):
     """(6) the unique masks (each its own colour, largest first), the disc of discR (grey), the washer outline."""
     img = V3.drawProfiles(geo, geo["crop"])
-    img = _layer(img, [m["mask"] for m in res["unique"]]) if res["unique"] else img
+    img = _distinctLayer(img, [m["mask"] for m in res["unique"]])
     cx, cy = res["centre"]
     cv2.circle(img, (int(round(cx)), int(round(cy))), int(OPTIONS["discR"]), (160, 160, 160), 1, cv2.LINE_AA)
     return V3.view(geo, res, img, half=int(OPTIONS["discR"]) + 4)
@@ -1143,6 +1184,8 @@ def main():
                 self.goto(step)
             if self.autoRun:
                 self.autoDone()
+            else:                                   # CHANGES 445: OK sound when the pin head was found, else NOT OK
+                V3.playHeadSound(bool(self.res is not None and (self.res.get("head") or {}).get("confirmed")))
 
         def toggleRunPictures(self):
             if self.autoRun:
@@ -1162,7 +1205,7 @@ def main():
                 self.autoDone()
 
         def autoDone(self):
-            V3.playHeadSound(bool(self.res is not None and self.res.get("ok")))
+            V3.playHeadSound(bool(self.res is not None and (self.res.get("head") or {}).get("confirmed")))
             if self.pictureBox.currentIndex() >= self.pictureBox.count() - 1:
                 self.autoRun = False
                 self.runPics.setText("Run pictures one after another")

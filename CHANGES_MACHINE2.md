@@ -10531,3 +10531,18 @@ corresponds to the legs overlaid - bottom right.
   (643.5, 341.5), washer found in each gamma; unique: a head (317 px) and a 1 px smaller copy dropped as parts of a
   head+shank mask (423 px), a 29 px fragment kept (under half), a mask outside the disc left out. Window under Xvfb:
   steps 1 - 10, the four panels filled as described. Not run with YOLO or on the GPU (Uddi tests).
+
+## 445. Study v4: OK / NOT OK sound for every picture; unique masks in distinct colours (2026-12-11)
+
+Uddi (16:50, screenshot of 30 Nov, head found): (a) pin head found -> the OK sound, not found -> the NOT OK sound;
+(b) top right: each unique mask in its own colour, overlapping masks clearly distinguishable.
+- `Study_SplitPin_Steps_NoColour_v4.py` (both folders): `onLoaded` plays v3's `playHeadSound` after every picture (head
+  confirmed -> the short beep, else BadComponent.wav); "Run pictures one after another" the same (it played on `ok`,
+  head + cross-verify, before).
+- `distinctColours` / `_distinctLayer` (as SAMSegmentation_v0.996's CHANGES 440 - 442): painted largest first; each mask
+  its own golden-ratio hue, one overlapping masks already painted takes the hue farthest from theirs; light on none or
+  on a dark mask, dark on a light one (the mask under most of its pixels); each mask filled (alpha 0.75) and outlined
+  in turn, so a smaller mask covers a larger one's outline. Used for the unique masks (top right).
+- Checked on made-up masks (a large disc, two nested on its edge, one overlapping, one apart): light pink, dark green,
+  light cyan on it, dark blue, light magenta apart - all distinct, no outline across a smaller mask. Compiled; window
+  not run here.
