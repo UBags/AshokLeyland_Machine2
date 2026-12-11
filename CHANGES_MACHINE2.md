@@ -10403,3 +10403,17 @@ its oval); with the hole inside the mask (16:47:05) it scored 0.84 - solidity me
 - Spinners: "head: outer profile / oval from ... to ..." replace "head: solidity >=".
 - Checked on made-up shapes: filled teardrop fill 0.94, the same teardrop as a hollow wire outline 0.96 (outer profile
   636 px from a 398 px mask), an open C 0.40. Not run on pictures (Uddi tests).
+
+## 439. SAMSegmentation_v0.996: Uddi's settings as the defaults; larger masks painted first (2026-12-11)
+
+Uddi (10:23, his laptop copy of `test/SAMSegmentation_v0.996.py` and a screenshot of its window): make these the
+defaults; where a smaller mask overlaps a larger one, paint the larger first, then the smaller (with three: largest,
+middle, smallest; and so on), so that they can be seen.
+- `test/SAMSegmentation_v0.996.py` replaced by his copy (the repo held an older one: centre 632,360, conf 0.3, IoU 0.7,
+  min area 150, ...), line endings LF. Defaults as in his window: gamma on, 2.0 (was 4.0); max area 10000 (was 1000);
+  the rest already so in his copy - model DOSTPLUS, bilateral off, Bilateral->Gamma, conf 0.02, IoU 0.95, min area 20,
+  Grid+ on, inner region kept, CX 644 / CY 342 / InR 0 / OutR 250, BgNorm on 40 / 40, ContrastNorm off 10 / 10,
+  channel all, Final Bilateral on, invert off.
+- `_create_raw_mask_overlay` (all masks) and `_create_mask_overlay` (winning group): masks painted and outlined in order
+  of area, largest first, smallest last (each keeps its own colour), so a smaller mask on a larger one stays on top.
+- Compiled; not run (needs the laptop's models; Uddi tests). `archive/test/` copy left as it was.

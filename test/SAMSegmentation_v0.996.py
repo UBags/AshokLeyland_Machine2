@@ -2328,7 +2328,7 @@ class MobileSAMv2SegmentationApp:
         # self.annular_inner_radius = 0
 
         # # For testing nut and plate washer
-        self.annular_center = (632, 360)
+        self.annular_center = (644, 342)
         self.annular_outer_radius = 250
         self.annular_inner_radius = 0
         # StringVars for annular parameter text boxes (editable at runtime)
@@ -2367,18 +2367,18 @@ class MobileSAMv2SegmentationApp:
         self.gamma_first = tk.BooleanVar(value=False)
 
         # MobileSAMv2 parameter controls
-        self.conf_thresh_values = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5]
-        self.conf_thresh_var = tk.StringVar(value="0.3")
+        self.conf_thresh_values = [0.02, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5]
+        self.conf_thresh_var = tk.StringVar(value="0.02")
 
-        self.iou_thresh_values = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
-        self.iou_thresh_var = tk.StringVar(value="0.7")
+        self.iou_thresh_values = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95]
+        self.iou_thresh_var = tk.StringVar(value="0.95")
 
-        self.min_area_values = [50, 100, 150, 250, 300, 350, 400, 450, 500]
-        self.min_area_var = tk.StringVar(value="150")
+        self.min_area_values = [20, 40, 50, 100, 150, 250, 300, 350, 400, 450, 500, 750, 1000, 2500, 3000, 5000, 10000, 20000]
+        self.min_area_var = tk.StringVar(value="20")
 
         self.max_area_values = [700, 800, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700,
                                 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2600, 2700,
-                                2800, 2900, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000]
+                                2800, 2900, 3000, 3500, 4000, 4500, 5000, 6000, 7000, 8000, 9000, 10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 75000, 90000, 100000, 150000]
         self.max_area_var = tk.StringVar(value="10000")
 
         self.use_grid_var = tk.BooleanVar(value=True)
@@ -2386,7 +2386,7 @@ class MobileSAMv2SegmentationApp:
 
         # Gamma value selection
         self.gamma_values = [round(0.5 + i * 0.25, 2) for i in range(25)]
-        self.gamma_var = tk.StringVar(value="4.0")
+        self.gamma_var = tk.StringVar(value="2.0")
 
         # Precompute all gamma LUTs
         self.gamma_luts = {gamma: self._create_gamma_lut(gamma) for gamma in self.gamma_values}
@@ -3473,11 +3473,15 @@ class MobileSAMv2SegmentationApp:
 
             colors.append(tuple(int(v * 255) for v in rgb))
 
+        # Paint the largest mask first and the smallest last, so a smaller mask lying on a larger one stays visible
+        # (each mask keeps its own colour)
+        paint_order = sorted(range(len(masks)), key=lambda k: -int(masks[k]['segmentation'].sum()))
+
         # Create overlay
         overlay = np.zeros_like(result)
 
-        for i, mask_data in enumerate(masks):
-            mask = mask_data['segmentation']
+        for i in paint_order:
+            mask = masks[i]['segmentation']
             color = colors[i]
 
             for c_idx in range(3):
@@ -3494,9 +3498,9 @@ class MobileSAMv2SegmentationApp:
                 result[:, :, c_idx]
             )
 
-        # Draw contours
-        for i, mask_data in enumerate(masks):
-            mask = mask_data['segmentation'].astype(np.uint8)
+        # Draw contours (same order: largest first, smallest on top)
+        for i in paint_order:
+            mask = masks[i]['segmentation'].astype(np.uint8)
             contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             color = colors[i]
             cv2.drawContours(result, contours, -1, color, 1)
@@ -4002,11 +4006,12 @@ class MobileSAMv2SegmentationApp:
         # Step 6: Render masks with group colors
         overlay = np.zeros_like(result)
 
-        # Only render masks that are in the filtered groups
-        for orig_idx, mask_data in enumerate(masks):
-            if orig_idx not in mask_to_group:
-                continue  # Skip masks not in winning groups
+        # Paint the largest mask first and the smallest last, so a smaller mask lying on a larger one stays visible
+        paint_order = sorted(mask_to_group.keys(), key=lambda k: -int(masks[k]['segmentation'].sum()))
 
+        # Only render masks that are in the filtered groups
+        for orig_idx in paint_order:
+            mask_data = masks[orig_idx]
             mask = mask_data['segmentation']
             group_id = mask_to_group[orig_idx]
             color = group_colors[group_id]
@@ -4025,12 +4030,9 @@ class MobileSAMv2SegmentationApp:
                 result[:, :, c_idx]
             )
 
-        # Step 8: Draw contours with group colors
-        for orig_idx, mask_data in enumerate(masks):
-            if orig_idx not in mask_to_group:
-                continue  # Skip masks not in winning groups
-
-            mask = mask_data['segmentation'].astype(np.uint8)
+        # Step 8: Draw contours with group colors (same order: largest first, smallest on top)
+        for orig_idx in paint_order:
+            mask = masks[orig_idx]['segmentation'].astype(np.uint8)
             contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             group_id = mask_to_group[orig_idx]
             color = group_colors[group_id]
