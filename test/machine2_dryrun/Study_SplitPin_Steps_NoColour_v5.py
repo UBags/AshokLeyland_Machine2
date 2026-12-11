@@ -1558,6 +1558,8 @@ def main():
             row = QHBoxLayout()
             fb = QPushButton("Folder...")
             fb.clicked.connect(self.chooseFolder)
+            pb = QPushButton("Choose picture...")          # CHANGES 458: any one picture, processed at once
+            pb.clicked.connect(self.choosePicture)
             self.pictureBox = QComboBox()
             self.pictureBox.setMinimumWidth(260)
             prev, nxt = QPushButton("< Picture"), QPushButton("Picture >")
@@ -1578,7 +1580,7 @@ def main():
             reset.clicked.connect(lambda: self.act(0))
             self.stepLabel = QLabel("")
             # CHANGES 446 (Uddi 17:01): six lines - two of buttons, four of values - so the window fits the screen
-            for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side):
+            for wdg in (fb, pb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side):
                 row.addWidget(wdg)
             row2 = QHBoxLayout()
             d = QPushButton("Defaults")
@@ -1718,16 +1720,39 @@ def main():
             n, ok = len(self.verdicts), sum(self.verdicts.values())
             self.countLabel.setText(f"processed {n}: OK {ok}, NOT OK {n - ok}")
 
-        def setFolder(self, folder):
+        def setFolder(self, folder, show=True):
             self.verdicts = {}
             self.showCounts()
+            self.folder = pathlib.Path(folder)
             self.items = picturesIn(folder)
             self.pictureBox.clear()
             self.pictureBox.addItems([f"{lab or '-'}  {p.name}" for p, lab in self.items])
             self.status.setText(f"{len(self.items)} pictures in {folder}")
             self.loadedKey = None
-            if self.items:
+            if self.items and show:
                 self.act(0)
+
+        def choosePicture(self):
+            """CHANGES 458 (Uddi 22:04): one picture chosen by its file; its folder becomes the window's list (the counts are
+            kept when it is the folder already shown), the picture is selected and run through every step."""
+            if self.busy:
+                self.status.setText("still working - wait")
+                return
+            start = str(getattr(self, "folder", HERE))
+            chosen, _ = QFileDialog.getOpenFileName(self, "Split pin picture", start,
+                                                    "Pictures (" + " ".join(f"*{e}" for e in sorted(S.EXT)) + ");;All files (*)")
+            if not chosen:
+                return
+            pic = pathlib.Path(chosen)
+            if pathlib.Path(getattr(self, "folder", "")).resolve() != pic.parent.resolve():
+                self.setFolder(pic.parent, show=False)
+            idx = next((k for k, (q, _) in enumerate(self.items) if q.resolve() == pic.resolve()), None)
+            if idx is None:                         # e.g. a picture beside OK / NOT OK subfolders: added to the list
+                self.items.append((pic, ""))
+                self.pictureBox.addItem(f"-  {pic.name}")
+                idx = len(self.items) - 1
+            self.pictureBox.setCurrentIndex(idx)
+            self.act(len(STEPS) - 1)
 
         def readBoxes(self):
             for k, wdg in self.valueBoxes.items():

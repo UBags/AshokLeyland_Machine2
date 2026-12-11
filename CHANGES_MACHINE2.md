@@ -10767,3 +10767,11 @@ three; the highest share wrong (r 41) and two agreeing -> the two; none >= 0.60 
 16:24:25 (sandbox, grid masks, DOSTPLUS): gammas 2 / 1 kept (r 45.6 / 45.4, centres 1.0 px apart), gamma 0.75 (r 45.4,
 same centre) dropped for share 0.59 < 0.60 - OK as before. 0.60 is close to good masks' shares (0.59 - 0.68 seen; the
 cut ones 0.46 - 0.50): 0.55 would keep them; to be settled on a folder run.
+
+## 458. Study v5: "Choose picture..." button (2026-12-11)
+
+Uddi (22:04): a button to choose a picture for processing. "Choose picture..." beside "Folder...": a file dialog
+(.png / .jpg / .jpeg / .bmp), starting in the folder shown; the picture's folder becomes the list (the counts are kept
+when it is the folder already shown; a picture not in `picturesIn`'s list - e.g. beside OK / NOT OK subfolders - is
+added to it); the picture is selected and run through every step (as "Run all"). Run: py_compile; under Xvfb with the
+dialog stubbed: 28 Nov 16:24:25 chosen in /tmp/p1 -> list index 1 selected, run to the last step.
