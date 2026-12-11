@@ -1492,7 +1492,7 @@ class ImageProcessor():
             return CheckSplitPinAndWasher.checkSplitPinAndWasher(anImage=anImage,
                                                                  currentPictures=ImageProcessor.currentPictures,
                                                                  componentQRCode=ImageProcessor.currentComponentQRCodeValue,
-                                                                 gamma=gamma)
+                                                                 gamma=gamma, hubCentre=ImageProcessor.hubCentre)
         except Exception as e:
             logBoth('logCritical', ImageProcessor.logSource,
                     f"Exception in ImageProcessor.checkSplitPinAndWasher: {e}",

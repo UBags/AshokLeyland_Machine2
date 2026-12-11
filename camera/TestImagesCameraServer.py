@@ -186,6 +186,10 @@ class VisionTestServer:
                                + " with an OK result (its bearing ring is needed)")
         if state == MS.READ_TAKE_PICTURE_FOR_CHECKING_CAP and pictures.get(nutAndPlateWasherPictureKeyString) is None:
             missing.append(CHECK_NAMES[MS.READ_TAKE_PICTURE_FOR_CHECKING_NUT_AND_PLATEWASHER])
+        # CHANGES 459: the split pin check (study v5) centres its disc on the hub check's centre - the hub test OK first
+        if state == MS.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER and not self.IP.hubCentre:
+            missing.append(CHECK_NAMES[MS.READ_TAKE_PICTURE_FOR_CHECKING_HUB_AND_BOTTOM_BEARING] + " with an OK result (its hub "
+                           "centre is needed)")
         return missing
 
     def usedInputs(self, state) -> list:
@@ -196,8 +200,7 @@ class VisionTestServer:
             lines.append("knuckle frame: from the Knuckle test" if self.IP.visionFrame
                          else "knuckle frame: none - the centres in the properties file are used (fallback)")
         if state in (MS.READ_TAKE_PICTURE_FOR_CHECKING_BUNG_FOR_COMPONENT_PRESS, MS.READ_TAKE_PICTURE_FOR_CHECKING_CAP,
-                     MS.READ_TAKE_PICTURE_FOR_CHECKING_BUNG_FOR_CAP_PRESS,
-                     MS.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER):
+                     MS.READ_TAKE_PICTURE_FOR_CHECKING_BUNG_FOR_CAP_PRESS):
             lines.append("hub centre: from the Hub and bottom bearing test" if self.IP.hubCentre
                          else "hub centre: none - the check's own fallback is used (no Hub and bottom bearing test OK)")
         if state in (MS.READ_TAKE_PICTURE_FOR_CHECKING_BUNG_FOR_COMPONENT_PRESS,
@@ -205,6 +208,7 @@ class VisionTestServer:
             lines.append("bearing ring: from the Top bearing test" if self.IP.getBearingProfile() is not None
                          else "bearing ring: none - the whole picture is used (fallback)")
         if state == MS.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER:
+            lines.append("hub centre: from the Hub and bottom bearing test (the disc of MobileSAM on it)")
             lines.append("the Machine Settings switch of this check is not applied: the check is run")
         return lines
 

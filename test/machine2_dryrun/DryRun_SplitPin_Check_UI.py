@@ -1,7 +1,16 @@
 """
 DryRun_SplitPin_Check_UI - the real split pin and washer check (CheckSplitPinAndWasher, state 20; CHANGES 307:
-unpainted legs; since CHANGES 337 the steps and values of Study_SplitPin_Steps_NoColour_v2) on pictures, with this machine's settings, one
-picture at a time with the check's own marked picture.
+unpainted legs; since CHANGES 459 study v5's check, camera/SplitPinV5 - before, since CHANGES 337, the steps and values of
+Study_SplitPin_Steps_NoColour_v2) on pictures, with this machine's settings, one picture at a time with the check's own
+marked picture.
+
+Since CHANGES 459 (method v5, vision.<vendor>.splitpinandwasher.method; --method v2 = the check of CHANGES 337 - 458):
+  - the disc MobileSAM sees is centred on the hub-check centre; here --hub-centre x,y (default 644,342 = the study's disc
+    centre, so that production and the study see the same disc);
+  - --auto runs every picture through production (SplitPinV5.measure) AND through Study_SplitPin_Steps_NoColour_v5's
+    own functions (its loadOne, on production's three model sets - the same weights, one copy in GPU memory); every
+    stage's result (the masks of each gamma, the hub holes, the washer masks, the profiles, the ring, the unique masks, the
+    head, the legs, region X) must be identical, timings apart. Exit code 0 when every picture agrees; 1 otherwise.
 
   1. Starts with the folder given on the command line, else this folder's splitpin_images/ (sub-folders OK/ and
      NOT_OK/: an expected verdict from the sub-folder, the folder's own pictures without one; those of
@@ -29,6 +38,7 @@ dark-blob finder with its own offsets (no YOLO weights needed; MobileSAM still i
 ModelManager cannot load its models). No Redis, PLC or camera needed.
 
 Run from the project root:   python test/machine2_dryrun/DryRun_SplitPin_Check_UI.py   [<folder>] [--auto] [--model DOST|DOSTPLUS]
+                                                       [--side LH|RH|auto] [--method v5|v2] [--hub-centre x,y]
                                                        [--holes morphology] [--hub-image <hub picture>]
 """
 import os
@@ -93,6 +103,15 @@ def picturesIn(folder: pathlib.Path):
 
 
 _recorder = None  # HubHolesRecorder, installed in __main__: the hub's holes ringed on the picture, HUBHOLES line
+# --method v5|v2 (CHANGES 459): the production check's method; default this machine's vision.<vendor>.splitpinandwasher.method
+METHOD = {"value": (sys.argv[sys.argv.index("--method") + 1].lower()
+                    if "--method" in sys.argv and sys.argv.index("--method") + 1 < len(sys.argv) else str(CheckModule.METHOD).lower())}
+if METHOD["value"] not in ("v5", "v2"):
+    sys.exit(f"--method must be v5 or v2, not {METHOD['value']}")
+# --hub-centre x,y (CHANGES 459): the hub-check centre the v5 method's disc is centred on (production: ImageProcessor.hubCentre)
+_hc = (sys.argv[sys.argv.index("--hub-centre") + 1] if "--hub-centre" in sys.argv and sys.argv.index("--hub-centre") + 1 < len(sys.argv)
+       else "644,342").split(",")
+HUB_CENTRE = dict(cx=float(_hc[0]), cy=float(_hc[1]), kind="--hub-centre")
 # --side LH|RH|auto (CHANGES 352; "Side" in the window): production takes the side from the QR code; here one side for
 # every picture, the same for production and the study; auto = both pin axes (step 1 of the head search)
 SIDE = {"value": (sys.argv[sys.argv.index("--side") + 1].upper()
@@ -125,14 +144,21 @@ def runCheck(path: pathlib.Path):
     if _recorder is not None:
         _recorder.clear()
     started = time.perf_counter()
-    result = CheckSplitPinAndWasher.measure(image, currentModel(), currentSide())
-    marked = CheckSplitPinAndWasher.markedPicture(result)
+    if METHOD["value"] == "v5":                                       # CHANGES 459
+        import camera.SplitPinV5 as V5
+        result = V5.measure(image, currentModel(), currentSide(), HUB_CENTRE)
+        marked = V5.markedPicture(result)
+    else:
+        result = CheckSplitPinAndWasher.measure(image, currentModel(), currentSide())
+        marked = CheckSplitPinAndWasher.markedPicture(result)
     elapsed = time.perf_counter() - started
     LAST.clear(); LAST.update(result=result, image=image)
     holes = _recorder.take() if _recorder is not None else []
     if holes and marked is not None:
         marked = _recorder.draw(marked, holes)
     values = "; ".join(f"{k} {v}" for k, v in result["values"].items())
+    if METHOD["value"] == "v5":
+        values += f"\n      TIME {V5.timeLine(result)}"
     if holes:
         values += f"\n      HUBHOLES {_recorder.text(holes)}"
     return ("OK" if result["ok"] else "NOT OK"), marked, elapsed, result["reason"], values
@@ -194,8 +220,98 @@ def studyRun(path: pathlib.Path, model: str) -> dict:
                 a=N.assessOK(geo, red))
 
 
+_STUDY5 = {}
+TIMING_KEYS = {"tm", "timing", "tSam", "tPrep", "tFit", "tV2", "tConfirm", "tHmt", "tPrompts", "tLegMasks", "tRansac", "t", "from",
+               "to", "start", "end", "emptyCache", "oom", "embed", "yolo", "boxes", "grid", "total", "boxDecode", "boxToCpu",
+               "boxAreas"}
+
+
+def studyV5():
+    """Study_SplitPin_Steps_NoColour_v5 imported once; its model sets = production's (ModelManager.getModelSets - built
+    exactly as the study's loadSet: one copy of the models in GPU memory, and production's GPU cap)."""
+    if not _STUDY5:
+        import Study_SplitPin_Steps_NoColour_v5 as N
+        from camera.ModelManager import ModelManager
+        N._MODELS["sets"] = ModelManager.get_instance().getModelSets(len(N.GAMMAS4))
+        _STUDY5.update(N=N)
+    return _STUDY5
+
+
+def differences(a, b, path="", out=None, depth=0) -> list:
+    """Every difference between two results (dicts / lists / arrays / numbers), timings apart."""
+    import numpy as np
+    out = [] if out is None else out
+    if len(out) > 12 or depth > 12:
+        return out
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b), key=str):
+            if k in TIMING_KEYS:
+                continue
+            if k not in a or k not in b:
+                out.append(f"{path}.{k}: only in {'the study' if k in a else 'production'}")
+                continue
+            differences(a[k], b[k], f"{path}.{k}", out, depth + 1)
+    elif isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        if len(a) != len(b):
+            out.append(f"{path}: {len(a)} vs {len(b)} items")
+        else:
+            for i, (x, y) in enumerate(zip(a, b)):
+                differences(x, y, f"{path}[{i}]", out, depth + 1)
+    elif isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        if not (isinstance(a, np.ndarray) and isinstance(b, np.ndarray) and a.shape == b.shape
+                and np.array_equal(a, b, equal_nan=a.dtype.kind == "f")):
+            out.append(f"{path}: arrays differ")
+    elif isinstance(a, float) and isinstance(b, float):
+        if not (a == b or (np.isnan(a) and np.isnan(b))):
+            out.append(f"{path}: {a!r} vs {b!r}")
+    elif callable(a) and callable(b):
+        pass
+    else:
+        try:
+            eq = a == b
+            eq = bool(eq.all()) if isinstance(eq, np.ndarray) else bool(eq)
+        except Exception:
+            eq = False
+        if not eq:
+            out.append(f"{path}: {str(a)[:60]!r} vs {str(b)[:60]!r}")
+    return out
+
+
+def compareV5(path: pathlib.Path, result: dict) -> list:
+    """CHANGES 459: production's v5 result against Study_SplitPin_Steps_NoColour_v5's loadOne on the same picture with the
+    same disc centre (--hub-centre; the study's own is (644, 342)) - every stage, the masks of each gamma included."""
+    import numpy as np
+    N = studyV5()["N"]
+    N.V2.PIN_SIDE["side"] = currentSide()
+    centre = (int(round(HUB_CENTRE["cx"])), int(round(HUB_CENTRE["cy"])))
+    N.SAM_CENTRE = centre
+    geoS, resS = N.loadOne(path, None, currentModel())
+    geoP, resP = result.get("geo"), result.get("res")
+    out = []
+    spS, spP = (geoS or {}).get("sp") or {}, (geoP or {}).get("sp") or {}
+    if spS and spP:
+        for g in N.GAMMAS4:
+            a, b = spS["perGamma"][g], spP["perGamma"][g]
+            if len(a) != len(b) or any(not np.array_equal(x["segmentation"], y["segmentation"]) for x, y in zip(a, b)):
+                out.append(f"masks of gamma {g:g}: {len(a)} vs production {len(b)}")
+    if (geoS is None) != (geoP is None) or (resS is None) != (resP is None):
+        out.append("the study and production stopped at different steps "
+                   f"(study: {(geoS or {}).get('note') or 'through'}; production: {result.get('reason') or 'through'})")
+    if geoS is not None and geoP is not None:
+        skip = {"sp", "name", "label"}
+        out += differences({k: v for k, v in geoS.items() if k not in skip}, {k: v for k, v in geoP.items() if k not in skip}, "geo")
+    if resS is not None and resP is not None:
+        out += differences(resS, resP, "res")
+    okS = bool(resS is not None and resS["ok"])
+    if okS != bool(result["ok"]):
+        out.append(f"verdict {'OK' if result['ok'] else 'NOT OK'} vs the study's {'OK' if okS else 'NOT OK'}")
+    return out
+
+
 def compare(path: pathlib.Path, result: dict) -> list:
     """Differences between the production result and the study's on the same picture (empty = identical)."""
+    if METHOD["value"] == "v5":
+        return compareV5(path, result)
     import numpy as np
     from camera import CheckSplitPinAndWasher as M
     s = studyRun(path, currentModel())
@@ -229,16 +345,22 @@ def compare(path: pathlib.Path, result: dict) -> list:
 
 def auto(folder: pathlib.Path) -> int:
     items = picturesIn(folder) if folder.is_dir() else []
-    print(f"Model: {currentModel()} (--model); side {currentSide()} (--side) - production's check against Study_SplitPin_Steps_NoColour_v2",
-          flush=True)
+    study_ = "Study_SplitPin_Steps_NoColour_v5" if METHOD["value"] == "v5" else "Study_SplitPin_Steps_NoColour_v2"
+    print(f"Model: {currentModel()} (--model); side {currentSide()} (--side); method {METHOD['value']} (--method)"
+          + (f", hub centre ({HUB_CENTRE['cx']:g}, {HUB_CENTRE['cy']:g}) (--hub-centre)" if METHOD["value"] == "v5" else "")
+          + f" - production's check against {study_}", flush=True)
     if not items:                             # nothing checked is not a pass
         print(f"No pictures in {folder} (nor in its OK\\ / NOT_OK\\ sub-folders)\nRESULT: FAIL (no pictures)", flush=True)
         return 1
     print(f"Folder: {folder.resolve()} - {len(items)} pictures ({sum(e == 'OK' for _, e in items)} in OK\\, "
           f"{sum(e == 'NOT OK' for _, e in items)} in NOT_OK\\, {sum(e == '' for _, e in items)} in the folder itself)",
           flush=True)
-    study()
-    print(f"Study_SplitPin_Steps_NoColour_v2: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
+    if METHOD["value"] == "v5":
+        studyV5()
+        print("Study_SplitPin_Steps_NoColour_v5: on production's three model sets (ModelManager.getModelSets)", flush=True)
+    else:
+        study()
+        print(f"Study_SplitPin_Steps_NoColour_v2: MobileSAM from {_STUDY['src']} (the same model for the production check)", flush=True)
     counts, differ, labelled, matched, times = {}, [], 0, 0, []
     for path, expected in items:
         verdict, _, elapsed, reason, values = runCheck(path)
@@ -422,7 +544,7 @@ def window():
     root.mainloop()
 
 
-FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam")
+FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre")
 
 
 def folderFromArgs(argv=None):

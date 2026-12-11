@@ -132,6 +132,15 @@ def _warmUp(cps) -> None:
             except Exception:
                 pass
             cps.ImageProcessor.restoreState(snapshot)
+        # CHANGES 459: the split pin check's three model sets (camera/SplitPinV5, study v5) - loaded and each run once here,
+        # in parallel as in a check; their first YOLO call alone took ~2.2 s each on the laptop (study v4)
+        try:
+            import camera.CheckSplitPinAndWasher as SPM
+            if str(SPM.METHOD).strip().lower() == "v5":
+                import camera.SplitPinV5 as V5
+                _log('logInfo', f"Vision check worker: split pin model sets warmed up in {V5.warmUp():.1f} s")
+        except Exception as e:
+            _log('logWarning', f"Vision check worker: split pin model sets not warmed up ({e})")
     finally:
         cps.ImageProcessor.saveTrialPictures = saveTrialPictures
     _log('logInfo', f"Vision check worker: warm-up of the model-based checks took {time.monotonic() - t0:.1f} s "

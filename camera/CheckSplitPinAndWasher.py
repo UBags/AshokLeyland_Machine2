@@ -1,6 +1,11 @@
 """
 CheckSplitPinAndWasher - state 20: the split pin's legs must be bent round onto the split pin washer (CHANGES 307).
 
+Since CHANGES 459 (Uddi 2026-12-11) checkSplitPinAndWasher() runs study v5's check: camera/SplitPinV5.py
+(Study_SplitPin_Steps_NoColour_v5 reproduced function by function - three gammas of MobileSAM + YOLO on three model sets
+in parallel, the disc on this cycle's hub-check centre; see that module). METHOD (vision.<vendor>.splitpinandwasher.method)
+"v5" = that (both machines); "v2" = measure() below, the check of CHANGES 307 - 458 (study v2), kept.
+
 Unpainted legs: shiny metal on the shiny split pin washer. The steps and every default value are those of the study
 window test/machine2_dryrun/Study_SplitPin_Steps_NoColour_v2.py as of CHANGES 352 (Uddi, 2026-12-03), run as its
 "Run all" runs them with the window's defaults (CHANGES 337). The values are vision.<vendor>.splitpinandwasher.* keys
@@ -112,6 +117,9 @@ CosThetaConfigurator.getInstance()
 
 NB = 360
 T = np.deg2rad(np.arange(NB) + 0.5)
+
+METHOD = "v5"                                  # CHANGES 459: "v5" = camera/SplitPinV5 (study v5); "v2" = measure() below
+METHODS = ("v5", "v2")
 
 # ---- 2. washer by MobileSAM (Study_Washer_SAM.analyse)
 CROP_HALF = vInt("vision.splitpinandwasher.crop.half", 120)                             # crop 240 x 240 round the centre
@@ -1501,7 +1509,10 @@ class CheckSplitPinAndWasher():
 
     @staticmethod
     def checkSplitPinAndWasher(anImage: np.ndarray, currentPictures: Dict[str, np.ndarray | None] = None,
-                               componentQRCode: str = DOST, gamma: float = 2.0) -> Tuple[np.ndarray | None, bool]:
+                               componentQRCode: str = DOST, gamma: float = 2.0,
+                               hubCentre: Optional[Dict] = None) -> Tuple[np.ndarray | None, bool]:
+        """hubCentre: this cycle's checkHub() centre (ImageProcessor.hubCentre) - the v5 method's disc is centred on it;
+        none -> NOT OK (CHANGES 459)."""
         _src = getFullyQualifiedName(__file__, CheckSplitPinAndWasher)
         if componentQRCode is None:
             logBoth('logError', _src, "CheckSplitPinAndWasher: NOT OK - no QR code for the component", MessageType.ISSUE)
@@ -1511,14 +1522,25 @@ class CheckSplitPinAndWasher():
             return anImage, False
         model, side = CheckSplitPinAndWasher.sideFromQRCode(componentQRCode)
         started = time.perf_counter()
-        result = CheckSplitPinAndWasher.measure(anImage, model, side)   # CHANGES 352: the side for the head search's step 1
-        marked = CheckSplitPinAndWasher.markedPicture(result)
+        method = str(METHOD).strip().lower()
+        if method not in METHODS:
+            logBoth('logWarning', _src, f"CheckSplitPinAndWasher: method {METHOD!r} not one of {METHODS} - v5 used",
+                    MessageType.RISK)
+            method = "v5"
+        if method == "v5":                                             # CHANGES 459: study v5
+            import camera.SplitPinV5 as V5
+            result = V5.measure(anImage, model, side, hubCentre)
+            marked = V5.markedPicture(result)
+            logBoth('logInfo', _src, f"CheckSplitPinAndWasher (v5) time: {V5.timeLine(result)}", MessageType.GENERAL)
+        else:
+            result = CheckSplitPinAndWasher.measure(anImage, model, side)   # CHANGES 352: the side for the head search's step 1
+            marked = CheckSplitPinAndWasher.markedPicture(result)
         elapsed = time.perf_counter() - started
         values = "; ".join(f"{k} {v}" for k, v in result["values"].items())
         if result["ok"]:
-            logBoth('logInfo', _src, f"CheckSplitPinAndWasher: OK in {elapsed:.3f} s ({model}, QR side {side}) - {values}",
+            logBoth('logInfo', _src, f"CheckSplitPinAndWasher: OK in {elapsed:.3f} s ({model}, QR side {side}, {method}) - {values}",
                     MessageType.SUCCESS)
         else:
-            logBoth('logError', _src, f"CheckSplitPinAndWasher: NOT OK in {elapsed:.3f} s ({model}, QR side {side}) - "
+            logBoth('logError', _src, f"CheckSplitPinAndWasher: NOT OK in {elapsed:.3f} s ({model}, QR side {side}, {method}) - "
                                       f"{result['reason']}; {values}", MessageType.ISSUE)
         return (marked if marked is not None else anImage), bool(result["ok"])

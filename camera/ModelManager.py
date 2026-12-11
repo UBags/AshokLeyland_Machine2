@@ -131,10 +131,12 @@ if getattr(sys, 'frozen', False) or hasattr(sys, '__compiled__'):
 
 # ============================================================================
 
+import concurrent.futures
 import os
+import time
 import warnings
 import torch
-from typing import Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 from BaseUtils import get_project_root
 
@@ -143,6 +145,12 @@ from BaseUtils import getFullyQualifiedName
 from logutils.Logger import Logger
 import logutils.Logger  # noqa: F401 - was "from logutils.Logger import *"; nothing used from it, imported for its import-time effects
 import logutils.AbstractSlaveLogger  # noqa: F401 - was "from logutils.AbstractSlaveLogger import *"; nothing used from it, imported for its import-time effects
+
+# CHANGES 459: PyTorch's share of the GPU's memory at most, for the whole process (every check in the vision check worker)
+# - past it an out-of-memory error instead of a silent spill into system memory (study v4 / v5, CHANGES 449 (d): 0.8 on the
+# 4 GB laptop; Uddi: 0.9 in production, both machines). 0 = no cap. Set before the first model is loaded.
+from Configuration import CosThetaConfigurator    # noqa: E402
+GPU_MEMORY_FRACTION = CosThetaConfigurator.getTuning("models.gpu.memory.fraction", 0.9, minimum=0.0)
 
 # --- Add MobileSAM to path ---
 _PROJECT_ROOT = get_project_root()
@@ -227,6 +235,10 @@ class ModelManager:
     _instance: Optional['ModelManager'] = None
     _initialized = False
     _load_lock = threading.Lock()
+    _sets_lock = threading.Lock()         # CHANGES 459: the model sets (getModelSets); not _load_lock - that is not re-entrant
+    _parallel_lock = threading.Lock()     # CHANGES 459: one runParallel at a time
+    _gpu_cap_done = False
+    _parallelOwner = threading.local()    # CHANGES 459: marks a thread inside runParallel (nested call -> error)
     logSource: str = ""
 
     def __new__(cls):
@@ -254,6 +266,7 @@ class ModelManager:
         self.sam_model = None
         self.sam_predictor = None
         self.yolo_model = None
+        self.model_sets: List[dict] = []      # CHANGES 459: getModelSets
 
         ModelManager._initialized = True
 
@@ -278,6 +291,7 @@ class ModelManager:
                 )
 
             logBoth('logInfo', ModelManager.logSource, "Loading MobileSAM and YOLO models...", Logger.GENERAL)
+            ModelManager.capGpuMemory()
 
             # Verify model files exist
             if not os.path.exists(self.mobile_sam_path):
@@ -405,6 +419,131 @@ class ModelManager:
         if self.sam_model is None:
             self.load_models()
         return self.sam_model
+
+    # ------------------------------------------------------------------------------------- CHANGES 459: model sets
+    @staticmethod
+    def capGpuMemory() -> None:
+        """PyTorch's share of the GPU's memory capped at models.gpu.memory.fraction (0.9; 0 = no cap), once per process,
+        before the first model is loaded - study v5's cap (CHANGES 449 (d)), for every check of this process."""
+        if ModelManager._gpu_cap_done:
+            return
+        ModelManager._gpu_cap_done = True
+        if not torch.cuda.is_available() or not (0.0 < float(GPU_MEMORY_FRACTION) <= 1.0):
+            if float(GPU_MEMORY_FRACTION) > 1.0:
+                logBoth('logWarning', ModelManager.logSource, f"models.gpu.memory.fraction {GPU_MEMORY_FRACTION} > 1 - no "
+                                                              f"GPU memory cap", Logger.RISK)
+            return
+        torch.cuda.set_per_process_memory_fraction(float(GPU_MEMORY_FRACTION), 0)
+        total = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
+        logBoth('logInfo', ModelManager.logSource, f"PyTorch capped at {float(GPU_MEMORY_FRACTION):.0%} of the GPU's "
+                                                   f"{total:.1f} GB (models.gpu.memory.fraction)", Logger.GENERAL)
+
+    def _loadModelSet(self, k: int) -> dict:
+        """One model set exactly as study v5's loadSet: its own MobileSAM model (vit_t, mobile_sam.pt) and predictor, its own
+        YOLO (detection mode forced; None where the weights are missing - grid points only), its own CUDA stream."""
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        m = sam_model_registry["vit_t"](checkpoint=self.mobile_sam_path)
+        m.to(dev).eval()
+        pred = SamPredictor(m)
+        yolo = None
+        if os.path.isfile(self.yolo_path):
+            try:
+                yolo = YOLO(self.yolo_path, task="detect")
+                self._force_yolo_detection_mode(yolo)
+                yolo.to(dev)
+            except Exception as e:
+                logBoth('logWarning', ModelManager.logSource, f"Model set {k}: YOLO not loaded ({e}) - grid points only",
+                        Logger.RISK)
+        else:
+            logBoth('logWarning', ModelManager.logSource, f"Model set {k}: no YOLO weights ({self.yolo_path}) - grid "
+                                                          f"points only", Logger.RISK)
+        stream = torch.cuda.Stream() if dev == "cuda" else None
+        return dict(k=k, pred=pred, yolo=yolo, device=dev, stream=stream)
+
+    def getModelSets(self, n: int) -> List[dict]:
+        """n model sets (study v5's modelSets): each its own MobileSAM + predictor, YOLO and CUDA stream, so that n
+        threads can run MobileSAM + YOLO at the same time. Built once (more when more are asked for) and kept; separate
+        from the shared predictor / YOLO the other checks use, which are not touched."""
+        if not MOBILESAM_AVAILABLE:
+            raise ImportError("mobile_sam module not available")
+        with ModelManager._sets_lock:
+            if len(self.model_sets) < n:
+                ModelManager.capGpuMemory()
+                t0 = time.perf_counter()
+                while len(self.model_sets) < n:
+                    self.model_sets.append(self._loadModelSet(len(self.model_sets)))
+                mem = f", GPU memory {torch.cuda.memory_allocated() / 1024 ** 3:.2f} GB" if torch.cuda.is_available() else ""
+                logBoth('logInfo', ModelManager.logSource, f"{len(self.model_sets)} model sets (MobileSAM + YOLO) on "
+                        f"{self.model_sets[0]['device']} in {time.perf_counter() - t0:.1f} s{mem}",
+                        Logger.GENERAL)
+            return self.model_sets[:n]
+
+    @staticmethod
+    def isOutOfMemory(e: BaseException) -> bool:
+        """A CUDA out-of-memory error (torch.OutOfMemoryError; older PyTorch: a RuntimeError saying so) - study v5's _isOom."""
+        return isinstance(e, getattr(torch, "OutOfMemoryError", ())) or "out of memory" in str(e).lower()
+
+    @staticmethod
+    def freeGpuCache() -> Optional[Tuple[float, float, float]]:
+        """PyTorch's cached GPU blocks given back (study v5's freeGpuCache): (reserved before GB, after GB, seconds), or
+        None without a CUDA GPU."""
+        if not torch.cuda.is_available():
+            return None
+        t = time.perf_counter()
+        before = torch.cuda.memory_reserved() / 1024 ** 3
+        torch.cuda.empty_cache()
+        return before, torch.cuda.memory_reserved() / 1024 ** 3, time.perf_counter() - t
+
+    def runParallel(self, fn: Callable[[dict, Any], Any], items: List[Any], parallel: bool = True) -> Tuple[List[Any], Optional[str]]:
+        """The framework for vision checks that work on several pictures at once (CHANGES 459; study v5's samStage).
+        fn(modelSet, item) for every item, item i on model set i (getModelSets(len(items))), each in its own thread, and
+        every thread finished before this returns - (results in the items' order, note). The threads' GPU work runs
+        on the set's own CUDA stream only where fn enters it (torch.cuda.stream / inference_mode are per thread).
+        A thread that ran out of GPU memory: once all are done, PyTorch's cache is given back and its item run again
+        on set 0, one after another (note says so); any other exception is raised. parallel False (or no CUDA GPU): the
+        same fn on set 0, one item after another (the same results). One call at a time; a call from inside fn raises."""
+        if not ModelManager._parallel_lock.acquire(blocking=False):
+            if getattr(ModelManager._parallelOwner, "active", False):
+                raise RuntimeError("ModelManager.runParallel called from inside runParallel")
+            ModelManager._parallel_lock.acquire()
+        ModelManager._parallelOwner.active = True
+        try:
+            sets = self.getModelSets(len(items) if parallel else 1)
+            if not parallel or len(items) <= 1:
+                return [fn(sets[0], it) for it in items], None
+            with concurrent.futures.ThreadPoolExecutor(max_workers=len(items)) as ex:
+                futs = [ex.submit(ModelManager._inThread, fn, sets[i], it) for i, it in enumerate(items)]
+            errs = [f.exception() for f in futs]
+            bad = [i for i, e in enumerate(errs) if e is not None and ModelManager.isOutOfMemory(e)]
+            other = next((e for i, e in enumerate(errs) if e is not None and i not in bad), None)
+            if other is not None:
+                raise other
+            res = [None if i in bad else f.result() for i, f in enumerate(futs)]
+            note = None
+            if bad:
+                msg = str(errs[bad[0]]).split(". ")[0]
+                for e in errs:
+                    if e is not None:
+                        e.__traceback__ = None
+                del futs, errs
+                ModelManager.freeGpuCache()
+                tr = time.perf_counter()
+                for i in bad:
+                    res[i] = fn(sets[0], items[i])
+                note = (f"GPU out of memory with {len(items)} sets in parallel ({msg}) - item(s) "
+                        f"{', '.join(str(i) for i in bad)} run again on one set ({time.perf_counter() - tr:.2f} s)")
+            return res, note
+        finally:
+            ModelManager._parallelOwner.active = False
+            ModelManager._parallel_lock.release()
+
+    @staticmethod
+    def _inThread(fn, mset, item):
+        ModelManager._parallelOwner.active = True        # marks the pool's threads: runParallel from inside fn raises
+        try:
+            return fn(mset, item)
+        finally:
+            ModelManager._parallelOwner.active = False
 
 # =============================================================================
 # TESTING

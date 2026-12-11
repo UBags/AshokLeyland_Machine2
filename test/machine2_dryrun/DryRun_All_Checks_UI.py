@@ -124,7 +124,8 @@ def _singleCheck(state, img):
     else:
         IP.currentPictures[cps.splitPinAndWasherPictureKeyString] = img
         processed, ok = cps.CheckSplitPinAndWasher.checkSplitPinAndWasher(
-            anImage=img, currentPictures=IP.currentPictures, componentQRCode=IP.currentComponentQRCodeValue)
+            anImage=img, currentPictures=IP.currentPictures, componentQRCode=IP.currentComponentQRCodeValue,
+            hubCentre=IP.hubCentre)          # CHANGES 459: the v5 check's disc on the hub check's centre
     return bool(ok), processed, img
 
 

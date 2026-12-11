@@ -632,7 +632,8 @@ class ImageProcessorTestUI:
             # CheckSplitPinAndWasher.checkSplitPinAndWasher(image, qr_code) -> (processed_image, result)
             ImageProcessorTestUI.currentPictures[splitPinAndWasherPictureKeyString] = image
             processed_image, result = _requireCheck(CheckSplitPinAndWasher, "CheckSplitPinAndWasher").checkSplitPinAndWasher(anImage=image, currentPictures=ImageProcessorTestUI.currentPictures,
-                                                           componentQRCode=self.current_qr_code)
+                                                           componentQRCode=self.current_qr_code,
+                                                           hubCentre=getattr(CheckHubAndBottomBearing, "lastHubCentre", None))   # CHANGES 459
             return result, processed_image
 
         elif check_name == "cap":
