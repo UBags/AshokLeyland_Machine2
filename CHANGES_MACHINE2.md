@@ -10576,3 +10576,24 @@ pieces. In 443 - 446 the GPU work was not synchronised per part, so its time cou
   picture; on the first picture also loading the three model sets).
 - Sandbox (CPU, grid only), one picture: the block printed; the first picture's 6.5 s outside the parts = loading the
   three model sets; hub holes 1.2 s there = the first import of the hub segmenter (both once per run).
+
+## 448. Study v4: own CUDA stream per thread, GPU state per picture, --reverse / --only, faster washer RANSAC (2026-12-11)
+
+Uddi's timing run (17:21, 19 pictures, laptop GPU): the extra time of the "south" pictures is all in MobileSAM's box
+masks (0.35 - 0.90 s north, 0.40 - 3.29 s south) with the same box counts (23 - 31); the three gammas always end
+together with nearly equal decode times, and a thread whose YOLO ran late decoded in 0.15 s while the others took
+0.35 - 0.40 s - the threads share PyTorch's default CUDA stream (447 synchronised the device, so each waited for the
+others' work); the pictures ran north (16:35 - 16:41) then south (16:46 - 16:49), so the slowdown is also the run's
+later part (GPU heat / clocks / memory not ruled out); washer RANSAC 0.31 - 0.50 s on every picture; the first picture's
+15 s = 10.4 s loading the three sets + YOLO's first call. Uddi 17:26: build (a) - (d).
+- (a) `loadSet`: each set its own `torch.cuda.Stream`; `generate` runs in it and synchronises only it ("own CUDA
+  stream per thread", default; "shared default stream" = 443 - 447, window box "GPU", `--shared-stream`); the stream in
+  the TIMING DETAIL lines.
+- (b) `gpuState` before and after MobileSAM: temperature, SM / memory clocks, power, use, memory used, throttle reasons
+  (NVML if pynvml is installed, else nvidia-smi), PyTorch memory in use / reserved - in TIMING DETAIL.
+- (c) `--reverse` (last picture first) and `--only <text>` (pictures whose name holds it) for `--auto`.
+- (d) washer masks: area pre-filter (0.4 - 1.6 x pi Rw^2; ring ~0.65, disc ~1.1) before the contour; `ransacCircleFast`
+  = Study_Washer_SAM.ransacCircle vectorised (the same random triples, closed-form circles, all tries' inliers at once,
+  the first best try, circleFit on its inliers). 60 made-up contours: identical results (to 1e-6), 21.1 -> 3.6 ms each;
+  one picture (sandbox): washer masks 88 -> 21 ms, the same washer.
+- Sandbox: CPU only - (a) and (b) not exercised (no GPU); `--auto --reverse --only 1648` ran through every step.

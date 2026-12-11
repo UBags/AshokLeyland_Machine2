@@ -63,6 +63,8 @@ PEPPER_MAX4 = 11                           # (4) black spots of up to this many 
 CROSS_REQUIRED = ("yes", "no")             # (4) OK needs a black piece's point inside the head's outer profile
 PAR_MODES = ("3 model sets in parallel", "1 model set, one gamma after another")
 CALL_MODES = ("batched (one call for all boxes / points)", "one by one (as v3)")
+STREAM_MODES = ("own CUDA stream per thread", "shared default stream")   # CHANGES 448 (a)
+WASHER_AREA = (0.4, 1.6)                   # CHANGES 448 (d): a washer mask's area within these times pi Rw^2 (ring ~0.65, disc ~1.1)
 POINT_HEAD, POINT_LEG, POINT_OTHER = (0, 255, 255), (0, 220, 0), (0, 0, 255)
 LEGS4_COLOUR = (255, 160, 0)
 
@@ -71,7 +73,7 @@ DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
-                parMode=PAR_MODES[0], callMode=CALL_MODES[0])
+                parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0])
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
 
@@ -118,7 +120,8 @@ def loadSet(k):
             log(f"MODELS set {k}: YOLO not loaded ({e}) - grid points only")
     else:
         log(f"MODELS set {k}: no YOLO weights ({yp}) - grid points only")
-    return dict(k=k, pred=pred, yolo=yolo, device=dev)
+    stream = torch.cuda.Stream() if dev == "cuda" else None          # CHANGES 448 (a): its own CUDA stream
+    return dict(k=k, pred=pred, yolo=yolo, device=dev, stream=stream)
 
 
 def modelSets():
@@ -176,8 +179,14 @@ def generate(mset, rgb, batched=True):
     lo, hi = int(OPTIONS["areaMin"]), int(OPTIONS["areaMax"])
     tm = {}
     cuda = mset["device"] == "cuda"
-    sync = (lambda: torch.cuda.synchronize()) if cuda else (lambda: None)   # CHANGES 447: each part timed to its end on the GPU
-    with torch.inference_mode():
+    import contextlib
+    own = cuda and mset.get("stream") is not None and OPTIONS["streamMode"] == STREAM_MODES[0]
+    # CHANGES 447: each part timed to its end on the GPU; CHANGES 448 (a): on the thread's own stream, synchronised alone
+    # (the default stream is shared by the three threads: synchronising it waited for the others' work too)
+    sync = (lambda: mset["stream"].synchronize()) if own else ((lambda: torch.cuda.synchronize()) if cuda else (lambda: None))
+    ctx = torch.cuda.stream(mset["stream"]) if own else contextlib.nullcontext()
+    tm["stream"] = "own" if own else ("shared" if cuda else "cpu")
+    with torch.inference_mode(), ctx:
         t0 = time.perf_counter()
         tm["start"] = t0
         pred.set_image(rgb)
@@ -248,6 +257,39 @@ def generate(mset, rgb, batched=True):
         tm["total"] = time.perf_counter() - t0
         tm["end"] = time.perf_counter()
     return masks, tm
+
+
+def gpuState():
+    """CHANGES 448 (b): temperature, clocks, power, use, memory of the GPU (NVML if installed, else nvidia-smi), and
+    PyTorch's memory in use / reserved. {} on a machine without a CUDA GPU."""
+    import torch
+    if not torch.cuda.is_available():
+        return {}
+    out = dict(alloc=torch.cuda.memory_allocated() / 1024 ** 3, reserved=torch.cuda.memory_reserved() / 1024 ** 3)
+    try:
+        import pynvml
+        pynvml.nvmlInit()
+        h = pynvml.nvmlDeviceGetHandleByIndex(0)
+        out.update(temp=pynvml.nvmlDeviceGetTemperature(h, pynvml.NVML_TEMPERATURE_GPU),
+                   sm=pynvml.nvmlDeviceGetClockInfo(h, pynvml.NVML_CLOCK_SM),
+                   mem=pynvml.nvmlDeviceGetClockInfo(h, pynvml.NVML_CLOCK_MEM),
+                   power=pynvml.nvmlDeviceGetPowerUsage(h) / 1000.0,
+                   util=pynvml.nvmlDeviceGetUtilizationRates(h).gpu,
+                   used=pynvml.nvmlDeviceGetMemoryInfo(h).used / 1024 ** 3,
+                   throttle=pynvml.nvmlDeviceGetCurrentClocksThrottleReasons(h), src="NVML")
+    except Exception:
+        try:
+            import subprocess
+            q = "temperature.gpu,clocks.sm,clocks.mem,power.draw,utilization.gpu,memory.used,clocks_throttle_reasons.active"
+            r = subprocess.run(["nvidia-smi", f"--query-gpu={q}", "--format=csv,noheader,nounits"], capture_output=True,
+                               text=True, timeout=3)
+            v = [x.strip() for x in r.stdout.strip().split("\n")[0].split(",")]
+            num = lambda x: float(x) if x.replace(".", "", 1).isdigit() else None
+            out.update(temp=num(v[0]), sm=num(v[1]), mem=num(v[2]), power=num(v[3]), util=num(v[4]),
+                       used=(num(v[5]) or 0) / 1024, throttle=v[6], src="nvidia-smi")
+        except Exception as e:
+            out["src"] = f"not read ({e})"
+    return out
 
 
 def samStage(im):
@@ -347,6 +389,34 @@ def holesStage(sp, model):
 
 
 # ---------------------------------------------------------------------------------------------------- (3) washer
+def ransacCircleFast(xs, ys, tol=1.5, tries=300, seed=0):
+    """CHANGES 448 (d): Study_Washer_SAM.ransacCircle vectorised - the same random triples (the same generator, seed and
+    draws), each triple's circle in closed form (= circleFit through 3 points), the inliers of all tries at once, the
+    first try with most inliers kept, the final least-squares circle on its inliers (circleFit). Same result."""
+    n = len(xs)
+    if n < 10:
+        return None
+    rng = np.random.default_rng(seed)
+    tri = np.array([rng.choice(n, 3, replace=False) for _ in range(tries)])
+    x1, x2, x3 = xs[tri[:, 0]], xs[tri[:, 1]], xs[tri[:, 2]]
+    y1, y2, y3 = ys[tri[:, 0]], ys[tri[:, 1]], ys[tri[:, 2]]
+    d = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
+    ok = np.abs(d) > 1e-9
+    d = np.where(ok, d, 1.0)
+    s1, s2, s3 = x1 ** 2 + y1 ** 2, x2 ** 2 + y2 ** 2, x3 ** 2 + y3 ** 2
+    cx = (s1 * (y2 - y3) + s2 * (y3 - y1) + s3 * (y1 - y2)) / d
+    cy = (s1 * (x3 - x2) + s2 * (x1 - x3) + s3 * (x2 - x1)) / d
+    r = np.hypot(x1 - cx, y1 - cy)
+    ok &= (r > 5) & (r < 80)
+    if not ok.any():
+        return None
+    inl = np.abs(np.hypot(xs[None, :] - cx[:, None], ys[None, :] - cy[:, None]) - r[:, None]) <= tol
+    cnt = np.where(ok, inl.sum(axis=1), -1)
+    k = int(np.argmax(cnt))                         # the first try with the most inliers (as ransacCircle's strict >)
+    fx, fy, fr, sd = S.circleFit(xs[inl[k]], ys[inl[k]])
+    return fx, fy, fr, sd, int(cnt[k]) / n
+
+
 def washerStage(sp, model, hub):
     """(3) in each gamma's masks, the washer's: the outer contour's RANSAC circle of v2's washer radius (+- WASHER_R_TOL)
     centred within WASHER_CENTRE_TOL of the hub centre + the washer's hub offset; per gamma the one with most of its
@@ -365,6 +435,8 @@ def washerStage(sp, model, hub):
     for g in GAMMAS4:
         for i, m in enumerate(sp["perGamma"][g]):
             nSeen += 1
+            if not (WASHER_AREA[0] * np.pi * Rw ** 2 <= m["area"] <= WASHER_AREA[1] * np.pi * Rw ** 2):
+                continue                    # CHANGES 448 (d): not of a washer's area - no contour, no RANSAC
             seg = m["segmentation"]
             cs, _ = cv2.findContours(seg.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
             if not cs:
@@ -377,7 +449,7 @@ def washerStage(sp, model, hub):
                 continue
             nNear += 1
             tr = time.perf_counter()
-            rc = S.ransacCircle(p[:, 0], p[:, 1])
+            rc = ransacCircleFast(p[:, 0], p[:, 1])
             tRansac += time.perf_counter() - tr
             if rc is None:
                 continue
@@ -616,8 +688,10 @@ def loadOne(path, label, model):
         return dict(name=name, label=label, im=None, note="unreadable"), None
     im = cv2.resize(im, (1280, 720))
     tm = {}
+    gpuBefore = gpuState()
     sp = samStage(im)
     tm["sam"] = sp["tSam"]
+    tm["gpuBefore"], tm["gpuAfter"] = gpuBefore, gpuState()
     t1 = time.perf_counter()
     hub = holesStage(sp, model)
     tm["holes"] = time.perf_counter() - t1
@@ -672,9 +746,15 @@ def detailLines(geo, res):
         hdDeg = res["sides"].get("headDeg")
         where = "-" if hdDeg is None else ("south" if 0 < hdDeg % 360 < 180 else "north")     # image y down: 0 - 180 = south
         out.append(f"head {'found' if hd.get('confirmed') else 'NOT found'}, towards {hdDeg if hdDeg is None else round(hdDeg)} deg ({where} of the washer centre)")
+    for k_, g_ in (("GPU before MobileSAM", tm.get("gpuBefore")), ("GPU after MobileSAM", tm.get("gpuAfter"))):
+        if g_:
+            f = lambda k, fmt: (fmt.format(g_[k]) if g_.get(k) is not None else "-")
+            out.append(f"{k_}: {f('temp', '{:.0f}')} C, SM clock {f('sm', '{:.0f}')} MHz, memory clock {f('mem', '{:.0f}')} MHz, "
+                       f"power {f('power', '{:.1f}')} W, use {f('util', '{:.0f}')} %, memory used {f('used', '{:.2f}')} GB "
+                       f"(PyTorch {g_['alloc']:.2f} in use / {g_['reserved']:.2f} reserved), throttle {g_.get('throttle', '-')} ({g_.get('src')})")
     out.append(f"preparation (disc, background normalisation, 3 gamma pictures, bilateral): {ms(sp.get('tPrep', 0))}")
     for g, t in (sp.get("timing") or {}).items():
-        out.append(f"gamma {g:g}: thread {t.get('from', 0):.2f} - {t.get('to', 0):.2f} s; embed {ms(t['embed'])}, YOLO {ms(t['yolo'])} "
+        out.append(f"gamma {g:g}: thread {t.get('from', 0):.2f} - {t.get('to', 0):.2f} s ({t.get('stream', '-')} stream); embed {ms(t['embed'])}, YOLO {ms(t['yolo'])} "
                    f"({t.get('nBoxes', 0)} boxes), box masks {ms(t['boxes'])} (decode {ms(t.get('boxDecode', 0))}, to CPU "
                    f"{ms(t.get('boxToCpu', 0))}, areas {ms(t.get('boxAreas', 0))}; {t.get('boxSmall', 0)} under / {t.get('boxLarge', 0)} "
                    f"over the area range), grid {ms(t['grid'])}" + (f" ({t['nGrid']} points, {t.get('gridKept', 0)} kept)" if "nGrid" in t else " (not run)")
@@ -973,7 +1053,13 @@ def stepLines(geo, res, upto):
 # ---------------------------------------------------------------------------------------------------- batch
 def runAuto(folder, model):
     items = picturesIn(folder)
-    log(f"{len(items)} pictures in {folder}; {OPTIONS['parMode']}; {OPTIONS['callMode']}")
+    only = S.arg("--only")                          # CHANGES 448 (c): pictures whose name holds this text only
+    if only:
+        items = [it for it in items if only in it[0].name]
+    if "--reverse" in sys.argv:                     # CHANGES 448 (c): the last picture first
+        items = items[::-1]
+    log(f"{len(items)} pictures in {folder}; {OPTIONS['parMode']}; {OPTIONS['callMode']}; {OPTIONS['streamMode']}"
+        + ("; reversed" if "--reverse" in sys.argv else "") + (f"; only '{S.arg('--only')}'" if S.arg("--only") else ""))
     done = oks = 0
     times = []
     for p, lab in items:
@@ -1106,6 +1192,7 @@ def main():
 
             combo("parMode", "MobileSAM", PAR_MODES)
             combo("callMode", "calls", CALL_MODES)
+            combo("streamMode", "GPU", STREAM_MODES)
             spin("yoloConf", "conf", 0.0, 1.0, 0.01, 2)
             spin("yoloIou", "IoU", 0.0, 1.0, 0.05, 2)
             spin("areaMin", "px from", 1, 5000, 5, 0)
@@ -1326,7 +1413,7 @@ def main():
         installQtMessageHandler()
     except Exception:
         pass
-    flagsWithValue = {S.arg(f) for f in ("--model", "--side")}
+    flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only")}
     folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
     w = Window(folder or str(HERE / "splitpin_images_30nov"))
     scr = app.primaryScreen().availableGeometry()             # CHANGES 446: never larger than the screen
@@ -1338,12 +1425,14 @@ def main():
 if __name__ == "__main__":
     side = (S.arg("--side") or "auto").upper()
     V2.PIN_SIDE["side"] = "auto" if side not in ("LH", "RH") else side
+    if "--shared-stream" in sys.argv:
+        OPTIONS["streamMode"] = STREAM_MODES[1]
     if "--sequential" in sys.argv:
         OPTIONS["parMode"] = PAR_MODES[1]
     if "--one-by-one" in sys.argv:
         OPTIONS["callMode"] = CALL_MODES[1]
     if "--auto" in sys.argv:
-        flagsWithValue = {S.arg(f) for f in ("--model", "--side")}
+        flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only")}
         folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
         runAuto(pathlib.Path(folder) if folder else HERE / "splitpin_images_30nov", S.arg("--model", "DOST").upper())
     else:
