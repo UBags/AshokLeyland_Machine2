@@ -229,6 +229,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   one; v1.5 is an older snapshot, behind v2 - not updated since CHANGES 321 (v2 holds CHANGES 323 - 336, 341, 348).
   **v2 is the current study.** The head search keeps its names (`headSearchV3` / `headV3`, log "head (v3)") in v2 and in
   production.
+- **Gamma batches (CHANGES 460, Uddi 2026-12-12):** the order of checks unchanged; where SAM runs on several gammas one
+  after another - FindHubHoles' two wide-annulus searches (`_gammaCandidates`) and the bung checks' hole-pattern loop
+  (`BungSegmenter.GammaBatches`, from CheckBung / CheckNoCapBung) - the masks are made 3 gammas at a time on ModelManager's
+  model sets (`generateMasks`: a copy of the check's generator per set), judged in the old order; the first gamma that
+  decides wins, so the result is the one-after-another result (`DryRun_Gamma_Batches.py`). Keys
+  `vision.<vendor>.hubholes.gammas.parallel` / `.batch`, `vision.<vendor>.bung.gammas.parallel` / `.batch` (True / 3;
+  False = before). Each set's picture let go after its call (`reset_image`), the GPU cache after each batch. One search
+  per picture through FindHubHoles' cache (`FindHubHoles.stats`). Reference commits 27aaec0 (FindHubHoles.py), b980166
+  (BungSegmenter.py).
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
@@ -330,6 +339,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 32 Bypassed model (Machine Settings): the 4 tiles dark grey, no text, "Bypassed" as soon as the QR code is shown (before the knuckle picture); a model not bypassed -> the 4 tiles waiting as before; "Bypass tiles shown" in the frontend log (CHANGES 411) | Not reported yet |
 | 33 Test each Vision Check (Machine Settings, costheta@123): ready, each check in order with OK / NOT OK and the picture, "run first" refusals, a cycle meanwhile undisturbed, the server process gone when the window closes (CHANGES 416) | Plant 8 Dec 08:02 (CHANGES 417 exe): ready in 8 s; knuckle 1.11 s, hub OK 1.06 s, top bearing 0.75 s; on close the server ended by itself in 0.5 s (exit 0), worker gone, nothing left over. Not yet: the remaining checks, refusals, a cycle meanwhile |
 | 34 Split pin check v5 (CHANGES 459): worker log "PyTorch capped at 90 %", "3 model sets", "split pin model sets warmed up in ... s"; per check the `CheckSplitPinAndWasher (v5) time:` line - times against 1.5 s / 2 s, parallel vs sequential (`vision.siemens.splitpinandwasher.v5.parallel`); verdicts on good / bad split pins as v5's window on the laptop; no out-of-memory line; the vision test's split pin refused before the hub test | Not reported yet |
+| 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

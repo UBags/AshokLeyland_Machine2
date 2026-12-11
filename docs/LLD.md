@@ -496,6 +496,27 @@ after another. One call at a time; a call from inside fn raises. `capGpuMemory()
 = none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`).
 `freeGpuCache()`, `isOutOfMemory()`.
 
+**Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
+after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i
+(`runParallel`), each with `copy.copy(generator)` on that set's predictor and YOLO (the check's settings of the moment:
+thresholds, areas, grid), under inference mode and on the set's CUDA stream -> [(masks, last_counts)] + note; after each
+set's call its predictor lets the picture go (`reset_image`, `_onSet`, also on the sequential and the re-run paths), and
+the GPU cache is given back after the batch. The generators hold no state between calls, so a picture's masks are those
+`generate()` gives it alone (`DryRun_Gamma_Batches.py --masks`). Users:
+- `FindHubHoles._gammaCandidates(seg, rgb, n)`: `determine_smart_gamma_order` in batches of `GAMMAS_BATCH`
+  (`vision.<vendor>.hubholes.gammas.batch` 3, `.parallel` True); a batch is made only when the search reaches its first
+  gamma; `_candidateSets(seg, pre, n, masks)` judges gamma by gamma in that order. Both wide-annulus searches use it
+  (`_centreInWideAnnulus` = pass 1, `_holesInWideAnnulus` = the holes): the first gamma with a set wins, as before.
+- `BungSegmenter.GammaBatches(segmenter, gammas, preprocess)`: `CheckBung` / `CheckNoCapBung` keep their loop (gammas
+  2.0, 7.75, 4.0, 6.5, 1.0 / the model's order, prefetch, stop at the first definitive gamma) and pass
+  `generated=batches.masksFor(idx, preprocessed)` to `segment_holes_single`; the batch holding idx is made on first need
+  (its other gammas preprocessed by the check's own `preprocess_single_gamma`). `vision.<vendor>.bung.gammas.batch` 3,
+  `.parallel` True.
+False / batch 1 = one gamma after another, as before 460. The hub-hole searches of one picture are kept in FindHubHoles'
+cache (picture, model, centre, refine): the disc, the seating and the breach step of a bung check search once;
+`FindHubHoles.stats` counts asked / from the cache / computed per kind. The hub-hole and the bung-hole segmentations stay
+two (different discs, preprocessing and grids - one set of masks for both would change them).
+
 **RTSPCam** timings (watchdog, process check, reconnect loop) use `time.monotonic()` (CHANGES §110).
 
 **Heartbeat** (`TakePictures.launchThreadForHeartbeat`): DEAD while the camera is not connected, or one of the three work threads (`cameraWorkers`, `utils/WorkerHealth.py`) is not running or has not gone round its loop for `heartbeat.work.loop.max.silence.sec`.

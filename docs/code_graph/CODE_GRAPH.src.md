@@ -108,6 +108,12 @@ Derived from the call sites (comments ignored):
     -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
     the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
     method (`measure()`, CHANGES 337 - 458) is kept.
+  - Gamma batches (CHANGES 460): `FindHubHoles`' two wide-annulus searches (`_gammaCandidates`) and the bung checks'
+    hole-pattern loop (`BungSegmenter.GammaBatches`, asked by `CheckBung` / `CheckNoCapBung`) make their gammas'
+    masks 3 at a time on the same model sets (`ModelManager.generateMasks`: a copy of the check's generator per set),
+    judged in the old order - the first gamma that decides wins, as before. Keys `vision.<vendor>.hubholes.gammas.*`,
+    `vision.<vendor>.bung.gammas.*` (False = one after another). Each set's picture is let go after its call
+    (`reset_image`) and the GPU cache after each batch.
 
 ## 4. IOServer internals
 

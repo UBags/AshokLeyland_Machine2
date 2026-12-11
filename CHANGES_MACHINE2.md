@@ -10844,3 +10844,57 @@ reproduced in production" (no shortcuts: three full model sets as v5's loadSet, 
 - **Not run**: anything on a GPU (the parallel speed, the cap, TF32, the warm-up time), the YOLO boxes (the masks on the
   laptop / plant come from YOLO first), the exe, the plant. Laptop: the dry run above with YOLO (it compares production
   with the study on the GPU); plant: step 34.
+
+## 460. Gamma batches: the hub-hole search and the bung checks' hole pattern, 3 gammas at a time on the model sets (2026-12-12)
+
+**Asked (Uddi, 2026-12-12):** save time in the cap and bung checks without changing accuracy, reliability or
+repeatability; no change in the order of checks; (a) where SAM segments with different gammas one after another, run
+3 at a time on the parallel model sets; (b) where SAM segments the same thing twice or more, do it once and use the masks
+as needed; clear the pictures from GPU memory as we go.
+
+**Where SAM ran gamma after gamma** (the cap and bung paths read through): FindHubHoles' two wide-annulus searches -
+pass 1 for the centre (`_centreInWideAnnulus`) and the holes (`_holesInWideAnnulus`), each `determine_smart_gamma_order`
+(up to 6 gammas), used by the cap (step 0), both bung checks (disc / DOSTPLUS hub centre, seated position, breach step)
+and the split pin's v2 method; and the bung checks' hole-pattern loop (CheckBung / CheckNoCapBung, gammas 2.0, 7.75, 4.0,
+6.5, 1.0, stopping at the first definitive gamma). The cap's other SAM steps (CapAnnulus, CapFaceCheck) run once each.
+
+**(a) Built:**
+- `ModelManager.generateMasks(generator, images)`: picture i on model set i (`runParallel`), each with a copy of the
+  check's generator (its settings as they are: thresholds, areas, grid) on that set's predictor and YOLO, inference mode,
+  the set's CUDA stream -> [(masks, last_counts)] and the note. `_onSet`: after each set's call its predictor lets the
+  picture go (`reset_image`) - also on the sequential and the out-of-memory re-run paths, so the split pin's sets too;
+  the GPU cache is given back after each batch (`freeGpuCache`).
+- `FindHubHoles._gammaCandidates`: the same gamma order in batches of 3; a batch made only when the search reaches its
+  first gamma; `_candidateSets(..., masks)` judges gamma by gamma in that order - the first gamma with a set wins, as
+  before. Keys `vision.<vendor>.hubholes.gammas.parallel` (True) / `.batch` (3).
+- `BungSegmenter.GammaBatches`: CheckBung / CheckNoCapBung keep their loop as it was and pass
+  `generated=batches.masksFor(idx, preprocessed)` to `segment_holes_single` (`_holes_in_preprocessed` uses the given
+  masks and generator counts, else makes them as before). Keys `vision.<vendor>.bung.gammas.parallel` (True) / `.batch`
+  (3). False on either = one gamma after another, the code before 460.
+
+**(b) Found:** the repeated hub-hole searches of one picture (bung: disc / hub centre, seated position, breach step) are
+already answered from FindHubHoles' cache (picture, model, centre, refine). Counted now (`FindHubHoles.stats`): per check
+and picture one computed search per kind (wide / centre), the rest from the cache - nothing to fix. The hub-hole and the
+bung-hole segmentations stay two: different discs, preprocessing and grids, so one set of masks would change the masks.
+
+**Why the result is the same:** the generators keep no state between calls (the bung generator's `last_counts` is read
+from the copy that made the masks), the preprocessing writes no state, every gamma's masks are judged by the unchanged
+code in the unchanged order, and the loop stops where it stopped; later gammas of a deciding batch are thrown away.
+
+Reference commits 220e821 (logic), 27aaec0 (FindHubHoles.py, every value hard-coded), b980166 (BungSegmenter.py =
+e81d384 + the 460 logic, values as there; manifest lines 1577 -> 1582 for the pair-distance entries).
+
+**Run (sandbox, CPU, MobileSAM; no YOLO weights - a no-box stand-in, grid points only):**
+- `DryRun_Gamma_Batches.py --masks --sets cap,bung13 --limit 2`: 8 / 8 identical (hub-hole and bung generators, first
+  three gammas of DOSTPLUS_cap_01 / 02, A01 / A02: every mask, score, box and the generator counts).
+- `DryRun_Gamma_Batches.py --sets bung13 --limit 2 --hub-centre 644,342`: 4 / 4 SAME (CheckBung and CheckNoCapBung: A01
+  decided at gamma 2.0 - first batch; A02 no gamma decided - all five, two batches); one computed search per kind.
+  `--sets cap,bung --limit 1`: 3 / 3 SAME (no hub centre found with grid points only - the not-found path).
+- `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines; `DryRun_Tuning_Keys.py` 303 / 303 both;
+  the ModelManager unit test (sets, parallel, sequential, OOM re-run, nested call, after errors, warm-up, no hub centre);
+  `DryRun_SplitPin_Check_UI.py --auto --side RH` on 4 pictures: every picture STUDY identical (after `reset_image`).
+- Times on the sandbox's 2 CPU cores tell nothing about the GPU (batch about equal to sequential there).
+
+**Not run:** anything on a GPU (the gain, the GPU memory with 3 sets in the hub-hole / bung searches), the YOLO boxes,
+the full picture folders (CPU: ~1 - 2.5 min per check), the exe, the plant. Laptop: `DryRun_Gamma_Batches.py` on all
+three sets, plant: step 35.

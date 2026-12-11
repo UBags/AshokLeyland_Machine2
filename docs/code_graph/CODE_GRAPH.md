@@ -237,7 +237,8 @@ flowchart TB
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
   FH -.->|"reuses checkHub() steps"| HS
   HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)<br/>+ model sets · GPU cap models.gpu.memory.fraction 0.9 (CHANGES 459)"]
-  FH -.-> MM
+  FH -.->|"gammas 3 at a time on the model sets (CHANGES 460)"| MM
+  BS -.->|"bung gammas 3 at a time on the model sets, GammaBatches (CHANGES 460)"| MM
   CP -.-> MM
   SP -.->|"v2: own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
@@ -268,6 +269,12 @@ SVG: [`3_camera.svg`](3_camera.svg)
     -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
     the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
     method (`measure()`, CHANGES 337 - 458) is kept.
+  - Gamma batches (CHANGES 460): `FindHubHoles`' two wide-annulus searches (`_gammaCandidates`) and the bung checks'
+    hole-pattern loop (`BungSegmenter.GammaBatches`, asked by `CheckBung` / `CheckNoCapBung`) make their gammas'
+    masks 3 at a time on the same model sets (`ModelManager.generateMasks`: a copy of the check's generator per set),
+    judged in the old order - the first gamma that decides wins, as before. Keys `vision.<vendor>.hubholes.gammas.*`,
+    `vision.<vendor>.bung.gammas.*` (False = one after another). Each set's picture is let go after its call
+    (`reset_image`) and the GPU cache after each batch.
 
 ## 4. IOServer internals
 
@@ -414,33 +421,33 @@ flowchart LR
   subgraph pkg_camera["camera"]
     camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
     camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>256 lines</small>"]
-    camera_BungSegmenter["BungSegmenter<br/><small>2405 lines</small>"]
+    camera_BungSegmenter["BungSegmenter<br/><small>2444 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1788 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>413 lines</small>"]
     camera_CapFaceCheck["CapFaceCheck<br/><small>744 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>598 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>603 lines</small>"]
     camera_CheckCap["CheckCap<br/><small>1248 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
-    camera_CheckNoCapBung["CheckNoCapBung<br/><small>544 lines</small>"]
+    camera_CheckNoCapBung["CheckNoCapBung<br/><small>549 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1546 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
-    camera_FindHubHoles["FindHubHoles<br/><small>868 lines</small>"]
+    camera_FindHubHoles["FindHubHoles<br/><small>906 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
     camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
-    camera_ModelManager["ModelManager<br/><small>586 lines</small>"]
+    camera_ModelManager["ModelManager<br/><small>622 lines</small>"]
     camera_RTSPCam["RTSPCam<br/><small>1239 lines</small>"]
     camera_SplitPinLegsLength["SplitPinLegsLength<br/><small>148 lines</small>"]
     camera_SplitPinLegsProfile["SplitPinLegsProfile<br/><small>165 lines</small>"]
     camera_SplitPinV2["SplitPinV2<br/><small>685 lines</small>"]
     camera_SplitPinV3["SplitPinV3<br/><small>381 lines</small>"]
-    camera_SplitPinV5["SplitPinV5<br/><small>1050 lines</small>"]
+    camera_SplitPinV5["SplitPinV5<br/><small>1072 lines</small>"]
     camera_SplitPinWasherSAM["SplitPinWasherSAM<br/><small>67 lines</small>"]
     camera_TestImagesCameraServer["TestImagesCameraServer<br/><small>309 lines</small>"]
     camera_VisionCheckWorker["VisionCheckWorker<br/><small>395 lines</small>"]

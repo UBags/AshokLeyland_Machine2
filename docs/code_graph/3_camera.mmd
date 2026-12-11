@@ -37,7 +37,8 @@ flowchart TB
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
   FH -.->|"reuses checkHub() steps"| HS
   HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)<br/>+ model sets · GPU cap models.gpu.memory.fraction 0.9 (CHANGES 459)"]
-  FH -.-> MM
+  FH -.->|"gammas 3 at a time on the model sets (CHANGES 460)"| MM
+  BS -.->|"bung gammas 3 at a time on the model sets, GammaBatches (CHANGES 460)"| MM
   CP -.-> MM
   SP -.->|"v2: own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]

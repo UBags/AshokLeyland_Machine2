@@ -504,3 +504,15 @@ On the plant PC with the new exe (both machines; Machine 2 first):
 - Machine Settings -> Test each Vision Check: the split pin test before the hub test -> "run first: Hub and bottom bearing
   with an OK result (its hub centre is needed)"; after the hub test OK it runs.
 
+## Step 35 - Gamma batches in the hub-hole search and the bung checks (CHANGES 460)
+
+On the laptop first (PowerShell, from the repo):
+`python test\machine2_dryrun\DryRun_Gamma_Batches.py` -> every line SAME, RESULT PASS (each bung picture through both bung
+checks and each cap picture's hub-hole search, one gamma after another against three at a time); the two time columns
+and the asked / from cache / computed counts (one computed search per kind and picture). `--masks` first for a quick check.
+
+On the plant PC with the new exe (Machine 2 first): cap, bung and split pin verdicts as before on a shift; the
+`CheckBung` / `CheckNoCapBung` / cap check times against 1.5 s / 2 s and against the shift before; no "GPU out of memory"
+line; `vision.siemens.hubholes.gammas.parallel=False` and `vision.siemens.bung.gammas.parallel=False` for part of a shift
+(restart) to compare times.
+
