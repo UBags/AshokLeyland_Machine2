@@ -73,6 +73,7 @@ X_PAST = 5                                 # CHANGES 451 (a): E this many px bey
 X_ARC_DEG = 45                             # (b) E1 / E2: the outline (pushed out X_PAST) traced this far either side of E
 X_EDGE_DEG = 95                            # (b) the lines from E1 / E2 at this angle to direction 1 (head -> washer centre)
 X_BILATERAL = (5, 50, 75)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
+PICTURE_GAPS_S, PICTURE_GAP_S = (1, 2, 3, 4, 5), 2   # CHANGES 452: seconds between pictures in "Run pictures one after another"
 X_OK_COLOUR, X_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 
 OPTIONS = V3.OPTIONS                       # one dict: v3's head rules read it too
@@ -1456,11 +1457,17 @@ def main():
             d.clicked.connect(self.setDefaults)
             self.runPics = QPushButton("Run pictures one after another")
             self.runPics.clicked.connect(self.toggleRunPictures)
+            self.gapBox = QComboBox()           # CHANGES 452: not a computing option - changing it re-runs nothing
+            self.gapBox.addItems([f"{g} s" for g in PICTURE_GAPS_S])
+            self.gapBox.setCurrentText(f"{PICTURE_GAP_S} s")
+            self.gapBox.setToolTip("Run pictures one after another: wait this long after a picture's result (and its sound) "
+                                   "before the next picture is started")
+            gapLabel = QLabel("gap")
             self.countLabel = QLabel("")
             self.countLabel.setStyleSheet("QLabel { font-weight: bold; }")
             cr = QPushButton("Reset counts")
             cr.clicked.connect(lambda: (self.verdicts.clear(), self.showCounts()))
-            for wdg in (self.nextButton, back, runAll, reset, self.stepLabel, self.runPics, self.countLabel, cr, d):
+            for wdg in (self.nextButton, back, runAll, reset, self.stepLabel, self.runPics, gapLabel, self.gapBox, self.countLabel, cr, d):
                 row2.addWidget(wdg)
             rows = [QHBoxLayout() for _ in range(5)]
             target = [rows[0]]
@@ -1683,7 +1690,9 @@ def main():
                 self.runPics.setText("Run pictures one after another")
                 self.status.setText(self.status.text() + " - last picture")
                 return
-            QTimer.singleShot(400, self.autoStep)
+            # CHANGES 452 (Uddi 19:38): a NOT OK picture comes back in 1.3 - 1.4 s, shorter than BadComponent.wav - the next
+            # picture's sound started over it. The next picture now starts the chosen gap after this one's result.
+            QTimer.singleShot(int(self.gapBox.currentText().split()[0]) * 1000, self.autoStep)
 
         def setDefaults(self):
             for k, wdg in self.valueBoxes.items():

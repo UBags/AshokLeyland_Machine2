@@ -10671,3 +10671,11 @@ green (best guess).
 Run: py_compile; synthetic washer + head + legs: legs bent sideways (outside region X) -> OK, 0 px in X; a leg
 straight out at E -> NOT OK, 90 px in X; pictures checked by eye; --auto on one 30 Nov picture in the sandbox (no
 YOLO: no head -> "region X not built", the ring step's lines printed). Not run on real heads here.
+
+## 452. Study v4: a gap between pictures in "Run pictures one after another" (2026-12-11)
+
+Uddi (19:38): NOT OK pictures come back in 1.3 - 1.4 s, but the NOT OK sound is longer, so it overlapped the next
+picture's sound. `wavs/BadComponent.wav` is 1.78 s long. A box "gap" (1 / 2 / 3 / 4 / 5 s, default 2,
+`PICTURE_GAPS_S` / `PICTURE_GAP_S`) beside the run button: the next picture starts that long after a picture's result
+and its sound (was 0.4 s). Read when each wait starts, so it can be changed during a run; it is not a computing option,
+so changing it re-runs nothing. Run: py_compile; the window opened under Xvfb (40 s, no error).
