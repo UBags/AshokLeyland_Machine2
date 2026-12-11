@@ -10597,3 +10597,21 @@ later part (GPU heat / clocks / memory not ruled out); washer RANSAC 0.31 - 0.50
   the first best try, circleFit on its inliers). 60 made-up contours: identical results (to 1e-6), 21.1 -> 3.6 ms each;
   one picture (sandbox): washer masks 88 -> 21 ms, the same washer.
 - Sandbox: CPU only - (a) and (b) not exercised (no GPU); `--auto --reverse --only 1648` ran through every step.
+
+## 449. Study v4: box masks in fixed batches of 16, GPU cache freed per picture, PyTorch's GPU share capped (2026-12-11)
+
+Uddi's sequential run (18:05, laptop, 4 GB GPU): median 1.25 s (parallel 2.8 - 3.7 s); PyTorch reserved 3.80 GB on the
+first 13 pictures - box decode 0.09 - 0.13 s a gamma, 1.16 - 1.33 s a picture; from 16:47:27 (the first gamma with 30
+boxes) reserved 4.62 -> 5.23 GB, past the card - decode 0.61 - 1.09 s on the gammas with 29 - 31 boxes. Cause: a
+batch of more boxes than before needs bigger blocks, PyTorch reserves them, and past the card's memory Windows spills
+into system memory; the three model sets of the parallel mode were past it from the start (6 - 11 GB). The "south"
+pictures were slower only because they had more boxes (29 - 31). Uddi 18:07: build (b), (c), (d); parallel stays the
+default (production: RTX 5060 Ti, 16 GB).
+- (b) `generate`, batched: the boxes `BOX_BATCH` (16) a `predict_torch` call, the last call padded with copies of its
+  last box (dropped after) - every call the same tensor sizes; areas summed on the GPU, only the masks in the area range
+  copied to the processor; the number of calls in TIMING DETAIL. Checked (sandbox, 37 made-up boxes = 16 + 16 + 5): the
+  same 37 masks as one by one, identical pixels and scores.
+- (c) `freeGpuCache` after every picture (not in its total): `torch.cuda.empty_cache()`, reserved before / after logged.
+- (d) `torch.cuda.set_per_process_memory_fraction(GPU_MEM_CAP)` (0.80) when the model sets load: past it an out-of-memory
+  error (the picture fails, reported) instead of a silent spill; `--mem-cap 0` = no cap, `--mem-cap 0.9` etc.
+- (b) - (d) need the GPU for their effect; not measured here.

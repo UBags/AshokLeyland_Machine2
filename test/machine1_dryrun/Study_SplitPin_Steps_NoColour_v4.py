@@ -64,6 +64,8 @@ CROSS_REQUIRED = ("yes", "no")             # (4) OK needs a black piece's point 
 PAR_MODES = ("3 model sets in parallel", "1 model set, one gamma after another")
 CALL_MODES = ("batched (one call for all boxes / points)", "one by one (as v3)")
 STREAM_MODES = ("own CUDA stream per thread", "shared default stream")   # CHANGES 448 (a)
+BOX_BATCH = 16                             # CHANGES 449 (b): boxes decoded this many a call (the last call padded)
+GPU_MEM_CAP = 0.80                         # CHANGES 449 (d): PyTorch's share of the GPU's memory at most (0 = no cap)
 WASHER_AREA = (0.4, 1.6)                   # CHANGES 448 (d): a washer mask's area within these times pi Rw^2 (ring ~0.65, disc ~1.1)
 POINT_HEAD, POINT_LEG, POINT_OTHER = (0, 255, 255), (0, 220, 0), (0, 0, 255)
 LEGS4_COLOUR = (255, 160, 0)
@@ -73,7 +75,7 @@ DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
-                parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0])
+                parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0], memCap=GPU_MEM_CAP)
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
 
@@ -128,8 +130,14 @@ def modelSets():
     with _LOAD_LOCK:
         if _MODELS["sets"] is None:
             t0 = time.perf_counter()
-            _MODELS["sets"] = [loadSet(k) for k in range(len(GAMMAS4))]
             import torch
+            cap = float(OPTIONS.get("memCap", GPU_MEM_CAP))
+            if torch.cuda.is_available() and cap > 0:
+                # CHANGES 449 (d): PyTorch may not take more than this share of the card - past it, an out-of-memory error
+                # (the picture fails, loudly) instead of a silent spill into system memory
+                torch.cuda.set_per_process_memory_fraction(cap, 0)
+                log(f"MODELS PyTorch capped at {cap:.0%} of the GPU's {torch.cuda.get_device_properties(0).total_memory / 1024 ** 3:.1f} GB")
+            _MODELS["sets"] = [loadSet(k) for k in range(len(GAMMAS4))]
             mem = f", GPU memory {torch.cuda.memory_allocated() / 1024 ** 3:.2f} GB" if torch.cuda.is_available() else ""
             log(f"MODELS {len(_MODELS['sets'])} sets (MobileSAM + YOLO) on {_MODELS['sets'][0]['device']} in "
                 f"{time.perf_counter() - t0:.1f} s{mem}")
@@ -203,25 +211,55 @@ def generate(mset, rgb, batched=True):
         masks = []
         if len(boxes):
             if batched:
+                # CHANGES 449 (b): BOX_BATCH boxes a call, the last call padded with copies of its last box (dropped after),
+                # so every call has the same tensor sizes - PyTorch's cache reuses its blocks instead of reserving bigger
+                # ones for a picture with more boxes (on the 4 GB laptop GPU that spilled into system memory); the areas
+                # measured on the GPU, only the masks in the area range copied to the processor
                 tb = pred.transform.apply_boxes_torch(torch.as_tensor(boxes, dtype=torch.float, device=pred.device), pred.original_size)
-                ms, sc, _ = pred.predict_torch(None, None, boxes=tb, multimask_output=False)
-                sync()
-                tm["boxDecode"] = time.perf_counter() - t2
-                ms, sc = ms[:, 0].cpu().numpy(), sc[:, 0].cpu().numpy()
-                tm["boxToCpu"] = time.perf_counter() - t2 - tm["boxDecode"]
+                nb = len(tb)
+                keepM, keepS, areasAll = [], [], []
+                tDec = tCpu = 0.0
+                for b0 in range(0, nb, BOX_BATCH):
+                    chunk = tb[b0:b0 + BOX_BATCH]
+                    real = len(chunk)
+                    if real < BOX_BATCH:
+                        chunk = torch.cat([chunk, chunk[-1:].expand(BOX_BATCH - real, -1)], 0)
+                    td = time.perf_counter()
+                    m_, s_, _ = pred.predict_torch(None, None, boxes=chunk, multimask_output=False)
+                    m_, s_ = m_[:real, 0], s_[:real, 0]
+                    a_ = m_.flatten(1).sum(dim=1)
+                    inR = (a_ >= lo) & (a_ <= hi)
+                    sync()
+                    tDec += time.perf_counter() - td
+                    tc_ = time.perf_counter()
+                    areasAll += a_.cpu().tolist()
+                    if bool(inR.any()):
+                        keepM.append(m_[inR].cpu().numpy())
+                        keepS.append(s_[inR].cpu().numpy())
+                    tCpu += time.perf_counter() - tc_
+                    del m_, s_, a_, inR
+                tm["boxDecode"], tm["boxToCpu"] = tDec, tCpu
+                tA = time.perf_counter()
+                for mm, ss in zip(keepM, keepS):
+                    for m, s in zip(mm, ss):
+                        masks.append(dict(segmentation=m, area=int(m.sum()), predicted_iou=float(s), how="box"))
+                tm["boxAreas"] = time.perf_counter() - tA
+                tm["boxSmall"] = sum(a < lo for a in areasAll)
+                tm["boxLarge"] = sum(a > hi for a in areasAll)
+                tm["boxCalls"] = (nb + BOX_BATCH - 1) // BOX_BATCH
             else:
                 out = [pred.predict(point_coords=None, point_labels=None, box=np.asarray(b), multimask_output=False) for b in boxes]
                 ms, sc = np.array([o[0][0] for o in out]), np.array([o[1][0] for o in out])
-            tA = time.perf_counter()
-            areas = []
-            for b, m, s in zip(boxes, ms, sc):
-                a = int(m.sum())
-                areas.append(a)
-                if lo <= a <= hi:
-                    masks.append(dict(segmentation=m, area=a, predicted_iou=float(s), how="box"))
-            tm["boxAreas"] = time.perf_counter() - tA
-            tm["boxSmall"] = sum(a < lo for a in areas)
-            tm["boxLarge"] = sum(a > hi for a in areas)
+                tA = time.perf_counter()
+                areas = []
+                for b, m, s in zip(boxes, ms, sc):
+                    a = int(m.sum())
+                    areas.append(a)
+                    if lo <= a <= hi:
+                        masks.append(dict(segmentation=m, area=a, predicted_iou=float(s), how="box"))
+                tm["boxAreas"] = time.perf_counter() - tA
+                tm["boxSmall"] = sum(a < lo for a in areas)
+                tm["boxLarge"] = sum(a > hi for a in areas)
         tm["boxes"] = time.perf_counter() - t2
         tm["nBoxes"] = len(boxes)
         t3 = time.perf_counter()
@@ -680,6 +718,17 @@ def legsStage(geo, res):
 
 
 # ---------------------------------------------------------------------------------------------------- one picture
+def freeGpuCache(tm):
+    """CHANGES 449 (c): PyTorch's cached GPU blocks given back after each picture (not timed in the picture's total);
+    the memory reserved before / after recorded."""
+    import torch
+    if torch.cuda.is_available():
+        before = torch.cuda.memory_reserved() / 1024 ** 3
+        t = time.perf_counter()
+        torch.cuda.empty_cache()
+        tm["emptyCache"] = (before, torch.cuda.memory_reserved() / 1024 ** 3, time.perf_counter() - t)
+
+
 def loadOne(path, label, model):
     t0 = time.perf_counter()
     im = cv2.imread(str(path))
@@ -729,6 +778,7 @@ def loadOne(path, label, model):
     tm["legs"] = time.perf_counter() - t7
     tm["total"] = time.perf_counter() - t0
     res["tm"] = tm
+    freeGpuCache(tm)
     log(timeLine(geo))
     for line in detailLines(geo, res):
         log("   " + line)
@@ -752,10 +802,13 @@ def detailLines(geo, res):
             out.append(f"{k_}: {f('temp', '{:.0f}')} C, SM clock {f('sm', '{:.0f}')} MHz, memory clock {f('mem', '{:.0f}')} MHz, "
                        f"power {f('power', '{:.1f}')} W, use {f('util', '{:.0f}')} %, memory used {f('used', '{:.2f}')} GB "
                        f"(PyTorch {g_['alloc']:.2f} in use / {g_['reserved']:.2f} reserved), throttle {g_.get('throttle', '-')} ({g_.get('src')})")
+    if tm.get("emptyCache"):
+        b_, a_, t_ = tm["emptyCache"]
+        out.append(f"PyTorch's GPU cache freed after the picture: reserved {b_:.2f} -> {a_:.2f} GB ({ms(t_)}, not in the total)")
     out.append(f"preparation (disc, background normalisation, 3 gamma pictures, bilateral): {ms(sp.get('tPrep', 0))}")
     for g, t in (sp.get("timing") or {}).items():
         out.append(f"gamma {g:g}: thread {t.get('from', 0):.2f} - {t.get('to', 0):.2f} s ({t.get('stream', '-')} stream); embed {ms(t['embed'])}, YOLO {ms(t['yolo'])} "
-                   f"({t.get('nBoxes', 0)} boxes), box masks {ms(t['boxes'])} (decode {ms(t.get('boxDecode', 0))}, to CPU "
+                   f"({t.get('nBoxes', 0)} boxes{', ' + str(t['boxCalls']) + ' calls of ' + str(BOX_BATCH) if 'boxCalls' in t else ''}), box masks {ms(t['boxes'])} (decode {ms(t.get('boxDecode', 0))}, to CPU "
                    f"{ms(t.get('boxToCpu', 0))}, areas {ms(t.get('boxAreas', 0))}; {t.get('boxSmall', 0)} under / {t.get('boxLarge', 0)} "
                    f"over the area range), grid {ms(t['grid'])}" + (f" ({t['nGrid']} points, {t.get('gridKept', 0)} kept)" if "nGrid" in t else " (not run)")
                    + f"; masks kept {len(sp['perGamma'][g])}")
@@ -1413,7 +1466,7 @@ def main():
         installQtMessageHandler()
     except Exception:
         pass
-    flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only")}
+    flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only", "--mem-cap")}
     folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
     w = Window(folder or str(HERE / "splitpin_images_30nov"))
     scr = app.primaryScreen().availableGeometry()             # CHANGES 446: never larger than the screen
@@ -1425,6 +1478,8 @@ def main():
 if __name__ == "__main__":
     side = (S.arg("--side") or "auto").upper()
     V2.PIN_SIDE["side"] = "auto" if side not in ("LH", "RH") else side
+    if S.arg("--mem-cap") is not None:
+        OPTIONS["memCap"] = float(S.arg("--mem-cap"))
     if "--shared-stream" in sys.argv:
         OPTIONS["streamMode"] = STREAM_MODES[1]
     if "--sequential" in sys.argv:
@@ -1432,7 +1487,7 @@ if __name__ == "__main__":
     if "--one-by-one" in sys.argv:
         OPTIONS["callMode"] = CALL_MODES[1]
     if "--auto" in sys.argv:
-        flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only")}
+        flagsWithValue = {S.arg(f) for f in ("--model", "--side", "--only", "--mem-cap")}
         folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
         runAuto(pathlib.Path(folder) if folder else HERE / "splitpin_images_30nov", S.arg("--model", "DOST").upper())
     else:
