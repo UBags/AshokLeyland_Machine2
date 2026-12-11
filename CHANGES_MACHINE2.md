@@ -10702,3 +10702,24 @@ are cleared. The same picture: the spot cleared, 0 px in region X -> OK. The syn
 
 Seen on this picture: its legs are painted (dark green); after Otsu in the ring they are not black, so step 11 finds no
 leg there at all - region X cannot see painted legs.
+
+## 455. Study v4: one thin mask without a V no longer decides the legs' end (2026-12-11)
+
+Uddi (20:26): `192.168.250.64_01_20261128162425141.jpg` should be OK, came out NOT OK ("no pin head"). From his step
+lines: unique mask 3 (446 px, the head's eye at about 295 deg) measured, in the RH try, fill 0.99 and aspect 1.2; in the
+LH try it sat at the 297 deg end and was "not a candidate: at the legs' end". The legs' end had been decided by unique
+mask 4 (200 px), the only thin mask touching the spindle ("1 thin mask only at that end (no V)") - it lies east of the
+washer centre, about 60 deg from the head, not a leg (the legs, painted green, are at the 117 deg end; their mask, 550
+px, aspect 3.3, is under legAspect 3.5). Worked out from the logged figures (theta / direction from the RH try): mask 3
+judged for LH passes every rule (axis about 6 - 8 deg off, direction about 1 deg, fill 0.99, aspect 1.2, balance 0.98,
+gap 0).
+
+v3's `confirmHead`: option `legsSingle` (`LEGS_SINGLE`): "decides the legs' end" (v3's default, as before) / "both ends
+judged" (v4's default, box "1 thin mask"): a single thin mask without a V still marks that end as the legs' (kept for the
+fallback head sign), but the masks of both ends are head candidates and pickHead chooses; a V still decides alone.
+Synthetic (head 295 deg, thin mask 10 deg, legs 140 deg aspect 3.3, side auto): before NOT confirmed (as the picture),
+now confirmed, the head chosen.
+
+Also seen: the window's model was DOST; the part is DOSTPLUS (5 bolts, 5 holes) - hub holes not found ("no set of 4"),
+DOST's washer radius (46.0, DOSTPLUS 44.6) used. Not judged here (no YOLO): cross-verify (step 10 found no black piece
+inside the head) and region X (step 11's blobs of 52 / 36 px) once the head is confirmed - they decide the verdict next.

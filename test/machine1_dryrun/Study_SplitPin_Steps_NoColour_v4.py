@@ -83,7 +83,7 @@ DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
-                xPast=X_PAST, xPepper=X_PEPPER, xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
+                xPast=X_PAST, xPepper=X_PEPPER, legsSingle=V3.LEGS_SINGLE[1], xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
                 parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0], memCap=GPU_MEM_CAP)
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
@@ -1542,6 +1542,8 @@ def main():
             spin("legAspect", "leg asp >=", 1.0, 20.0, 0.5, 1)
             spin("legSpread", "V >= deg", 0.0, 90.0, 1.0, 0)
             spin("headLineSig", "line sig", 0.0, 45.0, 0.5, 1)
+            target[0] = rows[4]
+            combo("legsSingle", "1 thin mask", V3.LEGS_SINGLE)
             target[0] = rows[4]
             spin("xPast", "X: E past px", 0.0, 30.0, 1.0, 0)
             spin("xArc", "E1/E2 deg", 5.0, 90.0, 1.0, 0)

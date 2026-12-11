@@ -135,6 +135,9 @@ SAM_SCORE_MIN = 0.50             # (4) per piece: masks scored under this not ke
 POS_COLOUR, NEG_COLOUR = (0, 220, 0), (0, 0, 255)
 MASK_COLOURS = ((255, 0, 255), (255, 200, 0), (0, 165, 255))
 OPEN_ON = ("the white opens (black grows)", "the black opens (white grows)")
+# CHANGES 455: what one thin mask at one end, without a V, decides: v3 (default here) - that end is the legs' end and only
+# the other end's masks are head candidates; v4 - the masks of both ends are judged (pickHead chooses)
+LEGS_SINGLE = ("decides the legs' end", "both ends judged")
 VIEW_HALF = 80                   # the pictures show the crop +- this round the washer's centre (the circle fits)
 OUTER_COLOUR, INNER_COLOUR, CIRCLE_COLOUR, CENTRE_COLOUR = (0, 200, 0), (0, 220, 255), (255, 0, 0), (0, 0, 255)
 
@@ -167,7 +170,7 @@ DEFAULTS = {"openOn": OPEN_ON[0], "circleR": CIRCLE_R, "openK": OPEN_K, "pepperM
             "legSpread": LEG_SPREAD_DEG, "headAxisTol": HEAD_AXIS_TOL_DEG, "headDirTol": HEAD_DIR_TOL_DEG,
             "headBalance": HEAD_BALANCE_MIN, "headGap": HEAD_GAP_MAX_PX, "headAspect": HEAD_ASPECT_MAX,
             "headLineLH": HEAD_LINE_LH_DEG, "headLineRH": HEAD_LINE_RH_DEG, "headLineSig": HEAD_LINE_SIG_DEG,
-            "headOvalMin": HEAD_OVAL_AREA_MIN,
+            "headOvalMin": HEAD_OVAL_AREA_MIN, "legsSingle": LEGS_SINGLE[0],
             "washerShare": WASHER_SHARE_MAX, "innerShare": INNER_SHARE_MAX, "scoreMin": SAM_SCORE_MIN}
 OPTIONS = dict(DEFAULTS)               # the window's second row (CHANGES 422)
 SAM_IMAGE = {"key": None}              # the crop MobileSAM holds the embedding of (set_image only for a new picture)
@@ -705,6 +708,12 @@ def confirmHead(res):
     out["legsEnd"], out["legs"] = le, (legs[le] if le else [])
     out["legsDeg"] = endDeg(le) if le else None
     ends = [-le] if le else [1, -1]
+    # CHANGES 455 (28 Nov 16:24:25, Uddi 20:26): one thin mask touching the spindle at one end is weak evidence of the
+    # legs (it can be the pin's shank or a nut tooth beside the head) - with "both ends judged" the head is looked for at
+    # both ends; a V still decides
+    if le and not vee[le] and OPTIONS.get("legsSingle", LEGS_SINGLE[0]) == LEGS_SINGLE[1]:
+        ends = [1, -1]
+        out["legsHow"] += " - weak: both ends judged"
     cands = [mt for mt in measured if mt["sgn"] in ends and not any(mt is l_ for l_ in out["legs"])]
     for sg in ends:
         ms = [mt for mt in cands if mt["sgn"] == sg]
