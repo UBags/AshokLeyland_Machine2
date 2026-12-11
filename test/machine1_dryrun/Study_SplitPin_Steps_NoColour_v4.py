@@ -69,12 +69,18 @@ GPU_MEM_CAP = 0.80                         # CHANGES 449 (d): PyTorch's share of
 WASHER_AREA = (0.4, 1.6)                   # CHANGES 448 (d): a washer mask's area within these times pi Rw^2 (ring ~0.65, disc ~1.1)
 POINT_HEAD, POINT_LEG, POINT_OTHER = (0, 255, 255), (0, 220, 0), (0, 0, 255)
 LEGS4_COLOUR = (255, 160, 0)
+X_PAST = 5                                 # CHANGES 451 (a): E this many px beyond the scallop outline, opposite the head
+X_ARC_DEG = 45                             # (b) E1 / E2: the outline (pushed out X_PAST) traced this far either side of E
+X_EDGE_DEG = 95                            # (b) the lines from E1 / E2 at this angle to direction 1 (head -> washer centre)
+X_BILATERAL = (5, 50, 75)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
+X_OK_COLOUR, X_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 
 OPTIONS = V3.OPTIONS                       # one dict: v3's head rules read it too
 DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
+                xPast=X_PAST, xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
                 parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0], memCap=GPU_MEM_CAP)
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
@@ -90,6 +96,8 @@ STEPS = (
     ("open", "(8) open, circular kernel"),
     ("pepper", "(8) black spots cleared (connected components)"),
     ("legs", "(8) the legs (dark blue), the leg masks overlaid (light blue), head (green), points"),
+    ("xlegs", "(9) ring r 60 (outer profile + 1 px out): bilateral, Otsu, inverted, open; the head's blob out = the legs"),
+    ("regionx", "(9) region X (green OK / red NOT OK), head mask green; legs in region X red / leg masks green"),
 )
 
 _MODELS = {"sets": None}
@@ -780,6 +788,97 @@ def legsStage(geo, res):
     return res
 
 
+# ---------------------------------------------------------------------------------------------------- (9) region X
+def regionXStage(geo, res):
+    """CHANGES 451 (Uddi 19:30). (a) direction 1: from the centre of the head's mask (the mask, not its oval) to the
+    washer centre (the centre of the scallop profile); E = where that line, carried on, leaves the scallop outline on the
+    far side, plus xPast px. (b) E1 / E2: the outline pushed out xPast px, traced xArc deg round the washer centre either
+    side of E; from E1 and E2 a line at xEdge deg to direction 1, each turned away from the axis on its own side. Region X
+    = beyond the arc E1 - E - E2 and beyond those two lines (the side away from the washer). (c) the circle of circleR round
+    the washer centre without the inside of the outer profile and 1 px beyond it; bilateral X_BILATERAL; Otsu on the
+    ring's pixels; inverted (bright = black); open with openK (the white holes in the legs filled); the black blobs touching
+    the head's mask out - the rest = the legs. (d) any leg pixel in region X -> NOT OK."""
+    t0 = time.perf_counter()
+    hd = res["head"]
+    out = dict(built=False, note="")
+    res["regionX"] = out
+    crop = geo["crop"]
+    h, w = crop.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    cx, cy = res["centre"]
+    # (c) the legs (built whether or not the head was found - shown either way)
+    grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    circle = np.hypot(xx - cx, yy - cy) <= float(OPTIONS["circleR"])
+    outer1 = cv2.dilate(res["insideOuter"].astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))) > 0
+    ring = circle & ~outer1
+    d_, sc_, ss_ = X_BILATERAL
+    blur = cv2.bilateralFilter(grey, d_, sc_, ss_)
+    t, _ = cv2.threshold(blur[ring].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    inv = np.full((h, w), 255, np.uint8)
+    inv[ring] = np.where(blur[ring] > t, 0, 255).astype(np.uint8)
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(OPTIONS["openK"]), int(OPTIONS["openK"])))
+    opened = cv2.morphologyEx(inv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=255)
+    black = opened == 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(black.astype(np.uint8), 8)
+    headMask = hd["best"]["mask"] if hd.get("confirmed") else np.zeros((h, w), bool)
+    near = cv2.dilate(headMask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))) > 0
+    headIds = sorted(set(np.unique(lab[near & black])) - {0})
+    headBlob = np.isin(lab, headIds)
+    legs = black & ~headBlob
+    out.update(ring=ring, otsuT=float(t), inv=inv, opened=opened, black=black, headBlob=headBlob, legs=legs,
+               nBlobs=n - 1, headBlobs=len(headIds), legPx=int(legs.sum()),
+               legBlobs=[int(st[q, cv2.CC_STAT_AREA]) for q in range(1, n) if q not in headIds])
+    # the leg masks (best guess, for the OK picture): unique masks other than the head's whose part in the ring is at
+    # least legMatch legs; none -> the leg blobs themselves are drawn
+    legMasks = []
+    for m in res["unique"]:
+        if hd.get("confirmed") and (m["mask"] & headMask).sum() > 0.5 * m["area"]:
+            continue
+        inR = m["mask"] & ring
+        nR = int(inR.sum())
+        if nR >= 10 and (inR & legs).sum() / nR >= float(OPTIONS["legMatch"]):
+            legMasks.append(m["mask"])
+    out["legMasks"] = legMasks
+    if not hd.get("confirmed"):
+        out["note"] = "no pin head - region X not built"
+        out["intrude"] = np.zeros((h, w), bool)
+        res["ok"] = False
+        out["t"] = time.perf_counter() - t0
+        return res
+    # (a) direction 1 and E
+    ys, xs = np.nonzero(headMask)
+    hx, hy = float(xs.mean()), float(ys.mean())
+    v = np.array([cx - hx, cy - hy])
+    v /= max(np.linalg.norm(v), 1e-9)
+    th1 = float(np.degrees(np.arctan2(v[1], v[0])))
+    pts = np.asarray(geo["outline"]["pts"], float)
+    ang = np.degrees(np.arctan2(pts[:, 1] - cy, pts[:, 0] - cx)) % 360
+    rad = np.hypot(pts[:, 0] - cx, pts[:, 1] - cy)
+    o_ = np.argsort(ang)
+    ang, rad = ang[o_], rad[o_]
+    past = float(OPTIONS["xPast"])
+    rAt = lambda deg: float(np.interp(deg % 360, ang, rad, period=360))
+    at = lambda deg: np.array([cx + (rAt(deg) + past) * np.cos(np.radians(deg)), cy + (rAt(deg) + past) * np.sin(np.radians(deg))])
+    arcDeg, edge = float(OPTIONS["xArc"]), float(OPTIONS["xEdge"])
+    E = at(th1)
+    arc = [at(th1 + a) for a in np.linspace(arcDeg, -arcDeg, int(round(2 * arcDeg)) + 1)]
+    E1, E2 = arc[0], arc[-1]
+    rot = lambda vec, deg: np.array([vec[0] * np.cos(np.radians(deg)) - vec[1] * np.sin(np.radians(deg)),
+                                     vec[0] * np.sin(np.radians(deg)) + vec[1] * np.cos(np.radians(deg))])
+    u1, u2 = rot(v, edge), rot(v, -edge)
+    L = 4.0 * max(h, w)
+    poly = np.array([E1 + L * u1 + L * v, E1 + L * u1] + arc + [E2 + L * u2, E2 + L * u2 + L * v])
+    X = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(X, [np.round(poly).astype(np.int32)], 1)
+    X = X > 0
+    intrude = legs & X
+    out.update(built=True, headCentre=(hx, hy), dir1=th1, E=E, E1=E1, E2=E2, u1=u1, u2=u2, arc=arc, X=X, intrude=intrude,
+               intrudePx=int(intrude.sum()), t=time.perf_counter() - t0)
+    need = OPTIONS["crossRequired"] == CROSS_REQUIRED[0]
+    res["ok"] = bool(not intrude.any() and (res["crossVerified"] or not need))
+    return res
+
+
 # ---------------------------------------------------------------------------------------------------- one picture
 def freeGpuCache(tm):
     """CHANGES 449 (c): PyTorch's cached GPU blocks given back after each picture (not timed in the picture's total);
@@ -849,6 +948,9 @@ def _loadOne(path, label, model, tm):
     t7 = time.perf_counter()
     legsStage(geo, res)
     tm["legs"] = time.perf_counter() - t7
+    t8 = time.perf_counter()
+    regionXStage(geo, res)
+    tm["regionX"] = time.perf_counter() - t8
     tm["total"] = time.perf_counter() - t0
     res["tm"] = tm
     freeGpuCache(tm)
@@ -912,7 +1014,7 @@ def timeLine(geo):
     ms = lambda k: f"{tm.get(k, 0) * 1000:.0f} ms"
     return (f"TIME {geo['name']}: {tm.get('total', 0):.2f} s - MobileSAM {tm.get('sam', 0):.2f} s ({OPTIONS['parMode']}, "
             f"{OPTIONS['callMode']}; {per}); hub holes {ms('holes')}; washer masks {ms('washerPick')}; profiles "
-            f"{tm.get('profile', 0):.2f} s; ring {ms('ring')}; unique masks {ms('unique')}; head {ms('head')}; legs {ms('legs')}")
+            f"{tm.get('profile', 0):.2f} s; ring {ms('ring')}; unique masks {ms('unique')}; head {ms('head')}; legs {ms('legs')}; region X {ms('regionX')}")
 
 
 # ---------------------------------------------------------------------------------------------------- pictures
@@ -1097,6 +1199,49 @@ def legsPicture(geo, res):
     return V3.view(geo, res, img)
 
 
+def xLegsPicture(geo, res):
+    """(9) the opened ring: the legs black, the head's blob green, the region outside the ring grey."""
+    rx = res["regionX"]
+    img = cv2.cvtColor(rx["opened"], cv2.COLOR_GRAY2BGR)
+    img[~rx["ring"]] = (200, 200, 200)
+    img[rx["headBlob"]] = X_OK_COLOUR
+    return V3.view(geo, res, img, half=int(OPTIONS["circleR"]) + 8)
+
+
+def regionXPicture(geo, res):
+    """(9) the lines bounding region X (the arc E1 - E - E2 and the two lines from E1 / E2), green OK / red NOT OK; the
+    head's mask green; NOT OK: the leg pixels in region X red; OK: the leg masks green (the leg blobs when no mask
+    matched). Outlines and fills only."""
+    rx, hd = res["regionX"], res["head"]
+    img = V3.drawProfiles(geo, geo["crop"])
+    ok = bool(res.get("ok"))
+    col = X_OK_COLOUR if ok else X_NOTOK_COLOUR
+
+    def fill(m, c, alpha=0.55):
+        if m is None or not m.any():
+            return
+        img[m] = (alpha * np.array(c) + (1 - alpha) * img[m]).astype(np.uint8)
+        cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(img, cs, -1, c, 1)
+
+    if hd.get("confirmed"):
+        fill(hd["best"]["mask"], X_OK_COLOUR)
+    if rx.get("built"):
+        if ok:
+            for m in rx["legMasks"]:
+                fill(m, X_OK_COLOUR)
+            if not rx["legMasks"]:
+                fill(rx["legs"], X_OK_COLOUR)
+        else:
+            img[rx["intrude"]] = X_NOTOK_COLOUR
+        seg = 2.0 * float(OPTIONS["circleR"])
+        p_ = lambda a: (int(round(a[0])), int(round(a[1])))
+        cv2.polylines(img, [np.round(np.array(rx["arc"])).astype(np.int32)], False, col, 1, cv2.LINE_AA)
+        cv2.line(img, p_(rx["E1"]), p_(rx["E1"] + seg * rx["u1"]), col, 1, cv2.LINE_AA)
+        cv2.line(img, p_(rx["E2"]), p_(rx["E2"] + seg * rx["u2"]), col, 1, cv2.LINE_AA)
+    return V3.view(geo, res, img, half=int(OPTIONS["circleR"]) + 8)
+
+
 # ---------------------------------------------------------------------------------------------------- text
 def stepLines(geo, res, upto):
     sp, wp, hub = geo.get("sp") or {}, geo.get("wp") or {}, geo.get("hub") or {}
@@ -1180,6 +1325,25 @@ def stepLines(geo, res, upto):
             lines.append(f"   {len(res['prompts']['pos'])} points: {res['headPoints']} in the head, {res['legPoints']} in the legs; "
                          f"cross-verify {'yes' if res['crossVerified'] else 'NO black piece inside the head'} (required: "
                          f"{OPTIONS['crossRequired']}) -> {'OK' if res['ok'] else 'NOT OK'}")
+        elif k == "xlegs":
+            rx = res["regionX"]
+            lines.append(f"   ring r {OPTIONS['circleR']:g} round the washer centre, outer profile + 1 px out; bilateral {X_BILATERAL}; "
+                         f"Otsu {rx['otsuT']:.0f}; inverted; open k {OPTIONS['openK']:g}: {rx['nBlobs']} black blobs, "
+                         f"{rx['headBlobs']} touching the head's mask (out); legs {rx['legPx']} px in blobs of "
+                         f"{', '.join(str(a) for a in rx['legBlobs']) or 'none'} px")
+        elif k == "regionx":
+            rx = res["regionX"]
+            if not rx.get("built"):
+                lines.append(f"   {rx['note']} -> NOT OK")
+            else:
+                hx, hy = rx["headCentre"]
+                lines.append(f"   direction 1 (head mask centre ({hx:.1f}, {hy:.1f}) -> washer centre): {rx['dir1'] % 360:.1f} deg; "
+                             f"E ({rx['E'][0]:.1f}, {rx['E'][1]:.1f}) = outline + {OPTIONS['xPast']:g} px; E1 / E2 at +- "
+                             f"{OPTIONS['xArc']:g} deg; lines at {OPTIONS['xEdge']:g} deg to direction 1")
+                lines.append(f"   leg pixels in region X: {rx['intrudePx']}; leg masks (OK picture): {len(rx['legMasks'])}"
+                             f"{'' if rx['legMasks'] else ' - the leg blobs drawn'}; cross-verify "
+                             f"{'yes' if res['crossVerified'] else 'NO'} (required: {OPTIONS['crossRequired']}) -> "
+                             f"{'OK' if res['ok'] else 'NOT OK'}")
     return lines
 
 
@@ -1298,7 +1462,7 @@ def main():
             cr.clicked.connect(lambda: (self.verdicts.clear(), self.showCounts()))
             for wdg in (self.nextButton, back, runAll, reset, self.stepLabel, self.runPics, self.countLabel, cr, d):
                 row2.addWidget(wdg)
-            rows = [QHBoxLayout() for _ in range(4)]
+            rows = [QHBoxLayout() for _ in range(5)]
             target = [rows[0]]
             self.valueBoxes = {}
 
@@ -1354,6 +1518,10 @@ def main():
             spin("legAspect", "leg asp >=", 1.0, 20.0, 0.5, 1)
             spin("legSpread", "V >= deg", 0.0, 90.0, 1.0, 0)
             spin("headLineSig", "line sig", 0.0, 45.0, 0.5, 1)
+            target[0] = rows[4]
+            spin("xPast", "X: E past px", 0.0, 30.0, 1.0, 0)
+            spin("xArc", "E1/E2 deg", 5.0, 90.0, 1.0, 0)
+            spin("xEdge", "edge deg", 45.0, 135.0, 1.0, 0)
             self.showCounts()
             for r_ in [row, row2] + rows:
                 r_.addStretch(1)
@@ -1362,7 +1530,7 @@ def main():
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
             self.pics = [Picture(t) for t in ("(1) - (4) the steps, then the washer and its centre", "(6) unique masks",
-                                              "(7) pin head, LH / RH centre line", "(8) legs")]
+                                              "(7) pin head, LH / RH centre line", "(8) legs, (9) region X")]
             self.captions = []
             for i, pic in enumerate(self.pics):
                 box = QWidget()
@@ -1489,7 +1657,7 @@ def main():
             if self.autoRun:
                 self.autoDone()
             else:                                   # CHANGES 445: OK sound when the pin head was found, else NOT OK
-                V3.playHeadSound(bool(self.res is not None and (self.res.get("head") or {}).get("confirmed")))
+                V3.playHeadSound(bool(self.res is not None and self.res.get("ok")))   # CHANGES 451: the region X verdict
 
         def toggleRunPictures(self):
             if self.autoRun:
@@ -1509,7 +1677,7 @@ def main():
                 self.autoDone()
 
         def autoDone(self):
-            V3.playHeadSound(bool(self.res is not None and (self.res.get("head") or {}).get("confirmed")))
+            V3.playHeadSound(bool(self.res is not None and self.res.get("ok")))   # CHANGES 451: the region X verdict
             if self.pictureBox.currentIndex() >= self.pictureBox.count() - 1:
                 self.autoRun = False
                 self.runPics.setText("Run pictures one after another")
@@ -1537,8 +1705,9 @@ def main():
             r = self.res
             self.pics[1].show_(uniquePicture(self.geo, r) if r is not None and "unique" in reached else None)
             self.pics[2].show_(headPicture(self.geo, r) if r is not None and "head" in reached else None)
-            k3 = key if key in ("ring", "open", "pepper", "legs") else ("legs" if "legs" in reached else None)
-            self.pics[3].show_(None if r is None or k3 is None else (legsPicture(self.geo, r) if k3 == "legs" else stepPicture(self.geo, r, k3)))
+            k3 = key if key in ("ring", "open", "pepper", "legs", "xlegs", "regionx") else ("legs" if "legs" in reached else None)
+            pic3 = {"legs": legsPicture, "xlegs": xLegsPicture, "regionx": regionXPicture}
+            self.pics[3].show_(None if r is None or k3 is None else (pic3[k3](self.geo, r) if k3 in pic3 else stepPicture(self.geo, r, k3)))
             if k3:
                 self.captions[3].setText(STEPS[keys.index(k3)][1])
             self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}")

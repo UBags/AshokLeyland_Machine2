@@ -10640,3 +10640,34 @@ every picture's step lines to the log, as --auto does. Next: the lines of the fa
 
 Run: py_compile; a synthetic out-of-memory in one of three threads (that gamma re-run, all three gammas back); the mask
 fates on synthetic masks (four of the five fates; "at the legs' end" not exercised); --auto on one 30 Nov picture (sandbox, no YOLO: no unique masks).
+
+## 451. Study v4: region X opposite the pin head decides OK / NOT OK (2026-12-11)
+
+Uddi (19:30), after the head is identified: (a) direction 1 = from the centre of the head's mask (the mask, not its
+oval) to the centre of the washer's scallop profile; carried on to the scallop outline on the far side and 5 px beyond:
+point E. (b) the outline traced 45 deg either side of E: E1, E2; from each a line at 95 deg to direction 1, on its own
+side: region X. (c) the circle r 60 round the washer centre without the inside of the outer profile + 1 px; bilateral
+(5, 50, 75); Otsu; inverted (legs and head black); open, kernel 13 (white holes in the legs filled); the head's blob out,
+the legs left. (d) any leg pixel in region X -> NOT OK, else OK. (e) NOT OK: the NOT OK sound, region X's lines red, the
+head's mask green, the leg pixels in region X red. (f) OK: the OK sound, the lines green, head mask green, the leg masks
+green (best guess).
+
+`regionXStage` (after the legs step; steps 11 "xlegs" and 12 "regionx", bottom-right panel; `xLegsPicture`,
+`regionXPicture`):
+- E, E1, E2 on the outline pushed out `xPast` (5) px - the outline's radius round the washer centre interpolated by
+  angle; E1 / E2 at +- `xArc` (45) deg round the washer centre; the lines from E1 / E2 turned `xEdge` (95) deg from
+  direction 1 towards their own side. Region X = the side away from the washer of the path line - E1 - arc - E - E2 -
+  line (filled polygon). New boxes in a fifth row: "X: E past px", "E1/E2 deg", "edge deg".
+- The ring: `circleR` (60) and `openK` (13), the boxes the ring steps already had (same defaults as asked). The
+  bilateral is run on the grey crop and the ring's pixels taken from it (filtering a masked picture would pull the
+  white fill into the edge pixels); Otsu's threshold from the ring's pixels only (the washer removed first).
+- The head's blob: the black blobs touching the head's mask (dilated 1 px). The rest = the legs.
+- The leg masks for the OK picture: the unique masks (not the head's) whose part in the ring is at least `legMatch`
+  (0.6) legs; none -> the leg blobs themselves drawn green.
+- Verdict `res["ok"]`: head confirmed, no leg pixel in region X, and v3's cross-verify when required (the box,
+  default yes - kept as before). No head -> NOT OK, region X not built. The window's sound (single picture and
+  "Run pictures one after another") now follows this verdict, not "head found"; the counts too.
+
+Run: py_compile; synthetic washer + head + legs: legs bent sideways (outside region X) -> OK, 0 px in X; a leg
+straight out at E -> NOT OK, 90 px in X; pictures checked by eye; --auto on one 30 Nov picture in the sandbox (no
+YOLO: no head -> "region X not built", the ring step's lines printed). Not run on real heads here.
