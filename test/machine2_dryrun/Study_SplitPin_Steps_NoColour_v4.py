@@ -971,7 +971,7 @@ def main():
             fb = QPushButton("Folder...")
             fb.clicked.connect(self.chooseFolder)
             self.pictureBox = QComboBox()
-            self.pictureBox.setMinimumWidth(320)
+            self.pictureBox.setMinimumWidth(260)
             prev, nxt = QPushButton("< Picture"), QPushButton("Picture >")
             prev.clicked.connect(lambda: self.act(0, move=-1))
             nxt.clicked.connect(lambda: self.act(0, move=+1))
@@ -989,10 +989,21 @@ def main():
             runAll.clicked.connect(lambda: self.act(len(STEPS) - 1))
             reset.clicked.connect(lambda: self.act(0))
             self.stepLabel = QLabel("")
-            for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side,
-                        self.nextButton, back, runAll, reset, self.stepLabel):
+            # CHANGES 446 (Uddi 17:01): six lines - two of buttons, four of values - so the window fits the screen
+            for wdg in (fb, self.pictureBox, prev, nxt, self.nextRunAll, QLabel("Model"), self.model, QLabel("Side"), self.side):
                 row.addWidget(wdg)
-            rows = [QHBoxLayout() for _ in range(3)]
+            row2 = QHBoxLayout()
+            d = QPushButton("Defaults")
+            d.clicked.connect(self.setDefaults)
+            self.runPics = QPushButton("Run pictures one after another")
+            self.runPics.clicked.connect(self.toggleRunPictures)
+            self.countLabel = QLabel("")
+            self.countLabel.setStyleSheet("QLabel { font-weight: bold; }")
+            cr = QPushButton("Reset counts")
+            cr.clicked.connect(lambda: (self.verdicts.clear(), self.showCounts()))
+            for wdg in (self.nextButton, back, runAll, reset, self.stepLabel, self.runPics, self.countLabel, cr, d):
+                row2.addWidget(wdg)
+            rows = [QHBoxLayout() for _ in range(4)]
             target = [rows[0]]
             self.valueBoxes = {}
 
@@ -1000,6 +1011,7 @@ def main():
                 c = QComboBox()
                 c.addItems(items)
                 c.setCurrentText(OPTIONS[key])
+                c.setMaximumWidth(170)
                 target[0].addWidget(QLabel(label))
                 target[0].addWidget(c)
                 self.valueBoxes[key] = c
@@ -1011,6 +1023,7 @@ def main():
                 sp.setRange(lo, hi)
                 sp.setSingleStep(step)
                 sp.setValue(OPTIONS[key])
+                sp.setMaximumWidth(78)
                 target[0].addWidget(QLabel(f"{label} [{DEFAULTS[key]:g}]"))
                 target[0].addWidget(sp)
                 self.valueBoxes[key] = sp
@@ -1019,47 +1032,34 @@ def main():
             combo("callMode", "calls", CALL_MODES)
             spin("yoloConf", "conf", 0.0, 1.0, 0.01, 2)
             spin("yoloIou", "IoU", 0.0, 1.0, 0.05, 2)
-            spin("areaMin", "mask px from", 1, 5000, 5, 0)
+            spin("areaMin", "px from", 1, 5000, 5, 0)
             spin("areaMax", "to", 1, 100000, 100, 0)
             target[0] = rows[1]
-            spin("discR", "masks in disc r", 40, 120, 2, 0)
-            spin("insideMin", "share inside >=", 0.0, 1.0, 0.05, 2)
-            spin("dupIou", "same object IoU >", 0.5, 1.0, 0.01, 2)
-            spin("subsetIn", "part: inside >=", 0.5, 1.0, 0.01, 2)
-            spin("subsetRatio", "and area >=", 0.0, 1.0, 0.05, 2)
-            spin("legMatch", "leg mask: legs share >=", 0.0, 1.0, 0.05, 2)
-            spin("circleR", "ring to r", 30, 78, 1, 0)
-            spin("openK", "open kernel", 1, 31, 2, 0)
-            spin("pepperMax", "spots <= px", 0, 50, 1, 0)
-            combo("crossRequired", "cross-verify required", CROSS_REQUIRED)
-            self.runPics = QPushButton("Run pictures one after another")
-            self.runPics.clicked.connect(self.toggleRunPictures)
-            rows[1].addWidget(self.runPics)
-            self.countLabel = QLabel("")
-            self.countLabel.setStyleSheet("QLabel { font-weight: bold; }")
-            rows[1].addWidget(self.countLabel)
-            cr = QPushButton("Reset counts")
-            cr.clicked.connect(lambda: (self.verdicts.clear(), self.showCounts()))
-            rows[1].addWidget(cr)
+            spin("discR", "disc r", 40, 120, 2, 0)
+            spin("insideMin", "inside >=", 0.0, 1.0, 0.05, 2)
+            spin("dupIou", "same IoU >", 0.5, 1.0, 0.01, 2)
+            spin("subsetIn", "part in >=", 0.5, 1.0, 0.01, 2)
+            spin("subsetRatio", "area >=", 0.0, 1.0, 0.05, 2)
+            spin("legMatch", "leg mask >=", 0.0, 1.0, 0.05, 2)
+            spin("headOvalMin", "tie oval >=", 0.0, 2000.0, 5.0, 0)
             target[0] = rows[2]
-            spin("headFillMin", "head: outer profile / oval from", 0.0, 2.0, 0.01, 2)
+            spin("circleR", "ring to r", 30, 78, 1, 0)
+            spin("openK", "open k", 1, 31, 2, 0)
+            spin("pepperMax", "spots <= px", 0, 50, 1, 0)
+            combo("crossRequired", "cross-check", CROSS_REQUIRED)
+            spin("headFillMin", "head fill", 0.0, 2.0, 0.01, 2)
             spin("headFillMax", "to", 0.0, 2.0, 0.01, 2)
             spin("headAspect", "aspect <=", 1.0, 10.0, 0.1, 1)
+            target[0] = rows[3]
             spin("headAxisTol", "axis tol", 0.0, 45.0, 1.0, 1)
-            spin("headDirTol", "direction tol", 0.0, 90.0, 1.0, 1)
+            spin("headDirTol", "dir tol", 0.0, 90.0, 1.0, 1)
             spin("headBalance", "balance >=", 0.0, 1.0, 0.05, 2)
             spin("headGap", "gap <= px", 0.0, 60.0, 0.5, 1)
-            spin("legAspect", "leg aspect >=", 1.0, 20.0, 0.5, 1)
+            spin("legAspect", "leg asp >=", 1.0, 20.0, 0.5, 1)
             spin("legSpread", "V >= deg", 0.0, 90.0, 1.0, 0)
-            spin("headLineSig", "line sig. deg", 0.0, 45.0, 0.5, 1)
-            spin("headOvalMin", "tie-break oval >= px", 0.0, 2000.0, 5.0, 0)
-            d = QPushButton("Defaults")
-            d.clicked.connect(self.setDefaults)
-            rows[2].addWidget(d)
+            spin("headLineSig", "line sig", 0.0, 45.0, 0.5, 1)
             self.showCounts()
-            row.addStretch(1)
-            lay.addLayout(row)
-            for r_ in rows:
+            for r_ in [row, row2] + rows:
                 r_.addStretch(1)
                 lay.addLayout(r_)
             mid = QFrame()
@@ -1075,6 +1075,8 @@ def main():
                 bl.setSpacing(2)
                 cap = QLabel(pic.toolTip())
                 cap.setStyleSheet("QLabel { font-weight: bold; }")
+                cap.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)     # a long caption does not widen the window
+                pic.setMaximumSize(560, 440)                                  # CHANGES 446: smaller panels
                 self.captions.append(cap)
                 bl.addWidget(cap)
                 bl.addWidget(pic, 1)
@@ -1086,6 +1088,7 @@ def main():
             self.text = QPlainTextEdit()
             self.text.setReadOnly(True)
             self.status = QLabel("")
+            self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             left = QWidget()
             ll = QVBoxLayout(left)
             ll.setContentsMargins(0, 0, 0, 0)
@@ -1094,8 +1097,8 @@ def main():
             lower = QWidget()
             lw = QHBoxLayout(lower)
             lw.setContentsMargins(0, 0, 0, 0)
-            lw.addWidget(left, 25)
-            lw.addWidget(mid, 75)
+            lw.addWidget(left, 35)
+            lw.addWidget(mid, 65)
             lay.addWidget(lower, 1)
             self.setCentralWidget(central)
             if folder:
@@ -1237,7 +1240,7 @@ def main():
             self.pics[3].show_(None if r is None or k3 is None else (legsPicture(self.geo, r) if k3 == "legs" else stepPicture(self.geo, r, k3)))
             if k3:
                 self.captions[3].setText(STEPS[keys.index(k3)][1])
-            self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}: {title}")
+            self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}")
             self.text.setPlainText("\n".join(stepLines(self.geo, self.res, self.step)))
 
     app = QApplication.instance() or QApplication(sys.argv)
@@ -1250,7 +1253,8 @@ def main():
     flagsWithValue = {S.arg(f) for f in ("--model", "--side")}
     folder = next((a for a in sys.argv[1:] if not a.startswith("--") and a not in flagsWithValue), None)
     w = Window(folder or str(HERE / "splitpin_images_30nov"))
-    w.resize(1600, 1000)
+    scr = app.primaryScreen().availableGeometry()             # CHANGES 446: never larger than the screen
+    w.resize(min(1600, scr.width() - 20), min(1000, scr.height() - 40))
     w.show()
     sys.exit(app.exec())
 

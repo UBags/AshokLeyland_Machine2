@@ -10546,3 +10546,14 @@ Uddi (16:50, screenshot of 30 Nov, head found): (a) pin head found -> the OK sou
 - Checked on made-up masks (a large disc, two nested on its edge, one overlapping, one apart): light pink, dark green,
   light cyan on it, dark blue, light magenta apart - all distinct, no outline across a smaller mask. Compiled; window
   not run here.
+
+## 446. Study v4: the window fits the screen - six lines of buttons / values, smaller panels (2026-12-11)
+
+Uddi (17:01, screenshot - the window wider than the screen): six lines for the parameters (four before), smaller
+panels. Cause: three value rows of 9 - 11 boxes each (1,126 - 1,255 px at the least) and long captions / step label /
+status line, which also set the window's least width. Now: line 1 folder, picture, < >, load next, model, side; line 2
+Next Step, Back, Run all, Reset, step n / 10, Run pictures, counts, Reset counts, Defaults; lines 3 - 6 the values
+(6 - 8 each, shorter labels, spin boxes at most 78 px, combos 170 px). Captions and the status line no longer widen the
+window (size policy Ignored); the step label is "step n / 10" (the title is the panel's caption); each picture at most
+560 x 440; text 35 % / pictures 65 %; the window opened no larger than the screen. Least window width (Xvfb): 1,057 px
+(1,273 before; rows 903 - 1,039). Both folders. Compiled; window built under Xvfb, no picture run.
