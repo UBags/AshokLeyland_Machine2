@@ -10723,3 +10723,24 @@ now confirmed, the head chosen.
 Also seen: the window's model was DOST; the part is DOSTPLUS (5 bolts, 5 holes) - hub holes not found ("no set of 4"),
 DOST's washer radius (46.0, DOSTPLUS 44.6) used. Not judged here (no YOLO): cross-verify (step 10 found no black piece
 inside the head) and region X (step 11's blobs of 52 / 36 px) once the head is confirmed - they decide the verdict next.
+
+## 456. Study v5: v1's head oval when v4 finds no head mask (2026-12-11)
+
+Uddi (20:46 / 21:03): now and then none of the three gammas gives a head mask although the head is there. Fallback, only
+for the head's oval: when the washer was found and v4's rules confirmed no head on either side tried, v1's head search.
+
+`Study_SplitPin_Steps_NoColour_v5.py` (both dry-run folders) = v4 + `fallbackHead`, called at the end of `headStage`:
+`V2.headFromOvalOrRules(V2.headByOval(geo, GUI_DEFAULTS, side), geo["head"])` - v2's functions and constants, checked
+equal to v1's (AST: headWireMap, headByOval, headFromOvalOrRules, findHeadBlue, loopFeatures, runGuiPipeline, regions,
+removeShallowOuterRuns, removeDotsHMT, otsu; GUI_DEFAULTS, the HEAD_OVAL_* / LOOP_* / HEAD_REACH_* / HEAD_BLUE_* values).
+The rules head is v2.geometry's `geo["head"]` (findHeadBlue), made for every picture already. Side box LH / RH -> that
+axis's two ends; auto -> the 4. Found -> the filled oval (v1's (cx, cy, a, b), long axis along the end) is the head's
+mask and outline for the rest (direction 1 from its centre, region X's head blob, cross-verify, headSign), the side
+from v1's result; drawn cyan (thick) in the head panel with v4's red candidates. Not found -> NOT OK as before. Step 6's
+lines: "FALLBACK ...", v1's oval search line and the rules head line; TIME shows "(v1's oval N ms)". Box "v1 head oval"
+(yes / no). v4 unchanged.
+
+Run in the sandbox (no YOLO, so v4 never finds a head mask - every picture takes the fallback), --model DOSTPLUS, the two
+28 Nov pictures Uddi sent: 15:54:29 - LH head at 297 deg, score 0.44, margin 0.25 (rules: the loop's eye, 104 px) -> OK;
+16:24:25 - LH head at 297 deg, score 0.59, margin 0.34 (rules: eye 49 px) -> OK; the oval on the head's loop (picture
+checked). Fallback time 112 - 147 ms (sandbox CPU).
