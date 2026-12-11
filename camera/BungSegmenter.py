@@ -42,26 +42,26 @@ warnings.filterwarnings("ignore", category=UserWarning)
 # =============================================================================
 # PRINT CONTROL FLAGS
 # =============================================================================
-PRINT_PREPROCESSING = vBool("vision.bung.debug.print.preprocessing", False)
-PRINT_SAM_SEGMENTATION = vBool("vision.bung.debug.print.sam.segmentation", False)
-PRINT_MASK_FILTERING = vBool("vision.bung.debug.print.mask.filtering", False)
-PRINT_GEOMETRIC_VALIDATION = vBool("vision.bung.debug.print.geometric.validation", False)
-PRINT_BATCH_PROCESSING = vBool("vision.bung.debug.print.batch.processing", False)
+PRINT_PREPROCESSING = False
+PRINT_SAM_SEGMENTATION = False
+PRINT_MASK_FILTERING = False
+PRINT_GEOMETRIC_VALIDATION = False
+PRINT_BATCH_PROCESSING = False
 
 # =============================================================================
 # CONFIGURATION CONSTANTS (V0.7 PIPELINE)
 # =============================================================================
 
 # Two-stage cropping parameters
-OUTER_DISC_CENTER_DOST = vTuple("vision.dost.bung.outer.disc.center", (630, 350))  # Center in full image
-OUTER_DISC_CENTER_DOSTPLUS = vTuple("vision.dostplus.bung.outer.disc.center", (630, 350))
+OUTER_DISC_CENTER_DOST = (630, 350)  # Center in full image
+OUTER_DISC_CENTER_DOSTPLUS = (630, 350)
 OUTER_DISC_CENTER = OUTER_DISC_CENTER_DOST
-OUTER_DISC_RADIUS_DOST = vInt("vision.dost.bung.outer.disc.radius", 250)
-OUTER_DISC_RADIUS_DOSTPLUS = vInt("vision.dostplus.bung.outer.disc.radius", 250)
+OUTER_DISC_RADIUS_DOST = 250
+OUTER_DISC_RADIUS_DOSTPLUS = 250
 OUTER_DISC_RADIUS = OUTER_DISC_RADIUS_DOST
 
-INNER_DISC_RADIUS_DOST = vInt("vision.dost.bung.inner.disc.radius", 110)  # Radius from center of outer disc
-INNER_DISC_RADIUS_DOSTPLUS = vInt("vision.dostplus.bung.inner.disc.radius", 110)
+INNER_DISC_RADIUS_DOST = 110  # Radius from center of outer disc
+INNER_DISC_RADIUS_DOSTPLUS = 110
 INNER_DISC_RADIUS = INNER_DISC_RADIUS_DOST
 
 # Gamma values - FIXED SEQUENCE (no brightness-based selection)
@@ -74,104 +74,104 @@ GAMMAS_PARALLEL = True
 GAMMAS_BATCH = 3
 
 # Area filtering (applied to masks in inner disc)
-MIN_MASK_AREA_DOST = vInt("vision.dost.bung.min.mask.area", 325)
-MIN_MASK_AREA_DOSTPLUS = vInt("vision.dostplus.bung.min.mask.area", 325)
+MIN_MASK_AREA_DOST = 325
+MIN_MASK_AREA_DOSTPLUS = 325
 MIN_MASK_AREA = MIN_MASK_AREA_DOST
-MAX_MASK_AREA_DOST = vInt("vision.dost.bung.max.mask.area", 1200)
+MAX_MASK_AREA_DOST = 1200
 # Point prompts every HOLE_GRID_STEP px inside the hole search disc (inner disc), always added to the YOLO box masks.
-MAX_MASK_AREA_DOSTPLUS = vInt("vision.dostplus.bung.max.mask.area", 1200)
+MAX_MASK_AREA_DOSTPLUS = 1200
 MAX_MASK_AREA = MAX_MASK_AREA_DOST
 # A hole is about 36 px across on Machine 2 (area about 1000 px), so a 15 px grid puts about 4 points in every hole
 # wherever the bung is turned; the sparse 120 px grid used before put none on the hole ring.
-HOLE_GRID_STEP_DOST = vInt("vision.dost.bung.hole.grid.step", 15)
+HOLE_GRID_STEP_DOST = 15
 # The grid covers only the band where hole pixels can be: hole centres sit 40-66 px from the disc centre on the 13 Nov
-HOLE_GRID_STEP_DOSTPLUS = vInt("vision.dostplus.bung.hole.grid.step", 15)
+HOLE_GRID_STEP_DOSTPLUS = 15
 HOLE_GRID_STEP = HOLE_GRID_STEP_DOST
 # pictures (a hole is about 36 px across; a bung off centre moves them more) - about 110 points instead of 220
-HOLE_GRID_RADIUS_MIN_DOST = vInt("vision.dost.bung.hole.grid.radius.min", 20)
-HOLE_GRID_RADIUS_MIN_DOSTPLUS = vInt("vision.dostplus.bung.hole.grid.radius.min", 20)
+HOLE_GRID_RADIUS_MIN_DOST = 20
+HOLE_GRID_RADIUS_MIN_DOSTPLUS = 20
 HOLE_GRID_RADIUS_MIN = HOLE_GRID_RADIUS_MIN_DOST
-HOLE_GRID_RADIUS_MAX_DOST = vInt("vision.dost.bung.hole.grid.radius.max", 90)
+HOLE_GRID_RADIUS_MAX_DOST = 90
 # Masks found more than once (the same hole from several points): IoU above this counts as the same mask
-HOLE_GRID_RADIUS_MAX_DOSTPLUS = vInt("vision.dostplus.bung.hole.grid.radius.max", 90)
+HOLE_GRID_RADIUS_MAX_DOSTPLUS = 90
 HOLE_GRID_RADIUS_MAX = HOLE_GRID_RADIUS_MAX_DOST
-HOLE_DUPLICATE_IOU_DOST = vFloat("vision.dost.bung.hole.duplicate.iou", 0.5)
+HOLE_DUPLICATE_IOU_DOST = 0.5
 # Masks overlapping by more than this fraction of the smaller one belong to the same blob; one mask is kept per blob
-HOLE_DUPLICATE_IOU_DOSTPLUS = vFloat("vision.dostplus.bung.hole.duplicate.iou", 0.5)
+HOLE_DUPLICATE_IOU_DOSTPLUS = 0.5
 HOLE_DUPLICATE_IOU = HOLE_DUPLICATE_IOU_DOST
-HOLE_BLOB_OVERLAP_DOST = vFloat("vision.dost.bung.hole.blob.overlap", 0.15)
+HOLE_BLOB_OVERLAP_DOST = 0.15
 
 # Geometric validation thresholds (retained from v1)
-HOLE_BLOB_OVERLAP_DOSTPLUS = vFloat("vision.dostplus.bung.hole.blob.overlap", 0.15)
+HOLE_BLOB_OVERLAP_DOSTPLUS = 0.15
 HOLE_BLOB_OVERLAP = HOLE_BLOB_OVERLAP_DOST
-EQUIDISTANT_DISTANCE_DEVIATION_THRESHOLD = vFloat("vision.unused.bung.equidistant.distance.deviation.threshold", 0.25)  # 20% deviation  # UNUSED by live code
-MINIMUM_INTERIOR_ANGLE = vFloat("vision.unused.bung.minimum.interior.angle", 65.0)  # degrees  # UNUSED by live code
-ALLOWED_STD_DEVIATION_IN_ANGLES = vFloat("vision.unused.bung.allowed.std.deviation.in.angles", 20.0)  # degrees  # UNUSED by live code
+EQUIDISTANT_DISTANCE_DEVIATION_THRESHOLD = 0.25  # 20% deviation  # UNUSED by live code
+MINIMUM_INTERIOR_ANGLE = 65.0  # degrees  # UNUSED by live code
+ALLOWED_STD_DEVIATION_IN_ANGLES = 20.0  # degrees  # UNUSED by live code
 # Expected radius of hole for morphological filtering
-EXPECTED_RADIUS_OF_HOLE_DOST = vInt("vision.dost.bung.expected.radius.of.hole", 30)
-EXPECTED_RADIUS_OF_HOLE_DOSTPLUS = vInt("vision.dostplus.bung.expected.radius.of.hole", 30)
+EXPECTED_RADIUS_OF_HOLE_DOST = 30
+EXPECTED_RADIUS_OF_HOLE_DOSTPLUS = 30
 EXPECTED_RADIUS_OF_HOLE = EXPECTED_RADIUS_OF_HOLE_DOST
-SQUARE_SIDE_LENGTH_TOLERANCE_DOST = vFloat("vision.dost.bung.square.side.length.tolerance", 0.2)  # DOST 4-hole square: max relative side-length deviation (the value actually used; EQUIDISTANT_DISTANCE_DEVIATION_THRESHOLD is not referenced)
-SQUARE_SIDE_LENGTH_TOLERANCE_DOSTPLUS = vFloat("vision.dostplus.bung.square.side.length.tolerance", 0.2)
+SQUARE_SIDE_LENGTH_TOLERANCE_DOST = 0.2  # DOST 4-hole square: max relative side-length deviation (the value actually used; EQUIDISTANT_DISTANCE_DEVIATION_THRESHOLD is not referenced)
+SQUARE_SIDE_LENGTH_TOLERANCE_DOSTPLUS = 0.2
 SQUARE_SIDE_LENGTH_TOLERANCE = SQUARE_SIDE_LENGTH_TOLERANCE_DOST
-SQUARE_MIN_INTERIOR_ANGLE_DOST = vFloat("vision.dost.bung.square.min.interior.angle", 65.0)  # DOST 4-hole square: min interior angle, degrees (MINIMUM_INTERIOR_ANGLE is not referenced)
-SQUARE_MIN_INTERIOR_ANGLE_DOSTPLUS = vFloat("vision.dostplus.bung.square.min.interior.angle", 65.0)
+SQUARE_MIN_INTERIOR_ANGLE_DOST = 65.0  # DOST 4-hole square: min interior angle, degrees (MINIMUM_INTERIOR_ANGLE is not referenced)
+SQUARE_MIN_INTERIOR_ANGLE_DOSTPLUS = 65.0
 SQUARE_MIN_INTERIOR_ANGLE = SQUARE_MIN_INTERIOR_ANGLE_DOST
-SQUARE_MAX_INTERIOR_ANGLE_DOST = vFloat("vision.dost.bung.square.max.interior.angle", 115.0)  # DOST 4-hole square: max interior angle, degrees
-SQUARE_MAX_INTERIOR_ANGLE_DOSTPLUS = vFloat("vision.dostplus.bung.square.max.interior.angle", 115.0)
+SQUARE_MAX_INTERIOR_ANGLE_DOST = 115.0  # DOST 4-hole square: max interior angle, degrees
+SQUARE_MAX_INTERIOR_ANGLE_DOSTPLUS = 115.0
 SQUARE_MAX_INTERIOR_ANGLE = SQUARE_MAX_INTERIOR_ANGLE_DOST
-SQUARE_MAX_ANGLE_STD_DOST = vFloat("vision.dost.bung.square.max.angle.std", 20.0)  # DOST 4-hole square: max std of interior angles and max |mean - 90|, degrees (ALLOWED_STD_DEVIATION_IN_ANGLES is not referenced)
-SQUARE_MAX_ANGLE_STD_DOSTPLUS = vFloat("vision.dostplus.bung.square.max.angle.std", 20.0)
+SQUARE_MAX_ANGLE_STD_DOST = 20.0  # DOST 4-hole square: max std of interior angles and max |mean - 90|, degrees (ALLOWED_STD_DEVIATION_IN_ANGLES is not referenced)
+SQUARE_MAX_ANGLE_STD_DOSTPLUS = 20.0
 SQUARE_MAX_ANGLE_STD = SQUARE_MAX_ANGLE_STD_DOST
-DOSTPLUS_HOLE_PAIR_DISTANCE_MIN = vInt("vision.dostplus.bung.hole.pair.distance.min", 75)  # DOSTPLUS 2-hole: min centre-to-centre distance, px
-DOSTPLUS_HOLE_PAIR_DISTANCE_MAX = vInt("vision.dostplus.bung.hole.pair.distance.max", 100)  # DOSTPLUS 2-hole: max centre-to-centre distance, px
+DOSTPLUS_HOLE_PAIR_DISTANCE_MIN = 75  # DOSTPLUS 2-hole: min centre-to-centre distance, px
+DOSTPLUS_HOLE_PAIR_DISTANCE_MAX = 100  # DOSTPLUS 2-hole: max centre-to-centre distance, px
 # 3 holes found, one in the middle of the other two (e.g. the bung's centre punch mark taken for a hole): the middle one
 # is ignored and the other two are treated as the 2 holes, when the angle at the middle hole is within THREE_HOLE_MAX_BEND
 # of a straight line AND its distances to the other two differ by at most THREE_HOLE_MAX_DISTANCE_DIFFERENCE of their mean
-THREE_HOLE_MAX_BEND_DOST = vFloat("vision.dost.bung.three.hole.max.bend", 10.0)  # degrees
-THREE_HOLE_MAX_BEND_DOSTPLUS = vFloat("vision.dostplus.bung.three.hole.max.bend", 10.0)
+THREE_HOLE_MAX_BEND_DOST = 10.0  # degrees
+THREE_HOLE_MAX_BEND_DOSTPLUS = 10.0
 THREE_HOLE_MAX_BEND = THREE_HOLE_MAX_BEND_DOST
-THREE_HOLE_MAX_DISTANCE_DIFFERENCE_DOST = vFloat("vision.dost.bung.three.hole.max.distance.difference", 0.25)  # fraction of the mean distance
-THREE_HOLE_MAX_DISTANCE_DIFFERENCE_DOSTPLUS = vFloat("vision.dostplus.bung.three.hole.max.distance.difference", 0.25)
+THREE_HOLE_MAX_DISTANCE_DIFFERENCE_DOST = 0.25  # fraction of the mean distance
+THREE_HOLE_MAX_DISTANCE_DIFFERENCE_DOSTPLUS = 0.25
 THREE_HOLE_MAX_DISTANCE_DIFFERENCE = THREE_HOLE_MAX_DISTANCE_DIFFERENCE_DOST
 
 # Seating (after the hole pattern passes; off = the check as before, Machine 1). A bung that is tilted or not pushed home
 # shows its side wall: its hole pattern is away from the seated position and its top-face mask (MobileSAM, prompted at
 # the hole-pattern centre) is oval. Seated when the hole-pattern centre is within seating.hole.centre.offset.max of the
 # model's seated position AND the face mask's roundness (minor / major axis) reaches the model's minimum.
-SEATING_CHECK_DOST = vBool("vision.dost.bung.seating.check", False)
-SEATING_CHECK_DOSTPLUS = vBool("vision.dostplus.bung.seating.check", False)
+SEATING_CHECK_DOST = False
+SEATING_CHECK_DOSTPLUS = False
 SEATING_CHECK = SEATING_CHECK_DOST
-SEATING_SEATED_CENTRE_DOST = vTuple("vision.dost.bung.seating.seated.centre", (630, 350))       # full image px
-SEATING_SEATED_CENTRE_DOSTPLUS = vTuple("vision.dostplus.bung.seating.seated.centre", (630, 350))
-SEATING_HOLE_CENTRE_OFFSET_MAX_DOST = vFloat("vision.dost.bung.seating.hole.centre.offset.max", 15.0)       # px
-SEATING_HOLE_CENTRE_OFFSET_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.seating.hole.centre.offset.max", 15.0)
+SEATING_SEATED_CENTRE_DOST = (630, 350)       # full image px
+SEATING_SEATED_CENTRE_DOSTPLUS = (630, 350)
+SEATING_HOLE_CENTRE_OFFSET_MAX_DOST = 15.0       # px
+SEATING_HOLE_CENTRE_OFFSET_MAX_DOSTPLUS = 15.0
 SEATING_HOLE_CENTRE_OFFSET_MAX = SEATING_HOLE_CENTRE_OFFSET_MAX_DOST
-SEATING_ROUNDNESS_MIN_DOST = vFloat("vision.dost.bung.seating.roundness.min", 0.952)
-SEATING_ROUNDNESS_MIN_DOSTPLUS = vFloat("vision.dostplus.bung.seating.roundness.min", 0.96)
-SEATING_FACE_RADIUS_MIN_DOST = vFloat("vision.dost.bung.seating.face.radius.min", 100.0)                    # face mask, px
-SEATING_FACE_RADIUS_MIN_DOSTPLUS = vFloat("vision.dostplus.bung.seating.face.radius.min", 100.0)
+SEATING_ROUNDNESS_MIN_DOST = 0.952
+SEATING_ROUNDNESS_MIN_DOSTPLUS = 0.96
+SEATING_FACE_RADIUS_MIN_DOST = 100.0                    # face mask, px
+SEATING_FACE_RADIUS_MIN_DOSTPLUS = 100.0
 SEATING_FACE_RADIUS_MIN = SEATING_FACE_RADIUS_MIN_DOST
-SEATING_FACE_RADIUS_MAX_DOST = vFloat("vision.dost.bung.seating.face.radius.max", 145.0)
+SEATING_FACE_RADIUS_MAX_DOST = 145.0
 # The face mask must be one clean oval: its area (holes filled) / the area of the ellipse fitted to its outline within
-SEATING_FACE_RADIUS_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.seating.face.radius.max", 145.0)
+SEATING_FACE_RADIUS_MAX_DOSTPLUS = 145.0
 SEATING_FACE_RADIUS_MAX = SEATING_FACE_RADIUS_MAX_DOST
 # ellipse.fit.area.ratio.min..max (a mask that took in part of the side wall or the hub, or lost a piece to glare, fails).
-SEATING_FIT_AREA_RATIO_MIN_DOST = vFloat("vision.dost.bung.seating.ellipse.fit.area.ratio.min", 0.98)
-SEATING_FIT_AREA_RATIO_MIN_DOSTPLUS = vFloat("vision.dostplus.bung.seating.ellipse.fit.area.ratio.min", 0.98)
+SEATING_FIT_AREA_RATIO_MIN_DOST = 0.98
+SEATING_FIT_AREA_RATIO_MIN_DOSTPLUS = 0.98
 SEATING_FIT_AREA_RATIO_MIN = SEATING_FIT_AREA_RATIO_MIN_DOST
-SEATING_FIT_AREA_RATIO_MAX_DOST = vFloat("vision.dost.bung.seating.ellipse.fit.area.ratio.max", 1.02)
+SEATING_FIT_AREA_RATIO_MAX_DOST = 1.02
 # The face mask must lie inside the model's reference oval (cv2 rotated box: width, height, angle in degrees) centred on
-SEATING_FIT_AREA_RATIO_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.seating.ellipse.fit.area.ratio.max", 1.02)
+SEATING_FIT_AREA_RATIO_MAX_DOSTPLUS = 1.02
 SEATING_FIT_AREA_RATIO_MAX = SEATING_FIT_AREA_RATIO_MAX_DOST
 # the model's seated position: at most outside.reference.oval.max of the mask outside it. A bung lying flat but off
 # centre, or tilted (its face oval and shifted), has part of its face outside. Reference ovals = the seated faces of
 # 13 Nov (mean axes) + 3 px all round.
-SEATING_REFERENCE_OVAL_DOST = vTuple("vision.dost.bung.seating.reference.oval", (241, 249, 122))
-SEATING_REFERENCE_OVAL_DOSTPLUS = vTuple("vision.dostplus.bung.seating.reference.oval", (232, 230, 0))
-SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOST = vFloat("vision.dost.bung.seating.outside.reference.oval.max", 0.02)
+SEATING_REFERENCE_OVAL_DOST = (241, 249, 122)
+SEATING_REFERENCE_OVAL_DOSTPLUS = (232, 230, 0)
+SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOST = 0.02
 # Where the seated position comes from (CHANGES 153):
-SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOSTPLUS = vFloat("vision.dostplus.bung.seating.outside.reference.oval.max", 0.02)
+SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOSTPLUS = 0.02
 SEATING_OUTSIDE_REFERENCE_OVAL_MAX = SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOST
 #   "hubholes" - the circle through the hub's holes round the bung in the bung picture itself (FindHubHoles.findHoles, the
 #                cap check's method of CHANGES 152: dark blobs at r 128 - 168, 4 / 5 evenly spaced, circle r 140 - 160)
@@ -179,11 +179,11 @@ SEATING_OUTSIDE_REFERENCE_OVAL_MAX = SEATING_OUTSIDE_REFERENCE_OVAL_MAX_DOST
 #                any camera move cancel. The hub's holes not found (a bung lying over them) -> NOT seated.
 #   "fixed"    - seating.seated.centre.<model> (placed by the knuckle frame), as before.
 # The reference oval is centred on the seated position either way.
-SEATING_POSITION_SOURCE_DOST = vStr("vision.dost.bung.seating.position.source", "hubholes")
-SEATING_POSITION_SOURCE_DOSTPLUS = vStr("vision.dostplus.bung.seating.position.source", "hubholes")
+SEATING_POSITION_SOURCE_DOST = "hubholes"
+SEATING_POSITION_SOURCE_DOSTPLUS = "hubholes"
 SEATING_POSITION_SOURCE = SEATING_POSITION_SOURCE_DOST
-SEATING_HUB_OFFSET_DOST = vTuple("vision.dost.bung.seating.hub.offset", (0.0, 0.0))            # px added to the hub centre
-SEATING_HUB_OFFSET_DOSTPLUS = vTuple("vision.dostplus.bung.seating.hub.offset", (0.0, 0.0))
+SEATING_HUB_OFFSET_DOST = (0.0, 0.0)            # px added to the hub centre
+SEATING_HUB_OFFSET_DOSTPLUS = (0.0, 0.0)
 
 # DOSTPLUS on the hub centre (CHANGES 220; Uddi's study of 2026-11-27, CHANGES 215 - 219, frozen). method:
 #   "fixed"     - as before (CHANGES 215): segmented disc round outer.disc.center, seating by check_bung_seating;
@@ -198,21 +198,21 @@ SEATING_HUB_OFFSET_DOSTPLUS = vTuple("vision.dostplus.bung.seating.hub.offset", 
 #                 roundness.notok.below or outside > outside.notok.above; else OK if e < region.ok.below or roundness >
 #                 roundness.ok.above or outside < outside.ok.below; else NOT OK.
 # Code defaults = the Machine 2 values of the study except the method (Machine 1: fixed).
-DOSTPLUS_BUNG_METHOD = vStr("vision.dostplus.bung.method", "fixed")
-DOSTPLUS_HUBCENTRE_REGION = vTuple("vision.dostplus.bung.hubcentre.region", (27.0, 33.0, 11.0))  # east-west, north, south px
-DOSTPLUS_HUBCENTRE_REGION_NOTOK_ABOVE = vFloat("vision.dostplus.bung.hubcentre.region.notok.above", 1.0)
-DOSTPLUS_HUBCENTRE_REGION_OK_BELOW = vFloat("vision.dostplus.bung.hubcentre.region.ok.below", 0.7)
-DOSTPLUS_HUBCENTRE_ROUNDNESS_NOTOK_BELOW = vFloat("vision.dostplus.bung.hubcentre.roundness.notok.below", 0.945)
-DOSTPLUS_HUBCENTRE_ROUNDNESS_OK_ABOVE = vFloat("vision.dostplus.bung.hubcentre.roundness.ok.above", 0.955)
-DOSTPLUS_HUBCENTRE_OUTSIDE_NOTOK_ABOVE = vFloat("vision.dostplus.bung.hubcentre.outside.notok.above", 0.11)
-DOSTPLUS_HUBCENTRE_OUTSIDE_OK_BELOW = vFloat("vision.dostplus.bung.hubcentre.outside.ok.below", 0.07)
+DOSTPLUS_BUNG_METHOD = "fixed"
+DOSTPLUS_HUBCENTRE_REGION = (27.0, 33.0, 11.0)  # east-west, north, south px
+DOSTPLUS_HUBCENTRE_REGION_NOTOK_ABOVE = 1.0
+DOSTPLUS_HUBCENTRE_REGION_OK_BELOW = 0.7
+DOSTPLUS_HUBCENTRE_ROUNDNESS_NOTOK_BELOW = 0.945
+DOSTPLUS_HUBCENTRE_ROUNDNESS_OK_ABOVE = 0.955
+DOSTPLUS_HUBCENTRE_OUTSIDE_NOTOK_ABOVE = 0.11
+DOSTPLUS_HUBCENTRE_OUTSIDE_OK_BELOW = 0.07
 # The verdict rule (CHANGES 368, Uddi 2026-12-04; the window's tuned rule of CHANGES 367, from his labelled pictures):
 #   "twostage" - the two stages above (CHANGES 220; code default, Machine 1);
 #   "outside"  - seated when the top face's share outside the reference oval on H <= hubcentre.outside.max; the region e,
 #                the roundness and the two stages are not used (the 2 holes' midpoint lies 2.5 - 25 px from the bung's
 #                centre, by its rotation); no face mask -> NOT OK. Then the annulus check (camera/BungAnnulus.py).
-DOSTPLUS_HUBCENTRE_RULE = vStr("vision.dostplus.bung.hubcentre.rule", "twostage")
-DOSTPLUS_HUBCENTRE_OUTSIDE_MAX = vFloat("vision.dostplus.bung.hubcentre.outside.max", 0.14)
+DOSTPLUS_HUBCENTRE_RULE = "twostage"
+DOSTPLUS_HUBCENTRE_OUTSIDE_MAX = 0.14
 
 # Per model (CHANGES 215, Uddi 2026-11-27): every bung value is vision.<vendor>.dost.bung.* / vision.<vendor>.dostplus.bung.*
 # (X_DOST / X_DOSTPLUS above). The checks use the plain names (X); useModel(model), called by CheckBung / CheckNoCapBung
@@ -2026,14 +2026,14 @@ class GammaBatches:
 #   "centre" - one point at the hole-pattern centre (before; code default, Machine 1);
 #   "points" - points on the face at seating.face.prompt.radius px from the hole-pattern centre every
 #              seating.face.prompt.step.deg, none within seating.face.prompt.hole.clearance px of a bung hole.
-SEATING_FACE_PROMPT_DOST = vStr("vision.dost.bung.seating.face.prompt", "centre")
-SEATING_FACE_PROMPT_DOSTPLUS = vStr("vision.dostplus.bung.seating.face.prompt", "centre")
-SEATING_FACE_PROMPT_RADIUS_DOST = vFloat("vision.dost.bung.seating.face.prompt.radius", 70.0)
-SEATING_FACE_PROMPT_RADIUS_DOSTPLUS = vFloat("vision.dostplus.bung.seating.face.prompt.radius", 70.0)
-SEATING_FACE_PROMPT_STEP_DEG_DOST = vInt("vision.dost.bung.seating.face.prompt.step.deg", 45)
-SEATING_FACE_PROMPT_STEP_DEG_DOSTPLUS = vInt("vision.dostplus.bung.seating.face.prompt.step.deg", 45)
-SEATING_FACE_PROMPT_HOLE_CLEARANCE_DOST = vFloat("vision.dost.bung.seating.face.prompt.hole.clearance", 28.0)
-SEATING_FACE_PROMPT_HOLE_CLEARANCE_DOSTPLUS = vFloat("vision.dostplus.bung.seating.face.prompt.hole.clearance", 28.0)
+SEATING_FACE_PROMPT_DOST = "centre"
+SEATING_FACE_PROMPT_DOSTPLUS = "centre"
+SEATING_FACE_PROMPT_RADIUS_DOST = 70.0
+SEATING_FACE_PROMPT_RADIUS_DOSTPLUS = 70.0
+SEATING_FACE_PROMPT_STEP_DEG_DOST = 45
+SEATING_FACE_PROMPT_STEP_DEG_DOSTPLUS = 45
+SEATING_FACE_PROMPT_HOLE_CLEARANCE_DOST = 28.0
+SEATING_FACE_PROMPT_HOLE_CLEARANCE_DOSTPLUS = 28.0
 
 
 def face_prompt_points(centre: Tuple[float, float], components: List[Tuple[Tuple[float, float], np.ndarray]],
@@ -2207,7 +2207,7 @@ def onHubCentre(model_type: str) -> bool:
 # Machine 1); "hubcheck" = the hub centre found by checkHub() in this cycle (ImageProcessor.hubCentre, through
 # FindHubHoles.hubCentreProvider), else - none in this cycle - the circle through the hub's holes in this bung picture
 # ("recalibrated from the hub holes"); neither -> NOT OK. The holes are then searched in the inner disc round it.
-DOST_DISC_CENTRE_SOURCE = vStr("vision.dost.bung.disc.centre.source", "fixed")
+DOST_DISC_CENTRE_SOURCE = "fixed"
 
 
 def onHubCheckCentre(model_type: str) -> bool:
