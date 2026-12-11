@@ -10417,3 +10417,15 @@ middle, smallest; and so on), so that they can be seen.
 - `_create_raw_mask_overlay` (all masks) and `_create_mask_overlay` (winning group): masks painted and outlined in order
   of area, largest first, smallest last (each keeps its own colour), so a smaller mask on a larger one stays on top.
 - Compiled; not run (needs the laptop's models; Uddi tests). `archive/test/` copy left as it was.
+
+## 440. SAMSegmentation_v0.996: overlapping masks always in different colours (2026-12-11)
+
+Uddi (10:27): all overlapping masks must be in different colours; gamma 2.0 and max area 10000 as defaults (already so
+since 439: `gamma_var` "2.0", `max_area_var` "10000").
+- New `distinct_colours_for_overlaps(seg_masks, colours, order)`: in paint order (largest first) a mask keeps its colour
+  unless an already-coloured mask it overlaps (bounding boxes, then pixels) has the same colour or a hue within 0.12;
+  then it takes the hue (from 72 golden-ratio hues) farthest from all of those. Masks overlapping nothing keep theirs.
+- Used by `_create_raw_mask_overlay` (all masks) and `_create_mask_overlay` (winning group: each mask in its group's
+  colour - green for the winner - unless it overlaps another; fill and outline alike).
+- Compiled; the function checked on made-up masks: three nested masks, all given green -> green, magenta, orange; a
+  separate fourth keeps green. Window not run (needs the laptop's models).

@@ -3476,6 +3476,8 @@ class MobileSAMv2SegmentationApp:
         # Paint the largest mask first and the smallest last, so a smaller mask lying on a larger one stays visible
         # (each mask keeps its own colour)
         paint_order = sorted(range(len(masks)), key=lambda k: -int(masks[k]['segmentation'].sum()))
+        # every two overlapping masks in different colours
+        colors = distinct_colours_for_overlaps([m['segmentation'] for m in masks], colors, paint_order)
 
         # Create overlay
         overlay = np.zeros_like(result)
@@ -4008,13 +4010,17 @@ class MobileSAMv2SegmentationApp:
 
         # Paint the largest mask first and the smallest last, so a smaller mask lying on a larger one stays visible
         paint_order = sorted(mask_to_group.keys(), key=lambda k: -int(masks[k]['segmentation'].sum()))
+        # each mask in its group's colour, but every two overlapping masks in different colours
+        _cols = distinct_colours_for_overlaps([m['segmentation'] for m in masks],
+                                              [group_colors[mask_to_group[k]] if k in mask_to_group else (0, 0, 0)
+                                               for k in range(len(masks))], paint_order)
+        mask_colour = {k: _cols[k] for k in paint_order}
 
         # Only render masks that are in the filtered groups
         for orig_idx in paint_order:
             mask_data = masks[orig_idx]
             mask = mask_data['segmentation']
-            group_id = mask_to_group[orig_idx]
-            color = group_colors[group_id]
+            color = mask_colour[orig_idx]
 
             for c_idx in range(3):
                 overlay[:, :, c_idx] = np.where(mask, color[c_idx], overlay[:, :, c_idx])
@@ -4034,8 +4040,7 @@ class MobileSAMv2SegmentationApp:
         for orig_idx in paint_order:
             mask = masks[orig_idx]['segmentation'].astype(np.uint8)
             contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            group_id = mask_to_group[orig_idx]
-            color = group_colors[group_id]
+            color = mask_colour[orig_idx]
 
             cv2.drawContours(result, contours, -1, color, 2)
 
@@ -4051,6 +4056,56 @@ class MobileSAMv2SegmentationApp:
             cv2.putText(result, text, (text_x, text_y), font, font_scale, (0, 255, 0), thickness)
 
         return np.clip(result, 0, 255).astype(np.uint8)
+
+
+# =============================================================================
+# OVERLAPPING MASKS IN DIFFERENT COLOURS (CHANGES 440)
+# =============================================================================
+
+def _hue_of(rgb) -> float:
+    import colorsys
+    return colorsys.rgb_to_hsv(*(v / 255.0 for v in rgb))[0]
+
+
+def _hue_distance(a: float, b: float) -> float:
+    d = abs(a - b) % 1.0
+    return min(d, 1.0 - d)
+
+
+def _rgb_of_hue(hue: float, c: float = 0.85) -> Tuple[int, int, int]:
+    import colorsys
+    return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(hue % 1.0, 1.0, c))
+
+
+def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tuple[int, int, int]],
+                                  order: List[int], min_hue_gap: float = 0.12) -> List[Tuple[int, int, int]]:
+    """Make every two masks that overlap differ in colour. In paint order (largest first) each mask keeps its colour
+    unless an already-coloured mask it overlaps has the same colour or a hue within min_hue_gap; then it takes the hue
+    farthest from all of those. Masks that do not overlap anything keep their colours."""
+    out = list(colours)
+    boxes = []
+    for m in seg_masks:
+        ys, xs = np.nonzero(m)
+        boxes.append((xs.min(), xs.max(), ys.min(), ys.max()) if len(xs) else None)
+
+    def overlap(i, j):
+        bi, bj = boxes[i], boxes[j]
+        if bi is None or bj is None or bi[1] < bj[0] or bj[1] < bi[0] or bi[3] < bj[2] or bj[3] < bi[2]:
+            return False
+        return bool(np.logical_and(seg_masks[i], seg_masks[j]).any())
+
+    done = []
+    candidates = [(k * 0.618033988749895) % 1.0 for k in range(72)]
+    for i in order:
+        neighbours = [j for j in done if overlap(i, j)]
+        if neighbours:
+            nh = [_hue_of(out[j]) for j in neighbours]
+            clash = any(out[j] == out[i] for j in neighbours) or min(_hue_distance(_hue_of(out[i]), h) for h in nh) < min_hue_gap
+            if clash:
+                best = max(candidates, key=lambda h: min(_hue_distance(h, x) for x in nh))
+                out[i] = _rgb_of_hue(best)
+        done.append(i)
+    return out
 
 
 def find_mobilesam_paths():
