@@ -41,6 +41,7 @@ import traceback
 
 import cv2
 import numpy as np
+from camera.VisionConfig import vBool, vFloat, vInt, vTuple
 
 import camera.SplitPinV2 as V2
 import camera.SplitPinV3 as V3
@@ -48,42 +49,42 @@ import camera.SplitPinWasherSAM as S
 from logutils.Logger import MessageType
 from logutils.SlaveLoggers import logBoth
 
-SAM_R = 250                                # (1) the disc MobileSAM sees (SAMSegmentation_v0.996's OutR), round the hub centre
-GAMMAS4 = (0.75, 1.0, 2.0)                 # (1) one per model set; 255 (v / 255) ^ (1 / gamma): 2.0 brighter
-BG_TILE4 = 40                              # (1) background normalisation sx = sy
-FINAL_BILATERAL = (15, 30, 40)             # (1) SAMSegmentation's "Final Bilateral" (d, sigmaColor, sigmaSpace)
-CONF4 = 0.02                               # (1) YOLO conf
-IOU4 = 0.50                                # (1) YOLO IoU
-AREA_MIN4 = 50                             # (1) masks kept by area, px
-AREA_MAX4 = 10000
-GRID_PER_SIDE = 32                         # (1) the generator's grid (8 x 8 points used) when the boxes give under 5 masks
-HOLES_GAMMA = 2.0                          # (2) the hub holes from this gamma's masks
-DUP_IOU4 = 0.85                            # (6) the same object: IoU above this
-SUBSET_IN = 0.90                           # (6) a part of a kept mask: at least this share of it inside the kept one ...
-SUBSET_RATIO = 0.50                        # (6) ... and at least this share of the kept one's area (smaller parts stay)
-DISC_R4 = 80                               # (5) the disc round the washer centre the masks are looked at in
-INSIDE_MIN = 0.50                          # (5) a mask counts when at least this share of it lies in that disc
-LEG_MATCH = 0.60                           # (8) a leg mask: at least this share of its outer profile in the ring is legs
-WASHER_R_TOL = 8.0                         # (2) the washer mask's circle radius within this of v2's washer radius
-WASHER_CENTRE_TOL = 20.0                   # (2) ... its centre within this of the expected washer centre
-CAND_INNER_SHARE = 0.50                    # (3) ... at most this share of it inside the inner profile
-CAND_WASHER_SHARE = 0.25                   # (3) ... covering at most this share of the washer (else it is the washer)
-PEPPER_MAX4 = 11                           # (4) black spots of up to this many px cleared (Uddi: "raise it to 11")
+SAM_R = vInt("vision.splitpinandwasher.v5.disc.r", 250)                                # (1) the disc MobileSAM sees (SAMSegmentation_v0.996's OutR), round the hub centre
+GAMMAS4 = vTuple("vision.splitpinandwasher.v5.gammas", (0.75, 1.0, 2.0))                 # (1) one per model set; 255 (v / 255) ^ (1 / gamma): 2.0 brighter
+BG_TILE4 = vInt("vision.splitpinandwasher.v5.bg.tile", 40)                              # (1) background normalisation sx = sy
+FINAL_BILATERAL = vTuple("vision.splitpinandwasher.v5.final.bilateral", (15, 30, 40))             # (1) SAMSegmentation's "Final Bilateral" (d, sigmaColor, sigmaSpace)
+CONF4 = vFloat("vision.splitpinandwasher.v5.yolo.conf", 0.02)                               # (1) YOLO conf
+IOU4 = vFloat("vision.splitpinandwasher.v5.yolo.iou", 0.50)                                # (1) YOLO IoU
+AREA_MIN4 = vInt("vision.splitpinandwasher.v5.mask.area.min", 50)                             # (1) masks kept by area, px
+AREA_MAX4 = vInt("vision.splitpinandwasher.v5.mask.area.max", 10000)
+GRID_PER_SIDE = vInt("vision.splitpinandwasher.v5.grid.per.side", 32)                         # (1) the generator's grid (8 x 8 points used) when the boxes give under 5 masks
+HOLES_GAMMA = vFloat("vision.splitpinandwasher.v5.holes.gamma", 2.0)                          # (2) the hub holes from this gamma's masks
+DUP_IOU4 = vFloat("vision.splitpinandwasher.v5.unique.same.iou", 0.85)                            # (6) the same object: IoU above this
+SUBSET_IN = vFloat("vision.splitpinandwasher.v5.unique.subset.in", 0.90)                           # (6) a part of a kept mask: at least this share of it inside the kept one ...
+SUBSET_RATIO = vFloat("vision.splitpinandwasher.v5.unique.subset.ratio", 0.50)                        # (6) ... and at least this share of the kept one's area (smaller parts stay)
+DISC_R4 = vInt("vision.splitpinandwasher.v5.unique.disc.r", 80)                               # (5) the disc round the washer centre the masks are looked at in
+INSIDE_MIN = vFloat("vision.splitpinandwasher.v5.unique.inside.min", 0.50)                          # (5) a mask counts when at least this share of it lies in that disc
+LEG_MATCH = vFloat("vision.splitpinandwasher.v5.leg.match", 0.60)                           # (8) a leg mask: at least this share of its outer profile in the ring is legs
+WASHER_R_TOL = vFloat("vision.splitpinandwasher.v5.washer.r.tol", 8.0)                         # (2) the washer mask's circle radius within this of v2's washer radius
+WASHER_CENTRE_TOL = vFloat("vision.splitpinandwasher.v5.washer.centre.tol", 20.0)                   # (2) ... its centre within this of the expected washer centre
+CAND_INNER_SHARE = vFloat("vision.splitpinandwasher.v5.cand.inner.share", 0.50)                    # (3) ... at most this share of it inside the inner profile
+CAND_WASHER_SHARE = vFloat("vision.splitpinandwasher.v5.cand.washer.share", 0.25)                   # (3) ... covering at most this share of the washer (else it is the washer)
+PEPPER_MAX4 = vInt("vision.splitpinandwasher.v5.ring.pepper.max", 11)                           # (4) black spots of up to this many px cleared (Uddi: "raise it to 11")
 CROSS_REQUIRED = ("yes", "no")             # (4) OK needs a black piece's point inside the head's outer profile
 CROSS_REQUIRED_ON = "yes"                  # CROSS_REQUIRED[0]: required
-PARALLEL = True                            # v5's PAR_MODES[0]: 3 model sets in parallel (False: 1 model set, one gamma after another)
-BATCHED = True                             # v5's CALL_MODES[0]: batched, one call for all boxes / points (False: one by one, as v3)
-OWN_STREAMS = True                         # v5's STREAM_MODES[0]: own CUDA stream per thread (False: the shared default stream)
-BOX_BATCH = 16                             # CHANGES 449 (b): boxes decoded this many a call (the last call padded)
-WASHER_AREA = (0.4, 1.6)                   # CHANGES 448 (d): a washer mask's area within these times pi Rw^2 (ring ~0.65, disc ~1.1)
-X_PAST = 5                                 # CHANGES 451 (a): E this many px beyond the scallop outline, opposite the head
-X_ARC_DEG = 45                             # (b) E1 / E2: the outline (pushed out X_PAST) traced this far either side of E
-X_EDGE_DEG = 95                            # (b) the lines from E1 / E2 at this angle to direction 1 (head -> washer centre)
-X_BILATERAL = (5, 50, 75)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
-X_PEPPER = 9                               # CHANGES 453: black spots of up to this many px cleared - only those not touching
+PARALLEL = vBool("vision.splitpinandwasher.v5.parallel", True)                            # v5's PAR_MODES[0]: 3 model sets in parallel (False: 1 model set, one gamma after another)
+BATCHED = vBool("vision.splitpinandwasher.v5.batched", True)                             # v5's CALL_MODES[0]: batched, one call for all boxes / points (False: one by one, as v3)
+OWN_STREAMS = vBool("vision.splitpinandwasher.v5.own.streams", True)                         # v5's STREAM_MODES[0]: own CUDA stream per thread (False: the shared default stream)
+BOX_BATCH = vInt("vision.splitpinandwasher.v5.box.batch", 16)                             # CHANGES 449 (b): boxes decoded this many a call (the last call padded)
+WASHER_AREA = vTuple("vision.splitpinandwasher.v5.washer.area", (0.4, 1.6))                   # CHANGES 448 (d): a washer mask's area within these times pi Rw^2 (ring ~0.65, disc ~1.1)
+X_PAST = vInt("vision.splitpinandwasher.v5.x.past", 5)                                 # CHANGES 451 (a): E this many px beyond the scallop outline, opposite the head
+X_ARC_DEG = vInt("vision.splitpinandwasher.v5.x.arc.deg", 45)                             # (b) E1 / E2: the outline (pushed out X_PAST) traced this far either side of E
+X_EDGE_DEG = vInt("vision.splitpinandwasher.v5.x.edge.deg", 95)                            # (b) the lines from E1 / E2 at this angle to direction 1 (head -> washer centre)
+X_BILATERAL = vTuple("vision.splitpinandwasher.v5.x.bilateral", (5, 50, 75))                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
+X_PEPPER = vInt("vision.splitpinandwasher.v5.x.pepper", 9)                               # CHANGES 453: black spots of up to this many px cleared - only those not touching
                                            # the ring's border (the legs and the head touch it and are never cleared)
-WASHER_SHARE_MIN = 0.60                    # CHANGES 457: a washer mask counts when this share of its outline is on its circle ...
-WASHER_AGREE_PX = 2.0                      # ... and the masks kept agree within this (radius and centre); see washerStage
+WASHER_SHARE_MIN = vFloat("vision.splitpinandwasher.v5.washer.share.min", 0.60)                    # CHANGES 457: a washer mask counts when this share of its outline is on its circle ...
+WASHER_AGREE_PX = vFloat("vision.splitpinandwasher.v5.washer.agree.px", 2.0)                      # ... and the masks kept agree within this (radius and centre); see washerStage
 FALLBACK_ON = ("yes", "no")                # CHANGES 456: v1's head oval when v4's rules find no head
 FALLBACK_ON_VALUE = "yes"                  # FALLBACK_ON[0]: on
 LEGS_SINGLE_VALUE = "both ends judged"     # v3's LEGS_SINGLE[1] (v5's default)

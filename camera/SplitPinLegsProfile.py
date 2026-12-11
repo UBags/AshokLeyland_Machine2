@@ -9,28 +9,29 @@ import math
 
 import cv2
 import numpy as np
+from camera.VisionConfig import vFloat, vInt, vTuple
 
 NB = 360
 T = np.deg2rad(np.arange(NB) + 0.5)
 # 1. outer outline
-SHIFT = 15.0               # px either way along the normal
-STEP = 0.5                 # px between the shifts tried
-GAP = 2.0                  # px inside / outside the curve where the grey is read
-CONTRAST_MIN = 25          # grey levels: a point is "bright inside, dark outside" from this
-GOOD_SHARE = 0.75          # share of a scallop's points that must pass at its best shift
-OBSCURED_SHARE = 0.25      # a scallop with more of its points than this on the rough legs is placed from its neighbours
-BLEND = 6                  # deg from each corner over which a found scallop's shift goes to the corner's shift
-CORNER_SEARCH = 8          # deg either side of an expected corner where the smallest radius is taken
-HEAD_TOL = 12              # deg either side of each end
-HEAD_BAND = (4, 30)        # px past the outline
-HEAD_V_MIN = 120
-HEAD_S_MAX = 100
-HEAD_AREA_MIN = 15         # px
-RG_PAINT = 10              # R - G from which a pixel counts as paint
+SHIFT = vFloat("vision.splitpinandwasher.v5.outline.shift", 15.0)               # px either way along the normal
+STEP = vFloat("vision.splitpinandwasher.v5.outline.step", 0.5)                 # px between the shifts tried
+GAP = vFloat("vision.splitpinandwasher.v5.outline.gap", 2.0)                  # px inside / outside the curve where the grey is read
+CONTRAST_MIN = vInt("vision.splitpinandwasher.v5.outline.contrast.min", 25)          # grey levels: a point is "bright inside, dark outside" from this
+GOOD_SHARE = vFloat("vision.splitpinandwasher.v5.outline.good.share", 0.75)          # share of a scallop's points that must pass at its best shift
+OBSCURED_SHARE = vFloat("vision.splitpinandwasher.v5.outline.obscured.share", 0.25)      # a scallop with more of its points than this on the rough legs is placed from its neighbours
+BLEND = vInt("vision.splitpinandwasher.v5.outline.blend", 6)                  # deg from each corner over which a found scallop's shift goes to the corner's shift
+CORNER_SEARCH = vInt("vision.splitpinandwasher.v5.outline.corner.search", 8)          # deg either side of an expected corner where the smallest radius is taken
+HEAD_TOL = vInt("vision.splitpinandwasher.v5.outline.head.tol", 12)              # deg either side of each end
+HEAD_BAND = vTuple("vision.splitpinandwasher.v5.outline.head.band", (4, 30))        # px past the outline
+HEAD_V_MIN = vInt("vision.splitpinandwasher.v5.outline.head.v.min", 120)
+HEAD_S_MAX = vInt("vision.splitpinandwasher.v5.outline.head.s.max", 100)
+HEAD_AREA_MIN = vInt("vision.splitpinandwasher.v5.outline.head.area.min", 15)         # px
+RG_PAINT = vInt("vision.splitpinandwasher.v5.outline.rg.paint", 10)              # R - G from which a pixel counts as paint
 # 3. rough legs
-ROUGH_SECTOR = 80          # deg either side of the legs axis
-ROUGH_REACH = 45           # px past the outline
-ROUGH_AREA_MIN = 25        # px
+ROUGH_SECTOR = vInt("vision.splitpinandwasher.v5.outline.rough.sector", 80)          # deg either side of the legs axis
+ROUGH_REACH = vInt("vision.splitpinandwasher.v5.outline.rough.reach", 45)           # px past the outline
+ROUGH_AREA_MIN = vInt("vision.splitpinandwasher.v5.outline.rough.area.min", 25)        # px
 
 
 def _bilinear(img, x, y):

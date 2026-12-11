@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 99 of 475 Python modules (as of CHANGES 416) are reachable from those two (imports at module level and inside functions).
+- **Live:** 105 of 487 Python modules (as of CHANGES 459) are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -218,7 +218,12 @@ flowchart TB
   A -->|"S13 bung for component press"| NCB["CheckNoCapBung"] --> BS["BungSegmenter"]
   NCB --> CB
   A -->|"S16 no bung"| NB["CheckNoBung"] --> HN
-  A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>washer by MobileSAM, outline, head oval,<br/>phase 1 seams / phase 2, region X"]
+  A -->|"S20 split pin + washer (one picture, CHANGES 307)"| SP["CheckSplitPinAndWasher<br/>method v5 (CHANGES 459) / v2 (measure(), 337 - 458)"]
+  SP -->|"v5: hubCentre (S5's checkHub() centre) - the disc r 250"| V5["SplitPinV5 = study v5<br/>3 gammas · hub holes · washer masks agree ·<br/>unique masks · head (v3 rules / v1 oval) · legs · region X"]
+  V5 --> V5D["SplitPinV3 · SplitPinV2 ·<br/>SplitPinWasherSAM · SplitPinLegsLength · SplitPinLegsProfile"]
+  V5 -.->|"getModelSets(3) · runParallel: one thread per gamma,<br/>own MobileSAM + YOLO + CUDA stream each (CHANGES 459)"| MM
+  V5 -.->|"checkHub() grouping / set filters on the gamma-2.0 masks"| HS
+  IP -.->|"hubCentre"| SP
   A -->|"S22 cap"| CP["CheckCap"] --> CMF["CapMaskFinder"]
   CP -->|"silver seating (annulus, CHANGES 212)"| CAN["CapAnnulus"] --> CMF
   CP -->|"after SEATED: face top vs the cap's rim (CHANGES 382)"| CFC["CapFaceCheck"] -.-> HS
@@ -231,10 +236,10 @@ flowchart TB
   SP & CP --> FH["FindHubHoles<br/>sam (default, wide annulus; centre from the picture itself, CHANGES 182; holes refined for the split pin, 183) / sam_slow / morphology"]
   BS -.->|"bung seated position; DOSTPLUS hub centre first (CHANGES 220)"| FH
   FH -.->|"reuses checkHub() steps"| HS
-  HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)"]
+  HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)<br/>+ model sets · GPU cap models.gpu.memory.fraction 0.9 (CHANGES 459)"]
   FH -.-> MM
   CP -.-> MM
-  SP -.->|"own SamPredictor per thread"| MM
+  SP -.->|"v2: own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
   W -->|"result + images"| OUT1["camera2io.q"] & OUT2["camera2fe.q"]
   W -->|"NOT OK"| OUT3["alarm.q"]
@@ -258,6 +263,11 @@ SVG: [`3_camera.svg`](3_camera.svg)
     check (`check="splitpin"`, `vision.hubholes.refine.checks`) the holes are refined by a box prompt per hole (CHANGES 183).
   - Model users (`ModelManager`, lazy YOLO + MobileSAM): hub, nut / no-bung (`HexagonNutDetector`), knuckle locator,
     `FindHubHoles` (sam), cap.
+  - Split pin (CHANGES 459): `CheckSplitPinAndWasher.checkSplitPinAndWasher` runs `camera/SplitPinV5` (study v5, method
+    `vision.<vendor>.splitpinandwasher.method=v5`) with this cycle's hub-check centre (`ImageProcessor.hubCentre`; none
+    -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
+    the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
+    method (`measure()`, CHANGES 337 - 458) is kept.
 
 ## 4. IOServer internals
 
@@ -418,16 +428,22 @@ flowchart LR
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
     camera_CheckNoCapBung["CheckNoCapBung<br/><small>544 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
-    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1524 lines</small>"]
+    camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1546 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
     camera_FindHubHoles["FindHubHoles<br/><small>868 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
     camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
-    camera_ModelManager["ModelManager<br/><small>447 lines</small>"]
+    camera_ModelManager["ModelManager<br/><small>586 lines</small>"]
     camera_RTSPCam["RTSPCam<br/><small>1239 lines</small>"]
-    camera_TestImagesCameraServer["TestImagesCameraServer<br/><small>293 lines</small>"]
-    camera_VisionCheckWorker["VisionCheckWorker<br/><small>384 lines</small>"]
+    camera_SplitPinLegsLength["SplitPinLegsLength<br/><small>148 lines</small>"]
+    camera_SplitPinLegsProfile["SplitPinLegsProfile<br/><small>165 lines</small>"]
+    camera_SplitPinV2["SplitPinV2<br/><small>685 lines</small>"]
+    camera_SplitPinV3["SplitPinV3<br/><small>381 lines</small>"]
+    camera_SplitPinV5["SplitPinV5<br/><small>1050 lines</small>"]
+    camera_SplitPinWasherSAM["SplitPinWasherSAM<br/><small>67 lines</small>"]
+    camera_TestImagesCameraServer["TestImagesCameraServer<br/><small>309 lines</small>"]
+    camera_VisionCheckWorker["VisionCheckWorker<br/><small>395 lines</small>"]
     camera_VisionFrame["VisionFrame<br/><small>358 lines</small>"]
   end
   subgraph pkg_costhetaio_allenbradley["costhetaio.allenbradley"]
@@ -461,7 +477,7 @@ flowchart LR
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
     frontend_SimplePopups["SimplePopups<br/><small>2207 lines</small>"]
-    frontend_TestImagesFE["TestImagesFE<br/><small>340 lines</small>"]
+    frontend_TestImagesFE["TestImagesFE<br/><small>398 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
     frontend_frontendutils_CosThetaImageUtils["CosThetaImageUtils<br/><small>496 lines</small>"]
@@ -500,7 +516,7 @@ flowchart LR
     utils_ShutdownWait["ShutdownWait<br/><small>47 lines</small>"]
     utils_StateSync["StateSync<br/><small>214 lines</small>"]
     utils_VisionKeyNames["VisionKeyNames<br/><small>140 lines</small>"]
-    utils_VisionTestChecks["VisionTestChecks<br/><small>91 lines</small>"]
+    utils_VisionTestChecks["VisionTestChecks<br/><small>93 lines</small>"]
   end
   MainProgram --> frontend_SimplePopups
   MainProgram --> persistence_Persistence
@@ -571,6 +587,7 @@ flowchart LR
   camera_CheckSplitPinAndWasher --> camera_FindHubHoles
   camera_CheckSplitPinAndWasher --> utils_ImageNormalisationWithMask
   camera_CheckSplitPinAndWasher -.-> camera_ModelManager
+  camera_CheckSplitPinAndWasher -.-> camera_SplitPinV5
   camera_CheckTopBearing --> utils_ImageNormalisationWithMask
   camera_FindHubHoles -.-> camera_CheckCap
   camera_FindHubHoles -.-> camera_CheckHubAndBottomBearing
@@ -583,11 +600,26 @@ flowchart LR
   camera_KnuckleLocator --> camera_VisionFrame
   camera_KnuckleLocator -.-> camera_ModelManager
   camera_RTSPCam --> utils_IPUtils
+  camera_SplitPinV2 --> camera_SplitPinLegsLength
+  camera_SplitPinV2 --> camera_SplitPinLegsProfile
+  camera_SplitPinV2 --> camera_SplitPinWasherSAM
+  camera_SplitPinV2 --> utils_ImageNormalisationWithMask
+  camera_SplitPinV3 --> camera_SplitPinV2
+  camera_SplitPinV5 --> camera_SplitPinV2
+  camera_SplitPinV5 --> camera_SplitPinV3
+  camera_SplitPinV5 --> camera_SplitPinWasherSAM
+  camera_SplitPinV5 -.-> camera_CheckSplitPinAndWasher
+  camera_SplitPinV5 -.-> camera_FindHubHoles
+  camera_SplitPinV5 -.-> camera_HubAndBearingSegmenter
+  camera_SplitPinV5 -.-> camera_ModelManager
+  camera_SplitPinV5 -.-> utils_ImageNormalisationWithMask
   camera_TestImagesCameraServer -.-> camera_CameraProcessorServer
   camera_TestImagesCameraServer -.-> camera_RTSPCam
   camera_TestImagesCameraServer -.-> camera_VisionCheckWorker
   camera_TestImagesCameraServer -.-> utils_VisionTestChecks
   camera_VisionCheckWorker -.-> camera_CameraProcessorServer
+  camera_VisionCheckWorker -.-> camera_CheckSplitPinAndWasher
+  camera_VisionCheckWorker -.-> camera_SplitPinV5
   costhetaio_allenbradley_AllenBradleyPLCDataIO --> costhetaio_commonplc_PLCDataIO
   costhetaio_commonplc_MockPLCDataIO --> costhetaio_commonplc_MockPLC
   costhetaio_commonplc_MockPLCDataIO --> costhetaio_commonplc_PLCDataIO

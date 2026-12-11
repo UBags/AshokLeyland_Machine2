@@ -9,16 +9,17 @@ import math
 
 import cv2
 import numpy as np
+from camera.VisionConfig import vFloat, vInt
 
 NB = 360
 T = np.deg2rad(np.arange(NB) + 0.5)
-CROP_HALF = 120                       # SAM sees a 240 x 240 crop round the estimated centre
+CROP_HALF = vInt("vision.splitpinandwasher.crop.half", 120)                       # SAM sees a 240 x 240 crop round the estimated centre
 # starting values (sandbox colour study of 2026-11-21: washer outline r 45.5-46.2 DOST / 44.3-44.8 DOSTPLUS, nut r
 # about 28 / 31); printed and re-measured here
-R_WASHER_DOST = 46.0
-R_WASHER_DOSTPLUS = 44.6
-R_NUT_DOST = 28.0
-R_NUT_DOSTPLUS = 30.0
+R_WASHER_DOST = vFloat("vision.dost.splitpinandwasher.washer.radius", 46.0)
+R_WASHER_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.washer.radius", 44.6)
+R_NUT_DOST = vFloat("vision.dost.splitpinandwasher.nut.radius", 28.0)
+R_NUT_DOSTPLUS = vFloat("vision.dostplus.splitpinandwasher.nut.radius", 30.0)
 R_WASHER = {"DOST": R_WASHER_DOST, "DOSTPLUS": R_WASHER_DOSTPLUS}
 R_NUT = {"DOST": R_NUT_DOST, "DOSTPLUS": R_NUT_DOSTPLUS}
 

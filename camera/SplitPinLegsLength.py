@@ -7,25 +7,26 @@ Study_SplitPin_Steps_NoColour_v5's split pin check uses, word for word (ring() a
 """
 import cv2
 import numpy as np
+from camera.VisionConfig import vBool, vFloat, vInt
 
 NB = 360
 # the washer ring (Uddi, 2026-11-21 11:06): width from the outline's outermost limits (tips) and from its innermost
 # limits (valleys); Otsu on the inside of the outline, lowered; the inner edge searched round the estimate
-RING_WIDTH_FROM_TIPS = 19.0         # px
-RING_WIDTH_FROM_VALLEYS = 11.0      # px
-OTSU_ADJUST = 0                     # added to Otsu's threshold (the window's dropdown, -50 .. +50; CHANGES 187, 188)
-CLOSE_KERNEL = 4                    # px, circular closing of the binarised (light) picture after Otsu (dropdown 3 / 5 / 7 / 9; CHANGES 188)
-INNER_SEARCH = 4.0                  # px either side of the estimated inner edge
-INNER_STEP = 0.5                    # px between the circles tried
-DARK_COLUMN_SHARE = 0.25
+RING_WIDTH_FROM_TIPS = vFloat("vision.splitpinandwasher.v5.ring.ring.width.from.tips", 19.0)         # px
+RING_WIDTH_FROM_VALLEYS = vFloat("vision.splitpinandwasher.v5.ring.ring.width.from.valleys", 11.0)      # px
+OTSU_ADJUST = vInt("vision.splitpinandwasher.v5.ring.otsu.adjust", 0)                     # added to Otsu's threshold (the window's dropdown, -50 .. +50; CHANGES 187, 188)
+CLOSE_KERNEL = vInt("vision.splitpinandwasher.v5.ring.close.kernel", 4)                    # px, circular closing of the binarised (light) picture after Otsu (dropdown 3 / 5 / 7 / 9; CHANGES 188)
+INNER_SEARCH = vFloat("vision.splitpinandwasher.v5.ring.inner.search", 4.0)                  # px either side of the estimated inner edge
+INNER_STEP = vFloat("vision.splitpinandwasher.v5.ring.inner.step", 0.5)                    # px between the circles tried
+DARK_COLUMN_SHARE = vFloat("vision.splitpinandwasher.v5.ring.dark.column.share", 0.25)
 # further refinement of the inner edge (Uddi, 2026-11-21 18:42; CHANGES 197): from the inner edge found, the grey values
 # on the circle are split into dark / light by Otsu (on those values), the dark-light changes counted; the radius grows
 # by 1 px until a circle has a long unbroken run of light (the washer itself, past the dark notches next to the nut)
-REFINE_INNER = False                # the window's "Further refine inner boundary of washer" check box
-REFINE_INNER_STEPS = 12             # px, how far out it looks at most
-REFINE_LIGHT_RUN = 0.25             # share of the circle the longest light run must reach
-REFINE_SAMPLES = 720                # points on each circle            # a degree of the flat ring counts as dark when this share of its pixels is dark
-CLOSE_KERNEL_2 = 4                  # px, the second circular closing (dropdown 3 / 4; CHANGES 191)
+REFINE_INNER = vBool("vision.splitpinandwasher.v5.ring.refine.inner", False)                # the window's "Further refine inner boundary of washer" check box
+REFINE_INNER_STEPS = vInt("vision.splitpinandwasher.v5.ring.refine.inner.steps", 12)             # px, how far out it looks at most
+REFINE_LIGHT_RUN = vFloat("vision.splitpinandwasher.v5.ring.refine.light.run", 0.25)             # share of the circle the longest light run must reach
+REFINE_SAMPLES = vInt("vision.splitpinandwasher.v5.ring.refine.samples", 720)                # points on each circle            # a degree of the flat ring counts as dark when this share of its pixels is dark
+CLOSE_KERNEL_2 = vInt("vision.splitpinandwasher.v5.ring.close.kernel.2", 4)                  # px, the second circular closing (dropdown 3 / 4; CHANGES 191)
 
 
 def ring(g: dict, axis=None, otsuAdjust=None, closeKernel=None, closeKernel2=None) -> dict:

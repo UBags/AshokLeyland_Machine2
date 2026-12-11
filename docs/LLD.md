@@ -84,7 +84,7 @@ The trigger in each state is the tag read in that state; the write states write 
 | 16/17 | No bung | CheckNoBung | Handshake. OK → 18 |
 | 18 | READ_TIGHTENING_TORQUE_2_DONE | Station2TorqueValueSet | → 19 |
 | 19 | READ_TIGHTENING_TORQUE_2 | Station2TorqueValue, RotationDuringTighteningDone | To FE; reset after 2.0 s → 20 |
-| 20/21 | Split pin and washer | CheckSplitPinAndWasher (CHANGES 307: unpainted legs - washer by MobileSAM round the hub's holes, head oval, legs in regions A / B, region X; one picture). Switched off in Machine Settings (`camera:splitPinCheck=off`): pictures taken, check not run, OK, `skipped` to the frontend, record remarks | Handshake. OK → 22 |
+| 20/21 | Split pin and washer | CheckSplitPinAndWasher (CHANGES 307: unpainted legs; since CHANGES 459 study v5's check, `camera/SplitPinV5` - three gammas of MobileSAM + YOLO on the disc round the hub-check centre, hub holes, washer masks that agree, the head by v3's rules / v1's oval, legs, region X; the v2 method of CHANGES 337 - 458 kept; one picture). Switched off in Machine Settings (`camera:splitPinCheck=off`): pictures taken, check not run, OK, `skipped` to the frontend, record remarks | Handshake. OK → 22 |
 | 22/23 | Cap | CheckCap | Handshake. OK → 24 |
 | 24/25 | Bung for cap press | CheckBungForCapPress | Handshake. OK → 26 |
 | 26 | READ_CAP_PRESS_DONE | Station4CapPressDone | To FE; reset after 1.5 s → 27 |
@@ -202,7 +202,7 @@ MonitorGetPicQueue ─▶ TakePictures ─▶ ConverterScalerAndProcessor ─▶
 | Knuckle, `vision.knuckle.method=segmentation` | the first | `CheckKnuckle.checkKnuckleBySegmentation` → (picture, OK, frame); `ImageProcessor.setVisionFrame(frame if OK else None)` |
 | Hub, top bearing, nut / washer, both bung checks, no bung | the first | Top bearing: OK saves the ring geometry (`saveBearingProfile`), NOT OK drops it; the nut / washer and bung checks get it with `getBearingProfile()` (current component only) |
 | Cap (`_assessCap`, CHANGES §105) | the three different ones (`[0::2]`) | (CHANGES §358) `CheckCap.findCapHoles` once on the first picture (`vision.cap.centre.source=holes` on Machine 2; None with `fixed`), passed to every call as `hubHoles`; `CheckCap.checkCap(..., runSeating=False)` (which cap, right cap, brightening) on each; at least 2 of 3 must pass, else NOT OK with no MobileSAM run; then the whole check with the seating step once, on the first picture that passed, decides. One MobileSAM run per cap check (about 1.2-1.5 s on CPU) |
-| Split pin and washer (CHANGES 307) | the first | `ImageProcessor.checkSplitPinAndWasher(picture, 0)` once (trial picture saved, the cycle's picture kept); its verdict is the result. Its MobileSAM runs on a per-thread `SamPredictor` on ModelManager's model (as FindHubHoles) |
+| Split pin and washer (CHANGES 307) | the first | `ImageProcessor.checkSplitPinAndWasher(picture, 0)` once (trial picture saved, the cycle's picture kept), with `hubCentre=ImageProcessor.hubCentre` (CHANGES 459); its verdict is the result. Method v5 (CHANGES 459): `SplitPinV5.measure` on three ModelManager model sets in parallel (see below); method v2: a per-thread `SamPredictor` on ModelManager's model (as FindHubHoles) |
 | Knuckle (`regions`) | all six, in a `ThreadPoolExecutor` (6 workers) | 2 of the 3 pictures must pass; a picture not assessed within 5 s counts as NOT OK; the executor is shut down without waiting |
 
 **Cycle state in `ImageProcessor`** (`_STATE_ATTRIBUTES` plus `currentPictures`): QR code, model, side, the top bearing
@@ -460,7 +460,41 @@ One INFO line per gamma, `[Bung] <model> gamma <g>: masks ... candidates n: (x,y
   (`RESTART_BACKOFF_*`, on a timer thread; `failedStarts`, reset when a worker gets ready); checks meanwhile are NOT
   OK at once ("vision check worker starting"). A restart after a worker that had been ready stays immediate
   (CHANGES §110; before, a worker failing at start was respawned in a tight loop - 178 starts in 8 s measured).
-- The worker warms up at start.
+- The worker warms up at start. Since CHANGES 459 also the split pin check's three model sets (`SplitPinV5.warmUp`: the
+  three gammas' MobileSAM + YOLO once on a blank picture, in parallel; their first YOLO call alone took ~2.2 s each on
+  the laptop), when the split pin method is v5.
+
+**Split pin check v5** (`camera/SplitPinV5.py`, CHANGES 459, Uddi 2026-12-11: study v5's principles faithfully in
+production). `Study_SplitPin_Steps_NoColour_v5` and the functions it calls are copied function by function into
+`SplitPinV5` (v5's own: samPictures, generate, samStage, holesStage, washerStage / agreeingWasherMasks / washerGeometry,
+ringSteps, uniqueStage, headStage / fallbackHead, legsStage, regionXStage), `SplitPinV3` (process, innerProfile, prompts,
+confirmHead / headMetrics / pickHead), `SplitPinV2` (geometry, findHeadBlue, loopFeatures, checkOutline / fitOutline,
+headByOval / headWireMap / headFromOvalOrRules, runGuiPipeline), `SplitPinWasherSAM` (radii, crop, polarOutermost,
+robustFit, circleFit), `SplitPinLegsLength` (ring) and `SplitPinLegsProfile` (refineOutline, roughLegs, the polar helpers).
+The study's stand-ins became arguments: v2's `geometry` takes the washer outline (v5 stood in for
+`Study_Washer_SAM.processPicture`), v3's hit-miss is v5's no-op (spots cleared by connected components in `ringSteps`).
+Every value is a `vision.<vendor>.splitpinandwasher.v5.*` key (v3's / v2's / the ring's / the outline's under `.v3.` /
+`.v2.` / `.ring.` / `.outline.`; the crop and the washer / nut radii are the v2 method's keys), reference commits 0a0d274
+(five of the six modules), d1298ec (SplitPinV5.py) and c68fa57 (CheckSplitPinAndWasher.py). Differences from the study, by decision: the disc of r 250 is
+centred on `ImageProcessor.hubCentre` (rounded to the pixel; none -> NOT OK "no hub centre from this cycle's hub check");
+the hub holes not found in the gamma-2.0 masks -> that centre + the washer's hub offset; the side from the QR code; the GPU
+cap is ModelManager's (0.9); no nvidia-smi readings; matrix products without TF32 during the check, as the study runs
+(`ModelManager.load_models` switches TF32 on for the other checks on Ampere and later GPUs; switched back afterwards). `measure()` gives PyTorch's GPU cache back before (what earlier
+checks left reserved) and after the picture. Picture (`markedPicture`, outlines only): the scallop outline dark green, the
+head's outline dark blue, the legs outside the washer red, direction 1 (head -> washer centre -> E) yellow, region X's
+arc and edges green OK / red NOT OK; no washer -> a red frame. Log: the verdict line with the values (disc centre, masks
+per gamma, hub holes, washer agreement, head, cross-verification, region X) and a time line (each gamma's embed / YOLO /
+boxes / grid, each stage, the GPU cache freed).
+
+**ModelManager model sets** (CHANGES 459). `getModelSets(n)`: n sets, each built as study v5's `loadSet` - its own
+MobileSAM (vit_t) and `SamPredictor`, its own YOLO (detection mode forced; none without the weights - grid points only),
+its own CUDA stream; built once under `_sets_lock` (not `_load_lock`, which is not re-entrant), kept, separate from the
+shared predictor / YOLO the other checks use. `runParallel(fn, items, parallel=True)`: fn(set i, item i) in one thread
+each, all finished before it returns; a thread that ran out of GPU memory -> after all are done, the cache given back and
+its item run again on set 0 (the note says so); any other exception raised; parallel False / no CUDA -> set 0, one item
+after another. One call at a time; a call from inside fn raises. `capGpuMemory()`: `models.gpu.memory.fraction` (0.9; 0
+= none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`).
+`freeGpuCache()`, `isOutOfMemory()`.
 
 **RTSPCam** timings (watchdog, process check, reconnect loop) use `time.monotonic()` (CHANGES §110).
 
@@ -532,7 +566,7 @@ no PLC, no IOServer, no production queue, no DB row.
   QR code queue never read), no state file, no trial pictures, no alarm / OK sound / notice. A new QR code or "New
   component" -> `endOfCycle` (earlier results dropped). Mandatory earlier tests (refused with "run first: ..." before a
   picture is taken): top bearing <- hub (its picture); nut / washer <- hub + top bearing OK (its ring); cap <- hub, top bearing,
-  nut / washer (their pictures). Otherwise the checks' own fallbacks (knuckle frame -> centres from the properties, hub
+  nut / washer (their pictures); split pin <- hub OK (its hub centre; CHANGES 459). Otherwise the checks' own fallbacks (knuckle frame -> centres from the properties, hub
   centre -> the picture's own, bearing ring), named in the details. The split pin switch of Machine Settings is not
   applied. Camera not connected / stalled stream -> NOT OK with the reason. Stops by itself when the frontend process is
   gone (`_parentAlive`).

@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 99 live modules (of 475; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 105 live modules (of 487; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -172,6 +172,26 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   the PLC design: the PC also resets some PLC_PC tags, with set timings. Do not propose changing it (a single-writer
   request / acknowledge "v2" was dropped on 2026-11-15).
 - Torque OK / NOT OK is the PLC's decision; the PC only records the values.
+- **Split pin + washer check v5 (CHANGES 459, Uddi 2026-12-11 - in production on both machines):**
+  `CheckSplitPinAndWasher.checkSplitPinAndWasher` runs `camera/SplitPinV5.py` = `Study_SplitPin_Steps_NoColour_v5`
+  reproduced function by function ("the principles implemented in v5 faithfully reproduced in production"; no shortcuts):
+  v5's own functions in SplitPinV5, those it calls in SplitPinV3 / SplitPinV2 / SplitPinWasherSAM / SplitPinLegsLength /
+  SplitPinLegsProfile (= study v3, v2, Study_Washer_SAM, _legs_length, _legs_profile). Every value a
+  `vision.<vendor>.splitpinandwasher.v5.*` key (143; the crop and the washer / nut radii shared with the v2 method);
+  reference commits 0a0d274 (five of the six modules), d1298ec (SplitPinV5.py) and c68fa57 (CheckSplitPinAndWasher.py); `vision.<vendor>.splitpinandwasher.method`
+  = v5 (v2 = the check below, kept). Decisions (Uddi): the disc r 250 on this cycle's hub-check centre
+  (`ImageProcessor.hubCentre`, passed as `hubCentre=`) - none -> NOT OK, never (644, 342); the hub holes from the gamma-2.0
+  masks kept (step 2), not found -> the hub-check centre + offset; three model sets in parallel by default
+  (`ModelManager.getModelSets` / `runParallel`: each its own MobileSAM, predictor, YOLO and CUDA stream, exactly as v5's
+  loadSet - the three gammas together are what keeps a mask from being missed, not the speed); PyTorch capped at
+  `models.gpu.memory.fraction` 0.9 of the GPU for the whole worker, both machines (v5: 0.8 on the 4 GB laptop); GPU cache
+  freed before and after the check; TF32 off for matrix products during the check (as the study; ModelManager switches it
+  on for the other checks); the worker warms the sets up (`SplitPinV5.warmUp`). Production RTX 5060 Ti 16 GB,
+  laptop RTX 3050 4 GB. `DryRun_SplitPin_Check_UI.py --auto` (method v5) compares production with study v5's own
+  `loadOne` stage by stage on the same picture and disc centre (`--hub-centre`, default the study's 644,342) - every
+  result must be identical; run it after changing either. The vision test needs the hub test OK before the split pin
+  test. Picture: scallop outline dark green, head outline dark blue, legs outside the washer red, direction 1 yellow,
+  region X's boundary green / red. **The paragraph below is the v2 method (CHANGES 337 - 458).**
 - **Split pin + washer check (CHANGES 307, Uddi 2026-12-01):** `camera/CheckSplitPinAndWasher.py` = the default path of
   `Study_SplitPin_Steps_NoColour_v2.py` since CHANGES 337 (Uddi 2026-12-03; was v1's as of 306), function by function,
   with the same values (`vision.<vendor>.splitpinandwasher.*`, 136 keys - `head.top.*` / `head.outline.*` for v2's head
@@ -309,6 +329,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 31 "System is ready" 5 - 7 s after every lamp is green, at start and after a server / Redis recovers (not after a single missed heartbeat); "Choose Test or Production" as the mode dialog comes up (CHANGES 410) | Not reported yet |
 | 32 Bypassed model (Machine Settings): the 4 tiles dark grey, no text, "Bypassed" as soon as the QR code is shown (before the knuckle picture); a model not bypassed -> the 4 tiles waiting as before; "Bypass tiles shown" in the frontend log (CHANGES 411) | Not reported yet |
 | 33 Test each Vision Check (Machine Settings, costheta@123): ready, each check in order with OK / NOT OK and the picture, "run first" refusals, a cycle meanwhile undisturbed, the server process gone when the window closes (CHANGES 416) | Plant 8 Dec 08:02 (CHANGES 417 exe): ready in 8 s; knuckle 1.11 s, hub OK 1.06 s, top bearing 0.75 s; on close the server ended by itself in 0.5 s (exit 0), worker gone, nothing left over. Not yet: the remaining checks, refusals, a cycle meanwhile |
+| 34 Split pin check v5 (CHANGES 459): worker log "PyTorch capped at 90 %", "3 model sets", "split pin model sets warmed up in ... s"; per check the `CheckSplitPinAndWasher (v5) time:` line - times against 1.5 s / 2 s, parallel vs sequential (`vision.siemens.splitpinandwasher.v5.parallel`); verdicts on good / bad split pins as v5's window on the laptop; no out-of-memory line; the vision test's split pin refused before the hub test | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

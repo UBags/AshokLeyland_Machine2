@@ -484,3 +484,23 @@ Comp Press, Component Press, Remove bung, Tightening Torque 2) go dark grey with
 the QR code is shown, before the knuckle picture; the frontend log has "Bypass tiles shown for <QR>: machine settings
 (database)". A component of a model not bypassed: the 4 tiles stay waiting. If the PLC cannot be told to bypass ("Bypass
 not possible ... full run" notice), the tiles go back to waiting at the knuckle OK ("Bypass tiles cleared").
+
+## Step 34 - Split pin check v5 in production (CHANGES 459)
+
+On the laptop first (PowerShell, from the repo):
+`python test\machine2_dryrun\DryRun_SplitPin_Check_UI.py test\machine2_dryrun\splitpin_images_30nov --auto --side RH`
+-> every picture "STUDY identical", RESULT: PASS (production = study v5 stage by stage, the masks of each gamma included);
+the same with `--side auto` and on a folder of labelled good / bad pictures; the verdicts as v5's window.
+
+On the plant PC with the new exe (both machines; Machine 2 first):
+- the worker's start: "PyTorch capped at 90% of the GPU's ... GB (models.gpu.memory.fraction)", "3 model sets (MobileSAM +
+  YOLO) on cuda in ... s", "split pin model sets warmed up in ... s"; the worker still ready well inside its start-up time;
+- every split pin check: the verdict line with method v5 and the values, and the `CheckSplitPinAndWasher (v5) time:` line -
+  the times against 1.5 s ideal / 2 s average; no "GPU out of memory" line; the other checks' times as before;
+- parallel against sequential on the RTX 5060 Ti: `vision.siemens.splitpinandwasher.v5.parallel=False` for part of a shift
+  (restart after the change), the time lines compared;
+- good split pins OK, legs not bent round / no pin NOT OK; the picture: washer outline dark green, head outline dark blue,
+  legs red, region X's boundary green / red, no values on it;
+- Machine Settings -> Test each Vision Check: the split pin test before the hub test -> "run first: Hub and bottom bearing
+  with an OK result (its hub centre is needed)"; after the hub test OK it runs.
+

@@ -7,6 +7,7 @@ Study_SplitPin_Steps_NoColour_v5's split pin check uses, word for word (geometry
 """
 import cv2
 import numpy as np
+from camera.VisionConfig import vFloat, vInt, vList, vTuple
 
 import camera.SplitPinLegsLength as LL
 import camera.SplitPinLegsProfile as LP
@@ -18,30 +19,30 @@ from utils.ImageNormalisationWithMask import removeDotsHMT
 # HEAD_BLUE_BAND[0] inside to HEAD_BLUE_BAND[1] px past the washer outline): when one end has at least HEAD_BLUE_PX and
 # HEAD_BLUE_RATIO x the other's, the legs are there and the head at the other end; otherwise the head as before (the
 # larger bright, unsaturated blob past the outline, _legs_profile.findHead).
-HEAD_BLUE_TOL = 25
-HEAD_BLUE_BAND = (-25, 30)
-HEAD_BLUE_S_MIN = 80        # CHANGES 278; since 280 the saturation of any marker colour
-PAINT_V_MIN = 50            # CHANGES 280
+HEAD_BLUE_TOL = vInt("vision.splitpinandwasher.v5.v2.head.blue.tol", 25)
+HEAD_BLUE_BAND = vTuple("vision.splitpinandwasher.v5.v2.head.blue.band", (-25, 30))
+HEAD_BLUE_S_MIN = vInt("vision.splitpinandwasher.v5.v2.head.blue.s.min", 80)        # CHANGES 278; since 280 the saturation of any marker colour
+PAINT_V_MIN = vInt("vision.splitpinandwasher.v5.v2.paint.v.min", 50)            # CHANGES 280
 # CHANGES 293 (Uddi 12:42): the pipeline he built in utils/ImageProcessingGUI.py on region A, the same functions of
 # utils/ImageNormalisationWithMask.py with his values, run as the GUI runs them - on the whole picture (RGB, 1280 x 720)
 # with region A as the mask, so the Otsu blocks are the GUI's (block_width 0 = picture width / 12 = 107 px):
 #   bilateral_filter_masked(d 5, sigmaColor 50, sigmaSpace 75), pixContrastNorm_masked(sx 10, sy 10, mindiff 30),
 #   pixUnsharpMaskingGray_masked(halfwidth 5, fract 5.0), otsu_threshold_local_block_masked(block_height 50, block_width 0);
 # then black dots removed with a hit-miss transform (leptonica pixHMT, `removeDotsHMT`).
-GUI_D = 5
-GUI_SC = 50.0
-GUI_SS = 75.0
-GUI_SX = 10
-GUI_SY = 10
-GUI_MINDIFF = 40                          # CHANGES 299: mindiff 40
-GUI_HALFWIDTH = 5
-GUI_FRACT = 5.0
-GUI_BLOCK_H = 50
-GUI_BLOCK_W = 0
-GUI_OTSU_PCT = 55
-GUI_RIM_DEPTH = 5
+GUI_D = vInt("vision.splitpinandwasher.v5.v2.gui.d", 5)
+GUI_SC = vFloat("vision.splitpinandwasher.v5.v2.gui.sc", 50.0)
+GUI_SS = vFloat("vision.splitpinandwasher.v5.v2.gui.ss", 75.0)
+GUI_SX = vInt("vision.splitpinandwasher.v5.v2.gui.sx", 10)
+GUI_SY = vInt("vision.splitpinandwasher.v5.v2.gui.sy", 10)
+GUI_MINDIFF = vInt("vision.splitpinandwasher.v5.v2.gui.mindiff", 40)                          # CHANGES 299: mindiff 40
+GUI_HALFWIDTH = vInt("vision.splitpinandwasher.v5.v2.gui.halfwidth", 5)
+GUI_FRACT = vFloat("vision.splitpinandwasher.v5.v2.gui.fract", 5.0)
+GUI_BLOCK_H = vInt("vision.splitpinandwasher.v5.v2.gui.block.h", 50)
+GUI_BLOCK_W = vInt("vision.splitpinandwasher.v5.v2.gui.block.w", 0)
+GUI_OTSU_PCT = vInt("vision.splitpinandwasher.v5.v2.gui.otsu.pct", 55)
+GUI_RIM_DEPTH = vInt("vision.splitpinandwasher.v5.v2.gui.rim.depth", 5)
 GUI_RIM_MODE = "per ray"
-GUI_DOT_MAX = 3
+GUI_DOT_MAX = vInt("vision.splitpinandwasher.v5.v2.gui.dot.max", 3)
 GUI_POLARITY = "dark = 1"
 GUI_DEFAULTS = {}
 
@@ -57,12 +58,12 @@ def guiDefaults() -> dict:
 GUI_POLARITIES = ("dark = 1", "bright = 1")
 # Inner edge of the split pin washer (CHANGES 254): from _legs_length.ring's circle outward, the first radius whose
 # circle round the centroid is bright (grey above the ring's threshold) on at least INNER_BRIGHT_SHARE of its points
-INNER_SEARCH_PX = 20.0
-INNER_STEP = 0.5
-INNER_RUN_FROM = 12
-INNER_RUN_TO = 16
-INNER_RUN_MIN_DROP = 0.10
-INNER_RUN_MAX_D = 30
+INNER_SEARCH_PX = vFloat("vision.splitpinandwasher.v5.v2.inner.search.px", 20.0)
+INNER_STEP = vFloat("vision.splitpinandwasher.v5.v2.inner.step", 0.5)
+INNER_RUN_FROM = vInt("vision.splitpinandwasher.v5.v2.inner.run.from", 12)
+INNER_RUN_TO = vInt("vision.splitpinandwasher.v5.v2.inner.run.to", 16)
+INNER_RUN_MIN_DROP = vFloat("vision.splitpinandwasher.v5.v2.inner.run.min.drop", 0.10)
+INNER_RUN_MAX_D = vInt("vision.splitpinandwasher.v5.v2.inner.run.max.d", 30)
 
 
 def longestRun(b: np.ndarray) -> int:
@@ -95,8 +96,8 @@ def otsu(vals) -> float:
 # Trying both axes on every picture was tried and dropped: the legs are bent up to ~50 deg off the axis, so splayed blue
 # legs of an LH pin also fill the RH axis's end (19 Nov: 321 px at 64 deg vs 212 at 117), and the seal's blue cast was
 # taken for paint at the other end.
-PIN_AXIS_LH = 116.7
-PIN_AXIS_RH = 64.5
+PIN_AXIS_LH = vFloat("vision.splitpinandwasher.v5.v2.pin.axis.lh", 116.7)
+PIN_AXIS_RH = vFloat("vision.splitpinandwasher.v5.v2.pin.axis.rh", 64.5)
 PIN_AXES = {}
 
 
@@ -113,8 +114,8 @@ PIN_SIDE = {"side": "auto"}               # CHANGES 352: LH / RH / auto from --s
 # (30 Nov RH: legs ~26 - 33 px past, the loop ~6 - 11 px). Reach = the farthest bright, unsaturated pixel within
 # +- HEAD_TOL deg of the end, up to HEAD_REACH_MAX px past the outline; decisive when the two reaches differ by
 # HEAD_REACH_DIFF px or more; otherwise the larger bright blob is the head (as before).
-HEAD_REACH_MAX = 50
-HEAD_REACH_START = 4
+HEAD_REACH_MAX = vInt("vision.splitpinandwasher.v5.v2.head.reach.max", 50)
+HEAD_REACH_START = vInt("vision.splitpinandwasher.v5.v2.head.reach.start", 4)
 # CHANGES 288 (Uddi 03:12): the head's rounded loop at each end of the side's axis (+- LOOP_TOL deg), in a band from
 # LOOP_IN px inside the washer outline to LOOP_OUT px past it; "metal" = V >= LOOP_V_MIN and S <= LOOP_S_MAX.
 #   eye  dark pixels of the band closed round by metal (not reaching the band's edge through dark pixels), 4 - 150 px
@@ -124,17 +125,17 @@ HEAD_REACH_START = 4
 # LOOP_OUT_MIN, the other <= LOOP_OUT_NONE: bent legs lie on the washer, the loop always shows past it); else, both
 # projecting, the end with the smaller projection (the legs are longer than the loop); else the larger bright blob.
 # Set on 28 of Uddi's unpainted RH pictures of 30 Nov, read by eye: 27 right with the side given (the old rules 23).
-LOOP_TOL = 20
-LOOP_IN = 8
-LOOP_OUT = 25
-LOOP_V_MIN = 110
-LOOP_S_MAX = 110
-LOOP_EYE_MIN = 25
-LOOP_EYE_OTHER = 10
-LOOP_OUT_MIN = 15
-LOOP_OUT_NONE = 5
-LOOP_EYE_AREA = (8, 150)   # CHANGES 289
-LOOP_EYE_ELONG = 3.0
+LOOP_TOL = vInt("vision.splitpinandwasher.v5.v2.loop.tol", 20)
+LOOP_IN = vInt("vision.splitpinandwasher.v5.v2.loop.in", 8)
+LOOP_OUT = vInt("vision.splitpinandwasher.v5.v2.loop.out", 25)
+LOOP_V_MIN = vInt("vision.splitpinandwasher.v5.v2.loop.v.min", 110)
+LOOP_S_MAX = vInt("vision.splitpinandwasher.v5.v2.loop.s.max", 110)
+LOOP_EYE_MIN = vInt("vision.splitpinandwasher.v5.v2.loop.eye.min", 25)
+LOOP_EYE_OTHER = vInt("vision.splitpinandwasher.v5.v2.loop.eye.other", 10)
+LOOP_OUT_MIN = vInt("vision.splitpinandwasher.v5.v2.loop.out.min", 15)
+LOOP_OUT_NONE = vInt("vision.splitpinandwasher.v5.v2.loop.out.none", 5)
+LOOP_EYE_AREA = vTuple("vision.splitpinandwasher.v5.v2.loop.eye.area", (8, 150))   # CHANGES 289
+LOOP_EYE_ELONG = vFloat("vision.splitpinandwasher.v5.v2.loop.eye.elong", 3.0)
 
 
 def loopFeatures(crop, cc, fr, e) -> dict:
@@ -239,28 +240,28 @@ def findHeadBlue(crop, cc, fr, side=None) -> dict:
 # is badly defined when the share of its degrees more than OUTLINE_RES px off the fit exceeds OUTLINE_SHARE, or their mean
 # |residual| exceeds OUTLINE_MEAN. Only in such windows the degrees more than OUTLINE_RES px off (widened by
 # OUTLINE_PAD deg each side) are replaced by the fit made without them; the rest of the outline is left as drawn.
-OUTLINE_HARMONICS = [1, 2, 12, 24, 36]
-OUTLINE_WIN = 90
-OUTLINE_STEP = 15
-OUTLINE_RES = 3.0
-OUTLINE_SHARE = 0.20
-OUTLINE_MEAN = 2.0
-OUTLINE_PAD = 1
+OUTLINE_HARMONICS = vList("vision.splitpinandwasher.v5.v2.outline.harmonics", [1, 2, 12, 24, 36])
+OUTLINE_WIN = vInt("vision.splitpinandwasher.v5.v2.outline.win", 90)
+OUTLINE_STEP = vInt("vision.splitpinandwasher.v5.v2.outline.step", 15)
+OUTLINE_RES = vFloat("vision.splitpinandwasher.v5.v2.outline.res", 3.0)
+OUTLINE_SHARE = vFloat("vision.splitpinandwasher.v5.v2.outline.share", 0.20)
+OUTLINE_MEAN = vFloat("vision.splitpinandwasher.v5.v2.outline.mean", 2.0)
+OUTLINE_PAD = vInt("vision.splitpinandwasher.v5.v2.outline.pad", 1)
 # CHANGES 276 (Uddi 13:00): windows every 15 deg (was 30); each replaced stretch grown on both sides while the drawn
 # outline is more than OUTLINE_GROW px off the fit made without the stretch (the shoulders a 3 px cut left, e.g. 1.9 /
 # 1.6 px steps at the ends), then OUTLINE_PAD deg more (was 3); the whole check repeated (up to OUTLINE_ROUNDS) on the
 # fixed outline until a round replaces nothing.
-OUTLINE_GROW = 1.0
-OUTLINE_ROUNDS = 3
+OUTLINE_GROW = vFloat("vision.splitpinandwasher.v5.v2.outline.grow", 1.0)
+OUTLINE_ROUNDS = vInt("vision.splitpinandwasher.v5.v2.outline.rounds", 3)
 # CHANGES 277 (Uddi 13:57): the last step of the outline - the radii unwrapped onto the (angle, radius) plane, a curve
 # fitted to them there, and that curve, wrapped back round the centre, is the final outline. The curve: a constant, the
 # 1st and 2nd harmonics (the centre's offset, a slight oval) and the 12th, 24th, 36th and 48th (one scallop shape,
 # repeated identically every 30 deg); fitted by robust least squares (degrees far off the curve lose their weight, so a
 # bulge does not pull it).
-OUTLINE_FINAL_HARMONICS = [1, 2, 12, 24, 36, 48]
+OUTLINE_FINAL_HARMONICS = vList("vision.splitpinandwasher.v5.v2.outline.final.harmonics", [1, 2, 12, 24, 36, 48])
 # CHANGES 279: the split pin washer has 12 scallops; the final curve's 12th-harmonic amplitude (about 1.4 px on a washer,
 # 19 Nov 112449877; 0.34 px when the outline found was a plain circle) below this = no washer with its scallop pattern
-WASHER_SCALLOP_MIN = 0.7
+WASHER_SCALLOP_MIN = vFloat("vision.splitpinandwasher.v5.v2.washer.scallop.min", 0.7)
 
 
 def fitOutline(outline, cc) -> tuple:
@@ -484,11 +485,11 @@ def regions(geo, sector, fromPx, toPx, outer=None):
 # by HEAD_OVAL_MARGIN. Measured on the 75 unpainted 30 Nov pictures with a washer (all RH; sandbox geometry): head end
 # >= 0.56, other ends <= 0.50, margin >= 0.31 - 75 / 75 (the rules before: 64 / 75).
 HEAD_OVAL_SIZES = ((8, 6), (9, 6.5), (10, 7), (11, 8))
-HEAD_OVAL_DEG = 24
-HEAD_OVAL_DEG_STEP = 2
-HEAD_OVAL_R = (-12, 25)
-HEAD_PLATE_PX = 32
-HEAD_OVAL_MARGIN = 0.20
+HEAD_OVAL_DEG = vInt("vision.splitpinandwasher.v5.v2.head.oval.deg", 24)
+HEAD_OVAL_DEG_STEP = vInt("vision.splitpinandwasher.v5.v2.head.oval.deg.step", 2)
+HEAD_OVAL_R = vTuple("vision.splitpinandwasher.v5.v2.head.oval.r", (-12, 25))
+HEAD_PLATE_PX = vInt("vision.splitpinandwasher.v5.v2.head.plate.px", 32)
+HEAD_OVAL_MARGIN = vFloat("vision.splitpinandwasher.v5.v2.head.oval.margin", 0.20)
 # CHANGES 314 (Uddi, 2026-12-02: LH heads in the south-west not found, north-east found): at the SW end of the LH axis
 # the loop lies mostly ON the split pin washer, where the wire map holds only the seams beside the wire - the bright
 # loop on the bright washer leaves little to fit an oval to (at NE it stands over the dark seal and is fitted well).
@@ -598,8 +599,8 @@ def removeShallowOuterBlobs(black, region, geo, minDepth):
     return black & ~removed, removed
 
 
-RIM_RAY_PER_DEG = 4          # CHANGES 296: rays a degree for removeShallowOuterRuns (0.25 deg = 0.4 px at r 90)
-EDGE_START_PX = 2      # CHANGES 299: a black run "touches" the edge when it starts at most this many px inside it
+RIM_RAY_PER_DEG = vInt("vision.splitpinandwasher.v5.v2.rim.ray.per.deg", 4)          # CHANGES 296: rays a degree for removeShallowOuterRuns (0.25 deg = 0.4 px at r 90)
+EDGE_START_PX = vInt("vision.splitpinandwasher.v5.v2.edge.start.px", 2)      # CHANGES 299: a black run "touches" the edge when it starts at most this many px inside it
 
 
 def removeShallowOuterRuns(black, region, geo, minDepth, edge="outer", startPx=EDGE_START_PX):

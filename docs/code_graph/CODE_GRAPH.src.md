@@ -21,7 +21,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 99 of 475 Python modules (as of CHANGES 416) are reachable from those two (imports at module level and inside functions).
+- **Live:** 105 of 487 Python modules (as of CHANGES 459) are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -103,6 +103,11 @@ Derived from the call sites (comments ignored):
     check (`check="splitpin"`, `vision.hubholes.refine.checks`) the holes are refined by a box prompt per hole (CHANGES 183).
   - Model users (`ModelManager`, lazy YOLO + MobileSAM): hub, nut / no-bung (`HexagonNutDetector`), knuckle locator,
     `FindHubHoles` (sam), cap.
+  - Split pin (CHANGES 459): `CheckSplitPinAndWasher.checkSplitPinAndWasher` runs `camera/SplitPinV5` (study v5, method
+    `vision.<vendor>.splitpinandwasher.method=v5`) with this cycle's hub-check centre (`ImageProcessor.hubCentre`; none
+    -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
+    the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
+    method (`measure()`, CHANGES 337 - 458) is kept.
 
 ## 4. IOServer internals
 

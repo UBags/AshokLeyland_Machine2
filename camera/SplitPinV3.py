@@ -9,16 +9,17 @@ import time
 
 import cv2
 import numpy as np
+from camera.VisionConfig import vFloat, vInt
 
 import camera.SplitPinV2 as V2
 
-CIRCLE_R = 60                    # b) the circle round the washer's centre, px
-OPEN_K = 13                      # (1) the open's circular kernel, px
+CIRCLE_R = vInt("vision.splitpinandwasher.v5.v3.circle.r", 60)                    # b) the circle round the washer's centre, px
+OPEN_K = vInt("vision.splitpinandwasher.v5.v3.open.k", 13)                      # (1) the open's circular kernel, px
 PEPPER_MAX_PX = 7                # (2) black spots of up to this many px in total cleared by the hit-miss Sels (5 until CHANGES 420)
-NEG_STEP_DEG = 10                # (3) a negative prompt on the plate washer every so many degrees round the centre (30 in 420)
-POS_DEPTH_PX = 2.0               # (3) the positive prompts round a black piece: this far in from its edge
-POS_SPACING_PX = 4.0             # (3) ... each at least this far from every positive prompt kept before it
-NEG_OUTER_PX = 0                 # (3) negative prompts also this far outside the circle (the seal); 0 = none (CHANGES 422:
+NEG_STEP_DEG = vInt("vision.splitpinandwasher.v5.v3.neg.step.deg", 10)                # (3) a negative prompt on the plate washer every so many degrees round the centre (30 in 420)
+POS_DEPTH_PX = vFloat("vision.splitpinandwasher.v5.v3.pos.depth.px", 2.0)               # (3) the positive prompts round a black piece: this far in from its edge
+POS_SPACING_PX = vFloat("vision.splitpinandwasher.v5.v3.pos.spacing.px", 4.0)             # (3) ... each at least this far from every positive prompt kept before it
+NEG_OUTER_PX = vInt("vision.splitpinandwasher.v5.v3.neg.outer.px", 0)                 # (3) negative prompts also this far outside the circle (the seal); 0 = none (CHANGES 422:
                                  #     tried at 10 on the 30 Nov pictures - the kept masks spread further onto the seal)
 BG_TILE = 40                     # (4) background normalisation tiles (sx = sy), CHANGES 424
 MASK_AREA_MIN = 20   # (7) automatic masks kept by area, px (250 in 425; 800 since CHANGES 426, Uddi:
@@ -31,20 +32,20 @@ GEN_YOLO_IOU = 0.90
 # its centre in the head's direction from the washer's centre, its pixels about evenly split by the line washer centre ->
 # its centre, and close to / touching the spindle (the washer's inner profile, CHANGES 429)
 HEAD_ELL_IOU_MIN = 0.70          # IoU of the mask with the ellipse of the same second moments, at least
-HEAD_AXIS_TOL_DEG = 20.0         # the major or the minor axis within this of the pin axis
-HEAD_DIR_TOL_DEG = 30.0          # the oval's centre within this of the head direction (washer centre -> head)
-HEAD_BALANCE_MIN = 0.60          # the smaller / the larger pixel count on the two sides of the line centre -> oval centre
-HEAD_GAP_MAX_PX = 3.0            # the mask's nearest pixel at most this far from the spindle = the washer's inner profile
+HEAD_AXIS_TOL_DEG = vFloat("vision.splitpinandwasher.v5.v3.head.axis.tol.deg", 20.0)         # the major or the minor axis within this of the pin axis
+HEAD_DIR_TOL_DEG = vFloat("vision.splitpinandwasher.v5.v3.head.dir.tol.deg", 30.0)          # the oval's centre within this of the head direction (washer centre -> head)
+HEAD_BALANCE_MIN = vFloat("vision.splitpinandwasher.v5.v3.head.balance.min", 0.60)          # the smaller / the larger pixel count on the two sides of the line centre -> oval centre
+HEAD_GAP_MAX_PX = vFloat("vision.splitpinandwasher.v5.v3.head.gap.max.px", 3.0)            # the mask's nearest pixel at most this far from the spindle = the washer's inner profile
                                  # (0 = touching; CHANGES 429, Uddi 10:19 - the outer profile in 428)
-HEAD_ASPECT_MAX = 2.5            # CHANGES 430: the head's oval at most this long for its width (the legs are long, thin)
+HEAD_ASPECT_MAX = vFloat("vision.splitpinandwasher.v5.v3.head.aspect.max", 2.5)            # CHANGES 430: the head's oval at most this long for its width (the legs are long, thin)
 # CHANGES 431 (Uddi 10:36): among the candidates passing every rule, the one whose line oval centre -> washer centre lies
 # closest to the side's fixed head line wins, if significantly closer (by HEAD_LINE_SIG_DEG); those within that margin of
 # the closest: the smallest aspect (long / short) wins, among those whose oval area (pi a b) >= HEAD_OVAL_AREA_MIN
-HEAD_LINE_LH_DEG = 116.7   # the desired line per side (image deg, y down, modulo 180 - the head may
-HEAD_LINE_RH_DEG = 64.5
+HEAD_LINE_LH_DEG = vFloat("vision.splitpinandwasher.v5.v3.head.line.lh.deg", 116.7)   # the desired line per side (image deg, y down, modulo 180 - the head may
+HEAD_LINE_RH_DEG = vFloat("vision.splitpinandwasher.v5.v3.head.line.rh.deg", 64.5)
                                                   # be at either end; = v2's PIN_AXES); side auto: the pieces' axis
-HEAD_LINE_SIG_DEG = 5.0          # "significantly" closer: by at least this many degrees
-HEAD_OVAL_AREA_MIN = 50.0        # px; an oval below this does not take part in the aspect tie-break
+HEAD_LINE_SIG_DEG = vFloat("vision.splitpinandwasher.v5.v3.head.line.sig.deg", 5.0)          # "significantly" closer: by at least this many degrees
+HEAD_OVAL_AREA_MIN = vFloat("vision.splitpinandwasher.v5.v3.head.oval.area.min", 50.0)        # px; an oval below this does not take part in the aspect tie-break
 # CHANGES 435 (Uddi 23:28; the 30 Nov 16:48:15.950 picture: the head's teardrop scored ellipse IoU 0.62 - 0.67 and failed)
 HEAD_SOLIDITY_MIN = 0.75         # (1) (0.85 in 435; 0.75 since CHANGES 436 - good head 0.84, partial masks 0.62) replaces the ellipse IoU rule: mask area / its convex hull's area, at least (a teardrop
                                  #     is convex; a hollow or partial mask is not)
@@ -52,14 +53,14 @@ HEAD_SOLIDITY_MIN = 0.75         # (1) (0.85 in 435; 0.75 since CHANGES 436 - go
 # mask changes the solidity (a good head 0.66 - 0.84). Now the head's OUTER PROFILE (the mask's outer contour, filled -
 # the eye's hole included) is measured: its area / the area of its oval (same second moments), within these limits; the
 # oval, aspect, axis, direction, balance and line are all taken from that filled outer profile
-HEAD_FILL_MIN = 0.85   # a filled ellipse 1.00, a teardrop ~0.95, a rectangle 0.955; an open C / sliver less
-HEAD_FILL_MAX = 1.15
-LEG_ASPECT_MIN = 3.5             # (2) (4.0 in 435; 3.5 since CHANGES 436 - legs lying together as one mask: 3.8) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
-LEG_SPREAD_DEG = 15.0            # (2) two leg masks at one end whose long axes differ by at least this = the legs' V
+HEAD_FILL_MIN = vFloat("vision.splitpinandwasher.v5.v3.head.fill.min", 0.85)   # a filled ellipse 1.00, a teardrop ~0.95, a rectangle 0.955; an open C / sliver less
+HEAD_FILL_MAX = vFloat("vision.splitpinandwasher.v5.v3.head.fill.max", 1.15)
+LEG_ASPECT_MIN = vFloat("vision.splitpinandwasher.v5.v3.leg.aspect.min", 3.5)             # (2) (4.0 in 435; 3.5 since CHANGES 436 - legs lying together as one mask: 3.8) a leg mask: oval at least this long for its width, touching the spindle (head gap rule)
+LEG_SPREAD_DEG = vFloat("vision.splitpinandwasher.v5.v3.leg.spread.deg", 15.0)            # (2) two leg masks at one end whose long axes differ by at least this = the legs' V
 DISC_R = 80                      # (4) CHANGES 425: the disc round the washer's centre the masks are made on (outside 0)
 POINT_TOL = 0                    # (8) a mask holds a positive prompt when the prompt is within this many px of it
 SAM_INPUTS = ("original", "bilateral per channel (5, 50, 75)", "grey + bilateral (5, 50, 75)")   # (4) CHANGES 423
-NEG_CLEAR_PX = 6                 # (3) ... only where no black piece of (2) is within this distance
+NEG_CLEAR_PX = vInt("vision.splitpinandwasher.v5.v3.neg.clear.px", 6)                 # (3) ... only where no black piece of (2) is within this distance
 SAM_MODES = ("per black piece", "all prompts, one call")
 WASHER_SHARE_MAX = 0.25          # (4) per piece: a mask covering more of the washer mask than this is the washer, not the pin
 INNER_SHARE_MAX = 0.10           # (4) per piece: ... or more of the area inside the inner profile (the nut / spindle) than this

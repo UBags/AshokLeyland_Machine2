@@ -246,6 +246,10 @@ def main():
             a = run(CAP)
             check("T3 cap before anything -> all three named", a["reason"] ==
                   "run first: Hub and bottom bearing; Top bearing; Nut and plate washer", a["reason"])
+            a = run(SPLIT)
+            check("T3 split pin before the hub test -> 'run first: Hub and bottom bearing with an OK result' (CHANGES 459: its "
+                  "disc on the hub centre), no job", a["result"] == R.notok and not worker.jobs and a["reason"] ==
+                  "run first: Hub and bottom bearing with an OK result (its hub centre is needed)", a["reason"])
             a = run(HUB)
             job = worker.jobs[-1]
             w, h = config.getTargetWidthAndHeight(int(HUB))
@@ -275,8 +279,9 @@ def main():
             check("T3 bung (component press) needs nothing: runs, bearing ring from the top bearing test",
                   worker.jobs[-1]["state"] == BUNG13 and "bearing ring: from the Top bearing test" in a["details"])
             a = run(SPLIT)
-            check("T3 split pin: the Machine Settings switch is not applied (said in the details)",
-                  worker.jobs[-1]["state"] == SPLIT and "switch of this check is not applied" in a["details"])
+            check("T3 split pin after the hub test OK: runs, hub centre from the hub test; the Machine Settings switch is not "
+                  "applied (both said in the details)", worker.jobs[-1]["state"] == SPLIT and "switch of this check is not "
+                  "applied" in a["details"] and "hub centre: from the Hub and bottom bearing test" in a["details"], a["details"])
             a = run(KNUCKLE)
             check("T3 knuckle (a retake): the hub picture kept, the knuckle frame built again",
                   IP.currentPictures[R.hubAndBottomBearingPictureKeyString] is not None and IP.visionFrame is not None)

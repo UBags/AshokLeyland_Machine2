@@ -10775,3 +10775,72 @@ Uddi (22:04): a button to choose a picture for processing. "Choose picture..." b
 when it is the folder already shown; a picture not in `picturesIn`'s list - e.g. beside OK / NOT OK subfolders - is
 added to it); the picture is selected and run through every step (as "Run all"). Run: py_compile; under Xvfb with the
 dialog stubbed: 28 Nov 16:24:25 chosen in /tmp/p1 -> list index 1 selected, run to the last step.
+
+## 459. Study v5's split pin check in production; ModelManager model sets and runParallel; GPU cap 0.9 (2026-12-11)
+
+Uddi (22:31 - 22:50): bake `Study_SplitPin_Steps_NoColour_v5` into `checkSplitPinAndWasher()`; ModelManager to run the 3
+parallel model sets without touching the other checks, as a framework other checks can use; start from the hub centre
+passed down from `checkHub()` instead of (644, 342). Decisions: keep step 2 (the hub holes from the gamma-2.0 masks; not
+found -> the hub-check centre + offset); no hub centre -> NOT OK (no (644, 342) fallback); the three gammas in parallel by
+default - "it is not about fast / slow, it is about getting the masks"; "the principles implemented in v5 faithfully
+reproduced in production" (no shortcuts: three full model sets as v5's loadSet, its GPU cap); the cap 0.9 in production
+(v5 0.8 on the 4 GB laptop), for the whole worker, both machines. Laptop RTX 3050 4 GB, production RTX 5060 Ti 16 GB.
+
+- **Port** (reference commits 0a0d274, d1298ec, c68fa57): v5 and the functions it calls, function by function, value by
+  value - found by an AST walk from v5's `loadOne` through v3, v2, Study_Washer_SAM, _legs_length and _legs_profile (~2,300
+  lines) - into `camera/SplitPinV5.py` (v5's own), `SplitPinV3.py`, `SplitPinV2.py`, `SplitPinWasherSAM.py`,
+  `SplitPinLegsLength.py`, `SplitPinLegsProfile.py`. The study's stand-ins became arguments / functions: v2's `geometry`
+  takes the washer outline (v5 stood in for `Study_Washer_SAM.processPicture`), v3's `removePepperHMT` is v5's no-op (the
+  spots cleared by connected components in `ringSteps`), `SPM.logBoth` silencing dropped; the dicts the study built from
+  literals (washer / nut radii, pin axes, GUI_DEFAULTS, v3 / v5 DEFAULTS) built from named values and refreshed at each
+  check (live key reload). Not ported (v5 does not use them): v3's hit-miss Sels, the study's windows / pictures / sounds,
+  Study_Washer_SAM's analyse / processPicture.
+- **Production differences, by decision:** the disc r 250 on `ImageProcessor.hubCentre` (rounded to the pixel), passed by
+  `ImageProcessor.checkSplitPinAndWasher` (`hubCentre=`); none -> NOT OK "no hub centre from this cycle's hub check"; the
+  side from the QR code; the GPU cap ModelManager's; matrix products without TF32 during the check, as the study runs
+  (`ModelManager.load_models` switches TF32 on for the whole worker on Ampere and later GPUs - both cards - which can move
+  mask edges; switched back after the check); no nvidia-smi readings; the production picture.
+- **`CheckSplitPinAndWasher.checkSplitPinAndWasher`**: `METHOD` = `vision.<vendor>.splitpinandwasher.method` (v5 on both
+  machines; v2 = `measure()`, CHANGES 337 - 458, kept); the log line names the method; a time line per check.
+- **ModelManager** (the framework): `getModelSets(n)` - n sets exactly as v5's `loadSet` (own MobileSAM + `SamPredictor`,
+  own YOLO in detection mode, own CUDA stream), built once under `_sets_lock` (the existing `_load_lock` is not re-entrant:
+  building the sets under it would have deadlocked), separate from the shared predictor / YOLO; `runParallel(fn, items,
+  parallel)` - v5's samStage threads: item i on set i, all finished before it returns, out-of-memory threads re-run on set
+  0 after the cache is given back (CHANGES 450), other exceptions raised, sequential on set 0 when parallel is off or no
+  CUDA, one call at a time (a nested call raises); `capGpuMemory()` - `models.gpu.memory.fraction` (new tuning key, 0.9, in
+  the six properties files) before the first model is loaded; `freeGpuCache()`, `isOutOfMemory()`. The existing getters,
+  predictor and YOLO unchanged. Checked in the code: no check uses the shared models from two threads today
+  (`HexagonNutDetector.worker_thread` shares a YOLO without a lock, but nothing starts it; every state has its own branch
+  in `assessPictures`).
+- **Worker**: `_warmUp` also runs `SplitPinV5.warmUp()` (the three sets once on a blank picture, in parallel) when the
+  method is v5. **Vision test**: the split pin test needs the hub test OK (its hub centre) - `missingPrerequisites`,
+  `VisionTestChecks.MANDATORY`.
+- **Keys**: 143 `vision.<vendor>.splitpinandwasher.v5.*` (v5's own; v3's under `.v3.`, v2's `.v2.`, the ring's `.ring.`,
+  the outline's `.outline.`) + `splitpinandwasher.method`, both vendors, the five properties files; the crop and the
+  washer / nut radii are the v2 method's existing keys (same values). Not keys: the study's choice labels (cross-verify
+  required, v1's oval on, legs single), the oval sizes, the drawing colours; v3 values v5 replaces or never reads.
+- **Dry runs**: `DryRun_SplitPin_Check_UI.py` (both folders) - `--method v5` (default) runs `SplitPinV5.measure` with
+  `--hub-centre` (default 644,342 = the study's disc) and compares every stage with the study's own `loadOne` on
+  production's model sets (the masks of each gamma, hub holes, washer masks, profiles, ring, unique masks, head, legs,
+  region X; timings apart); `--method v2` as before. `DryRun_All_Checks_UI`, the two `Test_FEServer_*_UI` windows pass the
+  hub centre. `DryRun_Vision_Test` (both): T3 split pin refused before the hub test, runs after it (60 checks).
+- **Docs**: CLAUDE.md (§5 split pin v5, §7 step 34, live modules 105 of 487), HLD §state 20, LLD (states, the check's
+  run, the worker, Split pin check v5, ModelManager model sets, the vision test), code graph (diagram 3, 6, SVGs),
+  plant-pc-verification step 34, both dry-run READMEs.
+- **Run (sandbox: CPU, MobileSAM weights only - no YOLO, so the masks come from the grid points; the times are CPU times,
+  not comparable with 1.5 s / 2 s)**: study vs production on the 20 pictures of 30 Nov (`splitpin_images_30nov`, DOST):
+  side RH - 2 end to end (both made their masks) + 18 with the study's masks fed to both: 20 / 20 identical at every
+  stage (before the keys); `DryRun_SplitPin_Check_UI.py --auto --side auto` after the keys: 20 / 20 identical end to end,
+  RESULT: PASS (16 NOT OK, 4 OK - the sandbox's grid masks; CPU 26 s a picture); `--side RH` with the final code (keys, TF32
+  guard): 20 / 20 identical end to end, RESULT: PASS (16 NOT OK, 4 OK). `SplitPinV5.warmUp` 27.3 s on the CPU (grid points);
+  `measure` without a hub centre -> NOT OK "no hub centre from this cycle's hub check". Pictures checked by eye (an OK and a
+  NOT OK part): outline dark green, head dark blue, direction 1 yellow, region X green / red, legs red, no values.
+  `Verify_Vision_Config_Equivalence.py` ALL EQUIVALENT on both machines; `DryRun_Tuning_Keys` 303 / 303 (both);
+  `DryRun_Vision_Test` 60 / 60 (both); `DryRun_SplitPin_Switch` PASS (42); `DryRun_Vision_Check_Timeout` 23 / 23;
+  `DryRun_Camera_State_File` 19 / 19; `DryRun_Models_Check` 23 / 23. ModelManager: 3 sets built once with 3 distinct
+  MobileSAM models (the shared one not loaded), parallel item i on set i, sequential on set 0, an out-of-memory thread
+  re-run on set 0 with the note, another exception raised, a nested call refused, usable after errors.
+  Memory (sandbox, CPU, study + production in one process): 2.2 - 3.6 GB per picture, no growth over 20 pictures.
+- **Not run**: anything on a GPU (the parallel speed, the cap, TF32, the warm-up time), the YOLO boxes (the masks on the
+  laptop / plant come from YOLO first), the exe, the plant. Laptop: the dry run above with YOLO (it compares production
+  with the study on the GPU); plant: step 34.
