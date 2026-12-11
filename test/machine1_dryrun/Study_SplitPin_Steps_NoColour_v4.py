@@ -175,9 +175,13 @@ def generate(mset, rgb, batched=True):
     pred, yolo = mset["pred"], mset["yolo"]
     lo, hi = int(OPTIONS["areaMin"]), int(OPTIONS["areaMax"])
     tm = {}
+    cuda = mset["device"] == "cuda"
+    sync = (lambda: torch.cuda.synchronize()) if cuda else (lambda: None)   # CHANGES 447: each part timed to its end on the GPU
     with torch.inference_mode():
         t0 = time.perf_counter()
+        tm["start"] = t0
         pred.set_image(rgb)
+        sync()
         tm["embed"] = time.perf_counter() - t0
         t1 = time.perf_counter()
         boxes = np.zeros((0, 4))
@@ -192,14 +196,23 @@ def generate(mset, rgb, batched=True):
             if batched:
                 tb = pred.transform.apply_boxes_torch(torch.as_tensor(boxes, dtype=torch.float, device=pred.device), pred.original_size)
                 ms, sc, _ = pred.predict_torch(None, None, boxes=tb, multimask_output=False)
+                sync()
+                tm["boxDecode"] = time.perf_counter() - t2
                 ms, sc = ms[:, 0].cpu().numpy(), sc[:, 0].cpu().numpy()
+                tm["boxToCpu"] = time.perf_counter() - t2 - tm["boxDecode"]
             else:
                 out = [pred.predict(point_coords=None, point_labels=None, box=np.asarray(b), multimask_output=False) for b in boxes]
                 ms, sc = np.array([o[0][0] for o in out]), np.array([o[1][0] for o in out])
+            tA = time.perf_counter()
+            areas = []
             for b, m, s in zip(boxes, ms, sc):
                 a = int(m.sum())
+                areas.append(a)
                 if lo <= a <= hi:
                     masks.append(dict(segmentation=m, area=a, predicted_iou=float(s), how="box"))
+            tm["boxAreas"] = time.perf_counter() - tA
+            tm["boxSmall"] = sum(a < lo for a in areas)
+            tm["boxLarge"] = sum(a > hi for a in areas)
         tm["boxes"] = time.perf_counter() - t2
         tm["nBoxes"] = len(boxes)
         t3 = time.perf_counter()
@@ -229,17 +242,20 @@ def generate(mset, rgb, batched=True):
                 if lo <= a <= hi and not _overlaps(m, masks):
                     masks.append(dict(segmentation=m, area=a, predicted_iou=float(s), how="grid"))
             tm["nGrid"] = len(pts)
+            tm["gridKept"] = sum(m["how"] == "grid" for m in masks)
+        sync()
         tm["grid"] = time.perf_counter() - t3
-        if mset["device"] == "cuda":
-            torch.cuda.synchronize()
         tm["total"] = time.perf_counter() - t0
+        tm["end"] = time.perf_counter()
     return masks, tm
 
 
 def samStage(im):
     """(1) the three gammas' masks (in parallel: one model set each, a thread each; or one set in turn)."""
     sets = modelSets()
+    tp = time.perf_counter()
     sp = samPictures(im)
+    tPrep = time.perf_counter() - tp
     batched = OPTIONS["callMode"] == CALL_MODES[0]
     t0 = time.perf_counter()
     if OPTIONS["parMode"] == PAR_MODES[0]:
@@ -248,7 +264,10 @@ def samStage(im):
             res = {g: f.result() for g, f in futs.items()}
     else:
         res = {g: generate(sets[0], sp["pics"][g], batched) for g in GAMMAS4}
-    sp.update(perGamma={g: res[g][0] for g in GAMMAS4}, timing={g: res[g][1] for g in GAMMAS4}, tSam=time.perf_counter() - t0)
+    for g in GAMMAS4:                       # CHANGES 447: when each thread started / ended after the stage began
+        res[g][1]["from"], res[g][1]["to"] = res[g][1]["start"] - t0, res[g][1]["end"] - t0
+    sp.update(perGamma={g: res[g][0] for g in GAMMAS4}, timing={g: res[g][1] for g in GAMMAS4}, tSam=time.perf_counter() - t0,
+              tPrep=tPrep)
     return sp
 
 
@@ -341,8 +360,11 @@ def washerStage(sp, model, hub):
     ex, ey = hx + off[0] - ox, hy + off[1] - oy
     Rw = S.R_WASHER[model]
     cands, chosen = [], {}
+    nSeen = nNear = 0
+    tRansac = 0.0
     for g in GAMMAS4:
         for i, m in enumerate(sp["perGamma"][g]):
+            nSeen += 1
             seg = m["segmentation"]
             cs, _ = cv2.findContours(seg.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
             if not cs:
@@ -353,7 +375,10 @@ def washerStage(sp, model, hub):
             p = c[:, 0, :].astype(float)
             if np.hypot(p[:, 0].mean() - ex, p[:, 1].mean() - ey) > Rw + WASHER_CENTRE_TOL:
                 continue
+            nNear += 1
+            tr = time.perf_counter()
             rc = S.ransacCircle(p[:, 0], p[:, 1])
+            tRansac += time.perf_counter() - tr
             if rc is None:
                 continue
             fx, fy, fr, fsd, share = rc
@@ -363,7 +388,7 @@ def washerStage(sp, model, hub):
             cands.append(d)
             if ok and (g not in chosen or (share, -fsd) > (chosen[g]["share"], -chosen[g]["sd"])):
                 chosen[g] = d
-    return dict(cands=cands, chosen=chosen, expected=(ex, ey), Rw=Rw, offset=off)
+    return dict(cands=cands, chosen=chosen, expected=(ex, ey), Rw=Rw, offset=off, nSeen=nSeen, nNear=nNear, tRansac=tRansac)
 
 
 def washerGeometry(path, label, model, im, sp, wp):
@@ -385,6 +410,7 @@ def washerGeometry(path, label, model, im, sp, wp):
         M = cv2.morphologyEx(M.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)).astype(bool)
         Ms.append(M)
         routs.append(S.polarOutermost(M, cc[0], cc[1], Rn * 0.7, Rw + 12)[1])
+    tf = time.perf_counter()
     with np.errstate(all="ignore"):
         rout = np.nanmedian(np.vstack(routs), axis=0) if len(routs) > 1 else routs[0]
     fo, wo, co = S.robustFit(rout, [1, 2, 12, 24])
@@ -395,12 +421,15 @@ def washerGeometry(path, label, model, im, sp, wp):
     else:
         r = dict(prof_r=co["c"])
         g = dict(base, M=M, fo=fo, eye=None, Rn=Rn, prof=(cc[0] + co["a1"] + x0, cc[1] + co["b1"] + y0))
+    tFit = time.perf_counter() - tf
     orig = S.processPicture
     S.processPicture = lambda *a, **k: (r, g, im.copy())       # v2.geometry from here on, with this washer
+    tg = time.perf_counter()
     try:
         geo = V2.geometry(path, label, model, (None, None, None), im=im.copy())
     finally:
         S.processPicture = orig
+    geo["tFit"], geo["tV2"] = tFit, time.perf_counter() - tg
     return geo
 
 
@@ -504,7 +533,9 @@ def headStage(geo, res):
         try:
             ax = float(OPTIONS["headLineLH"] if sd == "LH" else OPTIONS["headLineRH"])
             res["sides"] = dict(axis=ax, headDeg=ax, head=[], legs=[], how=f"side {sd}", pieces=[])
+            tc = time.perf_counter()
             outs.append((sd, V3.confirmHead(res), dict(res["sides"])))
+            res.setdefault("tConfirm", {})[sd] = time.perf_counter() - tc
         finally:
             V2.PIN_SIDE["side"] = side
     conf = [o for o in outs if o[1]["confirmed"]]
@@ -529,8 +560,11 @@ def legsStage(geo, res):
     and on the legs' end of the axis (the end away from the head; unknown -> all) = the legs; the unique masks whose
     filled outer profile, where it lies in the ring, is at least legMatch black legs = the leg masks, overlaid. The
     points of v3's prompts in the head's outer profile cross-verify the head."""
+    tq = time.perf_counter()
     pr = V3.prompts(geo, res)
+    res["tPrompts"] = time.perf_counter() - tq
     res["prompts"] = pr
+    tq = time.perf_counter()
     h, w = res["cleaned"].shape
     yy, xx = np.mgrid[0:h, 0:w]
     cx, cy = res["centre"]
@@ -560,6 +594,7 @@ def legsStage(geo, res):
         share = float((inRing & legsBlack).sum() / n)
         if share >= float(OPTIONS["legMatch"]) and not (f & headFill).sum() > 0.5 * f.sum():
             legMasks.append(dict(mask=f, area=int(f.sum()), share=share, inRing=n, gammas=m["gammas"], outline=cs))
+    res["tLegMasks"] = time.perf_counter() - tq
     kinds = []
     for x, y, *_ in pr["pos"]:
         xi, yi = int(round(x)), int(round(y))
@@ -602,7 +637,9 @@ def loadOne(path, label, model):
         tm["profile"] = time.perf_counter() - t3
         tm["total"] = time.perf_counter() - t0
         return geo, None
+    ti = time.perf_counter()
     V3.innerProfile(geo)
+    tm["inner"] = time.perf_counter() - ti
     tm["profile"] = time.perf_counter() - t3
     t4 = time.perf_counter()
     res = ringSteps(geo)
@@ -619,7 +656,46 @@ def loadOne(path, label, model):
     tm["total"] = time.perf_counter() - t0
     res["tm"] = tm
     log(timeLine(geo))
+    for line in detailLines(geo, res):
+        log("   " + line)
     return geo, res
+
+
+def detailLines(geo, res):
+    """CHANGES 447 (Uddi 17:15: about 2.25 s with the head north of the washer, up to 5 s with it south - why?): where the
+    time goes, part by part, with the counts that drive each part."""
+    tm, sp, wp, hub = geo.get("tm") or {}, geo.get("sp") or {}, geo.get("wp") or {}, geo.get("hub") or {}
+    ms = lambda v: f"{v * 1000:.0f} ms"
+    out = ["TIMING DETAIL"]
+    if res is not None and res.get("sides"):
+        hd = res["head"]
+        hdDeg = res["sides"].get("headDeg")
+        where = "-" if hdDeg is None else ("south" if 0 < hdDeg % 360 < 180 else "north")     # image y down: 0 - 180 = south
+        out.append(f"head {'found' if hd.get('confirmed') else 'NOT found'}, towards {hdDeg if hdDeg is None else round(hdDeg)} deg ({where} of the washer centre)")
+    out.append(f"preparation (disc, background normalisation, 3 gamma pictures, bilateral): {ms(sp.get('tPrep', 0))}")
+    for g, t in (sp.get("timing") or {}).items():
+        out.append(f"gamma {g:g}: thread {t.get('from', 0):.2f} - {t.get('to', 0):.2f} s; embed {ms(t['embed'])}, YOLO {ms(t['yolo'])} "
+                   f"({t.get('nBoxes', 0)} boxes), box masks {ms(t['boxes'])} (decode {ms(t.get('boxDecode', 0))}, to CPU "
+                   f"{ms(t.get('boxToCpu', 0))}, areas {ms(t.get('boxAreas', 0))}; {t.get('boxSmall', 0)} under / {t.get('boxLarge', 0)} "
+                   f"over the area range), grid {ms(t['grid'])}" + (f" ({t['nGrid']} points, {t.get('gridKept', 0)} kept)" if "nGrid" in t else " (not run)")
+                   + f"; masks kept {len(sp['perGamma'][g])}")
+    out.append(f"hub holes: {ms(tm.get('holes', 0))} ({len(hub.get('round') or [])} round masks, {len(hub.get('sets') or [])} sets)")
+    out.append(f"washer masks: {ms(tm.get('washerPick', 0))} ({wp.get('nSeen', 0)} masks looked at, {wp.get('nNear', 0)} near the "
+               f"washer -> RANSAC {ms(wp.get('tRansac', 0))})")
+    out.append(f"profiles: {tm.get('profile', 0):.2f} s (outer profile fit {ms(geo.get('tFit', 0))}, v2's geometry {ms(geo.get('tV2', 0))}, "
+               f"inner profile {ms(tm.get('inner', 0))})")
+    if res is not None:
+        out.append(f"ring: {ms(tm.get('ring', 0))}; unique masks: {ms(tm.get('unique', 0))} ({len(res.get('inside', []))} in the disc -> "
+                   f"{len(res.get('unique', []))} unique)")
+        tc = res.get("tConfirm") or {}
+        out.append(f"head: {ms(tm.get('head', 0))} ({len(res.get('shortlist', []))} candidates; confirmHead "
+                   + ", ".join(f"{k} {ms(v)}" for k, v in tc.items()) + f"; {len(res['head'].get('cands', []))} ovals measured)")
+        out.append(f"legs: {ms(tm.get('legs', 0))} (points {ms(res.get('tPrompts', 0))} for {len(res['prompts']['pos'])} points in "
+                   f"{int(res['prompts']['pieceLab'].max())} black pieces; leg masks {ms(res.get('tLegMasks', 0))})")
+    acc = sum(tm.get(k, 0) for k in ("sam", "holes", "washerPick", "profile", "ring", "unique", "head", "legs")) + sp.get("tPrep", 0)
+    out.append(f"total {tm.get('total', 0):.2f} s; the parts above {acc:.2f} s; reading / resizing the picture and the rest "
+               f"{ms(tm.get('total', 0) - acc)}")
+    return out
 
 
 def timeLine(geo):
@@ -820,7 +896,7 @@ def stepLines(geo, res, upto):
     sp, wp, hub = geo.get("sp") or {}, geo.get("wp") or {}, geo.get("hub") or {}
     ok = res is not None and res.get("ok")
     lines = [f"{geo['name']} ({geo.get('label') or '-'}), model {geo.get('model')}, side {V2.PIN_SIDE.get('side')}: "
-             + ("OK" if ok else "NOT OK"), timeLine(geo), ""]
+             + ("OK" if ok else "NOT OK"), timeLine(geo)] + ["   " + x for x in detailLines(geo, res)] + [""]
     yn = lambda b: "ok" if b else "FAIL"
     for n_, (k, title) in enumerate(STEPS[:upto + 1], 1):
         lines.append(f"{n_}. {title}")

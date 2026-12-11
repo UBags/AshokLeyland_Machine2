@@ -10557,3 +10557,22 @@ Next Step, Back, Run all, Reset, step n / 10, Run pictures, counts, Reset counts
 window (size policy Ignored); the step label is "step n / 10" (the title is the panel's caption); each picture at most
 560 x 440; text 35 % / pictures 65 %; the window opened no larger than the screen. Least window width (Xvfb): 1,057 px
 (1,273 before; rows 903 - 1,039). Both folders. Compiled; window built under Xvfb, no picture run.
+
+## 447. Study v4: timing detail per picture (2026-12-11)
+
+Uddi (17:15): about 2.25 s with the pin head north of the washer, up to 5 s with it south - what could cause it? Add
+output, investigate with data. Before the data, the candidates: the number of YOLO boxes (more masks decoded and copied
+to the processor), the grid fallback (64 more prompts when the boxes give under 5 masks in range), the threads not
+overlapping on the GPU, RANSAC over more masks near the washer, v2's geometry, v3's points / head rules over larger
+pieces. In 443 - 446 the GPU work was not synchronised per part, so its time could show up in a later part.
+- `Study_SplitPin_Steps_NoColour_v4.py` (both folders): `generate` synchronises the GPU after the embedding, the box
+  decoding and the grid (each part timed to its end), splits the box masks into decode / to the processor / areas, counts
+  box masks under / over the area range and grid masks kept, records each thread's start and end; `samStage` times the
+  preparation (disc, background normalisation, gamma pictures, bilateral) and each thread's span from the stage start;
+  `washerStage` counts the masks looked at / near the washer and times RANSAC; `washerGeometry` splits the outer
+  profile fit from v2's geometry; the inner profile, each side's confirmHead, v3's points and the leg masks timed.
+  `detailLines`: a TIMING DETAIL block after the TIME line - in the terminal (with `--auto` too) and in the text box -
+  with the head's direction (north / south of the washer centre), and the time not in any part (reading / resizing the
+  picture; on the first picture also loading the three model sets).
+- Sandbox (CPU, grid only), one picture: the block printed; the first picture's 6.5 s outside the parts = loading the
+  three model sets; hub holes 1.2 s there = the first import of the hub segmenter (both once per run).
