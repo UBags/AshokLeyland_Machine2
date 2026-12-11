@@ -18,6 +18,8 @@ Differences from the study, by decision (CHANGES 459):
    run by ModelManager.runParallel (v5's samStage threads and its out-of-memory re-run, CHANGES 450).
  - The GPU cap is ModelManager's models.gpu.memory.fraction (0.9 in production, Uddi; v5 0.8), for the whole worker.
  - The side (LH / RH / auto) comes from the QR code, as --side in the study.
+ - The same float precision as the study: matrix products without TF32 during the check (ModelManager.load_models
+   switches TF32 on for the worker's other checks; it is switched back afterwards).
  - Pictures and text: the production picture (markedPicture, outlines only); the GPU readings of v5's TIMING DETAIL
    (nvidia-smi) are not taken.
 
@@ -896,11 +898,29 @@ def measure(anImage: np.ndarray, model: str = "DOST", side: str = "auto", hubCen
     tm = result["tm"]
     from camera.ModelManager import ModelManager
     tm["emptyCacheBefore"] = ModelManager.freeGpuCache()
+    tf32 = _studyPrecision()
     try:
         _measure(im, model, centre, result, tm)
     finally:
+        _restorePrecision(tf32)
         tm["emptyCache"] = ModelManager.freeGpuCache()
     return result
+
+
+def _studyPrecision():
+    """The float precision study v5 runs in: PyTorch's default, matrix products without TF32. ModelManager.load_models
+    (the other checks' models, loaded at the worker's start) switches TF32 on for the whole process on Ampere and later
+    GPUs - both the laptop's RTX 3050 and the RTX 5060 Ti - which can change MobileSAM's masks by a pixel at their edges.
+    Switched off for the split pin check (one check at a time in the worker) and back afterwards. -> the previous value."""
+    import torch
+    prev = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = False
+    return prev
+
+
+def _restorePrecision(prev):
+    import torch
+    torch.backends.cuda.matmul.allow_tf32 = prev
 
 
 def _measure(im, model, centre, result, tm):
@@ -1042,8 +1062,10 @@ def warmUp() -> float:
     study v4): the three sets run once on a blank picture, as a check does, before the worker reports ready. -> seconds."""
     t0 = time.perf_counter()
     from camera.ModelManager import ModelManager
+    tf32 = _studyPrecision()
     try:
         samStage(np.zeros((720, 1280, 3), np.uint8), WARMUP_CENTRE)
     finally:
+        _restorePrecision(tf32)
         ModelManager.freeGpuCache()
     return time.perf_counter() - t0
