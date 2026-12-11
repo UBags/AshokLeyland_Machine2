@@ -10452,3 +10452,42 @@ opposite of what it mostly covers. Fill alpha 0.75 in both pictures (`_create_ra
 Checked by drawing the raw picture on a made-up grey picture: nested circles light pink / dark blue / light green /
 dark purple, a circle half on the pink one dark teal, a separate one light; all clearly visible. Compiled; window not
 run (needs the laptop's models).
+
+## 443. Study v4: one MobileSAM pass (3 gammas in parallel), washer from its masks, head by v3's rules, legs by Otsu (2026-12-11)
+
+Uddi (13:52, answers 14:16): v4 for speed - the clean-ups, and three YOLO + MobileSAM sets run in parallel. (1) for all
+three: bg norm 40 x 40, Final Bilateral on, Grid+ on, conf 0.02, IoU 0.5, masks 50 - 10000 px; gamma 0.75 / 1.0 / 2.0,
+one per set; the union of their masks, as unique as possible; on SAMSegmentation's disc r 250 round (644, 342) (in
+production the hub centre from checkHub()); (2) from that one pass the rough washer outer profile, refined as v2, then
+the inner profile; (3) every mask just outside the inner profile a head candidate, chosen by v3's criteria; then Otsu,
+the open, spots up to 11 px cleared, positive points in the head and leg masks - the legs found, the head cross-checked;
+(4) the ring from the outer profile (+ 1 px) to r 60, Otsu, the legs. The 4-panel window.
+- New `test/machine*_dryrun/Study_SplitPin_Steps_NoColour_v4.py` (imports v3, v2, Study_Washer_SAM):
+  - `samPictures`: SAMSegmentation_v0.996's pipeline (disc, `pixBackgroundNorm_masked` 40, gamma LUT 255 (v/255)^(1/g),
+    grey, bilateral 15 / 30 / 40, RGB). `loadSet` x 3: each its own MobileSAM (`mobile_sam.pt`) and YOLO
+    (`ObjectAwareModel.pt`, ModelManager's detection-mode patch). `generate` = MobileSAMv2AutomaticMaskGenerator.generate's
+    rules (boxes, multimask off, area range; under 5 masks the 8 x 8 grid, best of 3, area range, IoU <= 0.5 with those
+    kept), every box / grid point in one `predict_torch` call ("batched", 32 points a call) or one by one as v3.
+    `samStage`: the three gammas in a ThreadPoolExecutor (one set each) or one set in turn; union by v3's `mergeMask`
+    (IoU > 0.90 = the same mask, its gammas noted).
+  - `pickWasher`: union masks whose outer contour's RANSAC circle has v2's washer radius (+- 8 px) and lies within 20 px
+    of the expected washer centre (disc centre + hub offset); the most outline on the circle. `washerGeometry`: the
+    outer profile fit as Study_Washer_SAM.analyse after its SAM prompts (open 2 x 2, `polarOutermost`, `robustFit`), then
+    v2.geometry's steps unchanged (`S.processPicture` stood in by this washer for the call); v3's `innerProfile`.
+  - `ringSteps`: v3's `process` with the spots cleared by 8-connected components of <= `pepperMax` (11) px - the same
+    as the pixHMT with every Sel (v3's cross-check line said "the same" on every picture), without 28,197+ Sels.
+  - `headStage`: candidates = union masks within `candGap` (3) px of the inside of the inner profile, at most half inside
+    it, at most 0.25 of the washer; `V3.confirmHead` (legs from the masks, CHANGES 435 - 438 head rules, `pickHead`); side
+    auto: LH and RH both tried, a confirmed head kept. `crossVerify`: v3's `prompts` on the cleared ring; points in the
+    head's filled outer profile / in leg masks or at the legs' end / others; legs = leg masks + black pieces at the
+    legs' end; OK = head confirmed and (cross-verify required, default yes) a point inside the head.
+  - Every stage timed (TIME line: per gamma embed / YOLO / boxes / grid, wall time of the three, union, washer, v2's
+    profiles, ring, head, points). Window as v3 (action buttons only compute; counts; Run pictures one after another
+    with the OK / BadComponent sounds); panels: steps, union of the masks, profiles + head + legs, ring + points.
+- Sandbox (CPU, no YOLO weights - grid points only): `--auto --side RH` on 2 of the 30 Nov pictures: both through every
+  step without error; the washer mask found in both (circle r 46.4 / 46.6 against 46.0, centre 0.5 - 1.3 px from the
+  expected), v2's outer profile (scallops 1.37) and inner profile from it; 0 head candidates (the grid's 8 x 8 points
+  over 500 px do not land on the pin - the head masks come from the YOLO boxes on the laptop) -> NOT OK; times are CPU
+  times (MobileSAM 28 s), not meaningful for the GPU. Batched against one by one on one picture (gamma 1.0): the same
+  7 masks, IoU 1.0000 each, the same scores. Window under Xvfb: loads, Run all shows all four panels. Not run with YOLO
+  or on the GPU (Uddi tests).
