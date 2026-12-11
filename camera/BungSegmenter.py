@@ -113,18 +113,12 @@ EXPECTED_RADIUS_OF_HOLE_DOSTPLUS = 30
 EXPECTED_RADIUS_OF_HOLE = EXPECTED_RADIUS_OF_HOLE_DOST
 SQUARE_SIDE_LENGTH_TOLERANCE_DOST = 0.2  # DOST 4-hole square: max relative side-length deviation (the value actually used; EQUIDISTANT_DISTANCE_DEVIATION_THRESHOLD is not referenced)
 SQUARE_SIDE_LENGTH_TOLERANCE_DOSTPLUS = 0.2
-SQUARE_SIDE_LENGTH_TOLERANCE = SQUARE_SIDE_LENGTH_TOLERANCE_DOST
 SQUARE_MIN_INTERIOR_ANGLE_DOST = 65.0  # DOST 4-hole square: min interior angle, degrees (MINIMUM_INTERIOR_ANGLE is not referenced)
 SQUARE_MIN_INTERIOR_ANGLE_DOSTPLUS = 65.0
-SQUARE_MIN_INTERIOR_ANGLE = SQUARE_MIN_INTERIOR_ANGLE_DOST
 SQUARE_MAX_INTERIOR_ANGLE_DOST = 115.0  # DOST 4-hole square: max interior angle, degrees
 SQUARE_MAX_INTERIOR_ANGLE_DOSTPLUS = 115.0
-SQUARE_MAX_INTERIOR_ANGLE = SQUARE_MAX_INTERIOR_ANGLE_DOST
 SQUARE_MAX_ANGLE_STD_DOST = 20.0  # DOST 4-hole square: max std of interior angles and max |mean - 90|, degrees (ALLOWED_STD_DEVIATION_IN_ANGLES is not referenced)
 SQUARE_MAX_ANGLE_STD_DOSTPLUS = 20.0
-SQUARE_MAX_ANGLE_STD = SQUARE_MAX_ANGLE_STD_DOST
-DOSTPLUS_HOLE_PAIR_DISTANCE_MIN = 75  # DOSTPLUS 2-hole: min centre-to-centre distance, px
-DOSTPLUS_HOLE_PAIR_DISTANCE_MAX = 100  # DOSTPLUS 2-hole: max centre-to-centre distance, px
 # 3 holes found, one in the middle of the other two (e.g. the bung's centre punch mark taken for a hole): the middle one
 # is ignored and the other two are treated as the 2 holes, when the angle at the middle hole is within THREE_HOLE_MAX_BEND
 # of a straight line AND its distances to the other two differ by at most THREE_HOLE_MAX_DISTANCE_DIFFERENCE of their mean
@@ -206,14 +200,7 @@ DOSTPLUS_HUBCENTRE_ROUNDNESS_NOTOK_BELOW = 0.945
 DOSTPLUS_HUBCENTRE_ROUNDNESS_OK_ABOVE = 0.955
 DOSTPLUS_HUBCENTRE_OUTSIDE_NOTOK_ABOVE = 0.11
 DOSTPLUS_HUBCENTRE_OUTSIDE_OK_BELOW = 0.07
-# The verdict rule (CHANGES 368, Uddi 2026-12-04; the window's tuned rule of CHANGES 367, from his labelled pictures):
-#   "twostage" - the two stages above (CHANGES 220; code default, Machine 1);
-#   "outside"  - seated when the top face's share outside the reference oval on H <= hubcentre.outside.max; the region e,
-#                the roundness and the two stages are not used (the 2 holes' midpoint lies 2.5 - 25 px from the bung's
-#                centre, by its rotation); no face mask -> NOT OK. Then the annulus check (camera/BungAnnulus.py).
-DOSTPLUS_HUBCENTRE_RULE = "twostage"
-DOSTPLUS_HUBCENTRE_OUTSIDE_MAX = 0.14
-
+DOSTPLUS_HUBCENTRE_RULE = "twostage"; DOSTPLUS_HUBCENTRE_OUTSIDE_MAX = 0.14  # CHANGES 368 (comments in the live file)
 # Per model (CHANGES 215, Uddi 2026-11-27): every bung value is vision.<vendor>.dost.bung.* / vision.<vendor>.dostplus.bung.*
 # (X_DOST / X_DOSTPLUS above). The checks use the plain names (X); useModel(model), called by CheckBung / CheckNoCapBung
 # once the model is known from the QR code, points them at that model's values (and the mask generator's grid). Before
@@ -593,10 +580,10 @@ def find_best_equidistant_subset_euclidean_robust(
         points: List[Tuple[float, float]],
         n: int,
         center: Tuple[float, float],  # Still provided but only for angular spacing check
-        tolerance: float = SQUARE_SIDE_LENGTH_TOLERANCE,
-        min_interior_angle: float = SQUARE_MIN_INTERIOR_ANGLE,
-        max_interior_angle: float = SQUARE_MAX_INTERIOR_ANGLE,
-        allowed_angle_std: float = SQUARE_MAX_ANGLE_STD
+        tolerance: float = 0.2,
+        min_interior_angle: float = 65.0,
+        max_interior_angle: float = 115.0,
+        allowed_angle_std: float = 20.0
 ) -> Tuple[Optional[List[int]], float, dict]:
     """
     ROBUST VERSION: Find best subset forming regular polygon.
@@ -1572,9 +1559,9 @@ class BungSegmenter:
             centers = [center for center, contour in valid_components]
             # the limits passed explicitly: the defaults are bound at import (DOST's, and no live reload) - CHANGES 215
             best_indices, best_score, diagnostics = find_best_equidistant_subset_euclidean_robust(
-                centers, 4, reference_center, tolerance=SQUARE_SIDE_LENGTH_TOLERANCE,
-                min_interior_angle=SQUARE_MIN_INTERIOR_ANGLE, max_interior_angle=SQUARE_MAX_INTERIOR_ANGLE,
-                allowed_angle_std=SQUARE_MAX_ANGLE_STD)
+                centers, 4, reference_center, tolerance=0.2,
+                min_interior_angle=65.0, max_interior_angle=115.0,
+                allowed_angle_std=20.0)
             if best_indices is not None:
                 square = [valid_components[i] for i in best_indices]
                 sides = self._square_sides([c for c, _ in square])
@@ -1592,7 +1579,7 @@ class BungSegmenter:
             for i, j in combinations(range(count), 2):
                 (x1, y1), (x2, y2) = valid_components[i][0], valid_components[j][0]
                 distance = float(np.hypot(x2 - x1, y2 - y1))
-                if not DOSTPLUS_HOLE_PAIR_DISTANCE_MIN <= distance <= DOSTPLUS_HOLE_PAIR_DISTANCE_MAX:
+                if not 75 <= distance <= 100:
                     continue
                 corner = self._third_square_corner(valid_components, i, j)
                 if corner is not None:
@@ -1603,15 +1590,15 @@ class BungSegmenter:
                     best = (mid_off, i, j, distance)
             if best is not None:
                 mid_off, i, j, distance = best
-                text = (f"2-hole pair {distance:.0f} px apart (range {DOSTPLUS_HOLE_PAIR_DISTANCE_MIN}-"
-                        f"{DOSTPLUS_HOLE_PAIR_DISTANCE_MAX}), midpoint {mid_off:.0f} px from the disc centre -> OK")
+                text = (f"2-hole pair {distance:.0f} px apart (range {75}-"
+                        f"{100}), midpoint {mid_off:.0f} px from the disc centre -> OK")
                 self.last_decision_text = "; ".join(notes + [text])
                 return 2, [valid_components[i], valid_components[j]], True
             if rejected_corner:
                 notes.append(f"{len(rejected_corner)} pair(s) in range left out: a third candidate makes 3 corners "
                              f"of a square (DOST holes?)")
             else:
-                notes.append(f"no pair {DOSTPLUS_HOLE_PAIR_DISTANCE_MIN}-{DOSTPLUS_HOLE_PAIR_DISTANCE_MAX} px apart "
+                notes.append(f"no pair {75}-{100} px apart "
                              f"among {count}")
         elif count < expected_count:
             notes.append(f"{count} candidate(s), fewer than {expected_count}")
@@ -1646,11 +1633,11 @@ class BungSegmenter:
             da, db = np.linalg.norm(a - c), np.linalg.norm(b - c)
             if da == 0 or db == 0:
                 continue
-            if abs(da - db) / ((da + db) / 2.0) > SQUARE_SIDE_LENGTH_TOLERANCE:
+            if abs(da - db) / ((da + db) / 2.0) > 0.2:
                 continue
             cos_angle = np.dot(a - c, b - c) / (da * db)
             angle = float(np.degrees(np.arccos(np.clip(cos_angle, -1.0, 1.0))))
-            if SQUARE_MIN_INTERIOR_ANGLE <= angle <= SQUARE_MAX_INTERIOR_ANGLE:
+            if 65.0 <= angle <= 115.0:
                 return k
         return None
 
