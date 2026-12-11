@@ -10491,3 +10491,43 @@ the open, spots up to 11 px cleared, positive points in the head and leg masks -
   times (MobileSAM 28 s), not meaningful for the GPU. Batched against one by one on one picture (gamma 1.0): the same
   7 masks, IoU 1.0000 each, the same scores. Window under Xvfb: loads, Run all shows all four panels. Not run with YOLO
   or on the GPU (Uddi tests).
+
+## 444. Study v4 re-stated: hub holes from gamma 2.0, washer from the three gammas, unique masks, panels (2026-12-11)
+
+Uddi (16:36): the union of masks was misunderstood; the process re-stated: (1) as 443 (three gammas, one model set
+each); (2) the hub holes from the gamma-2.0 results, their centre; (3) from that centre the washer's masks in each of the
+three pictures, the outer and inner profile; (4) the washer centre - washer mask and centre top left; (5) a circle of
+80 px round it, the masks of each picture in it, those of the washer removed; (6) unique masks - the same object or a
+subset of one eliminated - top right; (7) the pin head by v3's logic - the ellipse and the LH / RH centre line bottom
+left; (8) the ring from the outer profile (+ 1 px), Otsu, the pin legs, the masks whose outer profile largely
+corresponds to the legs overlaid - bottom right.
+- `Study_SplitPin_Steps_NoColour_v4.py` (both folders) rebuilt after `generate` (443's union removed):
+  - `holesStage`: the gamma-2.0 masks through checkHub()'s steps as `FindHubHoles._candidateSets` after its generator
+    (`_classify_mask_shape`, area ratio, circles / ellipses, `_group_by_distance_from_center`, `_subgroup_by_size` on a
+    stand-in with the disc's radius 250, small groups, centre envelope, K = the model's count, equidistant and equal-angle
+    filters), the best set per group; holes = circle `HOLES_CIRCLE_RADIUS` and total area <= the model's limit (smallest
+    area), else bolts (`BOLTS_CIRCLE_RADIUS`) + the bolts offset; not found -> the disc centre.
+  - `washerStage`: in every gamma's masks, the outer contour's RANSAC circle of v2's washer radius (+- 8) within 20 px of
+    the hub centre + `HUB_OFFSET`; per gamma the one with most outline on its circle. `washerGeometry`: each chosen
+    mask's outermost radius per degree round their mean centre, the median over the gammas, `robustFit`, then v2.geometry
+    and v3's `innerProfile`; the washer centre = v3's (moments of the outer profile).
+  - `uniqueStage`: every gamma's masks with >= `insideMin` (0.5) inside the disc of `discR` (80) round the washer centre,
+    clipped to it; the chosen washer masks and washer-like ones (> 0.25 of the washer, mostly inside the outer profile)
+    out; largest first, a mask dropped as the same object (IoU > `dupIou` 0.85) or a part of a kept one (>= `subsetIn`
+    0.90 inside it and >= `subsetRatio` 0.50 of its area - a much smaller part stays, so that a head inside a whole-pin
+    mask is not lost), its gamma noted on the kept one.
+  - `headStage`: v3's `confirmHead` on the unique masks (at most half inside the inner profile); the centre line = the
+    side's head line (LH 116.7 / RH 64.5); auto: both tried. `legsStage`: v3's ring steps with the spots by connected
+    components (<= 11 px), the black pieces outside the head and away from it = the legs; unique masks whose filled outer
+    profile, in the ring, is >= `legMatch` (0.6) legs = leg masks; v3's points: in the head -> cross-verified.
+  - Panels: top left the steps' pictures up to the washer (input, the masks per gamma, the holes, then the washer masks,
+    profiles and centre); top right the unique masks and the disc r 80; bottom left the ovals (thick green head / red)
+    and the centre line; bottom right the ring steps, then the legs with the leg masks overlaid. Spinners for disc r,
+    share inside, same-object IoU, part rules, leg share.
+- Sandbox (CPU, grid only): 2 of the 30 Nov pictures through every step; holes not found from the grid's masks (6 round
+  masks, no set of 4 - the holes come from the YOLO boxes on the laptop) -> the disc centre; the washer mask found in all
+  three gammas (r 46.4 - 47.3, 1.0 - 1.3 px from the expected), outer profile from the three, scallops 1.33, inner profile;
+  no pin masks (grid) -> NOT OK. Made-up masks: 4 holes at r 149 + 4 bolts at r 185 + the washer -> holes chosen, hub
+  (643.5, 341.5), washer found in each gamma; unique: a head (317 px) and a 1 px smaller copy dropped as parts of a
+  head+shank mask (423 px), a 29 px fragment kept (under half), a mask outside the disc left out. Window under Xvfb:
+  steps 1 - 10, the four panels filled as described. Not run with YOLO or on the GPU (Uddi tests).

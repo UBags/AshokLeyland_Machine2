@@ -1,30 +1,26 @@
 """
-Study_SplitPin_Steps_NoColour_v4 (CHANGES 443, Uddi 2026-12-11 13:52) - v3's split pin check, made fast.
+Study_SplitPin_Steps_NoColour_v4 (CHANGES 443, re-stated by Uddi 2026-12-11 16:36 -> CHANGES 444) - v3's split pin check
+from one MobileSAM pass, made fast.
 
-One MobileSAM + YOLO pass, as SAMSegmentation_v0.996 (disc r 250 round (644, 342); in production the hub centre from
-checkHub()), on three pictures at once - gamma 0.75, 1.0 and 2.0, each on its own model set in its own thread (or one
-model set, one gamma after another, for comparison) - gives every mask needed:
-  (1) the three gammas' masks, their union (the same mask from two gammas kept once, IoU > 0.90);
-  (2) the washer: the union's mask that is the washer (round, the washer's radius, near the expected centre) seeds v2's
-      profile steps - outer profile (fit, scallops) and inner profile, exactly as v2 / v3 from there on;
-  (3) the pin head: every mask just outside the inner profile is a candidate; v3's head rules (CHANGES 428 - 438: legs
-      as a V of thin masks, the filled outer profile / its oval, aspect, axis, direction, balance, gap to the spindle,
-      the head line and the tie-break) choose the head;
-  (4) the ring from the outer profile (+ 1 px) out to r 60 round the washer centre: Otsu, open (kernel 13), black spots
-      of up to 11 px cleared (connected components - the same result as the pixHMT with every Sel, v3 checked it on
-      every picture; 11 px would be millions of Sels); positive points in the black pieces; the points inside the head
-      mask cross-verify the head, the points in the leg mask(s) / the black pieces at the other end are the legs.
-OK = head confirmed and (cross-verify required ->) at least one black piece's point inside the head's outer profile.
+(1) MobileSAM + YOLO as SAMSegmentation_v0.996 on the disc r 250 round (644, 342) (in production: the hub centre from
+    checkHub()) - bg norm 40 x 40, Final Bilateral on, Grid+ on, conf 0.02, IoU 0.5, masks 50 - 10000 px - on three
+    pictures, gamma 0.75, 1.0 and 2.0, each on its own model set in its own thread (or one set in turn);
+(2) the hub holes from the gamma-2.0 masks (checkHub()'s grouping and set filters, FindHubHoles' holes / bolts rules),
+    their centre;
+(3) from that centre (+ the washer's hub offset), each gamma's washer mask; the outer profile from them (median of their
+    outermost radius per degree, the robust harmonic fit), then v2's profile steps and the inner profile;
+(4) the washer centre - top left: the washer masks, the profiles, the centre;
+(5) every gamma's masks in the disc r 80 round it, the washer's out; (6) unique masks: the same object (IoU) or a part of
+    one kept (contained, and not much smaller) dropped - top right;
+(7) the pin head by v3's rules (CHANGES 428 - 438) on the unique masks - bottom left: the ovals and the LH / RH centre
+    line;
+(8) the ring from the outer profile (+ 1 px) out to r 60: Otsu, open, spots <= 11 px cleared (connected components = the
+    pixHMT with every Sel); the black pieces away from the head = the legs; the unique masks whose outer profile in the
+    ring is largely legs overlaid - bottom right; the points in the head cross-verify it.
+OK = head confirmed and (cross-verify required ->) a black piece's point inside the head's outer profile.
 
-Clean-ups for speed (exact - the same masks):
-  - the YOLO boxes of a picture go to MobileSAM in one call (v3: one call per box), so do the grid points when the boxes
-    give under 5 masks (v3: 64 calls); "one by one (as v3)" in the window for comparison;
-  - the black spots by connected components (v3: 28,197 hit-miss Sels, 1 - 2.5 s on the processor).
-Every stage is timed (the terminal's TIME line, the text, the status line).
-
-Window: as v3 (pictures 2 x 2, the text on the left; nothing computed until an action button). Panels: (0,0) the steps,
-(0,1) the union of the masks round the washer, (1,0) washer profiles + head (green confirmed / red not) + legs (blue),
-(1,1) the ring after the black spots are cleared, with the points (yellow in the head, green in the legs, red others).
+Speed: the YOLO boxes (and the grid points when they give under 5 masks) of a picture go to MobileSAM in one call
+("one by one (as v3)" for comparison - the same masks); spots by connected components. Every stage timed.
 
 Usage: python Study_SplitPin_Steps_NoColour_v4.py [folder] --side LH|RH|auto [--model DOST|DOSTPLUS] [--auto]
        [--sequential] [--one-by-one]
@@ -52,10 +48,15 @@ FINAL_BILATERAL = (15, 30, 40)             # (1) SAMSegmentation's "Final Bilate
 CONF4, IOU4 = 0.02, 0.50                   # (1) YOLO conf / IoU
 AREA_MIN4, AREA_MAX4 = 50, 10000           # (1) masks kept by area, px
 GRID_PER_SIDE = 32                         # (1) the generator's grid (8 x 8 points used) when the boxes give under 5 masks
-DUP_IOU4 = 0.90                            # (1) the same mask from two gammas: IoU above this
+HOLES_GAMMA = 2.0                          # (2) the hub holes from this gamma's masks
+DUP_IOU4 = 0.85                            # (6) the same object: IoU above this
+SUBSET_IN = 0.90                           # (6) a part of a kept mask: at least this share of it inside the kept one ...
+SUBSET_RATIO = 0.50                        # (6) ... and at least this share of the kept one's area (smaller parts stay)
+DISC_R4 = 80                               # (5) the disc round the washer centre the masks are looked at in
+INSIDE_MIN = 0.50                          # (5) a mask counts when at least this share of it lies in that disc
+LEG_MATCH = 0.60                           # (8) a leg mask: at least this share of its outer profile in the ring is legs
 WASHER_R_TOL = 8.0                         # (2) the washer mask's circle radius within this of v2's washer radius
 WASHER_CENTRE_TOL = 20.0                   # (2) ... its centre within this of the expected washer centre
-CAND_GAP_PX = 3.0                          # (3) a head candidate: within this of the spindle (inside of the inner profile)
 CAND_INNER_SHARE = 0.50                    # (3) ... at most this share of it inside the inner profile
 CAND_WASHER_SHARE = 0.25                   # (3) ... covering at most this share of the washer (else it is the washer)
 PEPPER_MAX4 = 11                           # (4) black spots of up to this many px cleared (Uddi: "raise it to 11")
@@ -64,28 +65,27 @@ PAR_MODES = ("3 model sets in parallel", "1 model set, one gamma after another")
 CALL_MODES = ("batched (one call for all boxes / points)", "one by one (as v3)")
 POINT_HEAD, POINT_LEG, POINT_OTHER = (0, 255, 255), (0, 220, 0), (0, 0, 255)
 LEGS4_COLOUR = (255, 160, 0)
-MASK_ZOOM = 110                            # (0,1): the SAM disc +- this round the washer
 
 OPTIONS = V3.OPTIONS                       # one dict: v3's head rules read it too
 DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
-                pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, candGap=CAND_GAP_PX, crossRequired=CROSS_REQUIRED[0],
+                pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
+                insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
                 parMode=PAR_MODES[0], callMode=CALL_MODES[0])
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
-V3.MASK_DUP_IOU = DUP_IOU4
 
 STEPS = (
     ("sam", "(1) MobileSAM input: disc r 250, background normalised, gamma 0.75 / 1.0 / 2.0, final bilateral"),
-    ("gen", "(1) the masks of each gamma (3 pictures) and their union (bottom right)"),
-    ("washer", "(2) the washer mask chosen from the union (green) and its circle (blue)"),
-    ("prof", "(2) the washer's outer profile (green) and inner profile (yellow), v2's steps"),
-    ("cands", "(3) head candidates: the masks just outside the inner profile"),
-    ("head", "(3) the pin head: ovals (thick green = the head, red = not), legs (blue)"),
-    ("ring", "(4) the ring (outer profile + 1 px to r 60) through Otsu, inverted"),
-    ("open", "(4) open, circular kernel"),
-    ("pepper", "(4) black spots cleared (connected components)"),
-    ("points", "(4) points in the black pieces: yellow in the head, green in the legs, red others; cross-verify"),
+    ("gen", "(1) the masks of each gamma (0.75 top left, 1.0 top right, 2.0 bottom left)"),
+    ("holes", "(2) the hub holes from the gamma-2.0 masks (green) and the hub centre (red)"),
+    ("washer", "(3) (4) the washer masks (magenta), outer / inner profile, the washer centre (red; blue = hub + offset)"),
+    ("unique", "(5) (6) the unique masks in the disc r 80 round the washer centre (the washer's masks out)"),
+    ("head", "(7) the pin head: ovals (thick green = the head, red = not), the LH / RH centre line (grey)"),
+    ("ring", "(8) the ring (outer profile + 1 px to r 60) through Otsu, inverted"),
+    ("open", "(8) open, circular kernel"),
+    ("pepper", "(8) black spots cleared (connected components)"),
+    ("legs", "(8) the legs (dark blue), the leg masks overlaid (light blue), head (green), points"),
 )
 
 _MODELS = {"sets": None}
@@ -237,7 +237,7 @@ def generate(mset, rgb, batched=True):
 
 
 def samStage(im):
-    """(1) the three gammas' masks (in parallel: one model set each, a thread each) and their union."""
+    """(1) the three gammas' masks (in parallel: one model set each, a thread each; or one set in turn)."""
     sets = modelSets()
     sp = samPictures(im)
     batched = OPTIONS["callMode"] == CALL_MODES[0]
@@ -248,73 +248,150 @@ def samStage(im):
             res = {g: f.result() for g, f in futs.items()}
     else:
         res = {g: generate(sets[0], sp["pics"][g], batched) for g in GAMMAS4}
-    tWall = time.perf_counter() - t0
-    t1 = time.perf_counter()
-    union = []
-    for g in GAMMAS4:
-        for m in res[g][0]:
-            V3.mergeMask(union, dict(mask=m["segmentation"].astype(bool), area=m["area"], iou=m["predicted_iou"]), g)
-    sp.update(perGamma={g: res[g][0] for g in GAMMAS4}, timing={g: res[g][1] for g in GAMMAS4}, union=union, tSam=tWall,
-              tUnion=time.perf_counter() - t1)
+    sp.update(perGamma={g: res[g][0] for g in GAMMAS4}, timing={g: res[g][1] for g in GAMMAS4}, tSam=time.perf_counter() - t0)
     return sp
 
 
-# ---------------------------------------------------------------------------------------------------- (2) washer
-def pickWasher(sp, model):
-    """The union's mask that is the washer (disc with the nut, or the ring): its outer contour's RANSAC circle of a radius
-    within WASHER_R_TOL of v2's washer radius, centred within WASHER_CENTRE_TOL of the expected washer centre (the disc's
-    centre + the hub offset); the one with most of its outline on the circle. Disc-crop coordinates."""
+# ---------------------------------------------------------------------------------------------------- (2) hub holes
+class _Disc:
+    """Stands in for HubAndBearingSegmenter in its mask-grouping methods: the disc crop's centre is (r, r)."""
+    annular_outer_radius = SAM_R
+
+
+def holesStage(sp, model):
+    """(2) checkHub()'s steps on the gamma-2.0 masks (as FindHubHoles._candidateSets after the generator: shape class,
+    area ratio, circles / ellipses only, groups by distance then size, small groups out, centre envelope, sets of the
+    model's count passing the equidistant and equal-angle filters), the best set of each group; the holes = the set with
+    a circle of HOLES_CIRCLE_RADIUS and total area <= the model's limit (the smallest area); else the bolts' set (circle
+    of BOLTS_CIRCLE_RADIUS) + the bolts-to-holes offset. Full-picture coordinates."""
+    import camera.HubAndBearingSegmenter as H
+    from camera.FindHubHoles import FindHubHoles as F
+    seg = H.HubAndBearingSegmenter
+    disc = _Disc()
+    n = F.holeCount(model)
+    ox, oy = sp["origin"]
+    masks = [dict(segmentation=m["segmentation"], area=m["area"]) for m in sp["perGamma"][HOLES_GAMMA]]
+    out = dict(found=False, reason="", sets=[], masks=masks, n=n)
+    for m in masks:
+        m["shape_info"] = seg._classify_mask_shape(disc, m["segmentation"])
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        ms = H.filter_valid_shapes_only(H.filter_masks_by_area_ratio(masks))
+        if not ms:
+            out["reason"] = "no round mask"
+            return out
+        groups = seg._subgroup_by_size(disc, ms, seg._group_by_distance_from_center(disc, ms))
+        groups = H.filter_small_groups(groups, min_size=3)
+        groups = H.filter_subgroups_by_center_envelope(ms, groups, SAM_R, SAM_R)
+        passed = []
+        for gid, idx in groups.items():
+            if len(idx) < 4:
+                continue
+            cands = H._generate_all_polygon_candidates(ms, idx, SAM_R, SAM_R, K=4)
+            if len(idx) >= 5:
+                cands += H._generate_all_polygon_candidates(ms, idx, SAM_R, SAM_R, K=5)
+            for c in cands:
+                c["group_id"] = gid
+            eq = H._filter_by_equidistant(cands, H.EQUISPACING_STRICT_TOLERANCE) or \
+                H._filter_by_equidistant(cands, H.EQUISPACING_RELAXED_TOLERANCE)
+            passed += H._filter_by_equal_angles(eq, H.HUB_EQUAL_ANGLE_TOLERANCE)
+    ours = [c for c in passed if c["K"] == n]
+    if not ours:
+        out["reason"] = f"no set of {n} round masks equally spaced round the disc centre (of {len(ms)} round masks)"
+        return out
+    best = {}
+    for c in ours:
+        if c["group_id"] not in best or c["distance_variance"] < best[c["group_id"]]["distance_variance"]:
+            best[c["group_id"]] = c
+    sets = []
+    for c in sorted(best.values(), key=lambda c: c["distance_variance"])[:max(1, int(F.CANDIDATES_MAX))]:
+        pts = [(float(ms[i]["shape_info"]["center"][0]) + ox, float(ms[i]["shape_info"]["center"][1]) + oy) for i in c["indices"]]
+        cx, cy, r, spread, gap = F._circleOf(pts)
+        sets.append(dict(area=float(sum(ms[i]["area"] for i in c["indices"])), cx=cx, cy=cy, radius=r, spread=spread,
+                         gap=gap, points=pts, idx=list(c["indices"])))
+    out["sets"], out["round"] = sets, ms
+    lo, hi = (float(v) for v in F.HOLES_CIRCLE_RADIUS)
+    amax = float(F.HOLES_AREA_MAX_DOSTPLUS if model == "DOSTPLUS" else F.HOLES_AREA_MAX_DOST)
+    holes = sorted([s for s in sets if lo <= s["radius"] <= hi and s["area"] <= amax], key=lambda s: s["area"])
+    if holes:
+        out.update(found=True, kind="holes", chosen=holes[0], cx=holes[0]["cx"], cy=holes[0]["cy"])
+        return out
+    blo, bhi = (float(v) for v in F.BOLTS_CIRCLE_RADIUS)
+    bolts = [s for s in sets if blo <= s["radius"] <= bhi]
+    if bolts:
+        dx, dy = (float(v) for v in (F.SAM_SEED_BOLTS_OFFSET_DOSTPLUS if model == "DOSTPLUS" else F.SAM_SEED_BOLTS_OFFSET_DOST))
+        out.update(found=True, kind="bolts", chosen=bolts[0], cx=bolts[0]["cx"] + dx, cy=bolts[0]["cy"] + dy)
+        return out
+    out["reason"] = "sets (area, r): " + ", ".join(f"({s['area']:.0f}, {s['radius']:.1f})" for s in sets) + " - neither holes nor bolts"
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------- (3) washer
+def washerStage(sp, model, hub):
+    """(3) in each gamma's masks, the washer's: the outer contour's RANSAC circle of v2's washer radius (+- WASHER_R_TOL)
+    centred within WASHER_CENTRE_TOL of the hub centre + the washer's hub offset; per gamma the one with most of its
+    outline on the circle. Disc-crop coordinates."""
     from camera.CheckSplitPinAndWasher import CheckSplitPinAndWasher as SP
     import camera.CheckSplitPinAndWasher as SPM
     SPM.logBoth = lambda *a, **k: None
     off = tuple(SP.HUB_OFFSET_DOSTPLUS if model == "DOSTPLUS" else SP.HUB_OFFSET_DOST)
     ox, oy = sp["origin"]
-    ex, ey = SAM_CENTRE[0] + off[0] - ox, SAM_CENTRE[1] + off[1] - oy
+    hx, hy = (hub["cx"], hub["cy"]) if hub.get("found") else SAM_CENTRE
+    ex, ey = hx + off[0] - ox, hy + off[1] - oy
     Rw = S.R_WASHER[model]
-    cands = []
-    for i, m in enumerate(sp["union"]):
-        cs, _ = cv2.findContours(m["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-        if not cs:
-            continue
-        c = max(cs, key=cv2.contourArea)
-        if len(c) < 20:
-            continue
-        p = c[:, 0, :].astype(float)
-        rc = S.ransacCircle(p[:, 0], p[:, 1])
-        if rc is None:
-            continue
-        fx, fy, fr, fsd, share = rc
-        dC = float(np.hypot(fx - ex, fy - ey))
-        ok = abs(fr - Rw) <= WASHER_R_TOL and dC <= WASHER_CENTRE_TOL
-        cands.append(dict(i=i, cx=fx, cy=fy, r=fr, sd=fsd, share=share, dC=dC, area=m["area"], ok=ok, gammas=m["gammas"]))
-    good = [c for c in cands if c["ok"]]
-    best = max(good, key=lambda c: (c["share"], -c["sd"])) if good else None
-    return dict(cands=cands, best=best, expected=(ex, ey), Rw=Rw)
+    cands, chosen = [], {}
+    for g in GAMMAS4:
+        for i, m in enumerate(sp["perGamma"][g]):
+            seg = m["segmentation"]
+            cs, _ = cv2.findContours(seg.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            if not cs:
+                continue
+            c = max(cs, key=cv2.contourArea)
+            if len(c) < 20:
+                continue
+            p = c[:, 0, :].astype(float)
+            if np.hypot(p[:, 0].mean() - ex, p[:, 1].mean() - ey) > Rw + WASHER_CENTRE_TOL:
+                continue
+            rc = S.ransacCircle(p[:, 0], p[:, 1])
+            if rc is None:
+                continue
+            fx, fy, fr, fsd, share = rc
+            dC = float(np.hypot(fx - ex, fy - ey))
+            ok = abs(fr - Rw) <= WASHER_R_TOL and dC <= WASHER_CENTRE_TOL
+            d = dict(g=g, i=i, cx=fx, cy=fy, r=fr, sd=fsd, share=share, dC=dC, area=m["area"], ok=ok)
+            cands.append(d)
+            if ok and (g not in chosen or (share, -fsd) > (chosen[g]["share"], -chosen[g]["sd"])):
+                chosen[g] = d
+    return dict(cands=cands, chosen=chosen, expected=(ex, ey), Rw=Rw, offset=off)
 
 
 def washerGeometry(path, label, model, im, sp, wp):
-    """(2) v2's profile steps from the chosen washer mask: the outer profile fit (as Study_Washer_SAM.analyse after its
-    SAM prompts) and v2.geometry's steps (ring, inner edge, outline refined, checked, fitted, scallops)."""
-    b = wp["best"]
+    """(3) the outer profile from the washer masks of the three gammas: each mask's outermost radius per degree round
+    their mean circle centre, the median over the masks, the robust harmonic fit (as Study_Washer_SAM.analyse); then
+    v2.geometry's steps unchanged (ring, inner edge, the outline refined, checked, fitted, the scallops)."""
+    ch = list(wp["chosen"].values())
     ox, oy = sp["origin"]
-    fx, fy = b["cx"] + ox, b["cy"] + oy
+    fx = float(np.mean([c["cx"] for c in ch])) + ox
+    fy = float(np.mean([c["cy"] for c in ch])) + oy
     H = S.CROP_HALF
     x0, y0 = int(round(fx)) - H, int(round(fy)) - H
-    M500 = sp["union"][b["i"]]["mask"]
-    M = np.zeros((2 * H, 2 * H), bool)
-    sx0, sy0 = x0 - ox, y0 - oy
-    ys0, ys1 = max(sy0, 0), min(sy0 + 2 * H, M500.shape[0])
-    xs0, xs1 = max(sx0, 0), min(sx0 + 2 * H, M500.shape[1])
-    M[ys0 - sy0:ys1 - sy0, xs0 - sx0:xs1 - sx0] = M500[ys0:ys1, xs0:xs1]
-    M = cv2.morphologyEx(M.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)).astype(bool)
     cc = np.array([fx - x0, fy - y0])
     Rn, Rw = S.R_NUT[model], S.R_WASHER[model]
-    rin, rout = S.polarOutermost(M, cc[0], cc[1], Rn * 0.7, Rw + 12)
+    routs, Ms = [], []
+    for c in ch:
+        M500 = sp["perGamma"][c["g"]][c["i"]]["segmentation"]
+        M = _sub(M500, x0 - ox, y0 - oy, 2 * H)
+        M = cv2.morphologyEx(M.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)).astype(bool)
+        Ms.append(M)
+        routs.append(S.polarOutermost(M, cc[0], cc[1], Rn * 0.7, Rw + 12)[1])
+    with np.errstate(all="ignore"):
+        rout = np.nanmedian(np.vstack(routs), axis=0) if len(routs) > 1 else routs[0]
     fo, wo, co = S.robustFit(rout, [1, 2, 12, 24])
+    M = np.logical_or.reduce(Ms)
     base = dict(x0=x0, y0=y0, hx=SAM_CENTRE[0], hy=SAM_CENTRE[1], hr=None, hpts=None, ex=fx, ey=fy, cc=cc, nut=None, prof=None)
     if fo is None:
-        r = dict(fail="profile fit failed (too few angles)")
-        g = dict(base, M=M)
+        r, g = dict(fail="profile fit failed (too few angles)"), dict(base, M=M)
     else:
         r = dict(prof_r=co["c"])
         g = dict(base, M=M, fo=fo, eye=None, Rn=Rn, prof=(cc[0] + co["a1"] + x0, cc[1] + co["b1"] + y0))
@@ -327,10 +404,25 @@ def washerGeometry(path, label, model, im, sp, wp):
     return geo
 
 
+def _sub(m500, sx0, sy0, n):
+    """An n x n window of a disc-crop array starting at (sx0, sy0) (outside the disc crop: False)."""
+    out = np.zeros((n, n), bool)
+    ys0, ys1 = max(sy0, 0), min(sy0 + n, m500.shape[0])
+    xs0, xs1 = max(sx0, 0), min(sx0 + n, m500.shape[1])
+    if ys1 > ys0 and xs1 > xs0:
+        out[ys0 - sy0:ys1 - sy0, xs0 - sx0:xs1 - sx0] = m500[ys0:ys1, xs0:xs1]
+    return out
+
+
+def toCrop(m500, sp, geo):
+    ox, oy = sp["origin"]
+    return _sub(m500, geo["x0"] - ox, geo["y0"] - oy, geo["crop"].shape[0])
+
+
 # ---------------------------------------------------------------------------------------------------- (4) ring
 def ringSteps(geo):
-    """v3's process (washer centre, circle, Otsu in the circle, ring from the outer profile out, inverted, open), the
-    black spots of up to pepperMax px cleared by connected components (8-connected; = the pixHMT with every Sel)."""
+    """v3's process (washer centre (4), circle, Otsu in the circle, ring from the outer profile out, inverted, open); the
+    black spots of up to pepperMax px cleared by 8-connected components (= the pixHMT with every Sel)."""
     pm = OPTIONS["pepperMax"]
     hmt = V3.removePepperHMT
     V3.removePepperHMT = lambda black: (black.copy(), np.zeros_like(black))     # v3's hit-miss not run (cleared below)
@@ -347,101 +439,133 @@ def ringSteps(geo):
     return res
 
 
-# ---------------------------------------------------------------------------------------------------- (3) head
-def toCrop(m500, sp, geo):
-    """A disc-crop mask in v2's 240 x 240 crop."""
-    ox, oy = sp["origin"]
-    H2 = geo["crop"].shape[0]
-    sx0, sy0 = geo["x0"] - ox, geo["y0"] - oy
-    out = np.zeros((H2, H2), bool)
-    ys0, ys1 = max(sy0, 0), min(sy0 + H2, m500.shape[0])
-    xs0, xs1 = max(sx0, 0), min(sx0 + H2, m500.shape[1])
-    if ys1 > ys0 and xs1 > xs0:
-        out[ys0 - sy0:ys1 - sy0, xs0 - sx0:xs1 - sx0] = m500[ys0:ys1, xs0:xs1]
-    return out
-
-
-def headStage(geo, res, sp):
-    """(3) candidates = the union's masks just outside the inner profile (within candGap of the spindle, at most half
-    inside it, not the washer); v3's confirmHead on them (legs from the masks, head rules, pickHead). Side auto: both
-    axes tried, the one with a confirmed head (the smaller line deviation) kept."""
-    gapMap = cv2.distanceTransform((~res["insideInner"]).astype(np.uint8), cv2.DIST_L2, 5)
+# ---------------------------------------------------------------------------------------------------- (5) (6) masks
+def uniqueStage(geo, res, sp):
+    """(5) every gamma's masks inside the disc of discR (80) round the washer centre (at least insideMin of a mask in
+    it), the washer's masks out (the masks chosen as the washer, and any covering more than CAND_WASHER_SHARE of the
+    washer with most of itself inside the outer profile); (6) unique: largest first, a mask is dropped when it is the
+    same object as one kept (IoU > dupIou) or a part of one kept (>= subsetIn of it inside that one, and at least
+    subsetRatio of its area - a much smaller part, such as the head within a whole-pin mask, stays)."""
+    h, w = res["cleaned"].shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    cx, cy = res["centre"]
+    disc = np.hypot(xx - cx, yy - cy) <= float(OPTIONS["discR"])
+    washerIds = {(c["g"], c["i"]) for c in geo["wp"]["chosen"].values()}
     wsum = max(int(res["washer"].sum()), 1)
-    cands, rejected = [], []
-    for m in sp["union"]:
-        mk = toCrop(m["mask"], sp, geo)
-        a = int(mk.sum())
-        if a == 0:
-            continue
-        gap = float(gapMap[mk].min())
-        inner = float((mk & res["insideInner"]).sum() / a)
-        wash = float((mk & res["washer"]).sum() / wsum)
-        if gap <= float(OPTIONS["candGap"]) and inner <= CAND_INNER_SHARE and wash <= CAND_WASHER_SHARE:
-            cands.append(dict(mask=mk, area=a, iou=m["iou"], gamma=m["gamma"], gammas=m["gammas"], held=[]))
+    inside, dropped = [], []
+    for g in GAMMAS4:
+        for i, m in enumerate(sp["perGamma"][g]):
+            mk = toCrop(m["segmentation"], sp, geo)
+            a = int(mk.sum())
+            if a == 0 or (mk & disc).sum() / a < float(OPTIONS["insideMin"]):
+                continue
+            if (g, i) in washerIds:
+                dropped.append((a, g, "the washer"))
+                continue
+            if (mk & res["washer"]).sum() / wsum > CAND_WASHER_SHARE and (mk & res["insideOuter"]).sum() / a > 0.5:
+                dropped.append((a, g, "washer-like"))
+                continue
+            inside.append(dict(mask=mk & disc, area=int((mk & disc).sum()), iou=m["predicted_iou"], gamma=g, gammas=[g], held=[]))
+    inside.sort(key=lambda m: -m["area"])
+    kept, merged = [], []
+    for m in inside:
+        same = None
+        for k in kept:
+            inter = int((m["mask"] & k["mask"]).sum())
+            if not inter:
+                continue
+            iou = inter / (m["area"] + k["area"] - inter)
+            if iou > float(OPTIONS["dupIou"]):
+                same = (k, "same object", iou)
+                break
+            if inter / m["area"] >= float(OPTIONS["subsetIn"]) and m["area"] / k["area"] >= float(OPTIONS["subsetRatio"]):
+                same = (k, "part of it", inter / m["area"])
+                break
+        if same:
+            if m["gamma"] not in same[0]["gammas"]:
+                same[0]["gammas"].append(m["gamma"])
+            merged.append((m["area"], m["gamma"], same[1], same[0]["area"]))
         else:
-            rejected.append((a, gap, inner, wash))
-    res["shortlist"], res["candRejected"] = cands, rejected
+            kept.append(m)
+    res.update(discR=disc, inside=inside, unique=kept, uniqueMerged=merged, washerDropped=dropped)
+    return res
+
+
+# ---------------------------------------------------------------------------------------------------- (7) head
+def headStage(geo, res):
+    """(7) v3's confirmHead on the unique masks (each measured on its filled outer profile; legs as a V of thin masks;
+    the head rules; pickHead with the side's head line). Side auto: LH and RH both tried, a confirmed head kept."""
+    res["shortlist"] = [m for m in res["unique"] if (m["mask"] & res["insideInner"]).sum() / max(m["area"], 1) <= CAND_INNER_SHARE]
     side = V2.PIN_SIDE.get("side", "auto")
     tries = [side] if side in V2.PIN_AXES else ["LH", "RH"]
     outs = []
     for sd in tries:
         V2.PIN_SIDE["side"] = sd
         try:
-            ax = float(V2.PIN_AXES[sd])
-            res["sides"] = dict(axis=ax, headDeg=ax, head=[], legs=[], how=f"the side {sd}" + (" (auto: both tried)" if side not in V2.PIN_AXES else ""), pieces=[])
+            ax = float(OPTIONS["headLineLH"] if sd == "LH" else OPTIONS["headLineRH"])
+            res["sides"] = dict(axis=ax, headDeg=ax, head=[], legs=[], how=f"side {sd}", pieces=[])
             outs.append((sd, V3.confirmHead(res), dict(res["sides"])))
         finally:
             V2.PIN_SIDE["side"] = side
     conf = [o for o in outs if o[1]["confirmed"]]
     sd, hd, sides = (min(conf, key=lambda o: o[1]["best"]["dLine"]) if conf else outs[0])
     res["head"], res["sides"], res["sideUsed"] = hd, sides, sd
+    cx, cy = res["centre"]
+    u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
+    res["headSign"] = None
     if hd["confirmed"]:
         b = hd["best"]
-        u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
-        cx, cy = res["centre"]
-        sgn = 1 if (b["cx"] - cx) * u[0] + (b["cy"] - cy) * u[1] >= 0 else -1
-        sides["headDeg"] = (sides["axis"] if sgn > 0 else sides["axis"] + 180) % 360
+        res["headSign"] = 1 if (b["cx"] - cx) * u[0] + (b["cy"] - cy) * u[1] >= 0 else -1
     elif hd.get("legsEnd"):
-        sides["headDeg"] = (sides["axis"] if -hd["legsEnd"] > 0 else sides["axis"] + 180) % 360
+        res["headSign"] = -hd["legsEnd"]
+    if res["headSign"] is not None:
+        sides["headDeg"] = (sides["axis"] if res["headSign"] > 0 else sides["axis"] + 180) % 360
     return res
 
 
-def crossVerify(geo, res):
-    """(4) the points of the black pieces: inside the head's outer profile, inside a leg mask, the others; the legs =
-    the leg masks + the black pieces at the legs' end of the axis."""
+# ---------------------------------------------------------------------------------------------------- (8) legs
+def legsStage(geo, res):
+    """(8) the black pieces of the cleared ring (outer profile + 1 px to r 60): those not inside the head's outer profile
+    and on the legs' end of the axis (the end away from the head; unknown -> all) = the legs; the unique masks whose
+    filled outer profile, where it lies in the ring, is at least legMatch black legs = the leg masks, overlaid. The
+    points of v3's prompts in the head's outer profile cross-verify the head."""
     pr = V3.prompts(geo, res)
     res["prompts"] = pr
-    hd, sides = res["head"], res["sides"]
     h, w = res["cleaned"].shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    cx, cy = res["centre"]
+    hd, sides = res["head"], res["sides"]
+    u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
+    t = (xx - cx) * u[0] + (yy - cy) * u[1]
     headFill = np.zeros((h, w), bool)
-    if hd.get("best") is not None:
+    if hd.get("confirmed"):
         tmp = np.zeros((h, w), np.uint8)
         cv2.drawContours(tmp, hd["best"]["outline"], -1, 1, -1)
         headFill = tmp > 0
-    legMask = np.zeros((h, w), bool)
-    for l_ in hd.get("legs", []):
-        legMask |= l_["mask"]
-    cx, cy = res["centre"]
-    a = np.radians(sides.get("headDeg", sides["axis"]))
-    u = (np.cos(a), np.sin(a))
-    kinds = []
-    for x, y, area, q in pr["pos"]:
-        xi, yi = int(round(x)), int(round(y))
-        if headFill[yi, xi]:
-            kinds.append("head")
-        elif legMask[yi, xi] or (hd.get("legsEnd") or hd.get("confirmed")) and ((x - cx) * u[0] + (y - cy) * u[1]) < 0:
-            kinds.append("leg")
-        else:
-            kinds.append("other")
     black = (res["cleaned"] == 0) & res["ring"]
-    legEnd = np.zeros_like(black)
-    if hd.get("confirmed") or hd.get("legsEnd"):
-        yy, xx = np.mgrid[0:h, 0:w]
-        legEnd = black & (((xx - cx) * u[0] + (yy - cy) * u[1]) < 0)
-    res["pointKinds"] = kinds
-    res["headPoints"] = kinds.count("head")
-    res["legPoints"] = kinds.count("leg")
-    res["legsFinal"] = legMask | legEnd
+    legEnd = (t * res["headSign"] < 0) if res.get("headSign") else np.ones((h, w), bool)
+    legsBlack = black & ~headFill & legEnd
+    legMasks = []
+    for m in res["unique"]:
+        if hd.get("confirmed") and m["mask"] is hd["best"].get("mask"):
+            continue
+        cs, _ = cv2.findContours(m["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        f = np.zeros((h, w), np.uint8)
+        cv2.drawContours(f, cs, -1, 1, -1)
+        f = f > 0
+        inRing = f & res["ring"]
+        n = int(inRing.sum())
+        if n < 10:
+            continue
+        share = float((inRing & legsBlack).sum() / n)
+        if share >= float(OPTIONS["legMatch"]) and not (f & headFill).sum() > 0.5 * f.sum():
+            legMasks.append(dict(mask=f, area=int(f.sum()), share=share, inRing=n, gammas=m["gammas"], outline=cs))
+    kinds = []
+    for x, y, *_ in pr["pos"]:
+        xi, yi = int(round(x)), int(round(y))
+        kinds.append("head" if headFill[yi, xi] else "leg" if legsBlack[yi, xi] else "other")
+    res.update(legsBlack=legsBlack, legMasks=legMasks, pointKinds=kinds, headPoints=kinds.count("head"),
+               legPoints=kinds.count("leg"))
     res["crossVerified"] = res["headPoints"] > 0
     need = OPTIONS["crossRequired"] == CROSS_REQUIRED[0]
     res["ok"] = bool(hd.get("confirmed")) and (res["crossVerified"] or not need)
@@ -452,54 +576,61 @@ def crossVerify(geo, res):
 def loadOne(path, label, model):
     t0 = time.perf_counter()
     im = cv2.imread(str(path))
+    name = pathlib.Path(path).name
     if im is None:
-        return dict(name=pathlib.Path(path).name, label=label, im=None, note="unreadable"), None
+        return dict(name=name, label=label, im=None, note="unreadable"), None
     im = cv2.resize(im, (1280, 720))
     tm = {}
     sp = samStage(im)
-    tm["sam"], tm["union"] = sp["tSam"], sp["tUnion"]
+    tm["sam"] = sp["tSam"]
     t1 = time.perf_counter()
-    wp = pickWasher(sp, model)
-    tm["washerPick"] = time.perf_counter() - t1
-    if wp["best"] is None:
-        geo = dict(name=pathlib.Path(path).name, label=label, im=im, model=model, sp=sp, wp=wp,
-                   note=f"no washer mask among the {len(sp['union'])} masks (radius {wp['Rw']:.0f} +- {WASHER_R_TOL:g}, "
-                        f"centre within {WASHER_CENTRE_TOL:g} px of the expected)")
-        geo["tm"] = tm
-        return geo, None
+    hub = holesStage(sp, model)
+    tm["holes"] = time.perf_counter() - t1
     t2 = time.perf_counter()
+    wp = washerStage(sp, model, hub)
+    tm["washerPick"] = time.perf_counter() - t2
+    base = dict(name=name, label=label, im=im, model=model, sp=sp, hub=hub, wp=wp, tm=tm)
+    if not wp["chosen"]:
+        base["note"] = (f"no washer mask in any gamma (radius {wp['Rw']:.0f} +- {WASHER_R_TOL:g}, centre within "
+                        f"{WASHER_CENTRE_TOL:g} px of hub + offset" + ("" if hub.get("found") else "; hub not found - disc centre used") + ")")
+        tm["total"] = time.perf_counter() - t0
+        return base, None
+    t3 = time.perf_counter()
     geo = washerGeometry(path, label, model, im, sp, wp)
-    geo.update(sp=sp, wp=wp, model=model)
+    geo.update({k: v for k, v in base.items() if k not in ("name", "label")})
     if geo.get("crop") is None or geo.get("outline") is None or geo.get("rInner") is None:
-        tm["profile"] = time.perf_counter() - t2
-        geo["tm"] = tm
+        tm["profile"] = time.perf_counter() - t3
+        tm["total"] = time.perf_counter() - t0
         return geo, None
     V3.innerProfile(geo)
-    tm["profile"] = time.perf_counter() - t2
-    t3 = time.perf_counter()
-    res = ringSteps(geo)
-    tm["ring"] = time.perf_counter() - t3
+    tm["profile"] = time.perf_counter() - t3
     t4 = time.perf_counter()
-    headStage(geo, res, sp)
-    tm["head"] = time.perf_counter() - t4
+    res = ringSteps(geo)
+    tm["ring"] = time.perf_counter() - t4
     t5 = time.perf_counter()
-    crossVerify(geo, res)
-    tm["points"] = time.perf_counter() - t5
+    uniqueStage(geo, res, sp)
+    tm["unique"] = time.perf_counter() - t5
+    t6 = time.perf_counter()
+    headStage(geo, res)
+    tm["head"] = time.perf_counter() - t6
+    t7 = time.perf_counter()
+    legsStage(geo, res)
+    tm["legs"] = time.perf_counter() - t7
     tm["total"] = time.perf_counter() - t0
-    res["tm"], geo["tm"] = tm, tm
-    log(timeLine(geo, res))
+    res["tm"] = tm
+    log(timeLine(geo))
     return geo, res
 
 
-def timeLine(geo, res):
+def timeLine(geo):
     tm = geo.get("tm") or {}
     sp = geo.get("sp") or {}
     per = ", ".join(f"gamma {g:g} {t['total']:.2f} s (embed {t['embed']:.2f}, YOLO {t['yolo']:.2f}, {t.get('nBoxes', 0)} boxes "
                     f"{t['boxes']:.2f}, grid {t['grid']:.2f})" for g, t in (sp.get("timing") or {}).items())
+    ms = lambda k: f"{tm.get(k, 0) * 1000:.0f} ms"
     return (f"TIME {geo['name']}: {tm.get('total', 0):.2f} s - MobileSAM {tm.get('sam', 0):.2f} s ({OPTIONS['parMode']}, "
-            f"{OPTIONS['callMode']}; {per}); union {tm.get('union', 0) * 1000:.0f} ms; washer chosen "
-            f"{tm.get('washerPick', 0) * 1000:.0f} ms; v2's profiles {tm.get('profile', 0):.2f} s; ring (Otsu, open, spots) "
-            f"{tm.get('ring', 0) * 1000:.0f} ms; head {tm.get('head', 0) * 1000:.0f} ms; points {tm.get('points', 0) * 1000:.0f} ms")
+            f"{OPTIONS['callMode']}; {per}); hub holes {ms('holes')}; washer masks {ms('washerPick')}; profiles "
+            f"{tm.get('profile', 0):.2f} s; ring {ms('ring')}; unique masks {ms('unique')}; head {ms('head')}; legs {ms('legs')}")
 
 
 # ---------------------------------------------------------------------------------------------------- pictures
@@ -517,17 +648,6 @@ def _layer(img, masks, alpha=0.6):
     return out
 
 
-def _zoom500(geo, img):
-    """The disc crop +- MASK_ZOOM round the washer."""
-    sp, wp = geo["sp"], geo.get("wp") or {}
-    b = wp.get("best")
-    cx, cy = (b["cx"], b["cy"]) if b else wp.get("expected", (SAM_R, SAM_R))
-    pad = MASK_ZOOM + 2
-    big = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-    x, y = int(round(cx)) + pad, int(round(cy)) + pad
-    return big[y - MASK_ZOOM:y + MASK_ZOOM + 1, x - MASK_ZOOM:x + MASK_ZOOM + 1].copy()
-
-
 def _discBGR(geo):
     ox, oy = geo["sp"]["origin"]
     d = geo["sp"]["disc"]
@@ -536,75 +656,118 @@ def _discBGR(geo):
     return crop
 
 
-def unionPicture(geo):
-    sp = geo["sp"]
-    return _zoom500(geo, _layer(_discBGR(geo), [m["mask"] for m in sp["union"]]))
+def _small(img, size=250):
+    return cv2.resize(img, (size, size), interpolation=cv2.INTER_AREA)
 
 
 def stepPicture(geo, res, key):
+    """The steps' own pictures (top left before the washer; bottom right for the ring steps)."""
     sp = geo["sp"]
     if key == "sam":
         tiles = [cv2.cvtColor(sp["bg"], cv2.COLOR_GRAY2BGR)] + [cv2.cvtColor(sp["pics"][g], cv2.COLOR_RGB2BGR) for g in GAMMAS4]
-        tiles = [_zoom500(geo, t) for t in tiles]
+        tiles = [_small(t) for t in tiles]
         return np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
     if key == "gen":
         disc = _discBGR(geo)
-        tiles = [_zoom500(geo, _layer(disc, [m["segmentation"].astype(bool) for m in sp["perGamma"][g]])) for g in GAMMAS4]
-        tiles.append(unionPicture(geo))
+        tiles = [_small(_layer(disc, [m["segmentation"].astype(bool) for m in sp["perGamma"][g]])) for g in GAMMAS4]
+        tiles.append(_small(disc))
         return np.vstack([np.hstack(tiles[:2]), np.hstack(tiles[2:])])
+    if key == "holes":
+        return holesPicture(geo)
     if key == "washer":
-        img = _discBGR(geo)
-        wp = geo["wp"]
-        for c in wp["cands"]:
-            m = sp["union"][c["i"]]["mask"]
-            cs, _ = cv2.findContours(m.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-            cv2.drawContours(img, cs, -1, (0, 255, 0) if wp["best"] is c else (0, 0, 255), 2 if wp["best"] is c else 1)
-        b = wp["best"]
-        if b:
-            cv2.circle(img, (int(round(b["cx"])), int(round(b["cy"]))), int(round(b["r"])), (255, 0, 0), 1, cv2.LINE_AA)
-        return _zoom500(geo, img)
+        return washerPicture(geo, res)
     if res is None:
         return None
-    if key == "prof":
-        return V3.view(geo, res, V3.drawProfiles(geo, geo["crop"], res["centre"], circle=True))
-    if key == "cands":
-        img = V3.drawProfiles(geo, geo["crop"])
-        return V3.view(geo, res, _layer(img, [c["mask"] for c in res["shortlist"]]) if res["shortlist"] else img)
-    if key == "head":
-        return headPicture(geo, res)
     if key == "ring":
         return V3.view(geo, res, res["ringInv"])
     if key == "open":
         return V3.view(geo, res, res["opened"])
     if key == "pepper":
         return V3.view(geo, res, res["cleaned"])
-    if key == "points":
-        return pointsPicture(geo, res)
     return None
 
 
+def holesPicture(geo):
+    """The gamma-2.0 masks; the round ones outlined, the chosen set green with its circle, the hub centre (cross)."""
+    sp, hub = geo["sp"], geo["hub"]
+    ox, oy = sp["origin"]
+    img = _layer(_discBGR(geo), [m["segmentation"].astype(bool) for m in sp["perGamma"][HOLES_GAMMA]], alpha=0.35)
+    ch = hub.get("chosen")
+    if ch:
+        for i in ch["idx"]:
+            cs, _ = cv2.findContours(hub["round"][i]["segmentation"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            cv2.drawContours(img, cs, -1, (0, 255, 0), 2)
+        cv2.circle(img, (int(round(ch["cx"] - ox)), int(round(ch["cy"] - oy))), int(round(ch["radius"])), (0, 255, 0), 1, cv2.LINE_AA)
+    if hub.get("found"):
+        cv2.drawMarker(img, (int(round(hub["cx"] - ox)), int(round(hub["cy"] - oy))), (0, 0, 255), cv2.MARKER_CROSS, 15, 2)
+    return img
+
+
+def washerPicture(geo, res):
+    """(4) the washer masks of the gammas (outlines), the outer / inner profile, the washer centre (red cross), the
+    expected centre from the hub (blue cross)."""
+    sp, wp = geo["sp"], geo["wp"]
+    if geo.get("crop") is None:
+        img = _discBGR(geo)
+        for c in wp["chosen"].values():
+            cs, _ = cv2.findContours(sp["perGamma"][c["g"]][c["i"]]["segmentation"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            cv2.drawContours(img, cs, -1, (255, 0, 255), 1)
+        return img
+    ox, oy = sp["origin"]
+    img = geo["crop"].copy()
+    for c in wp["chosen"].values():
+        mk = toCrop(sp["perGamma"][c["g"]][c["i"]]["segmentation"], sp, geo)
+        cs, _ = cv2.findContours(mk.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cv2.drawContours(img, cs, -1, (255, 0, 255), 1)
+    if res is not None:
+        img = V3.drawProfiles(geo, img, res["centre"])
+        ex, ey = wp["expected"]
+        cv2.drawMarker(img, (int(round(ex + ox - geo["x0"])), int(round(ey + oy - geo["y0"]))), (255, 0, 0), cv2.MARKER_TILTED_CROSS, 7, 1)
+        return V3.view(geo, res, img)
+    return img
+
+
+def uniquePicture(geo, res):
+    """(6) the unique masks (each its own colour, largest first), the disc of discR (grey), the washer outline."""
+    img = V3.drawProfiles(geo, geo["crop"])
+    img = _layer(img, [m["mask"] for m in res["unique"]]) if res["unique"] else img
+    cx, cy = res["centre"]
+    cv2.circle(img, (int(round(cx)), int(round(cy))), int(OPTIONS["discR"]), (160, 160, 160), 1, cv2.LINE_AA)
+    return V3.view(geo, res, img, half=int(OPTIONS["discR"]) + 4)
+
+
 def headPicture(geo, res):
+    """(7) the candidates' ovals (thick green = the head, red = not) and the side's centre line through the washer
+    centre (grey); leg masks of the head rules blue."""
     hd = res["head"]
     img = V3.drawProfiles(geo, geo["crop"])
+    cx, cy = res["centre"]
+    a = np.radians(res["sides"]["axis"])
+    r = float(OPTIONS["discR"])
+    cv2.line(img, (int(round(cx - r * np.cos(a))), int(round(cy - r * np.sin(a)))),
+             (int(round(cx + r * np.cos(a))), int(round(cy + r * np.sin(a)))), (150, 150, 150), 1, cv2.LINE_AA)
     for l_ in hd.get("legs", []):
         cs, _ = cv2.findContours(l_["mask"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-        cv2.drawContours(img, cs, -1, LEGS4_COLOUR, 2)
+        cv2.drawContours(img, cs, -1, LEGS4_COLOUR, 1)
     best = hd.get("best") if hd.get("confirmed") else None
     for c in [c for c in hd.get("cands", []) if c is not best] + ([best] if best is not None else []):
         col, th = (V3.HEAD_OK_COLOUR, 3) if c is best else (V3.HEAD_NOTOK_COLOUR, 1)
         cv2.drawContours(img, c["outline"], -1, col, 1)
         cv2.ellipse(img, (int(round(c["cx"])), int(round(c["cy"]))), (max(int(round(c["a"])), 1), max(int(round(c["b"])), 1)),
                     c["theta"], 0, 360, col, th, cv2.LINE_AA)
-    return V3.view(geo, res, img)
+    return V3.view(geo, res, img, half=int(OPTIONS["discR"]) + 4)
 
 
-def pointsPicture(geo, res):
+def legsPicture(geo, res):
+    """(8) the cleared ring: the legs' black pieces dark blue, the other black pieces black; the leg masks' outer
+    profiles overlaid (light blue, 2 px); the head's outer profile green; the points (yellow head, green legs, red)."""
     img = cv2.cvtColor(res["cleaned"], cv2.COLOR_GRAY2BGR)
+    img[res["legsBlack"]] = (140, 40, 0)
+    for m in res["legMasks"]:
+        cv2.drawContours(img, m["outline"], -1, LEGS4_COLOUR, 2)
     hd = res["head"]
-    if hd.get("best") is not None and hd.get("confirmed"):
+    if hd.get("confirmed"):
         cv2.drawContours(img, hd["best"]["outline"], -1, V3.HEAD_OK_COLOUR, 1)
-    cs, _ = cv2.findContours(res["legsFinal"].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    cv2.drawContours(img, cs, -1, LEGS4_COLOUR, 1)
     for (x, y, *_), k in zip(res["prompts"]["pos"], res["pointKinds"]):
         col = POINT_HEAD if k == "head" else POINT_LEG if k == "leg" else POINT_OTHER
         cv2.circle(img, (int(round(x)), int(round(y))), 1, col, -1)
@@ -613,12 +776,11 @@ def pointsPicture(geo, res):
 
 # ---------------------------------------------------------------------------------------------------- text
 def stepLines(geo, res, upto):
-    sp, wp = geo.get("sp") or {}, geo.get("wp") or {}
-    tm = geo.get("tm") or {}
+    sp, wp, hub = geo.get("sp") or {}, geo.get("wp") or {}, geo.get("hub") or {}
     ok = res is not None and res.get("ok")
     lines = [f"{geo['name']} ({geo.get('label') or '-'}), model {geo.get('model')}, side {V2.PIN_SIDE.get('side')}: "
-             + ("OK" if ok else "NOT OK"),
-             timeLine(geo, res or {}), ""]
+             + ("OK" if ok else "NOT OK"), timeLine(geo), ""]
+    yn = lambda b: "ok" if b else "FAIL"
     for n_, (k, title) in enumerate(STEPS[:upto + 1], 1):
         lines.append(f"{n_}. {title}")
         if k == "sam":
@@ -632,41 +794,48 @@ def stepLines(geo, res, upto):
                 lines.append(f"   gamma {g:g}: {len(ms)} masks ({sum(m['how'] == 'box' for m in ms)} from {t.get('nBoxes', 0)} YOLO boxes, "
                              f"{sum(m['how'] == 'grid' for m in ms)} from the grid{' of ' + str(t['nGrid']) if 'nGrid' in t else ' - not run'}); "
                              f"{t['total']:.2f} s")
-            lines.append(f"   union: {len(sp['union'])} distinct masks (IoU > {OPTIONS['dupIou']:g} = the same): "
-                         + ", ".join(f"{m['area']} px (gamma {V3._gam(m)})" for m in sorted(sp["union"], key=lambda m: -m["area"])))
+        elif k == "holes":
+            if hub.get("found"):
+                ch = hub["chosen"]
+                lines.append(f"   hub centre ({hub['cx']:.1f}, {hub['cy']:.1f}) from the {hub['kind']}: {hub['n']} masks, circle r "
+                             f"{ch['radius']:.1f}, spread {ch['spread']:.1f}, total area {ch['area']:.0f} px")
+            else:
+                lines.append(f"   hub holes NOT found ({hub.get('reason')}) - the disc centre {SAM_CENTRE} used")
+            for s in hub.get("sets", []):
+                lines.append(f"      set: circle r {s['radius']:.1f} round ({s['cx']:.1f}, {s['cy']:.1f}), area {s['area']:.0f} px, spread {s['spread']:.1f}")
         elif k == "washer":
-            for c in sorted(wp.get("cands", []), key=lambda c: -c["share"])[:8]:
-                lines.append(f"   {'>> ' if wp.get('best') is c else '   '}mask {c['area']} px (gamma {'/'.join(f'{g:g}' for g in c['gammas'])}): "
-                             f"circle r {c['r']:.1f} (washer {wp['Rw']:.1f}), centre {c['dC']:.1f} px from the expected, "
-                             f"{c['share']:.2f} of its outline on the circle{'' if c['ok'] else ' - not the washer'}")
-            if not wp.get("best"):
-                lines.append(f"   no washer mask - {geo.get('note')}")
-        elif k == "prof":
+            for c in sorted(wp.get("cands", []), key=lambda c: (-c["ok"], -c["share"]))[:9]:
+                lines.append(f"   {'>> ' if wp['chosen'].get(c['g']) is c else '   '}gamma {c['g']:g} mask {c['area']} px: circle r "
+                             f"{c['r']:.1f} (washer {wp['Rw']:.1f}), centre {c['dC']:.1f} px from hub + offset, {c['share']:.2f} of "
+                             f"its outline on the circle{'' if c['ok'] else ' - not the washer'}")
             if res is None:
                 lines.append(f"   not processed - {geo.get('note')}")
                 break
             fit = geo.get("outlineFit") or {}
-            lines.append(f"   outer profile: {len(geo['outline']['pts'])} points, scallop amplitude {fit.get('scallop', 0):.2f} px; "
-                         f"inner profile: {geo['innerNote']}")
-        elif k == "cands":
-            lines.append(f"   {len(res['shortlist'])} candidates (within {OPTIONS['candGap']:g} px of the spindle, <= "
-                         f"{CAND_INNER_SHARE:g} inside it, <= {CAND_WASHER_SHARE:g} of the washer): "
-                         + ", ".join(f"{c['area']} px (gamma {V3._gam(c)})" for c in res["shortlist"])
-                         + f"; {len(res['candRejected'])} other masks")
+            cx, cy = res["centre"]
+            lines.append(f"   washer centre ({cx + geo['x0']:.1f}, {cy + geo['y0']:.1f}); outer profile from {len(wp['chosen'])} mask(s) "
+                         f"(median per degree), {len(geo['outline']['pts'])} points, scallops {fit.get('scallop', 0):.2f} px; inner "
+                         f"profile: {geo['innerNote']}")
+        elif k == "unique":
+            lines.append(f"   {len(res['inside'])} masks in the disc r {OPTIONS['discR']:g} (>= {OPTIONS['insideMin']:g} of each in it); "
+                         f"washer out: {len(res['washerDropped'])}; unique {len(res['unique'])} (same object: IoU > {OPTIONS['dupIou']:g}; "
+                         f"part: >= {OPTIONS['subsetIn']:g} inside a kept one and >= {OPTIONS['subsetRatio']:g} of its area)")
+            for m in res["unique"]:
+                lines.append(f"      {m['area']} px (gamma {V3._gam(m)})")
+            for a, g, why, ka in res["uniqueMerged"]:
+                lines.append(f"      dropped {a} px (gamma {g:g}): {why} of the {ka} px mask")
         elif k == "head":
             hd = res["head"]
-            lines.append(f"   side {res['sideUsed']}, pin axis {res['sides']['axis']:.1f} deg - HEAD "
+            lines.append(f"   side {res['sideUsed']}, centre line {res['sides']['axis']:.1f} deg - HEAD "
                          f"{'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'}: {hd.get('note', '-')}")
-            lines.append(f"   legs: " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-")
-                         + (" (" + "; ".join(f"{l_['area']} px, aspect {l_['aspect']:.1f}" for l_ in hd.get("legs", [])) + ")" if hd.get("legs") else ""))
-            yn = lambda b: "ok" if b else "FAIL"
+            lines.append(f"   legs (masks): " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-"))
             for c in hd.get("cands", []):
                 ck = c["checks"]
                 lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: outer profile {c['area']} px / oval "
                              f"{c['ovalArea']:.0f} = {c['fill']:.2f} {yn(ck['fill'])}; aspect {c['aspect']:.1f} {yn(ck['compact'])}; "
                              f"{c['along']} axis {c['dAxis']:.0f} deg off {yn(ck['axis'])}; direction {c['dDir']:.0f} off "
                              f"{yn(ck['direction'])}; balance {c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px "
-                             f"{yn(ck['touching'])}; off the head line {c['dLine']:.1f} deg")
+                             f"{yn(ck['touching'])}; off the line {c['dLine']:.1f} deg")
         elif k == "ring":
             lines.append(f"   Otsu {res['otsuT']:.0f} (circle r {OPTIONS['circleR']:g}); ring {int(res['ring'].sum())} px")
         elif k == "open":
@@ -674,11 +843,13 @@ def stepLines(geo, res, upto):
         elif k == "pepper":
             lines.append(f"   spots of <= {OPTIONS['pepperMax']:g} px cleared: {int(res['pepper'].sum())} px "
                          f"({res['tHmt'] * 1000:.1f} ms); black left {int((res['cleaned'] == 0).sum())} px")
-        elif k == "points":
+        elif k == "legs":
+            lines.append(f"   legs (black, away from the head): {int(res['legsBlack'].sum())} px; leg masks (outer profile in the ring "
+                         f">= {OPTIONS['legMatch']:g} legs): " + (", ".join(f"{m['area']} px ({m['share']:.2f}, gamma "
+                         f"{'/'.join(f'{g:g}' for g in m['gammas'])})" for m in res["legMasks"]) or "none"))
             lines.append(f"   {len(res['prompts']['pos'])} points: {res['headPoints']} in the head, {res['legPoints']} in the legs; "
-                         f"legs {int(res['legsFinal'].sum())} px (leg masks + black pieces at the legs' end)")
-            lines.append(f"   cross-verify: {'the head holds ' + str(res['headPoints']) + ' point(s)' if res['crossVerified'] else 'NO black piece inside the head'}"
-                         f" (required: {OPTIONS['crossRequired']}) -> {'OK' if res['ok'] else 'NOT OK'}")
+                         f"cross-verify {'yes' if res['crossVerified'] else 'NO black piece inside the head'} (required: "
+                         f"{OPTIONS['crossRequired']}) -> {'OK' if res['ok'] else 'NOT OK'}")
     return lines
 
 
@@ -695,15 +866,15 @@ def runAuto(folder, model):
             traceback.print_exc()
             log(f"{p.name}: exception {e}")
             continue
+        times.append((geo.get("tm") or {}).get("total", 0))
         if res is None:
             log(f"{p.name} ({lab or '-'}): not processed - {geo.get('note')}")
             continue
         done += 1
         oks += bool(res["ok"])
-        times.append(geo["tm"]["total"])
         log("\n".join(stepLines(geo, res, len(STEPS) - 1)) + "\n")
     t = f"; time per picture {np.mean(times):.2f} s (median {np.median(times):.2f}, max {max(times):.2f})" if times else ""
-    log(f"RESULT {done} of {len(items)} pictures through every step; OK {oks}, NOT OK {done - oks}{t}")
+    log(f"RESULT {done} of {len(items)} pictures through every step; OK {oks}, NOT OK {len(items) - oks}{t}")
 
 
 # ---------------------------------------------------------------------------------------------------- window
@@ -809,9 +980,13 @@ def main():
             spin("yoloIou", "IoU", 0.0, 1.0, 0.05, 2)
             spin("areaMin", "mask px from", 1, 5000, 5, 0)
             spin("areaMax", "to", 1, 100000, 100, 0)
-            spin("dupIou", "same mask IoU >", 0.5, 1.0, 0.01, 2)
             target[0] = rows[1]
-            spin("candGap", "head candidate: gap to spindle <= px", 0.0, 30.0, 0.5, 1)
+            spin("discR", "masks in disc r", 40, 120, 2, 0)
+            spin("insideMin", "share inside >=", 0.0, 1.0, 0.05, 2)
+            spin("dupIou", "same object IoU >", 0.5, 1.0, 0.01, 2)
+            spin("subsetIn", "part: inside >=", 0.5, 1.0, 0.01, 2)
+            spin("subsetRatio", "and area >=", 0.0, 1.0, 0.05, 2)
+            spin("legMatch", "leg mask: legs share >=", 0.0, 1.0, 0.05, 2)
             spin("circleR", "ring to r", 30, 78, 1, 0)
             spin("openK", "open kernel", 1, 31, 2, 0)
             spin("pepperMax", "spots <= px", 0, 50, 1, 0)
@@ -849,8 +1024,8 @@ def main():
             mid = QFrame()
             grid = QGridLayout(mid)
             grid.setContentsMargins(0, 0, 0, 0)
-            self.pics = [Picture(t) for t in ("Steps", "Union of the masks (3 gammas)", "Washer profiles, head, legs",
-                                              "Ring: spots cleared, points")]
+            self.pics = [Picture(t) for t in ("(1) - (4) the steps, then the washer and its centre", "(6) unique masks",
+                                              "(7) pin head, LH / RH centre line", "(8) legs")]
             self.captions = []
             for i, pic in enumerate(self.pics):
                 box = QWidget()
@@ -908,7 +1083,6 @@ def main():
         def readBoxes(self):
             for k, wdg in self.valueBoxes.items():
                 OPTIONS[k] = wdg.currentText() if isinstance(wdg, QComboBox) else wdg.value()
-            V3.MASK_DUP_IOU = float(OPTIONS["dupIou"])
             V2.PIN_SIDE["side"] = self.side.currentText()
 
         def act(self, step, move=0):
@@ -934,7 +1108,7 @@ def main():
             self.nextButton.setEnabled(False)
             p, lab = self.items[i]
             self.pendingKey = key
-            self.status.setText(f"{p.name}: MobileSAM ({OPTIONS['parMode']}), washer, head, legs ...")
+            self.status.setText(f"{p.name}: MobileSAM ({OPTIONS['parMode']}), hub holes, washer, head, legs ...")
             threading.Thread(target=self._load, args=(p, lab, self.model.currentText()), daemon=True).start()
 
         def _load(self, p, lab, model):
@@ -966,7 +1140,7 @@ def main():
                 self.text.setPlainText(f"{self.geo['name']}: not processed - {self.geo.get('note')}")
             else:
                 step, self.afterLoadStep = self.afterLoadStep, 0
-                self.goto(step if self.res is not None else min(step, 3))
+                self.goto(step)
             if self.autoRun:
                 self.autoDone()
 
@@ -1001,18 +1175,26 @@ def main():
                 (wdg.setCurrentText if isinstance(wdg, QComboBox) else wdg.setValue)(DEFAULTS[k])
 
         def goto(self, step):
+            """Top left: the step's own picture up to the washer, then the washer; top right: unique masks; bottom left:
+            the head; bottom right: the ring steps, then the legs."""
             if self.geo is None:
                 return
-            last = len(STEPS) - 1 if self.res is not None else 2
+            keys = [k for k, _ in STEPS]
+            last = len(STEPS) - 1 if self.res is not None else keys.index("washer")
             self.step = max(0, min(step, last))
             key, title = STEPS[self.step]
-            self.pics[0].show_(stepPicture(self.geo, self.res, key))
-            self.captions[0].setText(f"Step {self.step + 1} of {len(STEPS)}: {title}")
-            reached = {k for k, _ in STEPS[:self.step + 1]}
-            self.pics[1].show_(unionPicture(self.geo) if "gen" in reached else None)
-            self.pics[2].show_(headPicture(self.geo, self.res) if self.res is not None and "head" in reached else None)
-            self.pics[3].show_(pointsPicture(self.geo, self.res) if self.res is not None and "points" in reached else None)
-            self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}")
+            reached = set(keys[:self.step + 1])
+            k0 = key if key in ("sam", "gen", "holes", "washer") else "washer"
+            self.pics[0].show_(stepPicture(self.geo, self.res, k0))
+            self.captions[0].setText(STEPS[keys.index(k0)][1])
+            r = self.res
+            self.pics[1].show_(uniquePicture(self.geo, r) if r is not None and "unique" in reached else None)
+            self.pics[2].show_(headPicture(self.geo, r) if r is not None and "head" in reached else None)
+            k3 = key if key in ("ring", "open", "pepper", "legs") else ("legs" if "legs" in reached else None)
+            self.pics[3].show_(None if r is None or k3 is None else (legsPicture(self.geo, r) if k3 == "legs" else stepPicture(self.geo, r, k3)))
+            if k3:
+                self.captions[3].setText(STEPS[keys.index(k3)][1])
+            self.stepLabel.setText(f"step {self.step + 1} / {len(STEPS)}: {title}")
             self.text.setPlainText("\n".join(stepLines(self.geo, self.res, self.step)))
 
     app = QApplication.instance() or QApplication(sys.argv)
