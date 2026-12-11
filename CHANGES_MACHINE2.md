@@ -10639,4 +10639,4 @@ every side tried: each unique mask with its end of the axis and its fate - not s
 every picture's step lines to the log, as --auto does. Next: the lines of the failing pictures decide the fix.
 
 Run: py_compile; a synthetic out-of-memory in one of three threads (that gamma re-run, all three gammas back); the mask
-fates on synthetic masks (each of the five fates); --auto on one 30 Nov picture (sandbox, no YOLO: no unique masks).
+fates on synthetic masks (four of the five fates; "at the legs' end" not exercised); --auto on one 30 Nov picture (sandbox, no YOLO: no unique masks).
