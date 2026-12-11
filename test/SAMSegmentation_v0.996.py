@@ -4077,12 +4077,19 @@ def _rgb_of_hue(hue: float, c: float = 0.85) -> Tuple[int, int, int]:
     return tuple(int(v * 255) for v in colorsys.hsv_to_rgb(hue % 1.0, 1.0, c))
 
 
+LIGHT_SAT, LIGHT_VAL = 0.40, 1.00   # CHANGES 441: light colour of a mask lying on an odd layer (the lowest, the 3rd, ...)
+DARK_SAT, DARK_VAL = 1.00, 0.45     # dark colour of a mask on an even layer (the 2nd, the 4th, ...)
+
+
 def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tuple[int, int, int]],
                                   order: List[int], min_hue_gap: float = 0.12) -> List[Tuple[int, int, int]]:
-    """Make every two masks that overlap differ in colour. In paint order (largest first) each mask keeps its colour
-    unless an already-coloured mask it overlaps has the same colour or a hue within min_hue_gap; then it takes the hue
-    farthest from all of those. Masks that do not overlap anything keep their colours."""
-    out = list(colours)
+    """Every two masks that overlap differ in colour (CHANGES 440), and overlapping masks alternate light / dark
+    (CHANGES 441). In paint order (largest first = lowest) each mask keeps its colour's hue unless an already-painted
+    mask it overlaps has the same hue or one within min_hue_gap - then it takes the hue farthest from all of those. Its
+    layer = 0 if it overlaps no mask painted before it, else 1 + the highest layer among those; layer 0, 2, 4, ... ->
+    light (LIGHT_SAT / LIGHT_VAL), 1, 3, ... -> dark (DARK_SAT / DARK_VAL)."""
+    import colorsys
+    hues = [_hue_of(c) for c in colours]
     boxes = []
     for m in seg_masks:
         ys, xs = np.nonzero(m)
@@ -4094,16 +4101,19 @@ def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tup
             return False
         return bool(np.logical_and(seg_masks[i], seg_masks[j]).any())
 
+    out = list(colours)
+    layer = {}
     done = []
     candidates = [(k * 0.618033988749895) % 1.0 for k in range(72)]
     for i in order:
         neighbours = [j for j in done if overlap(i, j)]
         if neighbours:
-            nh = [_hue_of(out[j]) for j in neighbours]
-            clash = any(out[j] == out[i] for j in neighbours) or min(_hue_distance(_hue_of(out[i]), h) for h in nh) < min_hue_gap
-            if clash:
-                best = max(candidates, key=lambda h: min(_hue_distance(h, x) for x in nh))
-                out[i] = _rgb_of_hue(best)
+            nh = [hues[j] for j in neighbours]
+            if min(_hue_distance(hues[i], h) for h in nh) < min_hue_gap:
+                hues[i] = max(candidates, key=lambda h: min(_hue_distance(h, x) for x in nh))
+        layer[i] = 1 + max(layer[j] for j in neighbours) if neighbours else 0
+        sat, val = (LIGHT_SAT, LIGHT_VAL) if layer[i] % 2 == 0 else (DARK_SAT, DARK_VAL)
+        out[i] = tuple(int(v * 255) for v in colorsys.hsv_to_rgb(hues[i] % 1.0, sat, val))
         done.append(i)
     return out
 

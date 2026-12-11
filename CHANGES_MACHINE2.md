@@ -10429,3 +10429,12 @@ since 439: `gamma_var` "2.0", `max_area_var` "10000").
   colour - green for the winner - unless it overlaps another; fill and outline alike).
 - Compiled; the function checked on made-up masks: three nested masks, all given green -> green, magenta, orange; a
   separate fourth keeps green. Window not run (needs the laptop's models).
+
+## 441. SAMSegmentation_v0.996: overlapping masks alternate light / dark (2026-12-11)
+
+Uddi (10:38): in overlapping masks the lowest light, the one above it dark, the next light, alternating.
+`distinct_colours_for_overlaps`: each mask's layer = 0 if it overlaps no mask painted before it (paint order largest
+first = lowest), else 1 + the highest layer among those; even layers light (saturation 0.40, value 1.00 - `LIGHT_SAT`,
+`LIGHT_VAL`), odd layers dark (1.00 / 0.45 - `DARK_SAT`, `DARK_VAL`); hues still kept apart as in 440. Masks overlapping
+nothing are light (the winning group's green too: light green). Both pictures. Compiled; checked on four nested masks
+and a separate one, all given green: light green, dark magenta, light orange, dark blue; the separate one light green.
