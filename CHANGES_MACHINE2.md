@@ -10679,3 +10679,13 @@ picture's sound. `wavs/BadComponent.wav` is 1.78 s long. A box "gap" (1 / 2 / 3 
 `PICTURE_GAPS_S` / `PICTURE_GAP_S`) beside the run button: the next picture starts that long after a picture's result
 and its sound (was 0.4 s). Read when each wait starts, so it can be changed during a run; it is not a computing option,
 so changing it re-runs nothing. Run: py_compile; the window opened under Xvfb (40 s, no error).
+
+## 453. Study v4: loose pepper cleared in region X's ring (2026-12-11)
+
+Uddi (19:51): the black blobs not touching the mask's border - the legs touch it - get a pixHMT of 9 px to clear the
+other pepper spots. In `regionXStage` after the open: the black blobs touching the ring's border (its outer circle r 60
+or the outer profile + 1 px, the border dilated 1 px) are kept whatever their size (legs, head); the others of up to
+`xPepper` (9, box "X: spots <= px") px are cleared - by 8-connected components, as step 9's spots (= the pixHMT with
+every Sel). Before the head's blob is taken out, so it applies before the region X verdict. Step 11 shows the cleared
+spots orange and lists their count and pixels. Run: py_compile; synthetic: a loose 3 x 3 spot in region X cleared (1
+spot, 9 px), the legs and head (touching the border) kept, OK / NOT OK as in 451.

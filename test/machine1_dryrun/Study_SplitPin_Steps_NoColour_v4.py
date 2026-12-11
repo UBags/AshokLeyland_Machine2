@@ -72,7 +72,9 @@ LEGS4_COLOUR = (255, 160, 0)
 X_PAST = 5                                 # CHANGES 451 (a): E this many px beyond the scallop outline, opposite the head
 X_ARC_DEG = 45                             # (b) E1 / E2: the outline (pushed out X_PAST) traced this far either side of E
 X_EDGE_DEG = 95                            # (b) the lines from E1 / E2 at this angle to direction 1 (head -> washer centre)
-X_BILATERAL = (5, 50, 75)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
+X_BILATERAL = (5, 50, 75)
+X_PEPPER = 9                               # CHANGES 453: black spots of up to this many px cleared - only those not touching
+                                           # the ring's border (the legs and the head touch it and are never cleared)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
 PICTURE_GAPS_S, PICTURE_GAP_S = (1, 2, 3, 4, 5), 2   # CHANGES 452: seconds between pictures in "Run pictures one after another"
 X_OK_COLOUR, X_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
 
@@ -81,7 +83,7 @@ DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
-                xPast=X_PAST, xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
+                xPast=X_PAST, xPepper=X_PEPPER, xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
                 parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0], memCap=GPU_MEM_CAP)
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
@@ -97,7 +99,7 @@ STEPS = (
     ("open", "(8) open, circular kernel"),
     ("pepper", "(8) black spots cleared (connected components)"),
     ("legs", "(8) the legs (dark blue), the leg masks overlaid (light blue), head (green), points"),
-    ("xlegs", "(9) ring r 60 (outer profile + 1 px out): bilateral, Otsu, inverted, open; the head's blob out = the legs"),
+    ("xlegs", "(9) ring r 60 (outer profile + 1 px out): bilateral, Otsu, inverted, open, loose spots cleared (orange); the head's blob out (green) = the legs"),
     ("regionx", "(9) region X (green OK / red NOT OK), head mask green; legs in region X red / leg masks green"),
 )
 
@@ -820,6 +822,16 @@ def regionXStage(geo, res):
     ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(OPTIONS["openK"]), int(OPTIONS["openK"])))
     opened = cv2.morphologyEx(inv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=255)
     black = opened == 0
+    # CHANGES 453 (Uddi 19:51): the pixHMT of xPepper px on the black blobs not touching the ring's border (its outer
+    # circle or the outer profile + 1 px): those of up to xPepper px are pepper, cleared; a blob touching the border (the
+    # legs, the head) is kept whatever its size. As step 9's spots, by 8-connected components (= the pixHMT with every Sel).
+    n, lab, st, _ = cv2.connectedComponentsWithStats(black.astype(np.uint8), 8)
+    border = cv2.dilate((~ring).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    touching = set(np.unique(lab[border & black])) - {0}
+    pepIds = [q for q in range(1, n) if q not in touching and st[q, cv2.CC_STAT_AREA] <= int(OPTIONS["xPepper"])]
+    pepper = np.isin(lab, pepIds)
+    black = black & ~pepper
+    out.update(pepper=pepper, pepperN=len(pepIds), pepperPx=int(pepper.sum()), borderBlobs=len(touching))
     n, lab, st, _ = cv2.connectedComponentsWithStats(black.astype(np.uint8), 8)
     headMask = hd["best"]["mask"] if hd.get("confirmed") else np.zeros((h, w), bool)
     near = cv2.dilate(headMask.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))) > 0
@@ -1205,6 +1217,7 @@ def xLegsPicture(geo, res):
     rx = res["regionX"]
     img = cv2.cvtColor(rx["opened"], cv2.COLOR_GRAY2BGR)
     img[~rx["ring"]] = (200, 200, 200)
+    img[rx["pepper"]] = (0, 165, 255)          # CHANGES 453: the pepper cleared (orange)
     img[rx["headBlob"]] = X_OK_COLOUR
     return V3.view(geo, res, img, half=int(OPTIONS["circleR"]) + 8)
 
@@ -1329,7 +1342,9 @@ def stepLines(geo, res, upto):
         elif k == "xlegs":
             rx = res["regionX"]
             lines.append(f"   ring r {OPTIONS['circleR']:g} round the washer centre, outer profile + 1 px out; bilateral {X_BILATERAL}; "
-                         f"Otsu {rx['otsuT']:.0f}; inverted; open k {OPTIONS['openK']:g}: {rx['nBlobs']} black blobs, "
+                         f"Otsu {rx['otsuT']:.0f}; inverted; open k {OPTIONS['openK']:g}; spots <= {OPTIONS['xPepper']:g} px not "
+                         f"touching the ring's border cleared: {rx['pepperN']} ({rx['pepperPx']} px; {rx['borderBlobs']} blobs touch "
+                         f"it); {rx['nBlobs']} black blobs, "
                          f"{rx['headBlobs']} touching the head's mask (out); legs {rx['legPx']} px in blobs of "
                          f"{', '.join(str(a) for a in rx['legBlobs']) or 'none'} px")
         elif k == "regionx":
@@ -1529,6 +1544,7 @@ def main():
             spin("xPast", "X: E past px", 0.0, 30.0, 1.0, 0)
             spin("xArc", "E1/E2 deg", 5.0, 90.0, 1.0, 0)
             spin("xEdge", "edge deg", 45.0, 135.0, 1.0, 0)
+            spin("xPepper", "X: spots <= px", 0, 100, 1, 0)
             self.showCounts()
             for r_ in [row, row2] + rows:
                 r_.addStretch(1)
