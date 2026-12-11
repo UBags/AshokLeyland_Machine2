@@ -10438,3 +10438,17 @@ first = lowest), else 1 + the highest layer among those; even layers light (satu
 `LIGHT_VAL`), odd layers dark (1.00 / 0.45 - `DARK_SAT`, `DARK_VAL`); hues still kept apart as in 440. Masks overlapping
 nothing are light (the winning group's green too: light green). Both pictures. Compiled; checked on four nested masks
 and a separate one, all given green: light green, dark magenta, light orange, dark blue; the separate one light green.
+
+## 442. SAMSegmentation_v0.996: light / dark by the mask actually underneath; stronger fill (2026-12-11)
+
+Uddi (10:51): dark masks on light masks not drawn properly. Found:
+1. 441's layer = 1 + the highest layer of ANY earlier mask a mask touched - a mask lying on a light mask that also
+   clipped a dark one became light on light.
+2. The fill was blended at alpha 0.5 onto the bright (background-normalised, ~200) picture: the light shades came out
+   almost white and the dark ones mid-grey - the alternation hardly showed.
+Fixed: `distinct_colours_for_overlaps` keeps a map of the mask showing at each pixel as masks are painted (largest
+first); a mask's layer = 1 + the layer of the mask under most of its pixels (0 on none), so its shade is always the
+opposite of what it mostly covers. Fill alpha 0.75 in both pictures (`_create_raw_mask_overlay`, `_create_mask_overlay`).
+Checked by drawing the raw picture on a made-up grey picture: nested circles light pink / dark blue / light green /
+dark purple, a circle half on the pink one dark teal, a separate one light; all clearly visible. Compiled; window not
+run (needs the laptop's models).

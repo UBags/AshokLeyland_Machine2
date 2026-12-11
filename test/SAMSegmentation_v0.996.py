@@ -3489,8 +3489,8 @@ class MobileSAMv2SegmentationApp:
             for c_idx in range(3):
                 overlay[:, :, c_idx] = np.where(mask, color[c_idx], overlay[:, :, c_idx])
 
-        # Blend overlay with original image
-        alpha = 0.5
+        # Blend overlay with original image (0.75: at 0.5 the light shades vanished on the bright picture, CHANGES 442)
+        alpha = 0.75
         mask_present = overlay.sum(axis=2) > 0
 
         for c_idx in range(3):
@@ -4025,8 +4025,8 @@ class MobileSAMv2SegmentationApp:
             for c_idx in range(3):
                 overlay[:, :, c_idx] = np.where(mask, color[c_idx], overlay[:, :, c_idx])
 
-        # Step 7: Blend overlay with original image
-        alpha = 0.5
+        # Step 7: Blend overlay with original image (0.75 as the raw picture, CHANGES 442)
+        alpha = 0.75
         mask_present = overlay.sum(axis=2) > 0
 
         for c_idx in range(3):
@@ -4086,8 +4086,10 @@ def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tup
     """Every two masks that overlap differ in colour (CHANGES 440), and overlapping masks alternate light / dark
     (CHANGES 441). In paint order (largest first = lowest) each mask keeps its colour's hue unless an already-painted
     mask it overlaps has the same hue or one within min_hue_gap - then it takes the hue farthest from all of those. Its
-    layer = 0 if it overlaps no mask painted before it, else 1 + the highest layer among those; layer 0, 2, 4, ... ->
-    light (LIGHT_SAT / LIGHT_VAL), 1, 3, ... -> dark (DARK_SAT / DARK_VAL)."""
+    layer (CHANGES 442) = 1 + the layer of the mask showing under most of its pixels at the time it is painted (0 if it
+    lies on no mask), so its shade is always the opposite of what it mostly covers (441 took 1 + the highest layer of
+    any mask it touched: a mask on a light mask that also clipped a dark one came out light on light); layer 0, 2, 4,
+    ... -> light (LIGHT_SAT / LIGHT_VAL), 1, 3, ... -> dark (DARK_SAT / DARK_VAL)."""
     import colorsys
     hues = [_hue_of(c) for c in colours]
     boxes = []
@@ -4104,6 +4106,7 @@ def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tup
     out = list(colours)
     layer = {}
     done = []
+    top = np.full(seg_masks[0].shape, -1, np.int32) if seg_masks else None   # the mask now showing at each pixel
     candidates = [(k * 0.618033988749895) % 1.0 for k in range(72)]
     for i in order:
         neighbours = [j for j in done if overlap(i, j)]
@@ -4111,7 +4114,10 @@ def distinct_colours_for_overlaps(seg_masks: List[np.ndarray], colours: List[Tup
             nh = [hues[j] for j in neighbours]
             if min(_hue_distance(hues[i], h) for h in nh) < min_hue_gap:
                 hues[i] = max(candidates, key=lambda h: min(_hue_distance(h, x) for x in nh))
-        layer[i] = 1 + max(layer[j] for j in neighbours) if neighbours else 0
+        under = top[seg_masks[i]]
+        under = under[under >= 0]
+        layer[i] = 1 + layer[int(np.bincount(under).argmax())] if len(under) else 0
+        top[seg_masks[i]] = i
         sat, val = (LIGHT_SAT, LIGHT_VAL) if layer[i] % 2 == 0 else (DARK_SAT, DARK_VAL)
         out[i] = tuple(int(v * 255) for v in colorsys.hsv_to_rgb(hues[i] % 1.0, sat, val))
         done.append(i)
