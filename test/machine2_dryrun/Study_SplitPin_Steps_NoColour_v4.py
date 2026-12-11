@@ -822,11 +822,13 @@ def regionXStage(geo, res):
     ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(OPTIONS["openK"]), int(OPTIONS["openK"])))
     opened = cv2.morphologyEx(inv, cv2.MORPH_OPEN, ker, borderType=cv2.BORDER_CONSTANT, borderValue=255)
     black = opened == 0
-    # CHANGES 453 (Uddi 19:51): the pixHMT of xPepper px on the black blobs not touching the ring's border (its outer
-    # circle or the outer profile + 1 px): those of up to xPepper px are pepper, cleared; a blob touching the border (the
-    # legs, the head) is kept whatever its size. As step 9's spots, by 8-connected components (= the pixHMT with every Sel).
+    # CHANGES 453 (Uddi 19:51): the pixHMT of xPepper px on the black blobs not touching the ring's border: those of up to
+    # xPepper px are pepper, cleared; a blob touching the border (the legs, the head) is kept whatever its size. As step
+    # 9's spots, by 8-connected components (= the pixHMT with every Sel). CHANGES 454: the border is the ring's inner edge
+    # only (the outer profile + 1 px), where the legs and the head come out from the washer - in 453 also the outer circle
+    # r 60, which kept a 1 px spot on that circle (28 Nov 15:54:29: in region X -> NOT OK).
     n, lab, st, _ = cv2.connectedComponentsWithStats(black.astype(np.uint8), 8)
-    border = cv2.dilate((~ring).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    border = cv2.dilate(outer1.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     touching = set(np.unique(lab[border & black])) - {0}
     pepIds = [q for q in range(1, n) if q not in touching and st[q, cv2.CC_STAT_AREA] <= int(OPTIONS["xPepper"])]
     pepper = np.isin(lab, pepIds)

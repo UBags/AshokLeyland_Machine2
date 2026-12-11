@@ -10689,3 +10689,16 @@ or the outer profile + 1 px, the border dilated 1 px) are kept whatever their si
 every Sel). Before the head's blob is taken out, so it applies before the region X verdict. Step 11 shows the cleared
 spots orange and lists their count and pixels. Run: py_compile; synthetic: a loose 3 x 3 spot in region X cleared (1
 spot, 9 px), the legs and head (touching the border) kept, OK / NOT OK as in 451.
+
+## 454. Study v4: region X's pepper - only the ring's inner edge counts as its border (2026-12-11)
+
+Uddi (20:08): `192.168.250.64_01_20261128155429132.jpg` (DOSTPLUS, legs bent round the nut) should be OK but came out NOT
+OK. In the sandbox (no YOLO, so the head mask stood in by the head's black blob of step 11, 121 px): step 11's black
+blobs 121 (the head's loop), 1, 6 and 1 px; the 1 px spot at (88, 170) of the crop lies on the outer circle r 60, so
+CHANGES 453 counted it as touching the border and kept it - it is in region X -> NOT OK (1 px). The legs and the head
+come out from the washer, i.e. touch the ring's inner edge (outer profile + 1 px); the outer circle is not a border a leg
+needs to touch. Now only blobs touching the inner edge are kept whatever their size; the others of up to `xPepper` px
+are cleared. The same picture: the spot cleared, 0 px in region X -> OK. The synthetic cases of 451 / 453 unchanged.
+
+Seen on this picture: its legs are painted (dark green); after Otsu in the ring they are not black, so step 11 finds no
+leg there at all - region X cannot see painted legs.
