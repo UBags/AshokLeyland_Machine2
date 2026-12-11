@@ -86,6 +86,8 @@ X_PEPPER = 9                               # CHANGES 453: black spots of up to t
                                            # the ring's border (the legs and the head touch it and are never cleared)                  # (c) bilateral (d, sigmaColor, sigmaSpace) before Otsu in the ring
 PICTURE_GAPS_S, PICTURE_GAP_S = (1, 2, 3, 4, 5), 2   # CHANGES 452: seconds between pictures in "Run pictures one after another"
 X_OK_COLOUR, X_NOTOK_COLOUR = (0, 200, 0), (0, 0, 255)
+WASHER_SHARE_MIN = 0.60                    # CHANGES 457: a washer mask counts when this share of its outline is on its circle ...
+WASHER_AGREE_PX = 2.0                      # ... and the masks kept agree within this (radius and centre); see washerStage
 FALLBACK_COLOUR = (255, 255, 0)            # CHANGES 456: the head oval of v1's search (cyan) in the head panel
 FALLBACK_ON = ("yes", "no")                # CHANGES 456: v1's head oval when v4's rules find no head
 
@@ -94,7 +96,7 @@ DEFAULTS = dict(V3.DEFAULTS)
 DEFAULTS.update(pepperMax=PEPPER_MAX4, yoloConf=CONF4, yoloIou=IOU4, areaMin=AREA_MIN4, areaMax=AREA_MAX4,
                 pointsPerSide=GRID_PER_SIDE, dupIou=DUP_IOU4, subsetIn=SUBSET_IN, subsetRatio=SUBSET_RATIO, discR=DISC_R4,
                 insideMin=INSIDE_MIN, legMatch=LEG_MATCH, crossRequired=CROSS_REQUIRED[0],
-                xPast=X_PAST, xPepper=X_PEPPER, legsSingle=V3.LEGS_SINGLE[1], fallbackOn=FALLBACK_ON[0], xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
+                xPast=X_PAST, xPepper=X_PEPPER, legsSingle=V3.LEGS_SINGLE[1], fallbackOn=FALLBACK_ON[0], washerShareMin=WASHER_SHARE_MIN, washerAgree=WASHER_AGREE_PX, xArc=X_ARC_DEG, xEdge=X_EDGE_DEG,
                 parMode=PAR_MODES[0], callMode=CALL_MODES[0], streamMode=STREAM_MODES[0], memCap=GPU_MEM_CAP)
 OPTIONS.clear()
 OPTIONS.update(DEFAULTS)
@@ -548,9 +550,43 @@ def washerStage(sp, model, hub):
             ok = abs(fr - Rw) <= WASHER_R_TOL and dC <= WASHER_CENTRE_TOL
             d = dict(g=g, i=i, cx=fx, cy=fy, r=fr, sd=fsd, share=share, dC=dC, area=m["area"], ok=ok)
             cands.append(d)
-            if ok and (g not in chosen or (share, -fsd) > (chosen[g]["share"], -chosen[g]["sd"])):
-                chosen[g] = d
-    return dict(cands=cands, chosen=chosen, expected=(ex, ey), Rw=Rw, offset=off, nSeen=nSeen, nNear=nNear, tRansac=tRansac)
+    chosen, how = agreeingWasherMasks(cands)
+    return dict(cands=cands, chosen=chosen, expected=(ex, ey), Rw=Rw, offset=off, nSeen=nSeen, nNear=nNear, tRansac=tRansac,
+                agreeHow=how)
+
+
+def agreeingWasherMasks(cands):
+    """CHANGES 457 (Uddi 21:34 / 21:59; 28 Nov 16:23:46: gammas 2 and 1 gave washer masks cut short - circles r 39.9 /
+    39.4, share 0.50 / 0.46 - beside gamma 0.75's whole washer, r 45.0, share 0.68; the median outline followed the two
+    short ones and lost its scallops). Of the masks passing the radius / centre limits: those with at least washerShareMin
+    of their outline on their circle; every one of them taken in turn as the reference, its group = per gamma the mask of
+    the highest share within washerAgree px of it in radius and in centre; the largest group (most gammas) wins, ties to
+    the reference of the higher share. None reaching washerShareMin -> the mask of the highest share alone (as before for
+    that gamma). Returns ({gamma: mask}, note)."""
+    ok = [c for c in cands if c["ok"]]
+    if not ok:
+        return {}, "no mask within the radius / centre limits"
+    smin, tol = float(OPTIONS["washerShareMin"]), float(OPTIONS["washerAgree"])
+    good = [c for c in ok if c["share"] >= smin]
+    if not good:
+        b = max(ok, key=lambda c: (c["share"], -c["sd"]))
+        b["kept"] = "alone (no mask reaches the share minimum)"
+        return {b["g"]: b}, f"no mask with share >= {smin:.2f}: the best one alone (gamma {b['g']:g}, share {b['share']:.2f})"
+    best = None
+    for ref in good:
+        grp = {}
+        for c in good:
+            if abs(c["r"] - ref["r"]) <= tol and np.hypot(c["cx"] - ref["cx"], c["cy"] - ref["cy"]) <= tol:
+                if c["g"] not in grp or (c["share"], -c["sd"]) > (grp[c["g"]]["share"], -grp[c["g"]]["sd"]):
+                    grp[c["g"]] = c
+        key = (len(grp), ref["share"], -ref["sd"])
+        if best is None or key > best[0]:
+            best = (key, ref, grp)
+    _, ref, grp = best
+    for c in grp.values():
+        c["kept"] = "reference" if c is ref else "agrees"
+    return grp, (f"{len(good)} of {len(ok)} masks with share >= {smin:.2f}; reference gamma {ref['g']:g} (r {ref['r']:.1f}, share "
+                 f"{ref['share']:.2f}); {len(grp)} gamma(s) agree within {tol:g} px")
 
 
 def washerGeometry(path, label, model, im, sp, wp):
@@ -641,7 +677,8 @@ def uniqueStage(geo, res, sp):
     yy, xx = np.mgrid[0:h, 0:w]
     cx, cy = res["centre"]
     disc = np.hypot(xx - cx, yy - cy) <= float(OPTIONS["discR"])
-    washerIds = {(c["g"], c["i"]) for c in geo["wp"]["chosen"].values()}
+    # CHANGES 457: every mask within the washer's radius / centre limits is the washer's (also those not kept for the profile)
+    washerIds = {(c["g"], c["i"]) for c in geo["wp"]["chosen"].values()} | {(c["g"], c["i"]) for c in geo["wp"]["cands"] if c["ok"]}
     wsum = max(int(res["washer"].sum()), 1)
     inside, dropped = [], []
     for g in GAMMAS4:
@@ -1350,10 +1387,18 @@ def stepLines(geo, res, upto):
             for s in hub.get("sets", []):
                 lines.append(f"      set: circle r {s['radius']:.1f} round ({s['cx']:.1f}, {s['cy']:.1f}), area {s['area']:.0f} px, spread {s['spread']:.1f}")
         elif k == "washer":
+            ox_, oy_ = sp.get("origin", (0, 0))
+            if wp.get("agreeHow"):
+                lines.append(f"   masks kept: {wp['agreeHow']}")
             for c in sorted(wp.get("cands", []), key=lambda c: (-c["ok"], -c["share"]))[:9]:
-                lines.append(f"   {'>> ' if wp['chosen'].get(c['g']) is c else '   '}gamma {c['g']:g} mask {c['area']} px: circle r "
-                             f"{c['r']:.1f} (washer {wp['Rw']:.1f}), centre {c['dC']:.1f} px from hub + offset, {c['share']:.2f} of "
-                             f"its outline on the circle{'' if c['ok'] else ' - not the washer'}")
+                kept = wp["chosen"].get(c["g"]) is c
+                why = ("" if not c["ok"] else f" - kept ({c.get('kept')})" if kept else
+                       f" - share under {OPTIONS['washerShareMin']:.2f}" if c["share"] < float(OPTIONS["washerShareMin"]) else
+                       " - not in the agreeing group")
+                lines.append(f"   {'>> ' if kept else '   '}gamma {c['g']:g} mask {c['area']} px: circle r "
+                             f"{c['r']:.1f} (washer {wp['Rw']:.1f}) round ({c['cx'] + ox_:.1f}, {c['cy'] + oy_:.1f}), centre "
+                             f"{c['dC']:.1f} px from hub + offset, {c['share']:.2f} of its outline on the circle"
+                             f"{' - not the washer' if not c['ok'] else why}")
             if res is None:
                 lines.append(f"   not processed - {geo.get('note')}")
                 break
@@ -1611,6 +1656,8 @@ def main():
             target[0] = rows[4]
             combo("legsSingle", "1 thin mask", V3.LEGS_SINGLE)
             combo("fallbackOn", "v1 head oval", FALLBACK_ON)
+            spin("washerShareMin", "washer share >=", 0.0, 1.0, 0.02, 2)
+            spin("washerAgree", "agree px", 0.5, 10.0, 0.5, 1)
             target[0] = rows[4]
             spin("xPast", "X: E past px", 0.0, 30.0, 1.0, 0)
             spin("xArc", "E1/E2 deg", 5.0, 90.0, 1.0, 0)

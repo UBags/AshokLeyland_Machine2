@@ -10744,3 +10744,26 @@ Run in the sandbox (no YOLO, so v4 never finds a head mask - every picture takes
 28 Nov pictures Uddi sent: 15:54:29 - LH head at 297 deg, score 0.44, margin 0.25 (rules: the loop's eye, 104 px) -> OK;
 16:24:25 - LH head at 297 deg, score 0.59, margin 0.34 (rules: eye 49 px) -> OK; the oval on the head's loop (picture
 checked). Fallback time 112 - 147 ms (sandbox CPU).
+
+## 457. Study v5: the washer masks of the three gammas must agree (2026-12-11)
+
+Uddi (21:26): `192.168.250.64_01_20261128162346751.jpg` - "no split pin washer with its scallop pattern found: scallop
+amplitude of the outline 0.62 px < 0.70". Step 4: gamma 0.75's washer mask 6688 px, circle r 45.0, share 0.68 (the
+whole washer); gamma 2 / 1: 4878 / 4873 px, r 39.9 / 39.4, share 0.50 / 0.46 (cut short - the painted legs cross the
+washer's lower half). All three passed the limits (radius +- 8 of 46; each gamma's best share); the outer profile = the
+median per degree of the three followed the two short ones, ~5 px inside the scallops -> amplitude under 0.70. The
+outer profile, not the inner. (The window's model was DOST; the part is DOSTPLUS - hub holes "no set of 4". Not the cause:
+r 39.4 is within +- 8 of DOSTPLUS's 44.6 too.)
+
+Agreed (Uddi 21:59): `agreeingWasherMasks` - of the masks within the radius / centre limits, those with at least
+`washerShareMin` (0.60) of their outline on their circle; each taken as the reference, its group = per gamma the mask of
+the highest share within `washerAgree` (2) px of it in radius and in centre; the largest group wins, ties to the
+reference of the higher share; none reaching the share -> the best mask alone. The outer profile from the group only.
+Every mask within the limits is still taken out of the unique masks as the washer's. Step 4 lists each mask's circle
+centre and why it was kept or not; boxes "washer share >=", "agree px". v4 unchanged.
+
+Run: the rule on four cases - 16:23:46's masks as logged -> gamma 0.75 alone; three agreeing (16:24:25-like) -> all
+three; the highest share wrong (r 41) and two agreeing -> the two; none >= 0.60 -> the best alone. v5 --auto on 28 Nov
+16:24:25 (sandbox, grid masks, DOSTPLUS): gammas 2 / 1 kept (r 45.6 / 45.4, centres 1.0 px apart), gamma 0.75 (r 45.4,
+same centre) dropped for share 0.59 < 0.60 - OK as before. 0.60 is close to good masks' shares (0.59 - 0.68 seen; the
+cut ones 0.46 - 0.50): 0.55 would keep them; to be settled on a folder run.
