@@ -330,6 +330,12 @@ def gpuState():
     return out
 
 
+def _isOom(e):
+    """CHANGES 450 (a): a CUDA out-of-memory error (torch.OutOfMemoryError; older PyTorch: a RuntimeError saying so)."""
+    import torch
+    return isinstance(e, getattr(torch, "OutOfMemoryError", ())) or "out of memory" in str(e).lower()
+
+
 def samStage(im):
     """(1) the three gammas' masks (in parallel: one model set each, a thread each; or one set in turn)."""
     sets = modelSets()
@@ -338,10 +344,34 @@ def samStage(im):
     tPrep = time.perf_counter() - tp
     batched = OPTIONS["callMode"] == CALL_MODES[0]
     t0 = time.perf_counter()
+    sp["oom"] = None
     if OPTIONS["parMode"] == PAR_MODES[0]:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(GAMMAS4)) as ex:
             futs = {g: ex.submit(generate, sets[i], sp["pics"][g], batched) for i, g in enumerate(GAMMAS4)}
-            res = {g: f.result() for g, f in futs.items()}
+        # CHANGES 450 (a): every thread finished before anything is judged. The three sets' MobileSAM encoders and mask
+        # decoders at the same moment can pass the GPU share allowed (3.2 GB of the laptop's 4 GB): the gammas whose thread
+        # ran out of memory are run again one after another on the first set once the others are done and PyTorch's cache
+        # is given back (before: the exception ended the picture, the cache was never given back, and every later picture
+        # ran out of memory too). Another exception is raised as before.
+        errs = {g: f.exception() for g, f in futs.items()}
+        bad = [g for g, e in errs.items() if e is not None and _isOom(e)]
+        other = next((e for g, e in errs.items() if e is not None and g not in bad), None)
+        if other is not None:
+            raise other
+        res = {g: f.result() for g, f in futs.items() if g not in bad}
+        if bad:
+            msg = str(errs[bad[0]]).split(". ")[0]
+            for e in errs.values():
+                if e is not None:
+                    e.__traceback__ = None
+            del futs, errs
+            freeGpuCache({})
+            tr = time.perf_counter()
+            for g in bad:
+                res[g] = generate(sets[0], sp["pics"][g], batched)
+            sp["oom"] = (f"GPU out of memory with {len(GAMMAS4)} sets in parallel ({msg}) - gamma "
+                         f"{', '.join(f'{g:g}' for g in bad)} run again on one set ({time.perf_counter() - tr:.2f} s)")
+            log(f"   {sp['oom']}")
     else:
         res = {g: generate(sets[0], sp["pics"][g], batched) for g in GAMMAS4}
     for g in GAMMAS4:                       # CHANGES 447: when each thread started / ended after the stage began
@@ -651,6 +681,7 @@ def headStage(geo, res):
     conf = [o for o in outs if o[1]["confirmed"]]
     sd, hd, sides = (min(conf, key=lambda o: o[1]["best"]["dLine"]) if conf else outs[0])
     res["head"], res["sides"], res["sideUsed"] = hd, sides, sd
+    res["headTries"] = [dict(side=s_, head=h_, sides=x_, fates=_maskFates(res, h_, x_)) for s_, h_, x_ in outs]
     cx, cy = res["centre"]
     u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
     res["headSign"] = None
@@ -662,6 +693,38 @@ def headStage(geo, res):
     if res["headSign"] is not None:
         sides["headDeg"] = (sides["axis"] if res["headSign"] > 0 else sides["axis"] + 180) % 360
     return res
+
+
+def _maskFates(res, hd, sides):
+    """CHANGES 450 (b): what became of each unique mask in v3's head search for one side - not shortlisted (share inside
+    the inner profile), taken as a leg, a head candidate (its checks are listed with the candidates), or not measured
+    (at the legs' end, or no outline for headMetrics)."""
+    cx, cy = res["centre"]
+    u = (np.cos(np.radians(sides["axis"])), np.sin(np.radians(sides["axis"])))
+    short = [m["mask"] for m in res["shortlist"]]
+    out = []
+    for k, m in enumerate(res["unique"], 1):
+        mk = m["mask"]
+        ys, xs = np.nonzero(mk)
+        end, sg = "-", 0
+        if len(xs):
+            sg = 1 if (xs.mean() - cx) * u[0] + (ys.mean() - cy) * u[1] >= 0 else -1
+            end = f"{(sides['axis'] if sg > 0 else sides['axis'] + 180) % 360:.0f} deg end"
+        inner = (mk & res["insideInner"]).sum() / max(m["area"], 1)
+        if not any(mk is s_ for s_ in short):
+            why = f"not a candidate: {inner:.2f} of it inside the inner profile (> {CAND_INNER_SHARE:.2f})"
+        elif any(mk is l_["mask"] for l_ in hd.get("legs", [])):
+            why = "taken as a leg (aspect >= legAspect, touching the spindle)"
+        elif any(mk is c["mask"] for c in hd.get("cands", [])):
+            c = next(c for c in hd["cands"] if c["mask"] is mk)
+            failed = [k_ for k_, v_ in c["checks"].items() if not v_]
+            why = "head candidate - " + ("passes every rule" if not failed else "fails " + ", ".join(failed))
+        elif hd.get("legsEnd") and sg == hd["legsEnd"]:
+            why = "not a candidate: at the legs' end"
+        else:
+            why = "not measured (no outline for headMetrics)"
+        out.append(f"unique mask {k}: {m['area']} px (gamma {V3._gam(m)}), {end} - {why}")
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------- (8) legs
@@ -730,13 +793,23 @@ def freeGpuCache(tm):
 
 
 def loadOne(path, label, model):
+    """CHANGES 450 (a): PyTorch's GPU cache given back after every picture, also when it stops early or raises (before:
+    only after a picture through every step - an out-of-memory error left the cache full for the next picture)."""
+    tm = {}
+    try:
+        return _loadOne(path, label, model, tm)
+    finally:
+        if "emptyCache" not in tm:
+            freeGpuCache(tm)
+
+
+def _loadOne(path, label, model, tm):
     t0 = time.perf_counter()
     im = cv2.imread(str(path))
     name = pathlib.Path(path).name
     if im is None:
         return dict(name=name, label=label, im=None, note="unreadable"), None
     im = cv2.resize(im, (1280, 720))
-    tm = {}
     gpuBefore = gpuState()
     sp = samStage(im)
     tm["sam"] = sp["tSam"]
@@ -1039,6 +1112,8 @@ def stepLines(geo, res, upto):
                          f"bilateral {FINAL_BILATERAL}; YOLO conf {OPTIONS['yoloConf']:g}, IoU {OPTIONS['yoloIou']:g}; masks "
                          f"{OPTIONS['areaMin']:g} - {OPTIONS['areaMax']:g} px; grid {OPTIONS['pointsPerSide']:g} per side")
         elif k == "gen":
+            if sp.get("oom"):
+                lines.append(f"   {sp['oom']}")
             for g in GAMMAS4:
                 ms, t = sp["perGamma"][g], sp["timing"][g]
                 lines.append(f"   gamma {g:g}: {len(ms)} masks ({sum(m['how'] == 'box' for m in ms)} from {t.get('nBoxes', 0)} YOLO boxes, "
@@ -1075,17 +1150,22 @@ def stepLines(geo, res, upto):
             for a, g, why, ka in res["uniqueMerged"]:
                 lines.append(f"      dropped {a} px (gamma {g:g}): {why} of the {ka} px mask")
         elif k == "head":
-            hd = res["head"]
-            lines.append(f"   side {res['sideUsed']}, centre line {res['sides']['axis']:.1f} deg - HEAD "
-                         f"{'CONFIRMED' if hd.get('confirmed') else 'NOT CONFIRMED'}: {hd.get('note', '-')}")
-            lines.append(f"   legs (masks): " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-"))
-            for c in hd.get("cands", []):
-                ck = c["checks"]
-                lines.append(f"   {'>> ' if c is hd.get('best') else '   '}{c['name']}: outer profile {c['area']} px / oval "
-                             f"{c['ovalArea']:.0f} = {c['fill']:.2f} {yn(ck['fill'])}; aspect {c['aspect']:.1f} {yn(ck['compact'])}; "
-                             f"{c['along']} axis {c['dAxis']:.0f} deg off {yn(ck['axis'])}; direction {c['dDir']:.0f} off "
-                             f"{yn(ck['direction'])}; balance {c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px "
-                             f"{yn(ck['touching'])}; off the line {c['dLine']:.1f} deg")
+            lines.append(f"   side used {res['sideUsed']} - HEAD {'CONFIRMED' if res['head'].get('confirmed') else 'NOT CONFIRMED'}; "
+                         f"{len(res['shortlist'])} of {len(res['unique'])} unique masks shortlisted")
+            for tr in res.get("headTries") or [dict(side=res["sideUsed"], head=res["head"], sides=res["sides"], fates=[])]:
+                hd = tr["head"]                     # CHANGES 450 (b): every side tried (auto: LH and RH), every mask's fate
+                lines.append(f"   side {tr['side']}, centre line {tr['sides']['axis']:.1f} deg: "
+                             f"{'CONFIRMED' if hd.get('confirmed') else 'not confirmed'} - {hd.get('note', '-')}")
+                lines.append(f"      legs (masks): " + (f"the {hd['legsDeg']:.0f} deg end - " if hd.get("legsEnd") else "") + hd.get("legsHow", "-"))
+                for f_ in tr["fates"]:
+                    lines.append(f"      {f_}")
+                for c in hd.get("cands", []):
+                    ck = c["checks"]
+                    lines.append(f"      {'>> ' if c is hd.get('best') else '   '}{c['name']}: outer profile {c['area']} px / oval "
+                                 f"{c['ovalArea']:.0f} = {c['fill']:.2f} {yn(ck['fill'])}; aspect {c['aspect']:.1f} {yn(ck['compact'])}; "
+                                 f"{c['along']} axis {c['dAxis']:.0f} deg off {yn(ck['axis'])}; direction {c['dDir']:.0f} off "
+                                 f"{yn(ck['direction'])}; balance {c['balance']:.2f} {yn(ck['balance'])}; gap {c['gap']:.1f} px "
+                                 f"{yn(ck['touching'])}; off the line {c['dLine']:.1f} deg")
         elif k == "ring":
             lines.append(f"   Otsu {res['otsuT']:.0f} (circle r {OPTIONS['circleR']:g}); ring {int(res['ring'].sum())} px")
         elif k == "open":
@@ -1375,7 +1455,12 @@ def main():
             try:
                 if _MODELS["sets"] is None:
                     self.bridge.status.emit(f"Loading {len(GAMMAS4)} MobileSAM + YOLO sets ...")
-                self.bridge.loaded.emit(loadOne(p, lab, model))
+                out = loadOne(p, lab, model)
+                if out[1] is not None:              # CHANGES 450 (b): every picture's steps in the log, as --auto
+                    log("\n".join(stepLines(out[0], out[1], len(STEPS) - 1)) + "\n")
+                else:
+                    log(f"{p.name} ({lab or '-'}): not processed - {out[0].get('note')}")
+                self.bridge.loaded.emit(out)
             except Exception as e:
                 traceback.print_exc()
                 self.bridge.loaded.emit((dict(name=p.name, label=lab, im=None, note=f"exception: {e}"), None))

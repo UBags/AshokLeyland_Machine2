@@ -10615,3 +10615,28 @@ default (production: RTX 5060 Ti, 16 GB).
 - (d) `torch.cuda.set_per_process_memory_fraction(GPU_MEM_CAP)` (0.80) when the model sets load: past it an out-of-memory
   error (the picture fails, reported) instead of a silent spill; `--mem-cap 0` = no cap, `--mem-cap 0.9` etc.
 - (b) - (d) need the GPU for their effect; not measured here.
+
+## 450. Study v4: GPU out of memory in the window's folder runs; every unique mask's fate in the head step (2026-12-11)
+
+Uddi (18:55): (a) in a folder run in the window some pictures failed with `torch.OutOfMemoryError`; (b) other pictures
+NOT OK, "head not found", though the head's mask was plainly among the unique masks at (0,1).
+
+**(a) Found.** The errors are in `set_image` (the MobileSAM encoder) of one of the three parallel threads: 2.6 - 2.85 GB
+in use by PyTorch plus 0.35 - 0.6 GB reserved but free = the 3.2 GB allowed (0.8 of the laptop's 4 GB). The three sets'
+encoders and decoders at the same moment reach the cap - the --auto run of CHANGES 449 already showed reserved up to
+3.20 GB in parallel. Once one picture failed, the exception skipped `freeGpuCache` (called only after a picture through
+every step), so the free-but-reserved blocks stayed and every later picture ran out of memory too (the repeated
+tracebacks). Changed: `samStage` waits for all three threads, re-runs the gammas whose thread ran out of memory one after
+another on the first set once the cache is given back (`_isOom`; logged as "GPU out of memory with 3 sets in parallel
+... run again on one set", also in step 2's lines); `loadOne` (body now `_loadOne`) gives the cache back in a `finally`
+- after every picture, whatever path it took. On the 16 GB RTX 5060 Ti the three sets fit; on the 4 GB laptop parallel
+stays on the edge (`--sequential` / the box avoids it).
+
+**(b) Not diagnosable from what the window showed:** the head step listed only the head candidates of one side (with side
+auto and no head confirmed: LH's only), not what became of the other unique masks. Now (`_maskFates`, step 6's lines) for
+every side tried: each unique mask with its end of the axis and its fate - not shortlisted (share inside the inner profile
+> 0.50), taken as a leg, a head candidate with the rules it fails, at the legs' end, or not measured. The window now writes
+every picture's step lines to the log, as --auto does. Next: the lines of the failing pictures decide the fix.
+
+Run: py_compile; a synthetic out-of-memory in one of three threads (that gamma re-run, all three gammas back); the mask
+fates on synthetic masks (each of the five fates); --auto on one 30 Nov picture (sandbox, no YOLO: no unique masks).
