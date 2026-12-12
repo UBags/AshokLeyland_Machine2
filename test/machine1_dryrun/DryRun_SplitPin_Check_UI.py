@@ -15,7 +15,7 @@ Since CHANGES 459 (method v5, vision.<vendor>.splitpinandwasher.method; --method
   1. Starts with the folder given on the command line, else this folder's splitpin_images/ (sub-folders OK/ and
      NOT_OK/: an expected verdict from the sub-folder, the folder's own pictures without one; those of
      19 Nov have blue-marked legs, labelled for the marker check of CHANGES 162; shown, not required).
-     "Folder..." takes another folder, "Picture..." one picture. Then Start.
+     "Folder..." takes another folder, "Picture..." one picture. Then Run all (CHANGES 468; "Start" before).
   2. "Seconds between pictures", "Only mismatches", Stop as before. "Zoom on the washer" (on at start) shows the region
      round the washer found, enlarged; off, the whole picture.
   3. The picture shown is exactly the one the check gives the frontend: washer outline dark green, head oval dark blue,
@@ -401,7 +401,13 @@ def window():
             self.items, self.index, self.running, self.timer, self.photo = [], 0, False, None, None
             self.results, self.outFolder = [], None
             root.title(f"Split pin and washer check - {os.environ['COSTHETA_PLC_VENDOR']} settings")
-            bar = ttk.Frame(root); bar.pack(fill="x", padx=6, pady=4)
+            # CHANGES 468: the controls on two lines with Run all / Stop on the first - on one line they needed 2,262 px and
+            # Start / Stop fell off the laptop's screen
+            bar = ttk.Frame(root); bar.pack(fill="x", padx=6, pady=(4, 0))
+            bar2 = ttk.Frame(root); bar2.pack(fill="x", padx=6, pady=(2, 4))
+            self.startButton = ttk.Button(bar, text="Run all", command=self.start); self.startButton.pack(side="left")
+            self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
+            self.stopButton.pack(side="left", padx=(4, 12))
             ttk.Button(bar, text="Folder...", command=self.chooseFolder).pack(side="left")
             ttk.Button(bar, text="Picture...", command=self.choosePicture).pack(side="left", padx=4)
             ttk.Label(bar, text="Model").pack(side="left", padx=(8, 2))
@@ -415,26 +421,29 @@ def window():
             from _hub_holes_option import addHubPictureControl
             addHubPictureControl(bar, root, report=lambda line: self.status.set(line))
             self.source = tk.StringVar(master=root, value="")
-            ttk.Label(bar, textvariable=self.source, width=44).pack(side="left", padx=6)
-            ttk.Label(bar, text="Seconds between pictures").pack(side="left", padx=(12, 2))
+            ttk.Label(bar2, text="Seconds between pictures").pack(side="left", padx=(0, 2))
             self.seconds = tk.StringVar(master=root, value="1")
-            ttk.Combobox(bar, textvariable=self.seconds, values=["0.5"] + [str(i) for i in range(1, 11)],
+            ttk.Combobox(bar2, textvariable=self.seconds, values=["0.5"] + [str(i) for i in range(1, 11)],
                          state="readonly", width=4).pack(side="left")
             self.onlyMismatches = tk.BooleanVar(master=root, value=False)
-            ttk.Checkbutton(bar, text="Only mismatches", variable=self.onlyMismatches).pack(side="left", padx=8)
+            ttk.Checkbutton(bar2, text="Only mismatches", variable=self.onlyMismatches).pack(side="left", padx=8)
             self.zoom = tk.BooleanVar(master=root, value=True)
-            ttk.Checkbutton(bar, text="Zoom on the washer", variable=self.zoom, command=self.redraw).pack(side="left", padx=4)
+            ttk.Checkbutton(bar2, text="Zoom on the washer", variable=self.zoom, command=self.redraw).pack(side="left", padx=4)
             self.save = tk.BooleanVar(master=root, value=False)
-            ttk.Checkbutton(bar, text="Save marked pictures", variable=self.save).pack(side="left", padx=4)
-            self.startButton = ttk.Button(bar, text="Start", command=self.start); self.startButton.pack(side="left")
-            self.stopButton = ttk.Button(bar, text="Stop", command=self.stop, state="disabled")
-            self.stopButton.pack(side="left", padx=4)
+            ttk.Checkbutton(bar2, text="Save marked pictures", variable=self.save).pack(side="left", padx=4)
+            ttk.Label(root, textvariable=self.source).pack(fill="x", padx=6)   # the folder, a line of its own: it may be long
             C = CheckSplitPinAndWasher
             ttk.Label(root, text=(f"production check (no side: head at the 4 ends, legs opposite it), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / DOSTPLUS "
                                   f"{tuple(C.HUB_OFFSET_DOSTPLUS)}; OK: washer and head found, at most {CheckModule.SPLITPIN_X_RED_MAX} red px "
                                   f"in region X and at least {CheckModule.OK_MIN_RED} outside it")).pack(fill="x", padx=6)
-            self.canvas = tk.Label(root, background="black", width=VIEW_W, height=VIEW_H); self.canvas.pack(padx=6)
-            self.status = tk.StringVar(master=root, value="Start checks the pictures listed above.")
+            # CHANGES 468: the picture area in pixels (a blank image of VIEW_W x VIEW_H, scaled down to fit the screen) -
+            # a Label's width / height without an image count characters, which made the window ~10,000 px wide
+            global VIEW_W, VIEW_H
+            fit = min(1.0, (root.winfo_screenwidth() - 40) / VIEW_W, (root.winfo_screenheight() - 360) / VIEW_H)
+            VIEW_W, VIEW_H = int(VIEW_W * fit), int(VIEW_H * fit)
+            self.blank = tk.PhotoImage(master=root, width=VIEW_W, height=VIEW_H)
+            self.canvas = tk.Label(root, background="black", image=self.blank); self.canvas.pack(padx=6)
+            self.status = tk.StringVar(master=root, value="Run all checks the pictures of the folder.")
             ttk.Label(root, textvariable=self.status).pack(fill="x", padx=6)
             frame = ttk.Frame(root); frame.pack(fill="both", expand=True, padx=6, pady=4)
             self.listbox = tk.Listbox(frame, height=10, font=("Consolas", 10))

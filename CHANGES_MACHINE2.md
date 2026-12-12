@@ -11149,3 +11149,21 @@ Verifier ALL EQUIVALENT on both machines. The check's results are not touched (o
 `DryRun_SplitPin_Check_UI.py --auto` (stage results) is unaffected; not run here (no YOLO weights).
 
 **Not run:** real split pin pictures on the laptop (the window shows the production picture).
+
+## 468. DryRun_SplitPin_Check_UI: Run all visible (2026-12-12)
+
+**Reported (Uddi 2026-12-12):** the split pin window cannot be run - no button to run or run all.
+
+**Found:** every control sat on one line that needed 2,262 px (measured under Xvfb: the hub-picture buttons, the
+44-character folder label, the seconds box, three tick boxes) - "Start" and "Stop" were its last two widgets, past the
+right edge of the laptop's screen. And the picture area was a Label sized `width=1120, height=630` without an image,
+which Tk counts in characters: the window asked for about 10,100 x 11,600 px until the first picture was shown.
+
+**Changed (`DryRun_SplitPin_Check_UI.py`, both folders; the window only):** the start button named "Run all" (was
+"Start") and put first, with Stop, on the top line; "Seconds between pictures", "Only mismatches", "Zoom on the washer"
+and "Save marked pictures" on a second line; the folder line on its own; the picture area a blank image of the view size
+in pixels, scaled down to fit the screen (width - 40, height - 360). The checks, `--auto` and the pictures unchanged.
+
+**Run (sandbox, Xvfb):** the window asks for 1,325 x 940 px on a 1920 x 1080 screen and 1,325 x 718 on 1366 x 768 (before:
+the top line alone 2,262); screenshot at 1366 x 768 with Run all / Stop at the top left; Run all pressed
+programmatically: picture 4 of 79 checked after 90 s on the CPU (OK as expected).
