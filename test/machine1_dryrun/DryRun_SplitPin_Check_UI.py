@@ -390,7 +390,8 @@ def auto(folder: pathlib.Path) -> int:
     return 0 if not differ else 1
 
 
-def window():
+def windowTk():
+    """The Tk window (until CHANGES 471 the only one; --tk): the checks on Tk's main thread."""
     import tkinter as tk
     from tkinter import filedialog, ttk
     from PIL import Image, ImageTk
@@ -553,6 +554,198 @@ def window():
     root = tk.Tk()
     SplitPinWindow(root)
     root.mainloop()
+
+
+def windowQt():
+    """CHANGES 471 (Uddi 2026-12-12): the window in PySide6, the checks on a worker thread of the Qt window - as study
+    v5's window runs them (threading.Thread + a Signal back to the window; the next picture the chosen gap after the
+    last one's result, QTimer). The same controls, list and pictures as the Tk window (windowTk, --tk)."""
+    import threading
+    import numpy as np
+    from PySide6.QtCore import Qt, QObject, Signal, QTimer
+    from PySide6.QtGui import QImage, QPixmap, QFont
+    from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QComboBox,
+                                   QCheckBox, QListWidget, QFileDialog)
+    from _hub_holes_option import setHubPicture, HUB_PICTURE, pathlibName
+
+    class Bridge(QObject):
+        done = Signal(object)
+
+    class SplitPinWindowQt(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.items, self.index, self.running, self.results, self.outFolder = [], 0, False, [], None
+            self.lastMarked = None
+            self.bridge = Bridge(); self.bridge.done.connect(self.onDone)
+            self.setWindowTitle(f"Split pin and washer check - {os.environ['COSTHETA_PLC_VENDOR']} settings (Qt)")
+            lay = QVBoxLayout(self)
+            bar, bar2 = QHBoxLayout(), QHBoxLayout()
+            lay.addLayout(bar); lay.addLayout(bar2)
+            self.startButton = QPushButton("Run all"); self.startButton.clicked.connect(self.start); bar.addWidget(self.startButton)
+            self.stopButton = QPushButton("Stop"); self.stopButton.clicked.connect(self.stop); self.stopButton.setEnabled(False)
+            bar.addWidget(self.stopButton); bar.addSpacing(12)
+            for text, fn in (("Folder...", self.chooseFolder), ("Picture...", self.choosePicture)):
+                b = QPushButton(text); b.clicked.connect(fn); bar.addWidget(b)
+            bar.addWidget(QLabel("Model"))
+            self.model = QComboBox(); self.model.addItems(list(QRS)); self.model.setCurrentText(currentModel())
+            self.model.currentTextChanged.connect(lambda t: MODEL.update(value=t)); bar.addWidget(self.model)
+            bar.addWidget(QLabel("Side"))
+            self.side = QComboBox(); self.side.addItems(["LH", "RH", "auto"]); self.side.setCurrentText(currentSide())
+            self.side.currentTextChanged.connect(lambda t: SIDE.update(value=t.upper())); bar.addWidget(self.side)
+            hubPick = QPushButton("Hub picture..."); hubPick.clicked.connect(self.chooseHub); bar.addWidget(hubPick)
+            hubClear = QPushButton("No hub picture"); hubClear.clicked.connect(self.clearHub); bar.addWidget(hubClear)
+            self.hubLabel = QLabel(("hub: " + pathlibName(HUB_PICTURE["path"])) if HUB_PICTURE["path"]
+                                   else "hub: each picture itself")
+            bar.addWidget(self.hubLabel); bar.addStretch(1)
+            bar2.addWidget(QLabel("Seconds between pictures"))
+            self.seconds = QComboBox(); self.seconds.addItems(["0.5"] + [str(i) for i in range(1, 11)])
+            self.seconds.setCurrentText(sys.argv[sys.argv.index("--seconds") + 1] if "--seconds" in sys.argv[:-1] else "2")
+            bar2.addWidget(self.seconds)
+            self.onlyMismatches = QCheckBox("Only mismatches"); bar2.addWidget(self.onlyMismatches)
+            self.zoom = QCheckBox("Zoom on the washer"); self.zoom.setChecked(True); self.zoom.toggled.connect(self.redraw)
+            bar2.addWidget(self.zoom)
+            self.save = QCheckBox("Save marked pictures"); bar2.addWidget(self.save); bar2.addStretch(1)
+            self.source = QLabel(""); lay.addWidget(self.source)
+            C = CheckSplitPinAndWasher
+            lay.addWidget(QLabel(f"production check (method {METHOD['value']}), hub offset DOST {tuple(C.HUB_OFFSET_DOST)} / "
+                                 f"DOSTPLUS {tuple(C.HUB_OFFSET_DOSTPLUS)}"))
+            screen = QApplication.primaryScreen().availableGeometry()
+            fit = min(1.0, (screen.width() - 40) / VIEW_W, (screen.height() - 380) / VIEW_H)
+            self.viewW, self.viewH = int(VIEW_W * fit), int(VIEW_H * fit)
+            self.picture = QLabel(); self.picture.setFixedSize(self.viewW, self.viewH)
+            self.picture.setAlignment(Qt.AlignCenter); self.picture.setStyleSheet("background: black")
+            lay.addWidget(self.picture, 0, Qt.AlignHCenter)
+            self.status = QLabel("Run all checks the pictures of the folder."); lay.addWidget(self.status)
+            self.listbox = QListWidget(); self.listbox.setFont(QFont("Consolas", 10)); self.listbox.setMinimumHeight(150)
+            lay.addWidget(self.listbox, 1)
+            start = folderFromArgs() or IMAGES
+            if start.is_dir():
+                self.useFolder(start)
+
+        def chooseHub(self):
+            f, _ = QFileDialog.getOpenFileName(self, "Hub picture of the same part (state 5)", "",
+                                               "Pictures (*.png *.jpg *.jpeg *.bmp)")
+            if f:
+                self.status.setText(setHubPicture(f))
+                self.hubLabel.setText("hub: " + pathlibName(HUB_PICTURE["path"]) if HUB_PICTURE["path"]
+                                      else "hub: each picture itself")
+
+        def clearHub(self):
+            self.status.setText(setHubPicture(None)); self.hubLabel.setText("hub: each picture itself")
+
+        def useFolder(self, folder: pathlib.Path):
+            self.items = picturesIn(folder); self.outFolder = folder / "splitpin_check_results"
+            labelled = sum(1 for _, e in self.items if e)
+            self.source.setText(f"{folder}  ({len(self.items)} pictures, {labelled} with an expected verdict)")
+
+        def chooseFolder(self):
+            folder = QFileDialog.getExistingDirectory(self, "Folder with split pin pictures")
+            if folder:
+                self.useFolder(pathlib.Path(folder))
+
+        def choosePicture(self):
+            f, _ = QFileDialog.getOpenFileName(self, "Split pin picture", "",
+                                               "Pictures (" + " ".join("*" + e for e in EXTENSIONS) + ")")
+            if f:
+                p = pathlib.Path(f)
+                expected = {"OK": "OK", "NOT_OK": "NOT OK"}.get(p.parent.name, "")
+                self.items = [(p, expected)]; self.outFolder = p.parent / "splitpin_check_results"; self.source.setText(f)
+
+        def start(self):
+            if not self.items:
+                self.status.setText("Choose a folder or a picture first."); return
+            self.index, self.results, self.running = 0, [], True
+            self.listbox.clear()
+            self.startButton.setEnabled(False); self.stopButton.setEnabled(True)
+            self.next()
+
+        def stop(self):
+            self.running = False
+            self.status.setText(self.status.text() + " - stopping after this picture")
+
+        def next(self):
+            if not self.running:
+                self.finish(stopped=True); return
+            if self.index >= len(self.items):
+                self.finish(); return
+            path, expected = self.items[self.index]; self.index += 1
+            self.status.setText(f"Picture {self.index} of {len(self.items)}: {path.name} - checking ...")
+            threading.Thread(target=self.work, args=(path, expected), daemon=True).start()   # the worker thread
+
+        def work(self, path, expected):
+            try:
+                out = runCheck(path)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                out = ("ERROR", None, 0.0, f"exception: {e}", "")
+            self.bridge.done.emit((path, expected) + tuple(out))
+
+        def onDone(self, payload):
+            path, expected, verdict, marked, elapsed, reason, values = payload
+            self.results.append((path.name, expected, verdict))
+            text = line(path, expected, verdict, elapsed, reason)
+            print(text + f"\n      {values}", flush=True)
+            if not (self.onlyMismatches.isChecked() and (not expected or expected == verdict)):
+                self.listbox.addItem(text)
+                for v in str(values).split("\n"):
+                    self.listbox.addItem(f"      {v.strip()}")
+                self.listbox.scrollToBottom()
+                if marked is not None:
+                    self.showPicture(marked)
+                    if self.save.isChecked():
+                        self.outFolder.mkdir(exist_ok=True); cv2.imwrite(str(self.outFolder / path.name), marked)
+            self.status.setText(f"Picture {self.index} of {len(self.items)}: {path.name} - {verdict}"
+                                + (f" (expected {expected})" if expected else "") + f"  {elapsed * 1000:.1f} ms")
+            QTimer.singleShot(int(float(self.seconds.currentText()) * 1000), self.next)
+
+        def redraw(self, *_):
+            if self.lastMarked is not None:
+                self.showPicture(self.lastMarked)
+
+        def showPicture(self, marked):
+            self.lastMarked = marked
+            centre = washerCentre(LAST.get("result") or {})
+            if self.zoom.isChecked() and centre is not None:
+                cx, cy = (int(v) for v in centre)
+                y0, x0 = max(0, cy - ZOOM_HALF), max(0, cx - ZOOM_HALF)
+                marked = marked[y0:cy + ZOOM_HALF, x0:cx + ZOOM_HALF]
+            rgb = np.ascontiguousarray(cv2.cvtColor(marked, cv2.COLOR_BGR2RGB))
+            h, w = rgb.shape[:2]
+            image = QImage(rgb.data, w, h, 3 * w, QImage.Format_RGB888).copy()
+            self.picture.setPixmap(QPixmap.fromImage(image).scaled(self.viewW, self.viewH, Qt.KeepAspectRatio,
+                                                                     Qt.SmoothTransformation))
+
+        def finish(self, stopped=False):
+            self.running = False
+            self.startButton.setEnabled(True); self.stopButton.setEnabled(False)
+            counts = {}
+            for _, _, v in self.results:
+                counts[v] = counts.get(v, 0) + 1
+            labelled = [(n, e, v) for n, e, v in self.results if e]
+            right = sum(1 for _, e, v in labelled if e == v)
+            text = ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())) or "nothing checked"
+            if labelled:
+                text += f"; {right} of {len(labelled)} as expected"
+            self.status.setText(f"{'Stopped' if stopped else 'Done'} after {len(self.results)} of {len(self.items)} "
+                                f"pictures - {text}")
+            if labelled:
+                self.listbox.addItem(f"{right} of {len(labelled)} as expected"
+                                     + "".join(f"; X {n}" for n, e, v in labelled if e != v))
+                self.listbox.scrollToBottom()
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    w = SplitPinWindowQt(); w.show()
+    app.exec()
+
+
+def window():
+    """CHANGES 471: the Qt window (checks on a worker thread, as study v5); --tk = the Tk window (checks on its main
+    thread, as before)."""
+    if "--tk" in sys.argv:
+        windowTk()
+    else:
+        windowQt()
 
 
 FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre", "--seconds", "--mem-cap")

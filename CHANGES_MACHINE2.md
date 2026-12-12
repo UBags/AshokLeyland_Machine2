@@ -11197,3 +11197,26 @@ cache given back after each picture. What differs:
 
 **Changed (the window only):** `--mem-cap F` sets PyTorch's share for the run before the model sets load (as the study's
 `--mem-cap`), to test difference 1. Production unchanged.
+
+## 471. GPU memory cap leaves at least 0.8 GB free; the split pin check window in PySide6 (2026-12-12)
+
+**GPU stats (Uddi's laptop, gpu_ui.csv, the check window with 2 s between pictures, 19:10 - 19:18):** clocks 1,460 - 1,910
+MHz, 84 - 89 degC, NVIDIA's thermal slowdown (`0x20`) on most busy seconds - the same clocks and temperatures as study v5's
+window (gpu_v5.csv, 18:49 - 18:56), which held ~1.6 s a check. The difference is the power: in study v5's window and in
+the check window's first minute each picture peaked at 50 - 90 W; from about 19:12 the check window's pictures peak at
+only 30 - 40 W while staying busy longer (about 3 s of every 5). At the same clock, a GPU that draws less power for
+longer is waiting - on memory moved to system RAM, or on the processor - not computing; heat is not what slowed it.
+
+**Changed:**
+- `camera/ModelManager.py` (production, Uddi's decision): PyTorch's cap = `gpuMemoryFraction(total)` =
+  max(0.1, min(`models.gpu.memory.fraction` 0.9, 1 - `models.gpu.memory.free.min.gb` / total)); new tuning key
+  `models.gpu.memory.free.min.gb` = 0.8 in the six properties files. 16 GB: 0.9 (14.4 GB), 4 GB laptop: 0.8 (3.2 GB, study
+  v5's cap), 3.68 GB: 0.78. The worker's log line gives the share, the GB and both keys.
+- `DryRun_SplitPin_Check_UI.py` (both folders): the window rewritten in PySide6 (`windowQt`), the checks on a worker
+  thread of the Qt window exactly as study v5's window runs them (threading.Thread, a Signal back, the next picture the
+  chosen gap after the last result by QTimer). Same controls (Run all / Stop, Folder, Picture, Model, Side, hub picture,
+  seconds, only mismatches, zoom, save), list and picture. The Tk window kept as `windowTk` (`--tk`).
+
+**Run (sandbox):** `gpuMemoryFraction` 3.68 / 4 / 8 / 15.9 / 16 GB -> 0.78 / 0.80 / 0.90 / 0.90 / 0.90. The Qt window under
+Xvfb: 945 x 687 px, Run all pressed - every picture's `measure` on a worker thread (`Thread-n (work)`), pictures and list
+filled, status updated. DryRun_Tuning_Keys 307 / 307 on both machines; verifier ALL EQUIVALENT on both.

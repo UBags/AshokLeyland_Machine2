@@ -493,7 +493,7 @@ On the laptop first (PowerShell, from the repo):
 the same with `--side auto` and on a folder of labelled good / bad pictures; the verdicts as v5's window.
 
 On the plant PC with the new exe (both machines; Machine 2 first):
-- the worker's start: "PyTorch capped at 90% of the GPU's ... GB (models.gpu.memory.fraction)", "3 model sets (MobileSAM +
+- the worker's start: "PyTorch capped at 90% of the GPU's ... GB (... GB; models.gpu.memory.fraction 0.9, at least 0.8 GB left free)" (CHANGES 471), "3 model sets (MobileSAM +
   YOLO) on cuda in ... s", "split pin model sets warmed up in ... s"; the worker still ready well inside its start-up time;
 - every split pin check: the verdict line with method v5 and the values, and the `CheckSplitPinAndWasher (v5) time:` line -
   the times against 1.5 s ideal / 2 s average; no "GPU out of memory" line; the other checks' times as before;

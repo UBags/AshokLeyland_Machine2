@@ -151,6 +151,10 @@ import logutils.AbstractSlaveLogger  # noqa: F401 - was "from logutils.AbstractS
 # 4 GB laptop; Uddi: 0.9 in production, both machines). 0 = no cap. Set before the first model is loaded.
 from Configuration import CosThetaConfigurator    # noqa: E402
 GPU_MEMORY_FRACTION = CosThetaConfigurator.getTuning("models.gpu.memory.fraction", 0.9, minimum=0.0)
+# CHANGES 471 (Uddi 2026-12-12): at least this much of the GPU's memory left to everything else (Windows, the display,
+# other programs) - the cap is min(models.gpu.memory.fraction, 1 - this / the card's memory): 0.9 on a 16 GB card, 0.8
+# on a 4 GB laptop (study v5's 0.8 there); 0 = the fraction alone
+GPU_MEMORY_FREE_MIN_GB = CosThetaConfigurator.getTuning("models.gpu.memory.free.min.gb", 0.8, minimum=0.0)
 
 # --- Add MobileSAM to path ---
 _PROJECT_ROOT = get_project_root()
@@ -433,10 +437,23 @@ class ModelManager:
                 logBoth('logWarning', ModelManager.logSource, f"models.gpu.memory.fraction {GPU_MEMORY_FRACTION} > 1 - no "
                                                               f"GPU memory cap", Logger.RISK)
             return
-        torch.cuda.set_per_process_memory_fraction(float(GPU_MEMORY_FRACTION), 0)
         total = torch.cuda.get_device_properties(0).total_memory / 1024 ** 3
-        logBoth('logInfo', ModelManager.logSource, f"PyTorch capped at {float(GPU_MEMORY_FRACTION):.0%} of the GPU's "
-                                                   f"{total:.1f} GB (models.gpu.memory.fraction)", Logger.GENERAL)
+        fraction = ModelManager.gpuMemoryFraction(total)
+        torch.cuda.set_per_process_memory_fraction(fraction, 0)
+        logBoth('logInfo', ModelManager.logSource, f"PyTorch capped at {fraction:.0%} of the GPU's {total:.1f} GB "
+                                                   f"({fraction * total:.2f} GB; models.gpu.memory.fraction "
+                                                   f"{float(GPU_MEMORY_FRACTION):g}, at least "
+                                                   f"{float(GPU_MEMORY_FREE_MIN_GB):g} GB left free)", Logger.GENERAL)
+
+    @staticmethod
+    def gpuMemoryFraction(totalGb: float) -> float:
+        """CHANGES 471: PyTorch's share of a card of totalGb GB - models.gpu.memory.fraction, but never so much that less
+        than models.gpu.memory.free.min.gb stays free: min(fraction, 1 - free / total), not below 0.1."""
+        fraction = float(GPU_MEMORY_FRACTION)
+        free = float(GPU_MEMORY_FREE_MIN_GB)
+        if free > 0 and totalGb > 0:
+            fraction = min(fraction, 1.0 - free / float(totalGb))
+        return max(0.1, fraction)
 
     def _loadModelSet(self, k: int) -> dict:
         """One model set exactly as study v5's loadSet: its own MobileSAM model (vit_t, mobile_sam.pt) and predictor, its own

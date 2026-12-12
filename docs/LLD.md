@@ -494,7 +494,8 @@ shared predictor / YOLO the other checks use. `runParallel(fn, items, parallel=T
 each, all finished before it returns; a thread that ran out of GPU memory -> after all are done, the cache given back and
 its item run again on set 0 (the note says so); any other exception raised; parallel False / no CUDA -> set 0, one item
 after another. One call at a time; a call from inside fn raises. `capGpuMemory()`: `models.gpu.memory.fraction` (0.9; 0
-= none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`).
+= none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`); since CHANGES
+471 `gpuMemoryFraction(total)` = max(0.1, min(fraction, 1 - `models.gpu.memory.free.min.gb` (0.8) / total)).
 `freeGpuCache()`, `isOutOfMemory()`.
 
 **Bung check combined** (CHANGES 461, cap press): `CheckBung.checkCapPressBung` -> `checkCapPressBung_Combined` (or `checkCapPressBung_Old`
