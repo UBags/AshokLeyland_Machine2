@@ -499,8 +499,9 @@ On the plant PC with the new exe (both machines; Machine 2 first):
   the times against 1.5 s ideal / 2 s average; no "GPU out of memory" line; the other checks' times as before;
 - parallel against sequential on the RTX 5060 Ti: `vision.siemens.splitpinandwasher.v5.parallel=False` for part of a shift
   (restart after the change), the time lines compared;
-- good split pins OK, legs not bent round / no pin NOT OK; the picture: washer outline dark green, head outline dark blue,
-  legs red, region X's boundary green / red, no values on it;
+- good split pins OK, legs not bent round / no pin NOT OK; the picture: washer outline dark green, the head's mask painted
+  green (a fallback head: its oval's outline green; CHANGES 467), legs green on an OK picture / red on a NOT OK one,
+  region X's boundary green / red, no values on it;
 - Machine Settings -> Test each Vision Check: the split pin test before the hub test -> "run first: Hub and bottom bearing
   with an OK result (its hub centre is needed)"; after the hub test OK it runs.
 

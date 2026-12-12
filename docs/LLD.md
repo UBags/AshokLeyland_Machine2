@@ -481,7 +481,8 @@ the hub holes not found in the gamma-2.0 masks -> that centre + the washer's hub
 cap is ModelManager's (0.9); no nvidia-smi readings; matrix products without TF32 during the check, as the study runs
 (`ModelManager.load_models` switches TF32 on for the other checks on Ampere and later GPUs; switched back afterwards). `measure()` gives PyTorch's GPU cache back before (what earlier
 checks left reserved) and after the picture. Picture (`markedPicture`, outlines only): the scallop outline dark green, the
-head's outline dark blue, the legs outside the washer red, direction 1 (head -> washer centre -> E) yellow, region X's
+head green - its mask painted, or v1's oval outline for a fallback head (CHANGES 467; dark blue outline before) -, the legs
+outside the washer green on an OK picture / red on a NOT OK one (CHANGES 467; always red before), direction 1 (head -> washer centre -> E) yellow, region X's
 arc and edges green OK / red NOT OK; no washer -> a red frame. Log: the verdict line with the values (disc centre, masks
 per gamma, hub holes, washer agreement, head, cross-verification, region X) and a time line (each gamma's embed / YOLO /
 boxes / grid, each stage, the GPU cache freed).

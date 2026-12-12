@@ -11123,3 +11123,29 @@ old checks (4): 22 / 22 identical (verdict, gamma, picture md5, every log line, 
 arguments (and `owner` / `saveRhsPicture`) and the result through to the new methods. Verifier
 ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303; every changed Python file compiles; no old name left
 outside the wrappers, the history and `archive/`.
+
+## 467. Split pin picture: the head green, the legs green when OK (2026-12-12)
+
+**Asked (Uddi 2026-12-12):** in the final picture of the split pin + washer check, (1) instead of the blue outline paint
+the pin head's mask green; a head found by the fallback (no mask of its own) gets a green circle; the head's colour is
+always green. (2) On an OK picture the legs drawn over the split pin and washer green instead of red.
+
+**Changed (`camera/SplitPinV5.markedPicture`, the production picture of the v5 method):**
+- The head (confirmed): its mask (`res["head"]["best"]["mask"]`, the crop's coordinates) painted green
+  (`HEAD_COLOUR` (0, 200, 0), `HEAD_ALPHA` 0.55, as the legs are painted). A head from v1's oval search (CHANGES 456,
+  `fallback=True`: its "mask" is the filled oval, not a segmentation) - and a missing / empty mask - gets that oval's
+  outline in green, 2 px (the outline drawn dark blue before).
+- The legs outside the washer: `LEGS_OK_COLOUR` green (0, 200, 0) when the verdict is OK, `LEGS_COLOUR` red otherwise
+  (always red before).
+- The washer's scallop outline is now drawn after the head's paint, so it stays visible over it. Direction 1, region X's
+  boundary and the no-washer red frame are unchanged. No text or values on the picture.
+- The v2 method's picture (`CheckSplitPinAndWasher.markedPicture`, not used with `method=v5`) unchanged.
+- Reference commit 3eeab2c (SplitPinV5.py) in both manifests.
+
+**Run (sandbox):** `markedPicture` on a made-up result (a 15 px head mask, a leg band, a washer outline): head painted
+green (57, 167, 57) inside and at its edge for a real head; for a fallback head only its outline green (0, 200, 0), the
+inside untouched; a leg pixel green (57, 167, 57) on OK, red (57, 57, 197) on NOT OK; the background untouched.
+Verifier ALL EQUIVALENT on both machines. The check's results are not touched (only the drawing), so
+`DryRun_SplitPin_Check_UI.py --auto` (stage results) is unaffected; not run here (no YOLO weights).
+
+**Not run:** real split pin pictures on the laptop (the window shows the production picture).

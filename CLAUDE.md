@@ -190,8 +190,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   laptop RTX 3050 4 GB. `DryRun_SplitPin_Check_UI.py --auto` (method v5) compares production with study v5's own
   `loadOne` stage by stage on the same picture and disc centre (`--hub-centre`, default the study's 644,342) - every
   result must be identical; run it after changing either. The vision test needs the hub test OK before the split pin
-  test. Picture: scallop outline dark green, head outline dark blue, legs outside the washer red, direction 1 yellow,
-  region X's boundary green / red. **The paragraph below is the v2 method (CHANGES 337 - 458).**
+  test. Picture: scallop outline dark green, the head always green (CHANGES 467: its mask painted; a head from v1's oval
+  fallback - no mask of its own - that oval's outline; dark blue outline before), legs outside the washer green on an OK
+  picture / red on a NOT OK one (always red before 467), direction 1 yellow, region X's boundary green / red. Reference
+  commit 3eeab2c (SplitPinV5.py since 467). **The paragraph below is the v2 method (CHANGES 337 - 458).**
 - **Split pin + washer check (CHANGES 307, Uddi 2026-12-01):** `camera/CheckSplitPinAndWasher.py` = the default path of
   `Study_SplitPin_Steps_NoColour_v2.py` since CHANGES 337 (Uddi 2026-12-03; was v1's as of 306), function by function,
   with the same values (`vision.<vendor>.splitpinandwasher.*`, 136 keys - `head.top.*` / `head.outline.*` for v2's head
