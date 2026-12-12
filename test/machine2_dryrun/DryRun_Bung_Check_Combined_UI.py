@@ -22,7 +22,8 @@ NOT OK buzz on the new check's verdict, utils/VerdictSound.playVerdictSound - Wi
 the masks as study v5 makes them - boxes 16, grid points 32 a decoder call, areas on the GPU; the same masks; on by
 default again since CHANGES 464 - the faster with gamma 2 alone first; --unbatched unticks it), "Gamma 2 alone first" (CHANGES 463: the first
 gamma segmented alone, then the rest 3 at a time - the same result; off / --first-in-batch = 2, 6, 3 together).
-The text box's times line also has the breach step's stages (CHANGES 463): breach.setimage, .yolo, .boxes, .grid, .rest.
+"Press" (CHANGES 465: cap = CheckBung.checkBung_Combined / _Old, state 24; component = CheckNoCapBung.checkNoCapBung_Combined /
+_Old, state 13; --press). The text box's times line also has the breach step's stages (CHANGES 463): breach.setimage, .yolo, .boxes, .grid, .rest.
 Pictures (no text on them, titles with the times above): left - the old check's result picture (the picture as taken
 when "Compare with old" is off); middle - step 1, the hub's holes and the bung's holes: the SAM masks of the chosen
 gamma on the picture SAM was given (each mask its own colour; the hub's holes found ringed blue, the bung's holes
@@ -34,7 +35,7 @@ Pictures in subfolders OK / NOT_OK (or GOOD / BAD) are labelled: the summary cou
 labels. <folder>/bung_results/bung_combined_<date-time>.csv, rewritten after every picture.
 
   python test/machine2_dryrun/DryRun_Bung_Check_Combined_UI.py [folder] [--model DOST|DOSTPLUS|auto]
-         [--hub-centre x,y] [--no-old] [--sequential] [--unbatched] [--first-in-batch] [--run-all] [--auto [--limit N]]
+         [--hub-centre x,y] [--no-old] [--sequential] [--unbatched] [--first-in-batch] [--press cap|component] [--run-all] [--auto [--limit N]]
 --run-all: the window starts Run all as it opens. --auto: no window - every picture of the folder, the lines on the terminal, the summary at the end.
 Without the YOLO weights (the sandbox) a stand-in with no boxes: the generators use their grid points only, so the
 verdicts there say nothing about the plant - only that the steps run.
@@ -96,6 +97,7 @@ def setUp():
     import camera.CheckBung as CB
     import camera.BungSegmenter as BS
     import camera.BungAnnulus_v2 as V2
+    import camera.CheckNoCapBung as CNB
     original = SL.logBoth
     captured = []
 
@@ -105,7 +107,7 @@ def setUp():
             return original(level, src, text, *a, **k)
         except Exception:
             print(text, flush=True)
-    for module in (SL, CB, BS, V2):
+    for module in (SL, CB, BS, V2, CNB):
         if hasattr(module, "logBoth"):
             module.logBoth = logBoth
     return captured
@@ -157,21 +159,37 @@ def pictures(folder: pathlib.Path):
 
 # ----------------------------------------------------------------------------------------------------------- one run
 
-def runOne(item, modelChoice, compareOld, captured):
+PRESS = {"which": "cap"}       # CHANGES 465: "cap" = CheckBung (state 24), "component" = CheckNoCapBung (state 13)
+
+
+def setPress(which: str):
+    PRESS["which"] = "component" if str(which).lower().startswith("comp") else "cap"
+
+
+def checks():
+    """(new check, old check, class holding lastTrace) of the chosen press."""
     from camera.CheckBung import CheckBung
+    from camera.CheckNoCapBung import CheckNoCapBung
+    if PRESS["which"] == "component":
+        return CheckNoCapBung.checkNoCapBung_Combined, CheckNoCapBung.checkNoCapBung_Old, CheckNoCapBung
+    return CheckBung.checkBung_Combined, CheckBung.checkBung_Old, CheckBung
+
+
+def runOne(item, modelChoice, compareOld, captured):
+    newCheck, oldCheck, owner = checks()
     image = cv2.imread(str(item["path"]))
     model = item["model"] if modelChoice == "auto" and item["model"] else ("DOST" if modelChoice == "auto" else modelChoice)
     del captured[:]
     t = time.perf_counter()
-    newPicture, newOk, newGamma = CheckBung.checkBung_Combined(image.copy(), QR[model], None)
+    newPicture, newOk, newGamma = newCheck(image.copy(), QR[model], None)
     newTime = time.perf_counter() - t
-    trace = dict(CheckBung.lastTrace)
+    trace = dict(owner.lastTrace)
     newLog = list(captured)
     old = None
     if compareOld:
         del captured[:]
         t = time.perf_counter()
-        oldPicture, oldOk, oldGamma = CheckBung.checkBung_Old(image.copy(), QR[model], None)
+        oldPicture, oldOk, oldGamma = oldCheck(image.copy(), QR[model], None)
         old = dict(picture=oldPicture, ok=bool(oldOk), gamma=oldGamma, time=time.perf_counter() - t, log=list(captured))
     return dict(item=item, model=model, image=image, new=dict(picture=newPicture, ok=bool(newOk), gamma=newGamma,
                                                                time=newTime, log=newLog, trace=trace), old=old)
@@ -183,7 +201,7 @@ def lines(r):
     times = tr.get("times", {})
     hub = found.get("hub") or {}
     name = r["item"]["path"].name
-    out = [f"NEW  {name}  {r['model']}  {'OK' if r['new']['ok'] else 'NOT OK'}  bung gamma {r['new']['gamma']}  "
+    out = [f"NEW  {name}  {r['model']}  {PRESS['which']} press  {'OK' if r['new']['ok'] else 'NOT OK'}  bung gamma {r['new']['gamma']}  "
            f"{r['new']['time']:.2f} s  (label {r['item']['label'] or '-'})",
            f"     reason: {tr.get('reason', '')}",
            "     times: " + ", ".join(f"{k} {v:.2f} s" for k, v in times.items() if isinstance(v, float))
@@ -203,7 +221,7 @@ def csvRow(r):
     tr = r["new"]["trace"]
     hub = (tr.get("found") or {}).get("hub") or {}
     times = tr.get("times", {})
-    row = dict(picture=str(r["item"]["path"]), model=r["model"], label=r["item"]["label"] or "",
+    row = dict(picture=str(r["item"]["path"]), model=r["model"], press=PRESS["which"], label=r["item"]["label"] or "",
                new_verdict="OK" if r["new"]["ok"] else "NOT OK", new_bung_gamma=r["new"]["gamma"],
                new_time=round(r["new"]["time"], 3), hub_found=bool(hub.get("found")),
                hub_cx=round(hub["cx"], 1) if hub.get("found") else "", hub_cy=round(hub["cy"], 1) if hub.get("found") else "",
@@ -324,6 +342,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     soundVar = tk.BooleanVar(value=True)
     batchedVar = tk.BooleanVar(value="--unbatched" not in sys.argv)
     firstVar = tk.BooleanVar(value="--first-in-batch" not in sys.argv)
+    pressVar = tk.StringVar(value=PRESS["which"])
     status = tk.StringVar(value="")
 
     def items():
@@ -344,6 +363,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
         setParallel(parVar.get())
         setBatched(batchedVar.get())
         setFirstAlone(firstVar.get())
+        setPress(pressVar.get())
         try:
             cx, cy = float(cxVar.get()), float(cyVar.get())
             setHubCentre((cx, cy))
@@ -401,6 +421,8 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     ttk.Combobox(bar2, textvariable=gapVar, values=[f"{0.5 * k:.1f}" for k in range(1, 11)], width=5,
                  state="readonly").pack(side="left", padx=(2, 12))
     ttk.Checkbutton(bar2, text="Sound (OK / NOT OK)", variable=soundVar).pack(side="left")
+    ttk.Label(bar2, text="Press").pack(side="left", padx=(12, 2))
+    ttk.Combobox(bar2, textvariable=pressVar, values=["cap", "component"], width=10, state="readonly").pack(side="left")
     ttk.Checkbutton(bar2, text="Batched masks (v5)", variable=batchedVar).pack(side="left", padx=12)
     ttk.Checkbutton(bar2, text="Gamma 2 alone first", variable=firstVar).pack(side="left")
     ttk.Label(root, textvariable=status).pack(fill="x", padx=4)
@@ -527,7 +549,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
 
 def main():
     folder = next((pathlib.Path(a) for a in sys.argv[1:] if not a.startswith("--") and
-                   sys.argv[sys.argv.index(a) - 1] not in ("--model", "--hub-centre", "--limit")), None)
+                   sys.argv[sys.argv.index(a) - 1] not in ("--model", "--hub-centre", "--limit", "--press")), None)
     folder = folder or (HERE / "bung_images_20261113" if (HERE / "bung_images_20261113").is_dir()
                         else HERE.parent / "machine2_dryrun" / "bung_images_20261113")
     modelChoice = arg("--model", "auto")
@@ -536,6 +558,7 @@ def main():
     setParallel("--sequential" not in sys.argv)
     setBatched("--unbatched" not in sys.argv)
     setFirstAlone("--first-in-batch" not in sys.argv)
+    setPress(arg("--press", "cap"))
     setHubCentre(hubCentre)
     if "--auto" in sys.argv:
         auto(folder.resolve(), modelChoice, "--no-old" not in sys.argv, captured)

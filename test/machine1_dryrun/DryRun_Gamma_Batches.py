@@ -224,7 +224,7 @@ def main():
                     marked, ok, gamma = check(im.copy(), QR[m], None)
                     return {"ok": bool(ok), "gamma": gamma, "picture": digest(marked) if marked is not None else None}
                 checks = [("CheckBung", lambda: bung(CheckBung.checkBung_Old)),      # CHANGES 461: the path of CHANGES 460
-                          ("CheckNoCapBung", lambda: bung(CheckNoCapBung.checkNoCapBung))]
+                          ("CheckNoCapBung", lambda: bung(CheckNoCapBung.checkNoCapBung_Old))]   # CHANGES 465: idem
             for title, fn in checks:
                 try:
                     old, tOld, sOld = run(fn, False)

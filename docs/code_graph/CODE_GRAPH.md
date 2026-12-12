@@ -240,6 +240,7 @@ flowchart TB
   FH -.->|"gammas 3 at a time on the model sets (CHANGES 460)"| MM
   BS -.->|"bung gammas 3 at a time on the model sets, GammaBatches (CHANGES 460)"| MM
   CB -.->|"checkBung_Combined: findHolesForBungCheck, seating + breach on two model sets (CHANGES 461)"| FH
+  NCB -.->|"checkNoCapBung_Combined = CheckBung.checkBung_Combined (CHANGES 465)"| CB
   CP -.-> MM
   SP -.->|"v2: own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
@@ -273,7 +274,8 @@ SVG: [`3_camera.svg`](3_camera.svg)
   - Bung check combined (CHANGES 461): `CheckBung.checkBung` -> `checkBung_Combined` (`vision.<vendor>.bung.check.method`;
     `old` = `checkBung_Old`): `FindHubHoles.findHolesForBungCheck` gives the hub's holes, the hub centre and the bung's
     holes from one segmentation per gamma (3 at a time on the model sets); seating and breach then run on two model sets
-    at the same time. CheckNoCapBung unchanged.
+    at the same time. Since CHANGES 465 `CheckNoCapBung.checkNoCapBung` -> `checkNoCapBung_Combined` (=
+    `CheckBung.checkBung_Combined` with `owner=CheckNoCapBung`) or `checkNoCapBung_Old`, by the same key.
   - Gamma batches (CHANGES 460): `FindHubHoles`' two wide-annulus searches (`_gammaCandidates`) and the bung checks'
     hole-pattern loop (`BungSegmenter.GammaBatches`, asked by `CheckBung` / `CheckNoCapBung`) make their gammas'
     masks 3 at a time on the same model sets (`ModelManager.generateMasks`: a copy of the check's generator per set),

@@ -256,7 +256,13 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   YOLO, boxes, grid, rest; SAM / YOLO wrapped in CheckBung, BungAnnulus_v2 untouched). Reference commit 3bb3e2d.
   CHANGES 464: batched True again - with gamma 2 alone it is the faster (laptop, good DOST 11: mean 1.45 s batched vs
   2.50 s per box; good DOSTPLUS 21: 1.43 s); 463's "slower" was three batched sets on one GPU. Reference commit 55a7315.
-  Open: NOT OK pictures run all six gammas (DOST 15 bad: mean 3.97 s, max 6.67 s); 2 of 19 DOSTPLUS labelled NOT OK pass.
+  Open: NOT OK pictures run all six gammas (DOST 15 bad: mean 3.97 s, max 6.67 s); 2 of 19 DOSTPLUS labelled NOT OK pass
+  (borderline, not to be told apart from the top camera - accepted, Uddi 2026-12-12).
+  **CHANGES 465 (Uddi 2026-12-12): the component press too.** `CheckNoCapBung.checkNoCapBung` (state 13) dispatches by the
+  same key: combined = `checkNoCapBung_Combined` = `CheckBung.checkBung_Combined(..., owner=CheckNoCapBung,
+  saveRhsPicture=True)` (its own log name / lastTrace, an RHS picture saved as "NoCapBung" as before), old =
+  `checkNoCapBung_Old` (the check until 464, unchanged). checkBung_Old and checkNoCapBung_Old differed only in that
+  picture save and the names. The camera server's calls are unchanged.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
@@ -359,7 +365,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 33 Test each Vision Check (Machine Settings, costheta@123): ready, each check in order with OK / NOT OK and the picture, "run first" refusals, a cycle meanwhile undisturbed, the server process gone when the window closes (CHANGES 416) | Plant 8 Dec 08:02 (CHANGES 417 exe): ready in 8 s; knuckle 1.11 s, hub OK 1.06 s, top bearing 0.75 s; on close the server ended by itself in 0.5 s (exit 0), worker gone, nothing left over. Not yet: the remaining checks, refusals, a cycle meanwhile |
 | 34 Split pin check v5 (CHANGES 459): worker log "PyTorch capped at 90 %", "3 model sets", "split pin model sets warmed up in ... s"; per check the `CheckSplitPinAndWasher (v5) time:` line - times against 1.5 s / 2 s, parallel vs sequential (`vision.siemens.splitpinandwasher.v5.parallel`); verdicts on good / bad split pins as v5's window on the laptop; no out-of-memory line; the vision test's split pin refused before the hub test | Not reported yet |
 | 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
-| 36 Bung check combined (CHANGES 461 - 463): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
+| 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

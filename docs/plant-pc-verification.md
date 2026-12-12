@@ -516,7 +516,7 @@ On the plant PC with the new exe (Machine 2 first): cap, bung and split pin verd
 line; `vision.siemens.hubholes.gammas.parallel=False` and `vision.siemens.bung.gammas.parallel=False` for part of a shift
 (restart) to compare times.
 
-## Step 36 - Bung check combined (CHANGES 461 - 463)
+## Step 36 - Bung check combined (CHANGES 461 - 465)
 
 On the laptop first (PowerShell, from the repo):
 `python test\machine2_dryrun\DryRun_Bung_Check_Combined_UI.py <labelled folder>` - Run all with "Compare with old": the new
@@ -532,3 +532,8 @@ CHANGES 463: Run all twice with "Compare with old" off - "Gamma 2 alone first" o
 (segmentation) and the verdicts (must be the same); the text box's times line and the `[CheckBung] Breach times:` lines
 show where the breach step's time goes (set_image, YOLO, boxes, grid, rest). "Batched masks (v5)" on (CHANGES 464:
 the faster with gamma 2 alone first).
+
+CHANGES 465: the component press (state 13) runs the same combined check. Laptop: the window's "Press" box set to
+"component" (or `--press component`), Run all with "Compare with old" on the labelled DOST / DOSTPLUS folders - verdicts
+and times as the cap press. Plant: the `[CheckNoCapBung] summary ... (combined check, x s)` lines of a shift;
+`vision.siemens.bung.check.method=old` (restart) takes both presses back to the checks before 461.

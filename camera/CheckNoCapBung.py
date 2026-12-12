@@ -109,8 +109,38 @@ class CheckNoCapBung:
         result[:ch, :cw] = cropped
         return result
 
+    # ------------------------------------------------------------------ CHANGES 465 (Uddi 2026-12-12)
+
+    lastTrace: Dict[str, Any] = {}      # the last checkNoCapBung_Combined's steps and times (dry runs, test windows)
+
     @staticmethod
     def checkNoCapBung(
+            anImage: np.ndarray,
+            componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None
+    ) -> Tuple[np.ndarray | None, bool, None | float]:
+        """The bung check before the component press (state 13): vision.bung.check.method "combined" =
+        checkNoCapBung_Combined (CHANGES 465, the cap press's combined check of CHANGES 461 - 464), "old" =
+        checkNoCapBung_Old (the check until CHANGES 464). Same arguments and result. One key for both presses."""
+        if SAM_AVAILABLE and BS_MODULE.bungCheckMethod() == "old":
+            return CheckNoCapBung.checkNoCapBung_Old(anImage, componentQRCode, bearing_geometry)
+        return CheckNoCapBung.checkNoCapBung_Combined(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkNoCapBung_Combined(
+            anImage: np.ndarray,
+            componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None
+    ) -> Tuple[np.ndarray | None, bool, None | float]:
+        """CheckBung.checkBung_Combined (the hub's holes, the hub centre and the bung's holes from one segmentation per
+        gamma; seating and breach at the same time) with this class's name in the log lines, its lastTrace and its crop,
+        and an RHS part's picture saved as "NoCapBung" - as checkNoCapBung_Old differs from CheckBung.checkBung_Old."""
+        from camera.CheckBung import CheckBung
+        return CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung,
+                                            saveRhsPicture=True)
+
+    @staticmethod
+    def checkNoCapBung_Old(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None

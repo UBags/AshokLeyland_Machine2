@@ -519,6 +519,11 @@ with one segmentation when the first gamma decides. The breach step (unbatched) 
 `CheckBung._TimedPredictor` / `_TimedYolo` (calls passed through unchanged, timed: set_image, box prompts, point prompts,
 YOLO) -> `trace["times"]["breach.setimage|yolo|boxes|grid|rest"]` and the `[CheckBung] Breach times:` line.
 CHANGES 464: both batched keys True again (with the first gamma alone, batched is the faster on the laptop).
+CHANGES 465: `CheckNoCapBung.checkNoCapBung` (state 13) -> `checkNoCapBung_Combined` (or `checkNoCapBung_Old` by the same
+key) = `CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung, saveRhsPicture=True)`:
+`owner` gives the log lines' name (`[CheckNoCapBung]`), the log source, the `lastTrace` it fills and the 300 x 300 crop;
+`saveRhsPicture` saves an RHS part's picture as "NoCapBung" after the QR code is read (as `checkNoCapBung_Old`). The old
+methods differed only in that save and the names, so the component press gets the cap press's combined check as it is.
 
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i

@@ -11051,3 +11051,45 @@ Reference commit 55a7315 (FindHubHoles.py, BungSegmenter.py).
 
 **Open:** NOT OK pictures segment all six gammas (DOST 3.97 s mean, 6.67 s max); 2 of 19 DOSTPLUS pictures labelled
 NOT OK pass the combined check - to be compared with the old check before going further.
+
+## 465. The component press's bung check combined too (2026-12-12)
+
+**Asked (Uddi 2026-12-12):** "rename the old checkBung() as checkBung_old() in both ComponentPress and Cap Press, and bake
+the revised implementation into a new checkBung() method." The 2 DOSTPLUS pictures labelled NOT OK that pass (CHANGES 464)
+are borderline OK and cannot be told apart from the top camera - accepted.
+
+**Found:** the cap press already had it (CHANGES 461): `CheckBung.checkBung` dispatches to `checkBung_Combined`, with
+`checkBung_Old` kept. `CheckNoCapBung.checkNoCapBung` was still the old check. Compared line by line (names normalised),
+`checkNoCapBung` and `checkBung_Old` differ only in one line: an RHS part's picture saved as "NoCapBung"
+(`saveImage`) after the QR code is read - plus the log name and one docstring word.
+
+**Changed:**
+- `CheckNoCapBung.checkNoCapBung` renamed `checkNoCapBung_Old` (body unchanged). New `checkNoCapBung` (same arguments,
+  same result - the camera server's call is unchanged) dispatches by `vision.<vendor>.bung.check.method` (one key for
+  both presses): combined -> new `checkNoCapBung_Combined`, old -> `checkNoCapBung_Old`.
+- `checkNoCapBung_Combined` = `CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry,
+  owner=CheckNoCapBung, saveRhsPicture=True)`. `checkBung_Combined` got the two keyword arguments (defaults = before):
+  `owner` gives the log lines' name, the log source, the `lastTrace` filled and the 300 x 300 crop; `saveRhsPicture`
+  makes the RHS picture save of the old component-press check. One implementation for both presses, so they cannot
+  drift apart. New `CheckNoCapBung.lastTrace`.
+- `DryRun_Bung_Check_Combined_UI.py` (both folders): "Press" box (cap / component, `--press`), the press in the NEW line
+  and the csv; CheckNoCapBung's log lines captured. `DryRun_Gamma_Batches.py` (both): CheckNoCapBung's entry calls
+  `checkNoCapBung_Old` (it tests the old loop's gamma batches, as CheckBung's entry since 461).
+- Comments of the key in the six properties files; the comment in BungSegmenter; docs (CLAUDE.md, HLD, LLD,
+  plant-pc-verification step 36, READMEs, code graph 3_camera).
+
+**Run (sandbox, CPU, no YOLO weights):**
+- Before / after on 9 scenarios through the combined path - the real `findHolesForBungCheck` on A01 (hub not found
+  without YOLO) and 8 with `findHolesForBungCheck` replaced by fixed results so that the seating and breach steps run for
+  real: DOST OK, DOST with the 300 x 300 crop, no bung pattern, wrong hole count, no hub and no checkHub() centre;
+  DOSTPLUS OK, no hub, wrong count. `checkBung` after = `checkBung_Combined` before and `checkNoCapBung` after =
+  `checkBung_Combined` before: verdict, gamma, result picture (md5), every log line (the name normalised, times masked)
+  and the trace identical - 18 / 18. `checkNoCapBung_Old` after = `checkNoCapBung` before and `checkBung_Old` after =
+  before on A01 (DOST, checkHub() centre given) and C01 (DOSTPLUS): 4 / 4 identical.
+- Routing: method old / OLD -> both `_Old`; combined / an unknown value -> both combined. The RHS picture saved by the
+  component press only (RH QR code), not for LH, never by the cap press. Log sources `camera.CheckNoCapBung.CheckNoCapBung`
+  / `camera.CheckBung.CheckBung` (as before). `None` picture / QR code -> NOT OK as before.
+- `DryRun_Bung_Check_Combined_UI.py --auto --limit 1 --press component`: runs, NEW and OLD lines. Verifier ALL EQUIVALENT
+  on both machines; DryRun_Tuning_Keys 303 / 303 on both.
+
+**Not run:** the laptop GPU on the component-press pictures (the window's Press box), the plant.
