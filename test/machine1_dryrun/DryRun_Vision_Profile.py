@@ -16,6 +16,8 @@ seconds can add up to more than the wall time ("parallel" marks those checks).
   --type  DOST_LHS / DOST_RHS / DOSTPLUS_LHS / DOSTPLUS_RHS (default: DOST_LHS and DOSTPLUS_RHS)
   --runs  runs of the component (default 3; the first is shown apart - the models' first use)
   --single cap and split pin once on their picture instead of the camera server's 3-picture runs
+  --cprofile  also Python's profiler round each check of the last run: its 25 most expensive functions (cumulative
+              and own time) - where the time outside the four timed calls goes (top bearing, cap, the nut's encoding)
 Needs the models (MobileSAM, YOLO) as in production; a CUDA GPU for times that mean anything.
 """
 import argparse
@@ -119,6 +121,32 @@ def bungPicture(model):
     return None
 
 
+def profiledRun(pictures, modelType, side, vote):
+    """runChecks with cProfile round each check (A.runChecks' onStart / onResult); the top functions printed per check."""
+    import cProfile
+    import io
+    import pstats
+    current = {}
+
+    def onStart(key):
+        current["p"] = cProfile.Profile()
+        current["p"].enable()
+
+    def onResult(result):
+        prof = current.pop("p", None)
+        if prof is None or not result["loaded"]:
+            return
+        prof.disable()
+        for order in ("cumulative", "tottime"):
+            out = io.StringIO()
+            pstats.Stats(prof, stream=out).strip_dirs().sort_stats(order).print_stats(25)
+            text = out.getvalue()
+            start = text.find("   ncalls")
+            print(f"\n--- cProfile {result['name']} ({result['secs']:.2f} s), by {order} ---\n" + text[start:].rstrip(),
+                  flush=True)
+    return A.runChecks(pictures, modelType, side, vote=vote, onResult=onResult, onStart=onStart)
+
+
 def report(title, runs):
     """runs: list of (results, stats) of one or more runs; the mean per run."""
     print(f"\n=== {title} ({len(runs)} run(s), mean per run; GPU: {torch.cuda.get_device_name(0) if CUDA else 'none - CPU'}) ===")
@@ -154,6 +182,7 @@ def main():
     ap.add_argument("--type", action="append")
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--single", action="store_true")
+    ap.add_argument("--cprofile", action="store_true")
     args = ap.parse_args()
     instrument()
     yoloStandIn()
@@ -168,7 +197,9 @@ def main():
         runs = []
         for i in range(max(1, args.runs)):
             stats.clear()
-            results = A.runChecks(pictures, modelType, side, vote=not args.single)
+            last = args.cprofile and i == max(1, args.runs) - 1
+            results = (profiledRun(pictures, modelType, side, not args.single) if last
+                       else A.runChecks(pictures, modelType, side, vote=not args.single))
             snapshot = {k: {kind: list(v) for kind, v in d.items()} for k, d in stats.items()}
             snapshot = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0.0]),
                                                {k: collections.defaultdict(lambda: [0, 0.0], d) for k, d in snapshot.items()})
