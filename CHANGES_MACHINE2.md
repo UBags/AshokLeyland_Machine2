@@ -11093,3 +11093,33 @@ are borderline OK and cannot be told apart from the top camera - accepted.
   on both machines; DryRun_Tuning_Keys 303 / 303 on both.
 
 **Not run:** the laptop GPU on the component-press pictures (the window's Press box), the plant.
+
+## 466. The bung check methods named by the press (2026-12-12)
+
+**Asked (Uddi 2026-12-12):** `checkComponentPressBung()` is a better name than `checkNoCapBung()`; rename the methods of
+both presses; keep `checkNoCapBung` and `checkBung` as one-line wrappers for now ("Eventually, they need to be
+replaced").
+
+**Changed (a pure rename):**
+- `CheckBung`: `checkBung` -> `checkCapPressBung`, `checkBung_Old` -> `checkCapPressBung_Old`, `checkBung_Combined` ->
+  `checkCapPressBung_Combined` (state 24).
+- `CheckNoCapBung`: `checkNoCapBung` -> `checkComponentPressBung`, `checkNoCapBung_Old` -> `checkComponentPressBung_Old`,
+  `checkNoCapBung_Combined` -> `checkComponentPressBung_Combined` (state 13).
+- The six old names stay as one-line wrappers at the end of each class (same arguments; `checkBung_Combined` passes
+  `owner` / `saveRhsPicture` on).
+- Every caller in the repository uses the new names: `CameraProcessorServer` (states 13 and 24), both classes' own
+  calls and test functions, the dry runs in both folders (`DryRun_Bung_Check*`, `DryRun_Bung_Frame`,
+  `DryRun_Bung_Rotation`, `DryRun_Gamma_Batches`, `Study_Bung_Annulus`, `Test_FEServer_*`), a comment in BungSegmenter,
+  the properties' comments, CLAUDE.md, LLD, the READMEs and the code graph (188 replacements in 35 files;
+  `CHANGES_MACHINE2.md`'s history and `archive/` untouched). The module docstrings of BungAnnulus.py and BungAnnulus_v2.py
+  keep the old names: the verifier compares docstrings with the reference commits (it reported them), and the old names
+  still work through the wrappers.
+- Not renamed: the classes `CheckBung` / `CheckNoCapBung`, the log names `[CheckBung]` / `[CheckNoCapBung]`, the keys
+  `debug.print.checknocapbung.*`, the "NoCapBung" picture tag.
+
+**Run (sandbox, CPU, no YOLO):** CHANGES 465's 9 scenarios through `checkCapPressBung` and `checkComponentPressBung`
+against `checkBung_Combined` before 465 (18), and `checkComponentPressBung_Old` / `checkCapPressBung_Old` against the
+old checks (4): 22 / 22 identical (verdict, gamma, picture md5, every log line, trace). The six wrappers pass their
+arguments (and `owner` / `saveRhsPicture`) and the result through to the new methods. Verifier
+ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303; every changed Python file compiles; no old name left
+outside the wrappers, the history and `archive/`.

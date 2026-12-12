@@ -886,7 +886,7 @@ def assessPictures(currentMachineState: MachineState, imagesToBeProcessed: list)
 
                     ImageProcessor.currentPictures[componentPressBungPictureKeyString] = test_image
 
-                    chosenProcessedImage, allok, winning_gamma = CheckNoCapBung.checkNoCapBung(
+                    chosenProcessedImage, allok, winning_gamma = CheckNoCapBung.checkComponentPressBung(
                         test_image,
                         ImageProcessor.currentComponentQRCodeValue,
                         bearing_geometry=ImageProcessor.getBearingProfile()
@@ -920,7 +920,7 @@ def assessPictures(currentMachineState: MachineState, imagesToBeProcessed: list)
 
                     ImageProcessor.currentPictures[capPressBungPictureKeyString] = test_image
 
-                    chosenProcessedImage, allok, winning_gamma = CheckBung.checkBung(
+                    chosenProcessedImage, allok, winning_gamma = CheckBung.checkCapPressBung(
                         test_image,
                         ImageProcessor.currentComponentQRCodeValue,
                         bearing_geometry=ImageProcessor.getBearingProfile()

@@ -4,8 +4,8 @@ DryRun_Bung_Check_UI - the real bung check on a folder of bung pictures, with th
 (as the camera server does); a CUDA GPU makes it fast.
 
 Both bung checks run the same hole detection (camera/BungSegmenter.py); choose which one in the window:
-  - CheckBung.checkBung            - state 24, bung before the cap press
-  - CheckNoCapBung.checkNoCapBung  - state 13, bung before the component press
+  - CheckBung.checkCapPressBung            - state 24, bung before the cap press
+  - CheckNoCapBung.checkComponentPressBung  - state 13, bung before the component press
 The r<outer.disc.radius> disc round vision.<vendor>.bung.outer.disc.center is segmented (gammas 2.0, 7.75, 4.0, 6.5, 1.0
 until a definite answer; YOLO boxes + a point every hole.grid.step px); holes count only inside r<inner.disc.radius>
 round the same centre. One "[Bung] ..." log line per gamma.
@@ -284,7 +284,7 @@ class BungCheckWindow:
             self.BS = BS
             from _bung_hubcentre_study import DostplusHubCentreStudy
             self.study = DostplusHubCentreStudy(BS)
-            self.checks = {CHECKS[0]: CheckBung.checkBung, CHECKS[1]: CheckNoCapBung.checkNoCapBung}
+            self.checks = {CHECKS[0]: CheckBung.checkCapPressBung, CHECKS[1]: CheckNoCapBung.checkComponentPressBung}
             self.results.put(("ready",
                 f"Models loaded in {time.time() - t0:.1f} s. Centre {tuple(BS.OUTER_DISC_CENTER)}, segmented disc "
                 f"r{BS.OUTER_DISC_RADIUS}, holes within r{BS.INNER_DISC_RADIUS}; DOSTPLUS pair "

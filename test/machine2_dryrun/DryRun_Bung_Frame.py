@@ -1,7 +1,7 @@
 """
 DryRun_Bung_Frame - do the bung checks follow the knuckle frame when the camera moves? (CHANGES 126)
 
-Takes bung pictures from the 13 Nov set (reference camera position) and runs the real bung check (CheckBung.checkBung,
+Takes bung pictures from the 13 Nov set (reference camera position) and runs the real bung check (CheckBung.checkCapPressBung,
 the cap-press check; the component-press check uses the same BungSegmenter code) twice for each:
   1. the picture as taken, with the frame of an unmoved camera (the type's nominal pins);
   2. the picture moved as a knocked camera would move it (shift, turn, zoom about the pin midpoint), with the frame
@@ -126,7 +126,7 @@ def main():
     def run(img, model):
         seatings.clear()
         t = time.monotonic()
-        _, ok, gamma = CB.CheckBung.checkBung(img, QR[model])        # BGR, as the camera server passes it
+        _, ok, gamma = CB.CheckBung.checkCapPressBung(img, QR[model])        # BGR, as the camera server passes it
         s = seatings[-1] if seatings else {}
         return bool(ok), s, time.monotonic() - t
 

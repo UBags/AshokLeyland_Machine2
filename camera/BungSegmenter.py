@@ -2449,8 +2449,8 @@ def paint_bung_masks_on_image(
 # and the seating and breach steps in parallel on ModelManager's model sets. New functions only; the ones above unchanged.
 # =============================================================================
 
-# "combined" = CheckBung.checkBung_Combined (CHANGES 461) and CheckNoCapBung.checkNoCapBung_Combined (CHANGES 465);
-# "old" = CheckBung.checkBung_Old / CheckNoCapBung.checkNoCapBung_Old (the checks before 461)
+# "combined" = CheckBung.checkCapPressBung_Combined (CHANGES 461) and CheckNoCapBung.checkComponentPressBung_Combined (CHANGES 465);
+# "old" = CheckBung.checkCapPressBung_Old / CheckNoCapBung.checkComponentPressBung_Old (the checks before 461)
 BUNG_CHECK_METHOD = vStr("vision.bung.check.method", "combined")
 # the seating and the breach step at the same time, each on its own model set (False: one after the other on one set)
 BUNG_CHECK_SEATING_BREACH_PARALLEL = vBool("vision.bung.check.seating.breach.parallel", True)

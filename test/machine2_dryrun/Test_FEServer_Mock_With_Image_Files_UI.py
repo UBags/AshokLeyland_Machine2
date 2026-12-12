@@ -616,9 +616,9 @@ class ImageProcessorTestUI:
             return result, processed_image
 
         elif check_name == "no_cap_bung":
-            # CheckNoCapBung.checkNoCapBung(image, qr_code) -> (result_image, success, winning_gamma)
+            # CheckNoCapBung.checkComponentPressBung(image, qr_code) -> (result_image, success, winning_gamma)
             ImageProcessorTestUI.currentPictures[componentPressBungPictureKeyString] = image
-            result_image, success, _ = _requireCheck(CheckNoCapBung, "CheckNoCapBung").checkNoCapBung(anImage=image, componentQRCode=self.current_qr_code)
+            result_image, success, _ = _requireCheck(CheckNoCapBung, "CheckNoCapBung").checkComponentPressBung(anImage=image, componentQRCode=self.current_qr_code)
             return success, result_image
 
         elif check_name == "no_bung":
@@ -644,9 +644,9 @@ class ImageProcessorTestUI:
             return result, processed_image
 
         elif check_name == "bung":
-            # CheckBung.checkBung(image, qr_code) -> (result_image, success, winning_gamma)
+            # CheckBung.checkCapPressBung(image, qr_code) -> (result_image, success, winning_gamma)
             ImageProcessorTestUI.currentPictures[capPressBungPictureKeyString] = image
-            result_image, success, _ = _requireCheck(CheckBung, "CheckBung").checkBung(anImage=image, componentQRCode=self.current_qr_code)
+            result_image, success, _ = _requireCheck(CheckBung, "CheckBung").checkCapPressBung(anImage=image, componentQRCode=self.current_qr_code)
             return success, result_image
 
         else:

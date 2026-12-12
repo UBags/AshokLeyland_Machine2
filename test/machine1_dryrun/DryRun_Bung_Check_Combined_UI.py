@@ -1,6 +1,6 @@
 """
-DryRun_Bung_Check_Combined_UI - CHANGES 461: the new bung check (CheckBung.checkBung_Combined) on a folder of bung
-pictures, next to the old one (CheckBung.checkBung_Old), one picture at a time or all of them. Machine settings from
+DryRun_Bung_Check_Combined_UI - CHANGES 461: the new bung check (CheckBung.checkCapPressBung_Combined) on a folder of bung
+pictures, next to the old one (CheckBung.checkCapPressBung_Old), one picture at a time or all of them. Machine settings from
 ApplicationConfiguration.properties (vision.<vendor>.hubholes.bungcheck.*, vision.<vendor>.bung.*).
 
 The new check (Uddi 2026-12-12):
@@ -15,14 +15,14 @@ The new check (Uddi 2026-12-12):
   server gives it; empty = none in this cycle -> vision.hubholes.bungcheck.default.centre (644, 342).
 
 Window: Folder..., Prev / Next, Run (this picture), Run all, Stop; Model (auto = from hole_centres.json / the file name
-DOST_ / DOSTPLUS_, else DOST); checkHub() centre; "Compare with old" (also runs checkBung_Old); "Parallel" (off = the
+DOST_ / DOSTPLUS_, else DOST); checkHub() centre; "Compare with old" (also runs checkCapPressBung_Old); "Parallel" (off = the
 gammas one at a time and the seating / breach one after the other - the same results, for timing); "Masks of gamma".
 Second line: "Seconds between pictures" (Run all waits that long after each picture: 0.5 - 5.0), "Sound" (OK beep /
 NOT OK buzz on the new check's verdict, utils/VerdictSound.playVerdictSound - Windows), "Batched masks (v5)" (CHANGES 462:
 the masks as study v5 makes them - boxes 16, grid points 32 a decoder call, areas on the GPU; the same masks; on by
 default again since CHANGES 464 - the faster with gamma 2 alone first; --unbatched unticks it), "Gamma 2 alone first" (CHANGES 463: the first
 gamma segmented alone, then the rest 3 at a time - the same result; off / --first-in-batch = 2, 6, 3 together).
-"Press" (CHANGES 465: cap = CheckBung.checkBung_Combined / _Old, state 24; component = CheckNoCapBung.checkNoCapBung_Combined /
+"Press" (CHANGES 465: cap = CheckBung.checkCapPressBung_Combined / _Old, state 24; component = CheckNoCapBung.checkComponentPressBung_Combined /
 _Old, state 13; --press). The text box's times line also has the breach step's stages (CHANGES 463): breach.setimage, .yolo, .boxes, .grid, .rest.
 Pictures (no text on them, titles with the times above): left - the old check's result picture (the picture as taken
 when "Compare with old" is off); middle - step 1, the hub's holes and the bung's holes: the SAM masks of the chosen
@@ -171,8 +171,8 @@ def checks():
     from camera.CheckBung import CheckBung
     from camera.CheckNoCapBung import CheckNoCapBung
     if PRESS["which"] == "component":
-        return CheckNoCapBung.checkNoCapBung_Combined, CheckNoCapBung.checkNoCapBung_Old, CheckNoCapBung
-    return CheckBung.checkBung_Combined, CheckBung.checkBung_Old, CheckBung
+        return CheckNoCapBung.checkComponentPressBung_Combined, CheckNoCapBung.checkComponentPressBung_Old, CheckNoCapBung
+    return CheckBung.checkCapPressBung_Combined, CheckBung.checkCapPressBung_Old, CheckBung
 
 
 def runOne(item, modelChoice, compareOld, captured):

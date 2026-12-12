@@ -111,36 +111,36 @@ class CheckNoCapBung:
 
     # ------------------------------------------------------------------ CHANGES 465 (Uddi 2026-12-12)
 
-    lastTrace: Dict[str, Any] = {}      # the last checkNoCapBung_Combined's steps and times (dry runs, test windows)
+    lastTrace: Dict[str, Any] = {}      # the last checkComponentPressBung_Combined's steps and times (dry runs, test windows)
 
     @staticmethod
-    def checkNoCapBung(
+    def checkComponentPressBung(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
     ) -> Tuple[np.ndarray | None, bool, None | float]:
         """The bung check before the component press (state 13): vision.bung.check.method "combined" =
-        checkNoCapBung_Combined (CHANGES 465, the cap press's combined check of CHANGES 461 - 464), "old" =
-        checkNoCapBung_Old (the check until CHANGES 464). Same arguments and result. One key for both presses."""
+        checkComponentPressBung_Combined (CHANGES 465, the cap press's combined check of CHANGES 461 - 464), "old" =
+        checkComponentPressBung_Old (the check until CHANGES 464). Same arguments and result. One key for both presses."""
         if SAM_AVAILABLE and BS_MODULE.bungCheckMethod() == "old":
-            return CheckNoCapBung.checkNoCapBung_Old(anImage, componentQRCode, bearing_geometry)
-        return CheckNoCapBung.checkNoCapBung_Combined(anImage, componentQRCode, bearing_geometry)
+            return CheckNoCapBung.checkComponentPressBung_Old(anImage, componentQRCode, bearing_geometry)
+        return CheckNoCapBung.checkComponentPressBung_Combined(anImage, componentQRCode, bearing_geometry)
 
     @staticmethod
-    def checkNoCapBung_Combined(
+    def checkComponentPressBung_Combined(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
     ) -> Tuple[np.ndarray | None, bool, None | float]:
-        """CheckBung.checkBung_Combined (the hub's holes, the hub centre and the bung's holes from one segmentation per
+        """CheckBung.checkCapPressBung_Combined (the hub's holes, the hub centre and the bung's holes from one segmentation per
         gamma; seating and breach at the same time) with this class's name in the log lines, its lastTrace and its crop,
-        and an RHS part's picture saved as "NoCapBung" - as checkNoCapBung_Old differs from CheckBung.checkBung_Old."""
+        and an RHS part's picture saved as "NoCapBung" - as checkComponentPressBung_Old differs from CheckBung.checkCapPressBung_Old."""
         from camera.CheckBung import CheckBung
-        return CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung,
+        return CheckBung.checkCapPressBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung,
                                             saveRhsPicture=True)
 
     @staticmethod
-    def checkNoCapBung_Old(
+    def checkComponentPressBung_Old(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
@@ -460,6 +460,28 @@ class CheckNoCapBung:
                 traceback.print_exc()
             return _maybe_crop(cv2.cvtColor(anImage_rgb, cv2.COLOR_RGB2BGR)), False, None
 
+    # ------------------------------------------------------------------ CHANGES 466: the old names, to be replaced
+    # One-line wrappers so that callers outside this repository keep working (Uddi 2026-12-12: "Eventually, they need
+    # to be replaced"). Every caller in the repository uses the new names.
+
+    @staticmethod
+    def checkNoCapBung(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkComponentPressBung (CHANGES 466)."""
+        return CheckNoCapBung.checkComponentPressBung(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkNoCapBung_Old(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkComponentPressBung_Old (CHANGES 466)."""
+        return CheckNoCapBung.checkComponentPressBung_Old(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkNoCapBung_Combined(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkComponentPressBung_Combined (CHANGES 466)."""
+        return CheckNoCapBung.checkComponentPressBung_Combined(anImage, componentQRCode, bearing_geometry)
+
 
 def test_checkNoCapBung():
     """Test function for CheckNoCapBung v2.0."""
@@ -528,7 +550,7 @@ def test_checkNoCapBung():
         # Run check
         start_time = time.time()
 
-        result_img, success, gamma_used = CheckNoCapBung.checkNoCapBung(
+        result_img, success, gamma_used = CheckNoCapBung.checkComponentPressBung(
             test_image,
             componentQRCode=test_qr
         )

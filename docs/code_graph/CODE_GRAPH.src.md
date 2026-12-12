@@ -108,11 +108,11 @@ Derived from the call sites (comments ignored):
     -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
     the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
     method (`measure()`, CHANGES 337 - 458) is kept.
-  - Bung check combined (CHANGES 461): `CheckBung.checkBung` -> `checkBung_Combined` (`vision.<vendor>.bung.check.method`;
-    `old` = `checkBung_Old`): `FindHubHoles.findHolesForBungCheck` gives the hub's holes, the hub centre and the bung's
+  - Bung check combined (CHANGES 461): `CheckBung.checkCapPressBung` -> `checkCapPressBung_Combined` (`vision.<vendor>.bung.check.method`;
+    `old` = `checkCapPressBung_Old`): `FindHubHoles.findHolesForBungCheck` gives the hub's holes, the hub centre and the bung's
     holes from one segmentation per gamma (3 at a time on the model sets); seating and breach then run on two model sets
-    at the same time. Since CHANGES 465 `CheckNoCapBung.checkNoCapBung` -> `checkNoCapBung_Combined` (=
-    `CheckBung.checkBung_Combined` with `owner=CheckNoCapBung`) or `checkNoCapBung_Old`, by the same key.
+    at the same time. Since CHANGES 465 `CheckNoCapBung.checkComponentPressBung` -> `checkComponentPressBung_Combined` (=
+    `CheckBung.checkCapPressBung_Combined` with `owner=CheckNoCapBung`) or `checkComponentPressBung_Old`, by the same key.
   - Gamma batches (CHANGES 460): `FindHubHoles`' two wide-annulus searches (`_gammaCandidates`) and the bung checks'
     hole-pattern loop (`BungSegmenter.GammaBatches`, asked by `CheckBung` / `CheckNoCapBung`) make their gammas'
     masks 3 at a time on the same model sets (`ModelManager.generateMasks`: a copy of the check's generator per set),

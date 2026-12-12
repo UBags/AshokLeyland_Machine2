@@ -238,8 +238,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   False = before). Each set's picture let go after its call (`reset_image`), the GPU cache after each batch. One search
   per picture through FindHubHoles' cache (`FindHubHoles.stats`). Reference commits 27aaec0 (FindHubHoles.py), b980166
   (BungSegmenter.py).
-- **Bung check combined (CHANGES 461, Uddi 2026-12-12; cap press only):** `CheckBung.checkBung` dispatches by
-  `vision.<vendor>.bung.check.method` (combined = `checkBung_Combined`, old = `checkBung_Old`, the check until 460).
+- **Bung check combined (CHANGES 461, Uddi 2026-12-12; cap press only):** `CheckBung.checkCapPressBung` dispatches by
+  `vision.<vendor>.bung.check.method` (combined = `checkCapPressBung_Combined`, old = `checkCapPressBung_Old`, the check until 460).
   Combined: `FindHubHoles.findHolesForBungCheck` - one segmentation per gamma (2, 6, 3, 4, 1, 7; 3 at a time on the
   model sets) of SAMSegmentation_v0.996's picture (BgNorm 40 / 40, bilateral then gamma, grey; YOLO conf 0.02, IoU 0.95,
   150 - 10000 px, grid) round checkHub()'s centre (else `hubholes.bungcheck.default.centre` 644,342) gives the hub's holes
@@ -258,11 +258,16 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   2.50 s per box; good DOSTPLUS 21: 1.43 s); 463's "slower" was three batched sets on one GPU. Reference commit 55a7315.
   Open: NOT OK pictures run all six gammas (DOST 15 bad: mean 3.97 s, max 6.67 s); 2 of 19 DOSTPLUS labelled NOT OK pass
   (borderline, not to be told apart from the top camera - accepted, Uddi 2026-12-12).
-  **CHANGES 465 (Uddi 2026-12-12): the component press too.** `CheckNoCapBung.checkNoCapBung` (state 13) dispatches by the
-  same key: combined = `checkNoCapBung_Combined` = `CheckBung.checkBung_Combined(..., owner=CheckNoCapBung,
+  **CHANGES 465 (Uddi 2026-12-12): the component press too.** `CheckNoCapBung.checkComponentPressBung` (state 13) dispatches by the
+  same key: combined = `checkComponentPressBung_Combined` = `CheckBung.checkCapPressBung_Combined(..., owner=CheckNoCapBung,
   saveRhsPicture=True)` (its own log name / lastTrace, an RHS picture saved as "NoCapBung" as before), old =
-  `checkNoCapBung_Old` (the check until 464, unchanged). checkBung_Old and checkNoCapBung_Old differed only in that
+  `checkComponentPressBung_Old` (the check until 464, unchanged). checkCapPressBung_Old and checkComponentPressBung_Old differed only in that
   picture save and the names. The camera server's calls are unchanged.
+  **CHANGES 466 (Uddi 2026-12-12): the methods named by the press** - `CheckBung.checkCapPressBung` (state 24) and
+  `CheckNoCapBung.checkComponentPressBung` (state 13), each with `_Old` / `_Combined`; every caller in the repo uses them.
+  The old names (`checkBung`, `checkNoCapBung` and their `_Old` / `_Combined`) are one-line wrappers, to be replaced
+  eventually. Class names, the `[CheckBung]` / `[CheckNoCapBung]` log names, the `debug.print.checknocapbung.*` keys and
+  the "NoCapBung" picture tag unchanged.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round

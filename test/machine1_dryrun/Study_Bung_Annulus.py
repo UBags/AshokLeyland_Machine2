@@ -73,10 +73,10 @@ def main() -> int:
     if not args.no_check:
         if args.state == "24":
             from camera.CheckBung import CheckBung
-            check = CheckBung.checkBung
+            check = CheckBung.checkCapPressBung
         else:
             from camera.CheckNoCapBung import CheckNoCapBung
-            check = CheckNoCapBung.checkNoCapBung
+            check = CheckNoCapBung.checkComponentPressBung
     folder = pathlib.Path(args.folder)
     files = pictures(folder)
     if not files:

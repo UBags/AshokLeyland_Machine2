@@ -4,8 +4,8 @@ DryRun_Bung_Check - the real bung checks on this machine's bung pictures, with t
 camera server does); a CUDA GPU makes it fast.
 
 Both checks run the same hole detection (camera/BungSegmenter.py):
-  - CheckNoCapBung.checkNoCapBung  - state 13, bung before the component press
-  - CheckBung.checkBung            - state 24, bung before the cap press
+  - CheckNoCapBung.checkComponentPressBung  - state 13, bung before the component press
+  - CheckBung.checkCapPressBung            - state 24, bung before the cap press
 The r<outer.disc.radius> disc round vision.<vendor>.bung.outer.disc.center is segmented (gammas 2.0, 7.75, 4.0, 6.5, 1.0
 until a definite answer; YOLO boxes + a point every hole.grid.step px); holes count only inside r<inner.disc.radius>
 round the same centre (area min/max.mask.area). One "[Bung] ..." log line per gamma.
@@ -100,8 +100,8 @@ def main() -> int:
               f"--folder.")
         return 1
 
-    checks = {"bung": [("CheckBung (state 24)", CheckBung.checkBung)],
-              "nocap": [("CheckNoCapBung (state 13)", CheckNoCapBung.checkNoCapBung)]}
+    checks = {"bung": [("CheckBung (state 24)", CheckBung.checkCapPressBung)],
+              "nocap": [("CheckNoCapBung (state 13)", CheckNoCapBung.checkComponentPressBung)]}
     checks["both"] = checks["nocap"] + checks["bung"]
     outDir = pathlib.Path(ARGS.folder) / "bung_results"
     failures, total = 0, 0

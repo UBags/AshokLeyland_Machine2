@@ -5,7 +5,7 @@ made 3 at a time on ModelManager's model sets must give exactly what one gamma a
 
 For every picture each check is run twice - gammas one after another (GAMMAS_PARALLEL False, the code before 460) and in
 batches (True, production) - with FindHubHoles' cache emptied before each run, and the two compared:
-  bung  : CheckBung.checkBung and CheckNoCapBung.checkNoCapBung - OK / NOT OK, the deciding gamma, the marked picture
+  bung  : CheckBung.checkCapPressBung and CheckNoCapBung.checkComponentPressBung - OK / NOT OK, the deciding gamma, the marked picture
           (pixel for pixel)
   cap   : FindHubHoles.findHoles(picture, model, check="cap") - the whole result (centre, radius, holes, gamma, ...)
 Per run it prints the time and how often FindHubHoles was asked / answered from its cache / computed (the same picture is
@@ -223,8 +223,8 @@ def main():
                 def bung(check, im=image, m=model):
                     marked, ok, gamma = check(im.copy(), QR[m], None)
                     return {"ok": bool(ok), "gamma": gamma, "picture": digest(marked) if marked is not None else None}
-                checks = [("CheckBung", lambda: bung(CheckBung.checkBung_Old)),      # CHANGES 461: the path of CHANGES 460
-                          ("CheckNoCapBung", lambda: bung(CheckNoCapBung.checkNoCapBung_Old))]   # CHANGES 465: idem
+                checks = [("CheckBung", lambda: bung(CheckBung.checkCapPressBung_Old)),      # CHANGES 461: the path of CHANGES 460
+                          ("CheckNoCapBung", lambda: bung(CheckNoCapBung.checkComponentPressBung_Old))]   # CHANGES 465: idem
             for title, fn in checks:
                 try:
                     old, tOld, sOld = run(fn, False)

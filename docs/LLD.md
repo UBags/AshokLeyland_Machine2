@@ -400,8 +400,8 @@ Since CHANGES 368 the verdict rule is `vision.<vendor>.dostplus.bung.hubcentre.r
 from the bung's centre, by its rotation); no face mask -> NOT OK. The result dict carries `rule` and `twostage_seated`
 (what the stages would say, in the log line).
 
-**Bung annulus (`camera/BungAnnulus.py`, CHANGES 368).** The last step of `CheckBung.checkBung` and
-`CheckNoCapBung.checkNoCapBung` for a bung OK till then, when `vision.<vendor>.<dost|dostplus>.bung.annulus.check`
+**Bung annulus (`camera/BungAnnulus.py`, CHANGES 368).** The last step of `CheckBung.checkCapPressBung` and
+`CheckNoCapBung.checkComponentPressBung` for a bung OK till then, when `vision.<vendor>.<dost|dostplus>.bung.annulus.check`
 (Machine 2 True, code default / Machine 1 False). `BungAnnulus.check(picture, model, holes)`: the hub's holes (the
 hub-centre step's or the seating's result, else `FindHubHoles.findHoles(..., check="bung")`; not found -> NOT OK);
 one MobileSAM mask (`_seating_predictor`) on the picture brightened by `annulus.gamma` (1.0), positive prompts every
@@ -496,7 +496,7 @@ after another. One call at a time; a call from inside fn raises. `capGpuMemory()
 = none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`).
 `freeGpuCache()`, `isOutOfMemory()`.
 
-**Bung check combined** (CHANGES 461, cap press): `CheckBung.checkBung` -> `checkBung_Combined` (or `checkBung_Old`
+**Bung check combined** (CHANGES 461, cap press): `CheckBung.checkCapPressBung` -> `checkCapPressBung_Combined` (or `checkCapPressBung_Old`
 by `vision.<vendor>.bung.check.method`). `FindHubHoles.findHolesForBungCheck(image, model, startingCenter, croppingRadius,
 startingCenterFromHubCheck, bungHoles)`: `bungCheckPreprocessed` (disc r 250, `pixBackgroundNorm_masked` 40 / 40, bilateral
 21/30/30, gamma, grey -> RGB), `_bungCheckGenerator` (checkHub()'s generator class, conf 0.02, IoU 0.95, 150 - 10000 px,
@@ -519,11 +519,13 @@ with one segmentation when the first gamma decides. The breach step (unbatched) 
 `CheckBung._TimedPredictor` / `_TimedYolo` (calls passed through unchanged, timed: set_image, box prompts, point prompts,
 YOLO) -> `trace["times"]["breach.setimage|yolo|boxes|grid|rest"]` and the `[CheckBung] Breach times:` line.
 CHANGES 464: both batched keys True again (with the first gamma alone, batched is the faster on the laptop).
-CHANGES 465: `CheckNoCapBung.checkNoCapBung` (state 13) -> `checkNoCapBung_Combined` (or `checkNoCapBung_Old` by the same
-key) = `CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung, saveRhsPicture=True)`:
+CHANGES 465: `CheckNoCapBung.checkComponentPressBung` (state 13) -> `checkComponentPressBung_Combined` (or `checkComponentPressBung_Old` by the same
+key) = `CheckBung.checkCapPressBung_Combined(anImage, componentQRCode, bearing_geometry, owner=CheckNoCapBung, saveRhsPicture=True)`:
 `owner` gives the log lines' name (`[CheckNoCapBung]`), the log source, the `lastTrace` it fills and the 300 x 300 crop;
-`saveRhsPicture` saves an RHS part's picture as "NoCapBung" after the QR code is read (as `checkNoCapBung_Old`). The old
+`saveRhsPicture` saves an RHS part's picture as "NoCapBung" after the QR code is read (as `checkComponentPressBung_Old`). The old
 methods differed only in that save and the names, so the component press gets the cap press's combined check as it is.
+CHANGES 466: the method names say the press - `checkCapPressBung` / `checkComponentPressBung` (+ `_Old`, `_Combined`); the
+old names `checkBung` / `checkNoCapBung` (+ `_Old`, `_Combined`) stay as one-line wrappers at the end of each class.
 
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i

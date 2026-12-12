@@ -212,7 +212,7 @@ class CheckBung:
         return result
 
     @staticmethod
-    def checkBung_Old(
+    def checkCapPressBung_Old(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
@@ -531,30 +531,30 @@ class CheckBung:
 
     # ------------------------------------------------------------------ CHANGES 461 (Uddi 2026-12-12)
 
-    lastTrace: Dict[str, Any] = {}      # the last checkBung_Combined's steps and times (dry runs, test windows)
+    lastTrace: Dict[str, Any] = {}      # the last checkCapPressBung_Combined's steps and times (dry runs, test windows)
 
     @staticmethod
-    def checkBung(
+    def checkCapPressBung(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
     ) -> Tuple[np.ndarray | None, bool, None | float]:
-        """The bung check before the cap press (state 24): vision.bung.check.method "combined" = checkBung_Combined
-        (CHANGES 461 - 464; the default on both machines), "old" = checkBung_Old (the check until CHANGES 460). Same
-        arguments and result. CheckNoCapBung.checkNoCapBung (state 13) follows the same key since CHANGES 465."""
+        """The bung check before the cap press (state 24): vision.bung.check.method "combined" = checkCapPressBung_Combined
+        (CHANGES 461 - 464; the default on both machines), "old" = checkCapPressBung_Old (the check until CHANGES 460). Same
+        arguments and result. CheckNoCapBung.checkComponentPressBung (state 13) follows the same key since CHANGES 465."""
         if SAM_AVAILABLE and BS_MODULE.bungCheckMethod() == "old":
-            return CheckBung.checkBung_Old(anImage, componentQRCode, bearing_geometry)
-        return CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry)
+            return CheckBung.checkCapPressBung_Old(anImage, componentQRCode, bearing_geometry)
+        return CheckBung.checkCapPressBung_Combined(anImage, componentQRCode, bearing_geometry)
 
     @staticmethod
-    def checkBung_Combined(
+    def checkCapPressBung_Combined(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None,
             owner: Optional[type] = None,
             saveRhsPicture: bool = False
     ) -> Tuple[np.ndarray | None, bool, None | float]:
-        """checkBung_Old's steps and verdicts with (Uddi 2026-12-12):
+        """checkCapPressBung_Old's steps and verdicts with (Uddi 2026-12-12):
           1. the hub's holes, the hub centre and the bung's holes from ONE segmentation per gamma
              (FindHubHoles.findHolesForBungCheck: SAMSegmentation_v0.996's picture and generator, gammas 2, 6, 3, 4, 1,
              7, three at a time on ModelManager's model sets) - started on this cycle's checkHub() centre, else on
@@ -563,10 +563,10 @@ class CheckBung:
              and the breach step (model set 0: exactly as today) at the same time; the verdict combined as today -
              the breach step's result counts only for a seated bung (vision.bung.check.seating.breach.parallel False:
              one after the other on one set).
-        Everything after the masks (the rules, limits, log lines, the result picture) is checkBung_Old's.
-        CHANGES 465: also the bung check before the component press (state 13) - CheckNoCapBung.checkNoCapBung passes
+        Everything after the masks (the rules, limits, log lines, the result picture) is checkCapPressBung_Old's.
+        CHANGES 465: also the bung check before the component press (state 13) - CheckNoCapBung.checkComponentPressBung passes
         owner=CheckNoCapBung (its name in the log lines, its source, its lastTrace, its _crop300) and saveRhsPicture=True
-        (an RHS part's picture saved as "NoCapBung", as checkNoCapBung_Old does); None = CheckBung (state 24)."""
+        (an RHS part's picture saved as "NoCapBung", as checkComponentPressBung_Old does); None = CheckBung (state 24)."""
         owner = CheckBung if owner is None else owner
         label = owner.__name__
         import sys as _sys
@@ -630,7 +630,7 @@ class CheckBung:
         trace["times"].update({f"holes.{k}": v for k, v in found["times"].items() if isinstance(v, float)})
         holes = found["hub"]
 
-        # as checkBung_Old: DOSTPLUS on the hub centre - the hub's holes not found -> NOT OK; DOST on checkHub()'s
+        # as checkCapPressBung_Old: DOSTPLUS on the hub centre - the hub's holes not found -> NOT OK; DOST on checkHub()'s
         # centre - neither it nor the hub's holes -> NOT OK
         hub = None
         disc = None
@@ -743,7 +743,7 @@ class CheckBung:
                             f"kept), the rest {trace['times']['breach.rest']:.2f} s, breach {trace['times']['breach']:.2f} s"
                             + (" (beside the seating step)" if len(steps) > 1 and BS_MODULE.BUNG_CHECK_SEATING_BREACH_PARALLEL
                                else ""), MessageType.GENERAL)
-                if success:                              # as checkBung_Old: the breach step only for a seated bung
+                if success:                              # as checkCapPressBung_Old: the breach step only for a seated bung
                     breach = computed
                     success = bool(breach["ok"])
                     logBoth('logInfo' if success else 'logError', _src,
@@ -763,6 +763,30 @@ class CheckBung:
         result_image = drawBungPicture(anImage_rgb, components, seating, annulus, hub, model, breach=breach)
         return _done(_maybe_crop(cv2.cvtColor(result_image, cv2.COLOR_RGB2BGR)), success, gamma,
                      (seating or {}).get("reason") or "")
+
+    # ------------------------------------------------------------------ CHANGES 466: the old names, to be replaced
+    # One-line wrappers so that callers outside this repository keep working (Uddi 2026-12-12: "Eventually, they need
+    # to be replaced"). Every caller in the repository uses the new names.
+
+    @staticmethod
+    def checkBung(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkCapPressBung (CHANGES 466)."""
+        return CheckBung.checkCapPressBung(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkBung_Old(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkCapPressBung_Old (CHANGES 466)."""
+        return CheckBung.checkCapPressBung_Old(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkBung_Combined(anImage: np.ndarray, componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None, owner: Optional[type] = None,
+            saveRhsPicture: bool = False) -> Tuple[np.ndarray | None, bool, None | float]:
+        """Old name of checkCapPressBung_Combined (CHANGES 466)."""
+        return CheckBung.checkCapPressBung_Combined(anImage, componentQRCode, bearing_geometry, owner=owner, saveRhsPicture=saveRhsPicture)
+
 
 def test_checkBung():
     """Test function for CheckBung v2.0."""
@@ -831,7 +855,7 @@ def test_checkBung():
         # Run check
         start_time = time.time()
 
-        result_img, success, gamma_used = CheckBung.checkBung(
+        result_img, success, gamma_used = CheckBung.checkCapPressBung(
             test_image,
             componentQRCode=test_qr
         )
