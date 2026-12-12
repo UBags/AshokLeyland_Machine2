@@ -557,6 +557,100 @@ class ModelManager:
             except Exception:
                 pass
 
+    @staticmethod
+    def batchedMasks(mset: dict, rgb, conf: float, iou: float, areaMin: int, areaMax: int, useGrid: bool = True,
+                     gridBelow: int = 5, pointsPerSide: int = 32, gridStep: Optional[int] = None,
+                     overlapIou: float = 0.5, skipBlackGridPoints: bool = False, boxBatch: int = 16,
+                     pointBatch: int = 32) -> Tuple[List[dict], dict]:
+        """CHANGES 462 (Uddi 2026-12-12: the bung check made fast as study v5's split pin check is): the automatic mask
+        generator's rules (MobileSAMv2AutomaticMaskGenerator.generate of checkHub() / SAMSegmentation_v0.996, and
+        BungAnnulus_v2.generateMasks with skipBlackGridPoints / gridStep) with v5's speed (SplitPinV5.generate, CHANGES
+        447 - 449): the picture encoded once; YOLO's boxes decoded boxBatch at a time in one predict_torch call (the last
+        call padded with copies of its last box, so that every call has the same tensor sizes and PyTorch's cache reuses
+        its blocks), the areas measured on the GPU and only the masks in areaMin - areaMax copied to the processor; under
+        gridBelow box masks the grid's points (pointsPerSide per side, every gridStep-th, default pointsPerSide // 8)
+        pointBatch at a time, the best of the 3 masks each, kept by area and when not overlapping a kept mask by IoU >
+        overlapIou - in the generators' order. On the set's own CUDA stream, under inference mode.
+        -> (masks: dict(segmentation, area, predicted_iou, stability_score, score, bbox, source yolo / grid, prompt
+        box / grid), counts: dict(yolo, grid, boxes, grid_points, grid_outside))."""
+        import contextlib
+        import numpy as np
+        pred, yolo = mset["pred"], mset.get("yolo")
+        lo, hi = int(areaMin), int(areaMax)
+        cuda = str(mset.get("device", "")).startswith("cuda") and mset.get("stream") is not None
+        ctx = torch.cuda.stream(mset["stream"]) if cuda else contextlib.nullcontext()
+        masks: List[dict] = []
+        counts = dict(yolo=0, grid=0, boxes=0, grid_points=0, grid_outside=0)
+        with torch.inference_mode(), ctx:
+            pred.set_image(rgb)
+            boxes = np.zeros((0, 4))
+            if yolo is not None:
+                r = yolo.predict(rgb, conf=float(conf), iou=float(iou), verbose=False)
+                if r is not None and len(r) and r[0].boxes is not None:
+                    boxes = r[0].boxes.xyxy.cpu().numpy()
+            counts["boxes"] = len(boxes)
+            if len(boxes):
+                tb = pred.transform.apply_boxes_torch(torch.as_tensor(boxes, dtype=torch.float, device=pred.device),
+                                                      pred.original_size)
+                n = max(1, int(boxBatch))
+                for b0 in range(0, len(tb), n):
+                    chunk = tb[b0:b0 + n]
+                    real = len(chunk)
+                    if real < n:
+                        chunk = torch.cat([chunk, chunk[-1:].expand(n - real, -1)], 0)
+                    m_, s_, _ = pred.predict_torch(None, None, boxes=chunk, multimask_output=False)
+                    m_, s_ = m_[:real, 0], s_[:real, 0]
+                    a_ = m_.flatten(1).sum(dim=1)
+                    keep = ((a_ >= lo) & (a_ <= hi)).cpu().numpy()
+                    if keep.any():
+                        idx = torch.as_tensor(np.nonzero(keep)[0], device=m_.device)
+                        km, ks, ka = m_[idx].cpu().numpy(), s_[idx].cpu().numpy(), a_[idx].cpu().numpy()
+                        for j, i in enumerate(np.nonzero(keep)[0]):
+                            x1, y1, x2, y2 = boxes[b0 + i]
+                            masks.append(dict(segmentation=km[j], area=int(ka[j]), predicted_iou=float(ks[j]),
+                                              stability_score=float(ks[j]), score=float(ks[j]),
+                                              bbox=[int(x1), int(y1), int(x2 - x1), int(y2 - y1)], source="yolo",
+                                              prompt="box"))
+                    del m_, s_, a_
+            counts["yolo"] = len(masks)
+            if useGrid and len(masks) < int(gridBelow):
+                h, w = rgb.shape[:2]
+                n = int(pointsPerSide)
+                step = max(1, int(gridStep) if gridStep else n // 8)
+                xs, ys = np.linspace(0, w, n + 2)[1:-1][::step], np.linspace(0, h, n + 2)[1:-1][::step]
+                pts = np.array([(x, y) for y in ys for x in xs
+                                if not (skipBlackGridPoints and not rgb[int(y), int(x)].any())], float).reshape(-1, 2)
+                counts["grid_points"] = len(pts)
+                best = []
+                if len(pts):
+                    tc = pred.transform.apply_coords_torch(torch.as_tensor(pts[:, None, :], dtype=torch.float,
+                                                                           device=pred.device), pred.original_size)
+                    tl = torch.ones((len(pts), 1), dtype=torch.int, device=pred.device)
+                    k = max(1, int(pointBatch))
+                    for c0 in range(0, len(pts), k):
+                        ms, sc, _ = pred.predict_torch(tc[c0:c0 + k], tl[c0:c0 + k], multimask_output=True)
+                        bi = sc.argmax(dim=1)
+                        ar = torch.arange(len(bi), device=bi.device)
+                        best += list(zip(ms[ar, bi].cpu().numpy(), sc[ar, bi].cpu().numpy()))
+                        del ms, sc
+                for m, sc in best:
+                    a = int(m.sum())
+                    if not lo <= a <= hi:
+                        continue
+                    if any((m & e["segmentation"]).sum() / (a + e["area"] - (m & e["segmentation"]).sum() + 1e-6)
+                           > float(overlapIou) for e in masks):
+                        continue
+                    rows, cols = np.any(m, axis=1), np.any(m, axis=0)
+                    yy, xx = np.where(rows)[0], np.where(cols)[0]
+                    masks.append(dict(segmentation=m, area=a, predicted_iou=float(sc), stability_score=float(sc),
+                                      score=float(sc), bbox=[int(xx[0]), int(yy[0]), int(xx[-1] - xx[0]),
+                                                             int(yy[-1] - yy[0])], source="grid", prompt="grid"))
+                counts["grid"] = len(masks) - counts["yolo"]
+                counts["grid_outside"] = counts["grid_points"] - counts["grid"]
+            if cuda:
+                mset["stream"].synchronize()
+        return masks, counts
+
     def generateMasks(self, generator, images: List[Any], parallel: bool = True) -> Tuple[List[Any], Optional[str]]:
         """CHANGES 460 (Uddi 2026-12-12): a mask generator's generate() on several pictures at once - picture i on model
         set i (runParallel), each with a copy of `generator` (its settings as they are now: thresholds, areas, grid) on that

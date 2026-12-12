@@ -632,7 +632,13 @@ class CheckBung:
             def step(mset, what):
                 t = time.perf_counter()
                 try:
-                    if what == "breach":
+                    if what == "breach" and BS_MODULE.BUNG_CHECK_BREACH_BATCHED:       # CHANGES 462: v5's speed
+                        value = BungAnnulus_v2.checkBatched(
+                            anImage, centre, holePoints, holes, model, predictor=mset["pred"], yolo=mset["yolo"],
+                            boxBatch=int(FindHubHoles.BUNGCHECK_BOX_BATCH),
+                            pointBatch=int(FindHubHoles.BUNGCHECK_POINT_BATCH), device=str(mset.get("device", "")),
+                            stream=mset.get("stream"))
+                    elif what == "breach":
                         value = BungAnnulus_v2.check(anImage, centre, holePoints, holes, model,
                                                      predictor=mset["pred"], yolo=mset["yolo"])
                     elif hub is not None:

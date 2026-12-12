@@ -10954,3 +10954,33 @@ part sitting far from (644, 342) may split checkHub()'s distance groups.
 - verifier ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303 on both.
 
 **Not run:** anything with YOLO or a GPU (verdicts, times), the labelled folders, the exe, the plant.
+
+## 462. The combined bung check's masks made as study v5 makes them (2026-12-12)
+
+**Asked (Uddi, 2026-12-12):** make the new bung check fast the way study v5 (split pin) is; the other checks later.
+
+**Found (laptop profile, `DryRun_Vision_Profile.py --cprofile`):** the combined check (cap press) made every YOLO box's
+mask with its own decoder call - 312 calls per picture (3 gammas x ~50 boxes + the breach step), each mask scaled up and
+copied to the processor before its area was looked at (4.9 - 7.3 s summed over the threads; 3.6 - 4.5 s a check).
+Study v5 decodes a picture's boxes 16 at a time (the last call padded so that every call has the same tensor sizes),
+measures the areas on the GPU and copies only the masks in the area range.
+
+**Built:**
+- `ModelManager.batchedMasks(mset, rgb, conf, iou, areaMin, areaMax, ...)`: the automatic mask generator's rules
+  (checkHub()'s / SAMSegmentation_v0.996's generator; with `skipBlackGridPoints` / `gridStep` BungAnnulus_v2's) with
+  v5's speed (SplitPinV5.generate): boxes `boxBatch`, grid points `pointBatch` a call, areas on the GPU, the set's own
+  CUDA stream.
+- `FindHubHoles.findHolesForBungCheck`: its gammas' masks by `_bungCheckBatchedMasks` (keys
+  `vision.<vendor>.hubholes.bungcheck.batched` True, `.box.batch` 16, `.point.batch` 32; False = the generator of 461).
+- `BungAnnulus_v2.generateMasksBatched` / `checkBatched` (new; `check` = a copy with that one call changed); used by
+  `checkBung_Combined` when `vision.<vendor>.bung.check.breach.batched` (True).
+- The window: "Batched masks (v5)" box (`--unbatched` = off) to time both.
+
+**Run (sandbox, CPU):** one-at-a-time against batched on the same pictures and boxes (stand-in YOLO giving the boxes):
+12 / 12 identical masks, areas and counts (A01 / C03, gammas 2 and 6, grid-only and box paths, the breach step's crop;
+scores within 5e-7); the combined check end to end with the parallel seating + batched breach (same verdict and
+reasons as before); verifier ALL EQUIVALENT on both machines (reference commit cfb4ee3); DryRun_Tuning_Keys 303 / 303.
+CPU times say nothing here (the decoder's work per mask stays; the GPU's per-call costs are what batching removes).
+
+**Not run:** the laptop / plant GPU - the saving is to be measured there (the window's "Batched masks (v5)" box, the
+profiler).

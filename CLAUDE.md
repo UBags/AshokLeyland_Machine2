@@ -246,7 +246,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (today's rules on the masks 116 - 253 px out), the hub centre and the bung's holes (today's rules on the same masks);
   then seating and breach at the same time on two model sets, each exactly as today. New methods only; existing ones
   unchanged. Limits measured on the old masks are to be re-checked on labelled pictures (`DryRun_Bung_Check_Combined_UI.py`).
-  CheckNoCapBung unchanged. Reference commit 150f235.
+  CheckNoCapBung unchanged (to follow - Uddi 2026-12-12). Reference commit 150f235. CHANGES 462: its masks (both
+  steps' YOLO boxes and grid points) made as study v5 makes them - `ModelManager.batchedMasks` (boxes 16, points 32 a
+  decoder call, areas on the GPU; `hubholes.bungcheck.batched`, `bung.check.breach.batched`); one-at-a-time vs batched
+  identical on the CPU (12 / 12). Reference commit cfb4ee3.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round
