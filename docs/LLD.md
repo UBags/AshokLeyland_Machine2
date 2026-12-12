@@ -508,6 +508,10 @@ a second batch only while either is open. -> hub, disc, bung, times, masks, pict
 "seating"])`: breach `BungAnnulus_v2.check(..., predictor=set 0, yolo=set 0)`, seating `withSeatingPredictor(set 1,
 check_bung_seating_on_hub_centre | check_bung_seating_from_holes)`; the breach counts only for a seated bung.
 `CheckBung.lastTrace` = the last run's steps and times.
+CHANGES 462: both steps' masks by `ModelManager.batchedMasks` (study v5's `generate` with the generator's rules as
+parameters: boxes `box.batch` (16) per `predict_torch` call, the last padded; areas on the GPU, only the masks in range
+copied; grid points `point.batch` (32) per call; own CUDA stream) - `FindHubHoles._bungCheckBatchedMasks`,
+`BungAnnulus_v2.generateMasksBatched` / `checkBatched`; keys `hubholes.bungcheck.batched`, `bung.check.breach.batched`.
 
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i
