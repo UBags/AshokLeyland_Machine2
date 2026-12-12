@@ -1801,7 +1801,8 @@ def writeReportToFile(csv_data: str, reportType: str):
 
 # ****************************************** Start - Machine Settings *************************************
 # Settings written to the PLC at the start of each cycle (state 2): rotation RPM, tightening torque setpoints 1 and 2,
-# number of rotations of rounds 1 and 2 and the order of the rounds for LHS and RHS (CHANGES 234) - per model (the models of qrcode.partmapping.N). Stored in machine_settings (a new
+# number of rotations of rounds 1 and 2 and the order of the rounds for LHS and RHS (CHANGES 234), the Station 2 first
+# tightening speeds and changeover torque (CHANGES 474) - per model (the models of qrcode.partmapping.N). Stored in machine_settings (a new
 # row per change, with the model and who changed it); the IOServer reads the latest row of the QR code's model at the
 # start of each component, so a change applies from that model's next component.
 
@@ -1813,6 +1814,13 @@ MACHINE_SETTINGS_FIELDS = (
     ("tightening_torque2_setpoint", N_("Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"), "torque"),
     ("no_of_rotations_round1", N_("No. of Rotations in 1st Round (1 - 4)"), "count"),
     ("no_of_rotations_round2", N_("No. of Rotations in 2nd Round (1 - 4)"), "count"),
+    # Station 2 first tightening (CHANGES 474): nut runner fast, then slow past the changeover torque; hub rotation speed
+    # before / after. Limits from persistence's MACHINE_SETTINGS_LIMITS / MACHINE_SETTINGS_BELOW.
+    ("initial_tightening_speed", N_("Initial Tightening Speed, rpm (20 - 35)"), "int"),
+    ("final_tightening_speed", N_("Final Tightening Speed, rpm (5 - 20, < initial)"), "int"),
+    ("initial_hub_rotation_speed", N_("Initial Hub Rotation Speed, rpm (30 - 120)"), "int"),
+    ("final_hub_rotation_speed", N_("Final Hub Rotation Speed, rpm (30 - 120)"), "int"),
+    ("torque_for_speed_changeover", N_("Speed Changeover Torque, Nm (1.00 - 5.00, < Torque 1)"), "torque"),
 )
 # per-model choices (drop-downs; CHANGES 234): key, label. Values: ROTATION_ORDERS (CW.CCW / CCW.CW), shown as stored.
 # The side's order picks which round the PLC is given as clockwise and which as counter-clockwise.
@@ -2018,15 +2026,21 @@ def parseMachineSettingsInputs(values: dict):
     for problem in validateMachineSettings(settings):
         key = problem.split(":")[0]
         if key in settings:                       # unparsable entries are already reported
-            errors.append(machineSettingsProblemText(problem, tr(labels.get(key, key)).split(" (")[0].split(",")[0]))
+            errors.append(machineSettingsProblemText(problem, tr(labels.get(key, key)).split(" (")[0].split(",")[0],
+                                                     {k: tr(l).split(" (")[0].split(",")[0] for k, l in labels.items()}))
     return settings, errors
 
 
-def machineSettingsProblemText(problem: str, name: str) -> str:
+def machineSettingsProblemText(problem: str, name: str, names: dict = None) -> str:
     """One problem of persistence's validateMachineSettings ("<key>: ...", English - also used for the log) in the
-    frontend's language, with the field's shown name; a problem of another form keeps its English text after the name."""
+    frontend's language, with the field's shown name (names: every setting key -> its shown name, for the rules between
+    two settings, CHANGES 474); a problem of another form keeps its English text after the name."""
     import re
     detail = problem.split(":", 1)[1].strip() if ":" in problem else problem
+    m = re.fullmatch(r"(\S+) must be below (\S+) \((\S+)\)", detail)
+    if m:
+        return trf("{name}: {value} must be below {other} ({limit})", name=name, value=m.group(1),
+                   other=(names or {}).get(m.group(2), m.group(2)), limit=m.group(3))
     m = re.fullmatch(r"(\S+) outside (.+)", detail)
     if m:
         return trf("{name}: {value} is outside {range}", name=name, value=m.group(1), range=m.group(2))
@@ -2084,20 +2098,22 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                     if changed else trf("Default settings for {model}", model=model))
 
         sg.theme('DarkBlue15')
-        rows = [[sg.Text(tr("Model"), size=(44, 1), font=16),
+        rows = [[sg.Text(tr("Model"), size=(50, 1), font=16),
                  sg.Combo(models, default_value=model, readonly=True, size=(12, 1), font=16, enable_events=True,
                           k="model_name")]]
         for key, label, kind in MACHINE_SETTINGS_FIELDS:
-            if kind == "int":
-                field = sg.Spin([str(i) for i in range(20, 41)], initial_value=shown(key, kind), size=(8, 1), font=16, k=key)
+            if kind == "int":                 # whole numbers within the setting's range (rotation RPM 20 - 40)
+                lo, hi = (int(v) for v in MACHINE_SETTINGS_LIMITS[key][:2])
+                field = sg.Spin([str(i) for i in range(lo, hi + 1)], initial_value=shown(key, kind), size=(8, 1),
+                                font=16, k=key)
             elif kind == "count":
                 field = sg.Combo([str(i) for i in range(1, 5)], default_value=shown(key, kind), readonly=True,
                                  size=(8, 1), font=16, k=key)
             else:
                 field = sg.Input(shown(key, kind), size=(10, 1), font=16, k=key)
-            rows.append([sg.Text(tr(label), size=(44, 1), font=16), field])
+            rows.append([sg.Text(tr(label), size=(50, 1), font=16), field])
         for key, label in MACHINE_SETTINGS_CHOICE_FIELDS:
-            rows.append([sg.Text(tr(label), size=(44, 1), font=16),
+            rows.append([sg.Text(tr(label), size=(50, 1), font=16),
                          sg.Combo(list(MACHINE_SETTINGS_CHOICES[key]), default_value=shownChoice(key), readonly=True,
                                   size=(8, 1), font=16, k=key)])
         for key, label in MACHINE_SETTINGS_FLAG_FIELDS:

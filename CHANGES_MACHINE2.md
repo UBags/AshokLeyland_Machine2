@@ -11266,3 +11266,63 @@ WSTRING the PLC wrote (cut to its current length, empty string), a write's bytes
 and 81-char writes refused, and the fake's bytes equal to pyS7's own `_pack_string_data` / `_pack_wstring_data` /
 `_parse_string` / `_parse_wstring`. `DryRun_IOServer_Fault_Scenarios.py` (Siemens, the changed simulator) 213 / 213. Not run against a real
 1515: the first real read is the laptop's `s7_read_all_tags.py` once an alarm tag is in the map.
+
+## 474. Station 2 first tightening: tightening / hub rotation speeds and the changeover torque, per model (2026-12-12)
+
+**Why (Uddi 2026-12-12):** at Station 2 the hub nut is tightened while the hub rotates. The nut runner runs fast until
+the torque passes a changeover value, then slower; the hub rotation speeds up. Five REAL values, per model, from
+Machine Settings, written to the PLC in state 2 after the QR code is read. The PLC does not have the tags yet:
+Siemens - skip the write while a tag has no address; Allen-Bradley - try the write by name in a try / except, so a
+missing tag passes harmlessly. Decisions (Uddi): speeds in rpm, torque in Nm; initial tightening 20 - 35 (default 30),
+final tightening 5 - 20 and below the initial (default 20), initial / final hub rotation 30 - 120 (60 / 60), changeover
+torque 1 - 5 (3) and below the Torque 1 setpoint; first tightening only; `PC_PLC_RotationRPM` stays (Station 3 free
+rotation - Uddi to re-check); each component's record stores the values written. Whole rpm and 2 decimals for the
+torque, as the existing settings (Claude's choice, one word to change).
+
+**Changed:**
+- Database (`persistence/Persistence.py`): `machine_settings` + `initial_tightening_speed`, `final_tightening_speed`,
+  `initial_hub_rotation_speed`, `final_hub_rotation_speed`, `torque_for_speed_changeover` (real, NOT NULL, CHECK ranges,
+  CHECK final < initial and changeover < tightening_torque1_setpoint); existing rows get the defaults at set-up (every
+  start; idempotent). `MACHINE_SETTINGS_LIMITS` / `DEFAULT_MACHINE_SETTINGS` / new `MACHINE_SETTINGS_BELOW` (the two
+  rules, in `validateMachineSettings`) / `MACHINE_SETTINGS_SPEED_KEYS`; the settings queries and inserts are built from
+  the key lists (`_SETTINGS_COLUMNS`, `_SETTINGS_INSERT_COLUMNS`); `insertNewMachineSettings` takes the five (missing ->
+  refused, no silent default). `hub_and_disc_assembly_data` + `setting_initial_tightening_speed`, ...,
+  `setting_torque_for_speed_changeover` (real, NULL when never written) - in `insertData`, every export SELECT and
+  `all_columns_record_header`, so in the CSV export and the web service (`endpoints/EndpointsDB.COLUMNS` follows the
+  header; no endpoint code changed). `persistence/DBServer.py` stores them from `cycleSettings:<QR>`;
+  `RecreateDatabases.py` prints them.
+- `Configuration.py`: `pc.plc.initial.tightening.speed.tagname` ... `pc.plc.torque.value.for.speed.changeover.tagname`
+  (defaults = the tag names Uddi gave); the six properties files name the tags (with a comment).
+- `costhetaio/siemens/IOServerProperties.yaml`: the five tags as commented-out lines (no address yet), the type to use.
+- IOServer (`PLCIOServer.py`): `PC_PLC_InitialTighteningSpeed` ... attributes, `SPEED_SETTING_ATTRS`, added to
+  `OPTIONAL_TAG_ATTRS` (so not required at start, `requiredTagNames`); `writeCycleSettingsToPLC` adds each to the state-2
+  writes only where `_optionalTagWritable` (Siemens: an address; Allen-Bradley: not missing from the controller's tag
+  list; otherwise "Optional tag ...: not written" logged once) - written and read back like the other settings, before
+  QRCodeCheckOK; a failed write (3 attempts; `write_float`'s try / except) is logged and shown, the cycle goes ahead; the
+  values written (else the last written, else None) published in `cycleSettings:<QR>`; the tag publisher reads them
+  (None where absent).
+- Frontend (`frontend/SimplePopups.py`, Machine Settings): five fields (spin boxes for the speeds within their ranges,
+  a 2-decimal entry for the torque), the two rules' messages ("... must be below ..."), the label column 44 -> 50 so the
+  longer labels fit (dialog 977 x 705 under Xvfb, picture checked); catalogues: 6 new texts, draft Kannada / Tamil /
+  Hindi translations (for the native speaker's review), `.mo` recompiled.
+- Docs: PLC_Interface_Spec §3.2 / §5.2, LLD (2.4, the two tables, properties), HLD §8, plant-pc-verification step 37,
+  CLAUDE.md, both dry-run READMEs.
+
+**Dry runs (sandbox; both folders where they exist):** `DryRun_IOServer_Fault_Scenarios.py` new scenario P - P0 the
+tags optional, P1 PLC without them: none written, QR OK, cycle completes, record None (Siemens), P2 with them: DOST's
+values written before QRCodeCheckOK, held by the PLC, published, P3 DOSTPLUS its own, P4 a failing write: 3 attempts,
+QR still OK, the other four written, the record the last value written; D / C / E3 extended for the five keys - see
+the counts below. `DryRun_DBServer_And_Persistence.py` section 9: 15 more invalid settings refused by the code, 7 more
+by the CHECK constraints, per-model values, 9b: a pre-474 table gets the defaults; section 4: the five stored in the
+record.
+
+**Counts (sandbox, Python 3.12):** `DryRun_IOServer_Fault_Scenarios.py` Siemens 221 / 221 (213 before; P1 - P4 on the
+simulated S7 with the five given addresses for P2 - P4 only), Allen-Bradley 228 / 228; `DryRun_DBServer_And_Persistence.py`
+71 / 71 both folders (run with `TZ=UTC`: after 00:00 IST the sandbox's PostgreSQL, on UTC, still has yesterday's date and
+section 7's "today" exports find nothing - 69 / 71 without it; the old code was not re-run that way; one clock on
+the plant PC); `DryRun_FEServer_Cycles.py` 182 / 182 both (F6: the five fields, their wrong entries, the two rules);
+`DryRun_Endpoints.py` 98 / 98; `DryRun_PLCDataIO.py` 47 / 47; `DryRun_SplitPin_Switch.py` 42 passed; `DryRun_Camera_Reboot.py`
+26 passed; `DryRun_Frontend_Languages.py` 100 / 100; `DryRun_All_Servers_Integrated_Cycle.py`: cycle completed, the DB row's
+five new columns NULL (Siemens, no addresses), in sync; `DryRun_Tuning_Keys.py` 307 / 307. The Machine Settings dialog
+rendered under Xvfb with the five fields (FreeSimpleGUI's Windows-only `disable_minimize` taken out for the render only).
+Not run: a real PLC - the tags do not exist yet.

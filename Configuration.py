@@ -3418,6 +3418,34 @@ class CosThetaConfigurator():
     # Where the state-2 settings come from: "database" (machine_settings, edited in the frontend) or "properties"
     CYCLE_SETTINGS_SOURCE_KEY = "cycle.settings.source"
 
+    # Station 2 first tightening (CHANGES 474): REAL, both PLCs, written in state 2 from machine_settings. Optional tags:
+    # Siemens without an address in IOServerProperties.yaml / Allen-Bradley not in the controller -> not written.
+    PC_PLC_INITIAL_TIGHTENING_SPEED_KEY = "pc.plc.initial.tightening.speed.tagname"
+    PC_PLC_FINAL_TIGHTENING_SPEED_KEY = "pc.plc.final.tightening.speed.tagname"
+    PC_PLC_INITIAL_HUB_ROTATION_SPEED_KEY = "pc.plc.initial.hub.rotation.speed.tagname"
+    PC_PLC_FINAL_HUB_ROTATION_SPEED_KEY = "pc.plc.final.hub.rotation.speed.tagname"
+    PC_PLC_TORQUE_VALUE_FOR_SPEED_CHANGEOVER_KEY = "pc.plc.torque.value.for.speed.changeover.tagname"
+
+    @classmethod
+    def getPcPlcInitialTighteningSpeedTagName(cls) -> str:
+        return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_INITIAL_TIGHTENING_SPEED_KEY, default="PC_PLC_Initial_Tightening_Speed") or "").strip()
+
+    @classmethod
+    def getPcPlcFinalTighteningSpeedTagName(cls) -> str:
+        return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_FINAL_TIGHTENING_SPEED_KEY, default="PC_PLC_Final_Tightening_Speed") or "").strip()
+
+    @classmethod
+    def getPcPlcInitialHubRotationSpeedTagName(cls) -> str:
+        return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_INITIAL_HUB_ROTATION_SPEED_KEY, default="PC_PLC_Initial_Hub_Rotation_Speed") or "").strip()
+
+    @classmethod
+    def getPcPlcFinalHubRotationSpeedTagName(cls) -> str:
+        return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_FINAL_HUB_ROTATION_SPEED_KEY, default="PC_PLC_Final_Hub_Rotation_Speed") or "").strip()
+
+    @classmethod
+    def getPcPlcTorqueValueForSpeedChangeoverTagName(cls) -> str:
+        return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_TORQUE_VALUE_FOR_SPEED_CHANGEOVER_KEY, default="PC_PLC_Torque_Value_For_Speed_Changeover") or "").strip()
+
     @classmethod
     def getPcPlcRotationRPMTagName(cls) -> str:
         return str(CosThetaConfigurator.getValue(CosThetaConfigurator.PC_PLC_ROTATION_RPM_KEY, default="PC_PLC_RotationRPM") or "").strip()

@@ -538,3 +538,21 @@ CHANGES 465: the component press (state 13) runs the same combined check. Laptop
 "component" (or `--press component`), Run all with "Compare with old" on the labelled DOST / DOSTPLUS folders - verdicts
 and times as the cap press. Plant: the `[CheckNoCapBung] summary ... (combined check, x s)` lines of a shift;
 `vision.siemens.bung.check.method=old` (restart) takes both presses back to the checks before 461.
+
+## Step 37 - Station 2 tightening / hub rotation speeds and changeover torque (CHANGES 474)
+
+On the laptop (PowerShell, from the repo): `python test\machine2_dryrun\DryRun_IOServer_Fault_Scenarios.py` (P1 - P4)
+and `python test\machine2_dryrun\DryRun_DBServer_And_Persistence.py` (section 9) - every check PASS.
+
+On the plant PC with the new exe:
+1. At start the log has "Optional tag PC_PLC_Initial_Tightening_Speed: no address in costhetaio/siemens/IOServerProperties.yaml;
+   it is not written" (and the other four) - until the PLC programmer gives the addresses. Cycles run as before.
+2. Machine Settings (DOST, then DOSTPLUS): the five fields show 30 / 20 / 60 / 60 / 3.00; out-of-range values, a final
+   tightening speed not below the initial one, a changeover torque not below Torque 1 are refused with a message; a valid
+   change is saved and shown again on reopening.
+3. Once the five addresses are in `IOServerProperties.yaml` (with the type declared in the PLC: R = Real, LR = LReal; no
+   rebuild - the file is next to the exe): the "Wrote cycle settings to PLC for ..." line lists the five tags with the
+   model's values; the PLC (TIA watch table) holds them before QRCodeCheckOK; the nut runner and hub change speed at the
+   changeover torque in the first tightening.
+4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written; NULL while
+   the PLC has no addresses.

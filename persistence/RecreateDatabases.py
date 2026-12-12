@@ -1,7 +1,7 @@
 """
 RecreateDatabases - DROP the two application databases (ashok_leyland_test, ashok_leyland_production) and create them
 again, empty, exactly as the application creates them at start-up: schema, tables, indexes, the default machine
-settings (machine_settings: 30 rpm, 15 / 19 Nm, 1 / 1 rotations), the roles and the default users.
+settings (machine_settings: 30 rpm, 15 / 19 Nm, 1 / 1 rotations; Station 2 speeds 30 / 20 and 60 / 60 rpm, changeover 3 Nm), the roles and the default users.
 
 ALL DATA IN BOTH DATABASES IS LOST (component records, users added later, settings history). Stop the application
 (MainProgram and every server) first: open connections are closed by this script.
@@ -60,7 +60,10 @@ def main() -> int:
         settings = getMachineSettings(getDatabaseName())
         shown = {k: settings.get(k) for k in ("rotation_rpm", "tightening_torque1_setpoint", "tightening_torque2_setpoint",
                                               "no_of_rotations_round1", "no_of_rotations_round2",
-                                              "rotation_order_lhs", "rotation_order_rhs")} if settings else settings
+                                              "rotation_order_lhs", "rotation_order_rhs",
+                                              "initial_tightening_speed", "final_tightening_speed",
+                                              "initial_hub_rotation_speed", "final_hub_rotation_speed",
+                                              "torque_for_speed_changeover")} if settings else settings
         print(f"Created {name}: schema, tables, roles, default users; machine settings {shown}")
     return 0
 

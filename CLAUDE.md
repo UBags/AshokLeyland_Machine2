@@ -291,6 +291,16 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   `checkHub()`** (`CheckHubAndBottomBearing.checkHubAndBottomBearing`, `HubAndBearingSegmenter`): it works (Uddi,
   2026-11-19); FindHubHoles uses its methods on its own per-thread object. Dry runs: `--holes morphology` runs the old
   finder with its own offsets where the YOLO weights are missing (the sandbox).
+- **Station 2 first tightening speeds (CHANGES 474, Uddi 2026-12-12):** five REAL settings per model in `machine_settings`
+  (`initial_tightening_speed` 20 - 35 rpm, default 30; `final_tightening_speed` 5 - 20, below the initial, default 20;
+  `initial_hub_rotation_speed` / `final_hub_rotation_speed` 30 - 120, default 60 / 60; `torque_for_speed_changeover`
+  1 - 5 Nm, below Torque 1 setpoint, default 3; for the first tightening only; rotation RPM stays the Station 3 free
+  rotation's), checked in persistence, the frontend dialog and by CHECK constraints; written in state 2 to the optional
+  tags `PC_PLC_Initial_Tightening_Speed`, `PC_PLC_Final_Tightening_Speed`, `PC_PLC_Initial_Hub_Rotation_Speed`,
+  `PC_PLC_Final_Hub_Rotation_Speed`, `PC_PLC_Torque_Value_For_Speed_Changeover` (`pc.plc.*.tagname`; Siemens: no
+  address yet - skipped, logged once; Allen-Bradley: skipped if the controller lacks them, else written in
+  `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
+  (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
 - IOServer reset rule: at start, cycle end and every abort one routine resets every per-cycle tag (not the settings)
   with retries and read-back, then arms `PLC_PC_CheckQRCode`. After a lost PLC connection: the last PLC_PC tag the
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->
@@ -375,6 +385,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 34 Split pin check v5 (CHANGES 459): worker log "PyTorch capped at 90% of the GPU's ... (..., at least 0.8 GB left free)" (CHANGES 471), "3 model sets", "split pin model sets warmed up in ... s"; per check the `CheckSplitPinAndWasher (v5) time:` line - times against 1.5 s / 2 s, parallel vs sequential (`vision.siemens.splitpinandwasher.v5.parallel`); verdicts on good / bad split pins as v5's window on the laptop; no out-of-memory line; the vision test's split pin refused before the hub test | Not reported yet |
 | 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
 | 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
+| 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

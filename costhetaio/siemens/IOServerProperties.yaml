@@ -46,6 +46,13 @@ tags:
   PC_PLC_RotationRPM:                        { address: "DB101,LR96",  type: float,  dir: w }   # 20 - 40 rpm (LREAL)
   PC_PLC_NoOfRotation1CCW:                   { address: "DB101,LR144", type: float,  dir: w }   # 1 to 4 (LREAL)
   PC_PLC_NoOfRotation1CW:                    { address: "DB101,LR120", type: float,  dir: w }   # 1 to 4 (LREAL)
+  # Station 2 first tightening (CHANGES 474), REAL, from machine_settings: optional - no address yet. Until a line is
+  # added here the IOServer skips that tag (logged once). Add each with the type declared in the PLC (R = Real, LR = LReal):
+  # PC_PLC_Initial_Tightening_Speed:          { address: "DB101,R<byte>", type: float, dir: w }   # rpm, 20 - 35
+  # PC_PLC_Final_Tightening_Speed:            { address: "DB101,R<byte>", type: float, dir: w }   # rpm, 5 - 20, < initial
+  # PC_PLC_Initial_Hub_Rotation_Speed:        { address: "DB101,R<byte>", type: float, dir: w }   # rpm, 30 - 120
+  # PC_PLC_Final_Hub_Rotation_Speed:          { address: "DB101,R<byte>", type: float, dir: w }   # rpm, 30 - 120
+  # PC_PLC_Torque_Value_For_Speed_Changeover: { address: "DB101,R<byte>", type: float, dir: w }   # Nm, 1 - 5, < torque 1
 
   # --- Step 3: knuckle ---------------------------------------------------------------------------------------------
   PLC_PC_CheckKnuckle:                       { address: "DB500,X3.3", type: bool,  dir: r }

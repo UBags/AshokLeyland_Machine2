@@ -464,6 +464,12 @@ class DataPersistence():
                             setting_no_of_rotation1_ccw = cycleSettings.get("no_of_rotation1_ccw"),
                             setting_no_of_rotation1_cw = cycleSettings.get("no_of_rotation1_cw"),
                             setting_rotation_order = cycleSettings.get("rotation_order"),
+                            # Station 2 first tightening speeds / changeover torque written (CHANGES 474)
+                            setting_initial_tightening_speed = cycleSettings.get("initial_tightening_speed"),
+                            setting_final_tightening_speed = cycleSettings.get("final_tightening_speed"),
+                            setting_initial_hub_rotation_speed = cycleSettings.get("initial_hub_rotation_speed"),
+                            setting_final_hub_rotation_speed = cycleSettings.get("final_hub_rotation_speed"),
+                            setting_torque_for_speed_changeover = cycleSettings.get("torque_for_speed_changeover"),
                             nut_tightening_torque_1_rotation_done = tighteningTorque1RotationDone,
                             nut_tightening_torque_2_rotation_done = tighteningTorque2RotationDone,
                             aborted = aborted, abort_reason = abortReason,

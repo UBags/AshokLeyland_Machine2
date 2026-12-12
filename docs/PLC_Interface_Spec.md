@@ -48,12 +48,24 @@ Out of scope: the vision algorithms, the database, and the frontend. See `HLD.md
 | `PC_PLC_RotationRPM` | DB101,LR96 | lreal | 20–40 | Rotation speed |
 | `PC_PLC_NoOfRotation1CW` | DB101,LR120 | lreal | 1 to 4 | Clockwise rotations |
 | `PC_PLC_NoOfRotation1CCW` | DB101,LR144 | lreal | 1 to 4 | Counter-clockwise rotations |
+| `PC_PLC_Initial_Tightening_Speed` | **none yet** (optional) | float | 20–35 rpm | Station 2 first tightening: nut runner speed until the torque reaches the changeover torque |
+| `PC_PLC_Final_Tightening_Speed` | **none yet** (optional) | float | 5–20 rpm, below the initial speed | Nut runner speed after the changeover torque |
+| `PC_PLC_Initial_Hub_Rotation_Speed` | **none yet** (optional) | float | 30–120 rpm | Hub rotation speed during the first tightening, before the changeover torque |
+| `PC_PLC_Final_Hub_Rotation_Speed` | **none yet** (optional) | float | 30–120 rpm | Hub rotation speed after the changeover torque |
+| `PC_PLC_Torque_Value_For_Speed_Changeover` | **none yet** (optional) | float | 1–5 Nm, below Torque 1 setpoint | Torque at which both speeds change over |
 
 The two rotation counts come from the model's rounds 1 and 2 and the order set for the component's side
 (`rotation_order_lhs` / `_rhs`, CHANGES §234): `CW.CCW` -> CW = round 1, CCW = round 2; `CCW.CW` -> CCW = round 1,
 CW = round 2. Example: LHS, `CW.CCW`, round 1 = 1, round 2 = 2 -> CW 1, CCW 2. Tags and addresses are unchanged.
 
 The settings come from the latest `machine_settings` row of the QR code's model (settings are kept per model).
+
+**Station 2 first tightening speeds (CHANGES §474, 2026-12-12).** The five speed / changeover tags are optional, like
+`PC_PLC_CycleAborted`: until the PLC has them (Siemens: an address in `IOServerProperties.yaml`, with the type declared
+in the PLC - R = Real, LR = LReal; Allen-Bradley: REAL tags in the controller), they are not written (logged once) and
+the IOServer starts and runs without them. Once present, they are written and read back with the other settings; a
+failed write is logged and shown, and the cycle goes ahead with what the PLC holds (as for the other settings, not
+the side). They apply to the first tightening only.
 
 - Each setting is written and then read back (`_settingReadBack`).
 - If a write fails, the settings written in the earlier cycle stay in force. The cycle goes ahead, but the side must still be written.
@@ -157,7 +169,8 @@ Rules:
 
 Before step (1) of the QR handshake, the PC:
 
-1. Writes side, torque setpoints, RPM and rotation counts (§3.2), each read back.
+1. Writes side, torque setpoints, RPM, rotation counts and, where the PLC has them, the five Station 2 speed /
+   changeover tags (§3.2), each read back.
 2. Writes `PC_PLC_Skip_Second_Tightening` (§3.2) if the PLC has it, read back.
 3. Writes QR OK = True if the side (and the skip tag, where it exists) was written, otherwise NOT OK.
 

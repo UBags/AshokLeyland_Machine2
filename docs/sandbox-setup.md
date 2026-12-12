@@ -295,7 +295,7 @@ done
 
 | Script | Expected |
 |---|---|
-| `DryRun_FEServer_Cycles.py` | RESULT 181/181 (both folders) |
+| `DryRun_FEServer_Cycles.py` | RESULT 182/182 (both folders; 181 before CHANGES 474) |
 | `DryRun_Frontend_Languages.py` | RESULT 100/100 (both folders) |
 | `DryRun_Qt_Messages.py` | 16/16 passed |
 | `DryRun_SplitPin_Switch.py` | 42 passed, 0 skipped, RESULT: PASS (W4 needs ultralytics importable; without it 32 passed + W4 skipped) |
@@ -466,5 +466,5 @@ sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
 # 6. smoke test
 python3.12 test/machine2_dryrun/Verify_Vision_Config_Equivalence.py | tail -1     # RESULT: ALL EQUIVALENT
 python3.12 test/machine2_dryrun/DryRun_Tuning_Keys.py | tail -1                   # RESULT 287/287 checks passed
-xvfb-run -a -s "-screen 0 1920x1080x24" python3.12 test/machine2_dryrun/DryRun_FEServer_Cycles.py | grep '^RESULT'   # 181/181
+xvfb-run -a -s "-screen 0 1920x1080x24" python3.12 test/machine2_dryrun/DryRun_FEServer_Cycles.py | grep '^RESULT'   # 182/182
 ```

@@ -519,6 +519,13 @@ CREATE TABLE IF NOT EXISTS al_hub_and_disc_assembly_schema.hub_and_disc_assembly
     setting_no_of_rotation1_cw real,
     -- the order of rotations of the component's side (CW.CCW / CCW.CW) in machine_settings (CHANGES 234); NULL if not known
     setting_rotation_order character varying(10) COLLATE pg_catalog."default",
+    -- Station 2 first tightening: nut runner and hub rotation speeds (rpm) before / after the changeover torque (Nm)
+    -- (CHANGES 474); NULL if not written
+    setting_initial_tightening_speed real,
+    setting_final_tightening_speed real,
+    setting_initial_hub_rotation_speed real,
+    setting_final_hub_rotation_speed real,
+    setting_torque_for_speed_changeover real,
     -- PLC_PC_Station2RotationDuringTighteningDone read with each Station 2 torque (NULL if the PLC does not provide it)
     nut_tightening_torque_1_rotation_done boolean,
     nut_tightening_torque_2_rotation_done boolean,
@@ -582,6 +589,11 @@ ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUM
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_no_of_rotation1_ccw real;
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_no_of_rotation1_cw real;
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_rotation_order character varying(10);
+ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_initial_tightening_speed real;
+ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_final_tightening_speed real;
+ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_initial_hub_rotation_speed real;
+ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_final_hub_rotation_speed real;
+ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS setting_torque_for_speed_changeover real;
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS nut_tightening_torque_1_rotation_done boolean;
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS nut_tightening_torque_2_rotation_done boolean;
 ALTER TABLE al_hub_and_disc_assembly_schema.hub_and_disc_assembly_data ADD COLUMN IF NOT EXISTS aborted boolean NOT NULL DEFAULT false;
@@ -621,6 +633,13 @@ CREATE TABLE IF NOT EXISTS al_hub_and_disc_assembly_schema.machine_settings
     rotation_order_rhs character varying(10) COLLATE pg_catalog."default" NOT NULL CHECK (rotation_order_rhs IN ('CW.CCW', 'CCW.CW')),
     model_name character varying(50) COLLATE pg_catalog."default",
     bypass_press_and_tightening2 boolean NOT NULL DEFAULT false,
+    -- 2026-12-12 (CHANGES 474): Station 2 first tightening - nut runner speed (rpm) fast, then slow once the torque
+    -- passes the changeover torque (Nm, below tightening torque setpoint 1); hub rotation speed (rpm) before / after
+    initial_tightening_speed real NOT NULL CHECK (initial_tightening_speed BETWEEN 20 AND 35),
+    final_tightening_speed real NOT NULL CHECK (final_tightening_speed BETWEEN 5 AND 20),
+    initial_hub_rotation_speed real NOT NULL CHECK (initial_hub_rotation_speed BETWEEN 30 AND 120),
+    final_hub_rotation_speed real NOT NULL CHECK (final_hub_rotation_speed BETWEEN 30 AND 120),
+    torque_for_speed_changeover real NOT NULL CHECK (torque_for_speed_changeover BETWEEN 1 AND 5),
     updated_by character varying(100) COLLATE pg_catalog."default" NOT NULL DEFAULT 'system',
     updated_on_date timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT machine_settings_pkey PRIMARY KEY (setting_id)
@@ -661,6 +680,37 @@ ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT mach
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_no_of_rotations_round2_check CHECK (no_of_rotations_round2 BETWEEN 1 AND 4);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_rotation_order_lhs_check CHECK (rotation_order_lhs IN ('CW.CCW', 'CCW.CW'));
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_rotation_order_rhs_check CHECK (rotation_order_rhs IN ('CW.CCW', 'CCW.CW'));
+-- 2026-12-12 (CHANGES 474): Station 2 first tightening speeds and changeover torque, per model. Rows from before
+-- get the defaults (initial / final tightening 30 / 20 rpm, hub rotation 60 / 60 rpm, changeover 3 Nm).
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS initial_tightening_speed real;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_tightening_speed = 30 WHERE initial_tightening_speed IS NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN initial_tightening_speed SET NOT NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_initial_tightening_speed_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_initial_tightening_speed_check CHECK (initial_tightening_speed BETWEEN 20 AND 35);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS final_tightening_speed real;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_tightening_speed = 20 WHERE final_tightening_speed IS NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN final_tightening_speed SET NOT NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_final_tightening_speed_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_final_tightening_speed_check CHECK (final_tightening_speed BETWEEN 5 AND 20);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS initial_hub_rotation_speed real;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_hub_rotation_speed = 60 WHERE initial_hub_rotation_speed IS NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN initial_hub_rotation_speed SET NOT NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_initial_hub_rotation_speed_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_initial_hub_rotation_speed_check CHECK (initial_hub_rotation_speed BETWEEN 30 AND 120);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS final_hub_rotation_speed real;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_hub_rotation_speed = 60 WHERE final_hub_rotation_speed IS NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN final_hub_rotation_speed SET NOT NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_final_hub_rotation_speed_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_final_hub_rotation_speed_check CHECK (final_hub_rotation_speed BETWEEN 30 AND 120);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS torque_for_speed_changeover real;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET torque_for_speed_changeover = 3 WHERE torque_for_speed_changeover IS NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN torque_for_speed_changeover SET NOT NULL;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_torque_for_speed_changeover_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_torque_for_speed_changeover_check CHECK (torque_for_speed_changeover BETWEEN 1 AND 5);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_tightening_speeds_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_tightening_speeds_check CHECK (final_tightening_speed < initial_tightening_speed);
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_changeover_torque_check;
+ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_changeover_torque_check CHECK (torque_for_speed_changeover < tightening_torque1_setpoint);
 '''
 
 
@@ -1465,6 +1515,12 @@ def insertData(
         setting_no_of_rotation1_ccw: Optional[float] = None,
         setting_no_of_rotation1_cw: Optional[float] = None,
         setting_rotation_order: Optional[str] = None,
+        # Station 2 first tightening speeds (rpm) and changeover torque (Nm) written to the PLC (CHANGES 474)
+        setting_initial_tightening_speed: Optional[float] = None,
+        setting_final_tightening_speed: Optional[float] = None,
+        setting_initial_hub_rotation_speed: Optional[float] = None,
+        setting_final_hub_rotation_speed: Optional[float] = None,
+        setting_torque_for_speed_changeover: Optional[float] = None,
         # rotation during tightening done (PLC_PC_Station2RotationDuringTighteningDone) at torque 1 / torque 2
         nut_tightening_torque_1_rotation_done: Optional[bool] = None,
         nut_tightening_torque_2_rotation_done: Optional[bool] = None,
@@ -1641,6 +1697,9 @@ def insertData(
             placeholders.append("%s")
         params.append(str(setting_rotation_order)[:10] if setting_rotation_order else None)     # CW.CCW / CCW.CW
         placeholders.append("%s")
+        for v in (setting_initial_tightening_speed, setting_final_tightening_speed, setting_initial_hub_rotation_speed, setting_final_hub_rotation_speed, setting_torque_for_speed_changeover):
+            params.append(None if v is None else float(v))                                       # CHANGES 474
+            placeholders.append("%s")
         # Rotation during tightening done at torque 1 / 2 (NULL when not provided by the PLC)
         for v in (nut_tightening_torque_1_rotation_done, nut_tightening_torque_2_rotation_done):
             params.append(None if v is None else bool(v))
@@ -1676,6 +1735,11 @@ def insertData(
                 free_rotation_torque_1, free_rotation_torque_1_result, free_rotation_torque_1_datetime,
                 setting_rotation_rpm, setting_tightening_torque1_setpoint, setting_tightening_torque2_setpoint,
                 setting_no_of_rotation1_ccw, setting_no_of_rotation1_cw, setting_rotation_order,
+                setting_initial_tightening_speed,
+                setting_final_tightening_speed,
+                setting_initial_hub_rotation_speed,
+                setting_final_hub_rotation_speed,
+                setting_torque_for_speed_changeover,
                 nut_tightening_torque_1_rotation_done, nut_tightening_torque_2_rotation_done,
                 aborted, abort_reason, bypassed_press_and_tightening2,
                 ok_notok_result, username, remarks, created_on
@@ -1758,6 +1822,11 @@ all_columns_record_header = [
     "setting_no_of_rotation1_ccw",
     "setting_no_of_rotation1_cw",
     "setting_rotation_order",
+    "setting_initial_tightening_speed",
+    "setting_final_tightening_speed",
+    "setting_initial_hub_rotation_speed",
+    "setting_final_hub_rotation_speed",
+    "setting_torque_for_speed_changeover",
     "nut_tightening_torque_1_rotation_done",
     "nut_tightening_torque_2_rotation_done",
     "aborted",
@@ -1823,6 +1892,11 @@ SELECT
     setting_no_of_rotation1_ccw,
     setting_no_of_rotation1_cw,
     setting_rotation_order,
+    setting_initial_tightening_speed,
+    setting_final_tightening_speed,
+    setting_initial_hub_rotation_speed,
+    setting_final_hub_rotation_speed,
+    setting_torque_for_speed_changeover,
     nut_tightening_torque_1_rotation_done,
     nut_tightening_torque_2_rotation_done,
     aborted,
@@ -1986,6 +2060,11 @@ SELECT
     setting_no_of_rotation1_ccw,
     setting_no_of_rotation1_cw,
     setting_rotation_order,
+    setting_initial_tightening_speed,
+    setting_final_tightening_speed,
+    setting_initial_hub_rotation_speed,
+    setting_final_hub_rotation_speed,
+    setting_torque_for_speed_changeover,
     nut_tightening_torque_1_rotation_done,
     nut_tightening_torque_2_rotation_done,
     aborted,
@@ -2097,6 +2176,11 @@ def getDataByModelNameAndDateLimits(
                 free_rotation_torque_1, free_rotation_torque_1_result, free_rotation_torque_1_datetime,
                 setting_rotation_rpm, setting_tightening_torque1_setpoint, setting_tightening_torque2_setpoint,
                 setting_no_of_rotation1_ccw, setting_no_of_rotation1_cw, setting_rotation_order,
+                setting_initial_tightening_speed,
+                setting_final_tightening_speed,
+                setting_initial_hub_rotation_speed,
+                setting_final_hub_rotation_speed,
+                setting_torque_for_speed_changeover,
                 nut_tightening_torque_1_rotation_done, nut_tightening_torque_2_rotation_done,
                 aborted, abort_reason, bypassed_press_and_tightening2,
                 ok_notok_result, username, remarks, created_on
@@ -2454,6 +2538,11 @@ SELECT
     setting_no_of_rotation1_ccw,
     setting_no_of_rotation1_cw,
     setting_rotation_order,
+    setting_initial_tightening_speed,
+    setting_final_tightening_speed,
+    setting_initial_hub_rotation_speed,
+    setting_final_hub_rotation_speed,
+    setting_torque_for_speed_changeover,
     nut_tightening_torque_1_rotation_done,
     nut_tightening_torque_2_rotation_done,
     aborted,
@@ -2555,6 +2644,11 @@ def getDataByDateLimits(
                 free_rotation_torque_1, free_rotation_torque_1_result, free_rotation_torque_1_datetime,
                 setting_rotation_rpm, setting_tightening_torque1_setpoint, setting_tightening_torque2_setpoint,
                 setting_no_of_rotation1_ccw, setting_no_of_rotation1_cw, setting_rotation_order,
+                setting_initial_tightening_speed,
+                setting_final_tightening_speed,
+                setting_initial_hub_rotation_speed,
+                setting_final_hub_rotation_speed,
+                setting_torque_for_speed_changeover,
                 nut_tightening_torque_1_rotation_done, nut_tightening_torque_2_rotation_done,
                 aborted, abort_reason, bypassed_press_and_tightening2,
                 ok_notok_result, username, remarks, created_on
@@ -2806,7 +2900,19 @@ MACHINE_SETTINGS_LIMITS = {
     "tightening_torque2_setpoint": (0.0, 20.0, False, False, 2),
     "no_of_rotations_round1": (1.0, 4.0, True, True, 0),
     "no_of_rotations_round2": (1.0, 4.0, True, True, 0),
+    # Station 2 first tightening (CHANGES 474, Uddi 2026-12-12): rpm, and the changeover torque in Nm
+    "initial_tightening_speed": (20.0, 35.0, True, True, 0),
+    "final_tightening_speed": (5.0, 20.0, True, True, 0),
+    "initial_hub_rotation_speed": (30.0, 120.0, True, True, 0),
+    "final_hub_rotation_speed": (30.0, 120.0, True, True, 0),
+    "torque_for_speed_changeover": (1.0, 5.0, True, True, 2),
 }
+# Rules between two settings (CHANGES 474): (key, must be below this key) - also CHECK constraints in the table
+MACHINE_SETTINGS_BELOW = (("final_tightening_speed", "initial_tightening_speed"),
+                          ("torque_for_speed_changeover", "tightening_torque1_setpoint"))
+# The Station 2 speed settings: written to tags that may not be on the PLC yet (optional tags, CHANGES 474)
+MACHINE_SETTINGS_SPEED_KEYS = ("initial_tightening_speed", "final_tightening_speed", "initial_hub_rotation_speed",
+                               "final_hub_rotation_speed", "torque_for_speed_changeover")
 MACHINE_SETTINGS_KEYS = tuple(MACHINE_SETTINGS_LIMITS)
 # Order of the two rounds of rotations, per side (CHANGES 234): CW.CCW = round 1 clockwise, round 2 counter-clockwise;
 # CCW.CW = round 1 counter-clockwise, round 2 clockwise. Picks which round goes to PC_PLC_NoOfRotation1CW and which to
@@ -2824,7 +2930,10 @@ MACHINE_SETTINGS_FLAGS = ("bypass_press_and_tightening2",)
 DEFAULT_MACHINE_SETTINGS_FLAGS = {"bypass_press_and_tightening2": False}
 DEFAULT_MACHINE_SETTINGS = {"rotation_rpm": 30.0, "tightening_torque1_setpoint": 15.0,
                             "tightening_torque2_setpoint": 19.0, "no_of_rotations_round1": 1.0,
-                            "no_of_rotations_round2": 1.0, **DEFAULT_MACHINE_SETTINGS_CHOICES}
+                            "no_of_rotations_round2": 1.0, "initial_tightening_speed": 30.0,
+                            "final_tightening_speed": 20.0, "initial_hub_rotation_speed": 60.0,
+                            "final_hub_rotation_speed": 60.0, "torque_for_speed_changeover": 3.0,
+                            **DEFAULT_MACHINE_SETTINGS_CHOICES}
 
 
 def rotationCountsForSide(settings: dict, side: str) -> tuple:
@@ -2845,8 +2954,10 @@ def rotationCountsForSide(settings: dict, side: str) -> tuple:
 
 
 def validateMachineSettings(settings: dict) -> List[str]:
-    """Returns a list of problems (empty = valid). Rotation RPM and the rotation counts must be whole numbers; the
-    counts must be 1 to 4; the torque setpoints must have at most 2 decimals; the orders CW.CCW or CCW.CW."""
+    """Returns a list of problems (empty = valid). Rotation RPM, the rotation counts and the Station 2 speeds must be
+    whole numbers; the counts must be 1 to 4; the torque setpoints and the changeover torque at most 2 decimals; the
+    orders CW.CCW or CCW.CW; the final tightening speed below the initial one and the changeover torque below
+    tightening torque setpoint 1 (MACHINE_SETTINGS_BELOW, CHANGES 474)."""
     problems = []
     for key, allowed in MACHINE_SETTINGS_CHOICES.items():
         if key not in settings or settings[key] is None:
@@ -2866,6 +2977,12 @@ def validateMachineSettings(settings: dict) -> List[str]:
             problems.append(f"{key}: {v:g} outside {'[' if lo_incl else '('}{lo:g}, {hi:g}{']' if hi_incl else ')'}")
         elif round(v, decimals) != v:
             problems.append(f"{key}: {v} has more than {decimals} decimal(s)")
+    for key, above in MACHINE_SETTINGS_BELOW:          # CHANGES 474
+        try:
+            if float(settings[key]) >= float(settings[above]):
+                problems.append(f"{key}: {float(settings[key]):g} must be below {above} ({float(settings[above]):g})")
+        except (KeyError, TypeError, ValueError):
+            pass                                        # missing / not a number: reported above
     return problems
 
 
@@ -2884,6 +3001,13 @@ def settingsModelNames() -> List[str]:
     except Exception:
         noteSuppressed()
         return []
+
+
+# an inserted row: the numeric settings, the choices, the flags, then model and author (CHANGES 474: from the key lists)
+_SETTINGS_INSERT_COLUMNS = ", ".join(MACHINE_SETTINGS_KEYS + MACHINE_SETTINGS_CHOICE_KEYS + MACHINE_SETTINGS_FLAGS
+                                     + ("model_name", "updated_by"))
+_SETTINGS_INSERT_PLACEHOLDERS = ", ".join(["%s"] * (len(MACHINE_SETTINGS_KEYS) + len(MACHINE_SETTINGS_CHOICE_KEYS)
+                                                    + len(MACHINE_SETTINGS_FLAGS) + 2))
 
 
 def insertDefaultMachineSettings(db_name: str) -> bool:
@@ -2916,11 +3040,8 @@ def insertDefaultMachineSettings(db_name: str) -> bool:
                 aCursor.execute(f"SELECT COUNT(*) FROM {schema_name}.machine_settings WHERE model_name = %s;", (model,))
             if aCursor.fetchone()[0] == 0:
                 aCursor.execute(f"""INSERT INTO {schema_name}.machine_settings
-                                        (rotation_rpm, tightening_torque1_setpoint, tightening_torque2_setpoint,
-                                         no_of_rotations_round1, no_of_rotations_round2,
-                                         rotation_order_lhs, rotation_order_rhs, bypass_press_and_tightening2,
-                                         model_name, updated_by)
-                                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);""",
+                                        ({_SETTINGS_INSERT_COLUMNS})
+                                    VALUES ({_SETTINGS_INSERT_PLACEHOLDERS});""",
                                 tuple(values[k] for k in MACHINE_SETTINGS_KEYS)
                                 + tuple(values[k] for k in MACHINE_SETTINGS_CHOICE_KEYS)
                                 + tuple(bool(flags[k]) for k in MACHINE_SETTINGS_FLAGS) + (model, source))
@@ -2939,9 +3060,9 @@ def insertDefaultMachineSettings(db_name: str) -> bool:
         return False
 
 
-_SETTINGS_COLUMNS = "setting_id, rotation_rpm, tightening_torque1_setpoint, tightening_torque2_setpoint, " \
-                    "no_of_rotations_round1, no_of_rotations_round2, updated_by, updated_on_date, model_name, " \
-                    "bypass_press_and_tightening2, rotation_order_lhs, rotation_order_rhs"
+# the columns in the order _settingsRowToDict reads them (from the key lists, so a new setting is in every query)
+_SETTINGS_COLUMNS = ", ".join(("setting_id",) + MACHINE_SETTINGS_KEYS + ("updated_by", "updated_on_date", "model_name")
+                              + MACHINE_SETTINGS_FLAGS + MACHINE_SETTINGS_CHOICE_KEYS)
 
 
 def _settingsRowToDict(row) -> dict:
@@ -2999,14 +3120,24 @@ def insertNewMachineSettings(db_name: str, rotation_rpm: float, tightening_torqu
                              no_of_rotations_round2: float, rotation_order_lhs: str = ROTATION_ORDER_CW_FIRST,
                              rotation_order_rhs: str = ROTATION_ORDER_CW_FIRST, updated_by: str = "unknown",
                              model_name: Optional[str] = None,
-                             bypass_press_and_tightening2: bool = False) -> bool:
+                             bypass_press_and_tightening2: bool = False,
+                             initial_tightening_speed: Optional[float] = None,
+                             final_tightening_speed: Optional[float] = None,
+                             initial_hub_rotation_speed: Optional[float] = None,
+                             final_hub_rotation_speed: Optional[float] = None,
+                             torque_for_speed_changeover: Optional[float] = None) -> bool:
     """Save new settings for model_name (in force for it from its next component); model_name None: for every model
-    (settingsModelNames). Validated first; returns False and prints the problems if any value is out of range."""
+    (settingsModelNames). Validated first; returns False and prints the problems if any value is out of range or
+    missing (the Station 2 speeds and changeover torque of CHANGES 474 included - no silent default)."""
     global schema_name
     values = {"rotation_rpm": rotation_rpm, "tightening_torque1_setpoint": tightening_torque1_setpoint,
               "tightening_torque2_setpoint": tightening_torque2_setpoint,
               "no_of_rotations_round1": no_of_rotations_round1, "no_of_rotations_round2": no_of_rotations_round2,
-              "rotation_order_lhs": rotation_order_lhs, "rotation_order_rhs": rotation_order_rhs}
+              "rotation_order_lhs": rotation_order_lhs, "rotation_order_rhs": rotation_order_rhs,
+              "initial_tightening_speed": initial_tightening_speed, "final_tightening_speed": final_tightening_speed,
+              "initial_hub_rotation_speed": initial_hub_rotation_speed,
+              "final_hub_rotation_speed": final_hub_rotation_speed,
+              "torque_for_speed_changeover": torque_for_speed_changeover}
     problems = validateMachineSettings(values)
     if problems:
         printBoldRed(f"Machine settings not saved: {'; '.join(problems)}")
@@ -3018,11 +3149,8 @@ def insertNewMachineSettings(db_name: str, rotation_rpm: float, tightening_torqu
         aCursor = aConnection.cursor()
         for model in models:
             aCursor.execute(f"""INSERT INTO {schema_name}.machine_settings
-                                    (rotation_rpm, tightening_torque1_setpoint, tightening_torque2_setpoint,
-                                     no_of_rotations_round1, no_of_rotations_round2,
-                                     rotation_order_lhs, rotation_order_rhs, bypass_press_and_tightening2,
-                                     model_name, updated_by)
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);""",
+                                    ({_SETTINGS_INSERT_COLUMNS})
+                                VALUES ({_SETTINGS_INSERT_PLACEHOLDERS});""",
                             tuple(float(values[k]) for k in MACHINE_SETTINGS_KEYS)
                             + tuple(str(values[k]).strip().upper() for k in MACHINE_SETTINGS_CHOICE_KEYS)
                             + (bool(bypass_press_and_tightening2), model, str(updated_by)[:100]))

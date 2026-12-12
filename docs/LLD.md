@@ -97,6 +97,9 @@ The trigger in each state is the tag read in that state; the write states write 
 
 1. Reads the side and model from the QR code, and that model's latest `machine_settings` row.
 2. Writes each value with `_writeVerified`, then `_settingReadBack`.
+   The five Station 2 speed / changeover settings (CHANGES §474; `SPEED_SETTING_ATTRS`) are optional tags
+   (`OPTIONAL_TAG_ATTRS`): written only where `_optionalTagWritable` (Siemens address, Allen-Bradley tag on the
+   controller); otherwise skipped, logged once. A failed write: logged, shown, the cycle goes ahead.
 3. `_writeSkipSecondTightening`: the model's `bypass_press_and_tightening2`, written to `PC_PLC_Skip_Second_Tightening`
    (read back, 3 attempts). No tag name / no address / not on the PLC: nothing written, full run. Tag present but
    not written: returns False (QR NOT OK). Sets `_skipSecondTighteningThisCycle` only if True was written.
@@ -725,7 +728,7 @@ One row per component. Primary key `record_id`, a sequence.
 | Abort | `aborted` (bool, default false), `abort_reason` (varchar 255): emergency button on the machine or manual abort (Ctrl+Alt+Z); no record for an abort while waiting for the QR code |
 | Bypass | `bypassed_press_and_tightening2` (bool, default false). When true: the 4 skipped steps have result `Bypassed`, NULL datetimes, no picture file, `nut_tightening_torque_2` = -1.0, rotation done NULL; they do not count against the overall result |
 | Presses | `component_press_done`, `cap_press_done`, each with `_datetime` |
-| Settings used | `setting_rotation_rpm`, `setting_tightening_torque1_setpoint`, `setting_tightening_torque2_setpoint`, `setting_no_of_rotation1_ccw`, `setting_no_of_rotation1_cw` (the counts written to the CCW / CW tags), `setting_rotation_order` (the side's order they came from, CW.CCW / CCW.CW; CHANGES §234) |
+| Settings used | `setting_rotation_rpm`, `setting_tightening_torque1_setpoint`, `setting_tightening_torque2_setpoint`, `setting_no_of_rotation1_ccw`, `setting_no_of_rotation1_cw` (the counts written to the CCW / CW tags), `setting_rotation_order` (the side's order they came from, CW.CCW / CCW.CW; CHANGES §234); `setting_initial_tightening_speed`, `setting_final_tightening_speed`, `setting_initial_hub_rotation_speed`, `setting_final_hub_rotation_speed`, `setting_torque_for_speed_changeover` (CHANGES §474; the values written, else the ones last written; NULL if never written - the PLC without the tags) |
 | Overall | `ok_notok_result`, `username` (FK to `users`), `remarks` ("DUPLICATE" for a QR code already stored, then the frontend's remarks: "Split pin and washer check OFF (not run)", CHANGES 307; joined by "; "), `created_on` |
 
 An aborted cycle's record has, for every step not reached, result NOT OK, time 1970-01-01 00:00:00 and torque 0.0; the MI dashboard leaves such torques out of its torque charts (as it leaves out -1.0, not measured; CHANGES §127).
@@ -751,6 +754,10 @@ orders `CW.CCW`, so the PLC is given the same values as before.
 | `rotation_order_lhs`, `rotation_order_rhs` | `CW.CCW` or `CCW.CW`: the order of the rounds for an LHS / RHS component (CHANGES §234) |
 | `no_of_rotation1_ccw`, `no_of_rotation1_cw` | 1 to 4 or NULL: rows from before CHANGES §234 only (kept, no longer written) |
 | `bypass_press_and_tightening2` | boolean, default false: skip the bung check, component press, bung removal and second tightening |
+| `initial_tightening_speed` | 20–35 rpm, whole numbers in the frontend (default 30; CHANGES §474) |
+| `final_tightening_speed` | 5–20 rpm, below `initial_tightening_speed` (default 20) |
+| `initial_hub_rotation_speed`, `final_hub_rotation_speed` | 30–120 rpm (default 60 / 60) |
+| `torque_for_speed_changeover` | 1–5 Nm, 2 decimals, below `tightening_torque1_setpoint` (default 3) |
 | `model_name` | the model (NULL: the one set for all models used before 2026-11-08) |
 | `updated_by`, `updated_on_date` | — |
 
@@ -807,6 +814,7 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `camera.frame.max.wait.sec` | 1.0 | 3 |
 | `pc.plc.cycle.aborted.tagname` | `PC_PLC_CycleAborted` (optional tag; no Siemens address yet) | 2.4 |
 | `pc.plc.skip.second.tightening.tagname` | `PC_PLC_Skip_Second_Tightening` (optional tag; Siemens `DB500,X48.0`, CHANGES §121) | 2.4 |
+| `pc.plc.initial.tightening.speed.tagname`, `pc.plc.final.tightening.speed.tagname`, `pc.plc.initial.hub.rotation.speed.tagname`, `pc.plc.final.hub.rotation.speed.tagname`, `pc.plc.torque.value.for.speed.changeover.tagname` | `PC_PLC_Initial_Tightening_Speed`, ... (optional tags, no Siemens address yet; CHANGES §474) | 2.4 |
 | `cycle.settings.source` | database | 2.4 |
 | `supervisor.restart.dead.processes` / `.check.interval.sec` / `.max.restarts.per.hour` | True / 2 / 10 | 1 |
 | `redis.health.check.interval.sec` | 60 | 6 |

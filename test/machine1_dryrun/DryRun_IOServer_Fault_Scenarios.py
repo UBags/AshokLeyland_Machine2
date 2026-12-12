@@ -272,6 +272,7 @@ def finish_qr_handshake():
     time.sleep(0.3)
 
 SETTING_TAGS = setting_tags(IOServer)      # the state-2 settings tags this PLC has
+SPEED_TAGS = tuple(getattr(IOServer, a) for a, _ in IOServer.SPEED_SETTING_ATTRS)   # optional (CHANGES 474)
 
 def writes_of(tags, since):
     return [(t, v) for t, v in WRITES[since:] if t in tags]
@@ -373,7 +374,8 @@ def run_scenarios():
                           "PLC_PC_WatchTag", "PC_PLC_ConnectionStatusTag", "PC_PLC_LH_RH_Selection", "PC_PLC_ModelSelection",
                           "PC_PLC_TighteningTorque1Setpoint", "PC_PLC_TighteningTorque2Setpoint",
                           "PC_PLC_RotationRPM1", "PC_PLC_RotationRPM2",
-                          "PC_PLC_RotationRPM", "PC_PLC_NoOfRotation1CCW", "PC_PLC_NoOfRotation1CW"}
+                          "PC_PLC_RotationRPM", "PC_PLC_NoOfRotation1CCW", "PC_PLC_NoOfRotation1CW"} \
+        | {a for a, _ in IOServer.SPEED_SETTING_ATTRS}      # Station 2 speeds (CHANGES 474): settings, every state 2
     if not IOServer.PLC_PC_Station2RotationDuringTighteningDone:
         NOT_RESET_ON_ABORT.add("PLC_PC_Station2RotationDuringTighteningDone")      # not on this PLC (empty name)
     all_tag_attrs = {a for a in dir(IOServer) if a[:6] in ("PLC_PC", "PC_PLC")}
@@ -433,6 +435,11 @@ def run_scenarios():
             if tag and tag in written:
                 expected[key] = written[tag]
         expected["rotation_order"] = order
+        # Station 2 speeds (CHANGES 474): the values written this cycle where the PLC has the tags (Allen-Bradley
+        # simulator), None where it does not (Siemens: no address yet) - `mark` is this cycle's start
+        speeds = dict(writes_of(SPEED_TAGS, mark))
+        for attr, key in IOServer.SPEED_SETTING_ATTRS:
+            expected[key] = speeds.get(getattr(IOServer, attr))
         return published == expected, f"published {published}, expected {expected}"
 
     TRACE.clear(); mark = len(WRITES)
@@ -593,7 +600,9 @@ def run_scenarios():
               (QR_OK, True) in qrw and (QR_OK, False) not in qrw[:qrw.index((QR_OK, True))]
               and qrw.index((QR_OK, True)) < qrw.index((QR_DONE, True)), str(qrw))
         published = readCycleSettingsForQRCode(r, QR_DOST_LHS)
-        check("E3 the record gets the settings the PLC holds (last written)", lastWritten != {} and published == lastWritten,
+        # a setting never written (the Station 2 speeds where the PLC lacks them, CHANGES 474) is published as None
+        check("E3 the record gets the settings the PLC holds (last written)", lastWritten != {}
+              and set(lastWritten) <= set(published) and published == {k: lastWritten.get(k) for k in published},
               f"published {published}, last written {lastWritten}")
         check("E3 'settings not updated' shown on the frontend", bool(r.get("feNotice:settings")))
         PIO.getMachineSettings = origGet
@@ -1459,6 +1468,103 @@ def run_bypass():
         use_machine_settings("Test", model_name="DOST", bypass_press_and_tightening2=False)
 
 
+def run_station2_speeds():
+    """P (CHANGES 474). Station 2 first tightening speeds and changeover torque: per model from machine_settings, written
+    in state 2 before QRCodeCheckOK only where the PLC has the tag (optional tags), published for the DB record."""
+    print("\n=== P. Station 2 tightening / hub rotation speeds and changeover torque (optional tags) ===", flush=True)
+    QR_OK = IOServer.PC_PLC_QRCodeCheckOK
+    keys = [k for a, k in IOServer.SPEED_SETTING_ATTRS]
+    DOSTV = dict(initial_tightening_speed=32, final_tightening_speed=12, initial_hub_rotation_speed=90,
+                 final_hub_rotation_speed=45, torque_for_speed_changeover=2.75)
+    PLUSV = dict(initial_tightening_speed=25, final_tightening_speed=8, initial_hub_rotation_speed=40,
+                 final_hub_rotation_speed=110, torque_for_speed_changeover=4.5)
+    check("P0 the 5 tags named in the properties, optional (not needed for the IOServer to start)",
+          list(SPEED_TAGS) == ["PC_PLC_Initial_Tightening_Speed", "PC_PLC_Final_Tightening_Speed",
+                               "PC_PLC_Initial_Hub_Rotation_Speed", "PC_PLC_Final_Hub_Rotation_Speed",
+                               "PC_PLC_Torque_Value_For_Speed_Changeover"]
+          and not (set(SPEED_TAGS) & set(IOServer.requiredTagNames().values())), str(SPEED_TAGS))
+    use_machine_settings("Test", model_name="DOST", **DOSTV)
+    use_machine_settings("Test", model_name="DOSTPLUS", **PLUSV)
+    ADDR = {t: f"DB101,R{260 + 4 * i}" for i, t in enumerate(SPEED_TAGS)}      # free REALs in the simulated DB101
+    name = {a: t for t, a in ADDR.items()}
+
+    def speedWrites(since):
+        """{tag: value} of the speed writes since `since` (the Siemens simulator logs an unmapped address as such)"""
+        return {name.get(t, t): v for t, v in WRITES[since:] if name.get(t, t) in SPEED_TAGS}
+
+    def cycle(code):
+        TRACE.clear(); mark = len(WRITES); r.delete("cycleSettings:" + code)
+        plc_start_cycle(code); SCAN.set(); finish_qr_handshake()
+        run_steps()
+        return mark
+
+    def okBeforeQR(mark):
+        qr = [i for i, (t, v) in enumerate(WRITES[mark:]) if t == QR_OK and v is True]
+        sp = [i for i, (t, v) in enumerate(WRITES[mark:]) if name.get(t, t) in SPEED_TAGS]
+        return bool(qr) and bool(sp) and max(sp) < qr[0]
+
+    def published(code):
+        p = readCycleSettingsForQRCode(r, code)
+        return {k: p.get(k) for k in keys}
+
+    def withTags(on: bool):
+        """The PLC has / lacks the 5 tags: Allen-Bradley - the controller's tag list; Siemens - their addresses"""
+        if VENDOR == "allenbradley":
+            for t in SPEED_TAGS:
+                (io._tagsMissingOnPlc.discard if on else io._tagsMissingOnPlc.add)(t)
+        else:
+            for dio in (io.dataIOForReads, io.dataIOForWrites):
+                for t, a in ADDR.items():
+                    if on: dio._backend._tagmap[t] = (a, "float", "w")
+                    else: dio._backend._tagmap.pop(t, None)
+    try:
+        # P1: the PLC does not have them (Siemens today: no address) -> skipped; QR OK; the cycle completes
+        withTags(False)
+        mark = cycle(QR_DOST_LHS)
+        check("P1 PLC without the tags: none written, QR code OK, the cycle completes; the record: the values last "
+              "written, None if never (Siemens)",
+              not speedWrites(mark) and (QR_OK, True) in WRITES[mark:] and wrapped()
+              and published(QR_DOST_LHS) == {k: io._lastWrittenSettings.get(k) for k in keys}
+              and (VENDOR == "allenbradley" or published(QR_DOST_LHS) == {k: None for k in keys}),
+              f"{speedWrites(mark)} {published(QR_DOST_LHS)}")
+        # P2: the PLC has them -> the DOST values written (read back) in state 2, before QRCodeCheckOK = True
+        withTags(True)
+        mark = cycle(QR_DOST_LHS)
+        want = {t: float(DOSTV[k]) for t, k in zip(SPEED_TAGS, keys)}
+        check("P2 PLC with the tags: DOST's 5 values written before QRCodeCheckOK = True, the cycle completes",
+              speedWrites(mark) == want and okBeforeQR(mark) and wrapped(), f"{speedWrites(mark)}")
+        check("P2 ... the PLC holds them", all(abs(io._readFloatOrNone(t) - v) < 1e-4 for t, v in want.items()))
+        check("P2 ... published for the DB record", published(QR_DOST_LHS) == {k: float(DOSTV[k]) for k in keys},
+              str(published(QR_DOST_LHS)))
+        # P3: per model - a DOSTPLUS next gets DOSTPLUS's values
+        mark = cycle(QR_DOSTPLUS_RHS)
+        check("P3 next component DOSTPLUS: its own 5 values written and published",
+              speedWrites(mark) == {t: float(PLUSV[k]) for t, k in zip(SPEED_TAGS, keys)}
+              and published(QR_DOSTPLUS_RHS) == {k: float(PLUSV[k]) for k in keys} and wrapped(), f"{speedWrites(mark)}")
+        # P4: a write that fails (3 attempts) -> logged and shown, the cycle goes ahead with what the PLC holds
+        attempts = []
+        orig = io.write_float
+        def failing(t, v, *a, **k):
+            if t == SPEED_TAGS[0]:
+                attempts.append(v); return False
+            return orig(t, v, *a, **k)
+        io.write_float = failing
+        try:
+            mark = cycle(QR_DOST_LHS)
+        finally:
+            del io.write_float
+        check("P4 a speed write that fails: 3 attempts, QR code still OK, the cycle completes, the other 4 written",
+              len(attempts) == IOServer.SETTINGS_WRITE_ATTEMPTS and (QR_OK, True) in WRITES[mark:] and wrapped()
+              and set(speedWrites(mark)) == set(SPEED_TAGS[1:]), f"{attempts} {speedWrites(mark)}")
+        check("P4 ... the record carries the value the PLC still holds (last written)",
+              published(QR_DOST_LHS)["initial_tightening_speed"] == float(PLUSV["initial_tightening_speed"]),
+              str(published(QR_DOST_LHS)))
+    finally:
+        withTags(VENDOR == "allenbradley")          # as at start: the AB simulator has every tag, Siemens no address
+        use_machine_settings("Test", model_name="DOST")
+        use_machine_settings("Test", model_name="DOSTPLUS")
+
+
 _ONLY = {x.strip().upper() for x in (_os.environ.get("COSTHETA_DRYRUN_SCENARIOS") or "").split(",") if x.strip()}
 def run_state_sync():
     """O (CHANGES 108). State sync phase A: the IOServer publishes every state change (io2festate.q, io:state)."""
@@ -1559,6 +1665,7 @@ try:
     if _wanted("M"): run_frontend_abort_request()
     if _wanted("N"): run_bypass()
     if _wanted("O"): run_state_sync()
+    if _wanted("P"): run_station2_speeds()
 except AssertionError as e:
     check(f"scenario aborted: {e}", False)
 

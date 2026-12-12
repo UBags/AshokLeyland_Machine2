@@ -153,8 +153,8 @@ msgstr "रिपोर्ट"
 msgid "Information"
 msgstr "जानकारी"
 
-#: frontend/AshokLeylandFrontEnd.py:829 frontend/AshokLeylandFrontEnd.py:834 frontend/SimplePopups.py:2105
-#: frontend/SimplePopups.py:2118
+#: frontend/AshokLeylandFrontEnd.py:829 frontend/AshokLeylandFrontEnd.py:834 frontend/SimplePopups.py:2121
+#: frontend/SimplePopups.py:2134
 msgid "Machine Settings"
 msgstr "मशीन सेटिंग्स"
 
@@ -306,11 +306,11 @@ msgstr "सुपरवाइज़र"
 msgid "Administrator"
 msgstr "एडमिनिस्ट्रेटर"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1856 frontend/SimplePopups.py:1886
+#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1864 frontend/SimplePopups.py:1894
 msgid "Yes"
 msgstr "हाँ"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1856 frontend/SimplePopups.py:1886
+#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1864 frontend/SimplePopups.py:1894
 msgid "No"
 msgstr "नहीं"
 
@@ -473,7 +473,7 @@ msgstr "Redis डेटा संग्रहीत नहीं कर रह�
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
 #: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
-#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2109
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2125
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -861,51 +861,71 @@ msgstr "आज की पूरी उत्पादन रिपोर्ट �
 msgid " Generate today's production report for ALL models"
 msgstr " सभी मॉडलों की आज की उत्पादन रिपोर्ट बनाएँ"
 
-#: frontend/SimplePopups.py:1811
+#: frontend/SimplePopups.py:1812
 msgid "Rotation RPM (20 - 40)"
 msgstr "रोटेशन RPM (20 - 40)"
 
-#: frontend/SimplePopups.py:1812
+#: frontend/SimplePopups.py:1813
 msgid "Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"
 msgstr "टाइटनिंग टॉर्क 1 सेटपॉइंट, Nm (0.01 - 19.99)"
 
-#: frontend/SimplePopups.py:1813
+#: frontend/SimplePopups.py:1814
 msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr "टाइटनिंग टॉर्क 2 सेटपॉइंट, Nm (0.01 - 19.99)"
 
-#: frontend/SimplePopups.py:1814
+#: frontend/SimplePopups.py:1815
 msgid "No. of Rotations in 1st Round (1 - 4)"
 msgstr "पहले राउंड में रोटेशन की संख्या (1 - 4)"
 
-#: frontend/SimplePopups.py:1815
+#: frontend/SimplePopups.py:1816
 msgid "No. of Rotations in 2nd Round (1 - 4)"
 msgstr "दूसरे राउंड में रोटेशन की संख्या (1 - 4)"
 
+#: frontend/SimplePopups.py:1819
+msgid "Initial Tightening Speed, rpm (20 - 35)"
+msgstr "प्रारंभिक टाइटनिंग गति, rpm (20 - 35)"
+
 #: frontend/SimplePopups.py:1820
+msgid "Final Tightening Speed, rpm (5 - 20, < initial)"
+msgstr "अंतिम टाइटनिंग गति, rpm (5 - 20, < प्रारंभिक)"
+
+#: frontend/SimplePopups.py:1821
+msgid "Initial Hub Rotation Speed, rpm (30 - 120)"
+msgstr "प्रारंभिक हब रोटेशन गति, rpm (30 - 120)"
+
+#: frontend/SimplePopups.py:1822
+msgid "Final Hub Rotation Speed, rpm (30 - 120)"
+msgstr "अंतिम हब रोटेशन गति, rpm (30 - 120)"
+
+#: frontend/SimplePopups.py:1823
+msgid "Speed Changeover Torque, Nm (1.00 - 5.00, < Torque 1)"
+msgstr "गति परिवर्तन टॉर्क, Nm (1.00 - 5.00, < टॉर्क 1)"
+
+#: frontend/SimplePopups.py:1828
 msgid "Order of Rotations for LHS"
 msgstr "LHS के लिए रोटेशन का क्रम"
 
-#: frontend/SimplePopups.py:1821
+#: frontend/SimplePopups.py:1829
 msgid "Order of Rotations for RHS"
 msgstr "RHS के लिए रोटेशन का क्रम"
 
-#: frontend/SimplePopups.py:1827
+#: frontend/SimplePopups.py:1835
 msgid "Bypass Component Press and Second Tightening"
 msgstr "कंपोनेंट प्रेस और दूसरी टाइटनिंग बायपास करें"
 
-#: frontend/SimplePopups.py:1862
+#: frontend/SimplePopups.py:1870
 msgid "Enter the password to open the machine settings"
 msgstr "मशीन सेटिंग्स खोलने के लिए पासवर्ड दर्ज करें"
 
-#: frontend/SimplePopups.py:1866
+#: frontend/SimplePopups.py:1874
 msgid "Wrong password: machine settings not opened"
 msgstr "गलत पासवर्ड: मशीन सेटिंग्स नहीं खुलीं"
 
-#: frontend/SimplePopups.py:1875
+#: frontend/SimplePopups.py:1883
 msgid "(no change)"
 msgstr "(कोई बदलाव नहीं)"
 
-#: frontend/SimplePopups.py:1876
+#: frontend/SimplePopups.py:1884
 #, python-brace-format
 msgid ""
 "Change the machine settings for {model}:\n"
@@ -922,11 +942,11 @@ msgstr ""
 "पासवर्ड दर्ज करना इस बदलाव की पुष्टि करता है।\n"
 "मशीन सेटिंग्स का पासवर्ड दर्ज करें:"
 
-#: frontend/SimplePopups.py:1881
+#: frontend/SimplePopups.py:1889
 msgid "Wrong password: machine settings not changed"
 msgstr "गलत पासवर्ड: मशीन सेटिंग्स नहीं बदलीं"
 
-#: frontend/SimplePopups.py:1887
+#: frontend/SimplePopups.py:1895
 #, python-brace-format
 msgid ""
 "'Bypass Component Press and Second Tightening' -> {value} for {model}.\n"
@@ -939,15 +959,15 @@ msgstr ""
 "पासवर्ड दर्ज करना इस बदलाव की पुष्टि करता है।\n"
 "बायपास पासवर्ड दर्ज करें:"
 
-#: frontend/SimplePopups.py:1892
+#: frontend/SimplePopups.py:1900
 msgid "Wrong bypass password: machine settings not changed"
 msgstr "गलत बायपास पासवर्ड: मशीन सेटिंग्स नहीं बदलीं"
 
-#: frontend/SimplePopups.py:1909
+#: frontend/SimplePopups.py:1917
 msgid "A component is in the cycle: reboot the camera only between components (while the QR code is awaited)"
 msgstr "एक कंपोनेंट साइकिल में है: कैमरा केवल कंपोनेंट्स के बीच (जब QR कोड की प्रतीक्षा हो) रीबूट करें"
 
-#: frontend/SimplePopups.py:1916
+#: frontend/SimplePopups.py:1924
 #, python-brace-format
 msgid ""
 "Reboot the camera ({ip}).\n"
@@ -964,20 +984,20 @@ msgstr ""
 "पासवर्ड दर्ज करना कैमरा रीबूट करने की अंतिम पुष्टि है।\n"
 "मशीन सेटिंग्स का पासवर्ड दर्ज करें:"
 
-#: frontend/SimplePopups.py:1922
+#: frontend/SimplePopups.py:1930
 msgid "Wrong password: the camera was not rebooted"
 msgstr "गलत पासवर्ड: कैमरा रीबूट नहीं हुआ"
 
-#: frontend/SimplePopups.py:1950
+#: frontend/SimplePopups.py:1958
 msgid "The camera is rebooting. Its picture is back after about one to two minutes."
 msgstr "कैमरा रीबूट हो रहा है। लगभग एक से दो मिनट में उसका चित्र वापस आएगा।"
 
-#: frontend/SimplePopups.py:1952
+#: frontend/SimplePopups.py:1960
 #, python-brace-format
 msgid "The camera could not be rebooted: {reason}"
 msgstr "कैमरा रीबूट नहीं हो सका: {reason}"
 
-#: frontend/SimplePopups.py:1963
+#: frontend/SimplePopups.py:1971
 #, python-brace-format
 msgid ""
 "Split pin and washer check -> {value}.\n"
@@ -990,108 +1010,113 @@ msgstr ""
 "पासवर्ड दर्ज करना इस बदलाव की पुष्टि करता है।\n"
 "मशीन सेटिंग्स का पासवर्ड दर्ज करें:"
 
-#: frontend/SimplePopups.py:1964
+#: frontend/SimplePopups.py:1972
 msgid "ON"
 msgstr "चालू"
 
-#: frontend/SimplePopups.py:1964
+#: frontend/SimplePopups.py:1972
 msgid "OFF"
 msgstr "बंद"
 
-#: frontend/SimplePopups.py:1968
+#: frontend/SimplePopups.py:1976
 msgid "Wrong password: the split pin and washer check not changed"
 msgstr "गलत पासवर्ड: स्प्लिट पिन और वॉशर जाँच नहीं बदली"
 
-#: frontend/SimplePopups.py:1971
+#: frontend/SimplePopups.py:1979
 msgid "The split pin and washer check could not be changed (Redis)"
 msgstr "स्प्लिट पिन और वॉशर जाँच बदली नहीं जा सकी (Redis)"
 
-#: frontend/SimplePopups.py:2005
+#: frontend/SimplePopups.py:2013
 #, python-brace-format
 msgid "{name}: at most 2 decimals"
 msgstr "{name}: अधिकतम 2 दशमलव"
 
-#: frontend/SimplePopups.py:2009
+#: frontend/SimplePopups.py:2017
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid whole number"
 msgstr "{name}: '{text}' मान्य पूर्ण संख्या नहीं है"
 
-#: frontend/SimplePopups.py:2009 frontend/SimplePopups.py:2041
+#: frontend/SimplePopups.py:2017 frontend/SimplePopups.py:2055
 #, python-brace-format
 msgid "{name}: '{text}' is not a valid number"
 msgstr "{name}: '{text}' मान्य संख्या नहीं है"
 
-#: frontend/SimplePopups.py:2016 frontend/SimplePopups.py:2038
+#: frontend/SimplePopups.py:2024 frontend/SimplePopups.py:2052
 #, python-brace-format
 msgid "{name}: '{text}' is not one of {allowed}"
 msgstr "{name}: '{text}' {allowed} में से एक नहीं है"
 
-#: frontend/SimplePopups.py:2032
+#: frontend/SimplePopups.py:2042
+#, python-brace-format
+msgid "{name}: {value} must be below {other} ({limit})"
+msgstr "{name}: {value} {other} ({limit}) से कम होना चाहिए"
+
+#: frontend/SimplePopups.py:2046
 #, python-brace-format
 msgid "{name}: {value} is outside {range}"
 msgstr "{name}: {value} अनुमत सीमा {range} से बाहर है"
 
-#: frontend/SimplePopups.py:2035
+#: frontend/SimplePopups.py:2049
 #, python-brace-format
 msgid "{name}: {value} has more than {decimals} decimals"
 msgstr "{name}: {value} में {decimals} से अधिक दशमलव स्थान हैं"
 
-#: frontend/SimplePopups.py:2043
+#: frontend/SimplePopups.py:2057
 #, python-brace-format
 msgid "{name}: missing"
 msgstr "{name}: दर्ज नहीं किया गया"
 
-#: frontend/SimplePopups.py:2058
+#: frontend/SimplePopups.py:2072
 msgid "Only an Administrator or a Supervisor can change the machine settings"
 msgstr "केवल एडमिनिस्ट्रेटर या सुपरवाइज़र ही मशीन सेटिंग्स बदल सकते हैं"
 
-#: frontend/SimplePopups.py:2068
+#: frontend/SimplePopups.py:2082
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "प्रॉपर्टीज़ फ़ाइल के qrcode.partmapping.N में कोई मॉडल नहीं मिला"
 
-#: frontend/SimplePopups.py:2082
+#: frontend/SimplePopups.py:2096
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model} के लिए {since} से लागू ({user} द्वारा सेट)"
 
-#: frontend/SimplePopups.py:2084
+#: frontend/SimplePopups.py:2098
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model} के लिए डिफ़ॉल्ट सेटिंग्स"
 
-#: frontend/SimplePopups.py:2087
+#: frontend/SimplePopups.py:2101
 msgid "Model"
 msgstr "मॉडल"
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2124
 msgid "New settings apply from the next component of the chosen model."
 msgstr "नई सेटिंग्स चुने गए मॉडल के अगले कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2109
+#: frontend/SimplePopups.py:2125
 msgid "Save"
 msgstr "सहेजें"
 
-#: frontend/SimplePopups.py:2109
+#: frontend/SimplePopups.py:2125
 msgid "Reset"
 msgstr "रीसेट करें"
 
-#: frontend/SimplePopups.py:2111
+#: frontend/SimplePopups.py:2127
 msgid "Reboot Camera"
 msgstr "कैमरा रीबूट करें"
 
-#: frontend/SimplePopups.py:2112
+#: frontend/SimplePopups.py:2128
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "केवल कंपोनेंट्स के बीच; अंतिम पुष्टि के लिए पासवर्ड फिर से पूछा जाएगा।"
 
-#: frontend/SimplePopups.py:2114
+#: frontend/SimplePopups.py:2130
 msgid "Split Pin and Washer Check"
 msgstr "स्प्लिट पिन और वॉशर जाँच"
 
-#: frontend/SimplePopups.py:2116
+#: frontend/SimplePopups.py:2132
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr "हर मॉडल पर तुरंत लागू; हर शुरुआत पर फिर से बंद। पासवर्ड फिर से पूछा जाएगा।"
 
-#: frontend/SimplePopups.py:2156
+#: frontend/SimplePopups.py:2172
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1100,11 +1125,11 @@ msgstr ""
 "{model} के लिए मशीन सेटिंग्स सहेजी गईं।\n"
 "ये अगले {model} कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2158
+#: frontend/SimplePopups.py:2174
 msgid "Could not save the machine settings"
 msgstr "मशीन सेटिंग्स सहेजी नहीं जा सकीं"
 
-#: frontend/SimplePopups.py:2161
+#: frontend/SimplePopups.py:2177
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "मशीन सेटिंग्स: {error}"

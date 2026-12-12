@@ -45,7 +45,7 @@ from statemachine.StateMachine import MachineState, MachineStateMachine
 from processors.GenericQueueProcessor import GenericQueueProcessor
 from utils.QRCodeHelper import getModel_LHSRHS_AndTonnage
 from persistence.Persistence import getDatabaseName, setDatabaseName, getMachineSettings, rotationCountsForSide, \
-    MACHINE_SETTINGS_KEYS, MACHINE_SETTINGS_CHOICE_KEYS
+    MACHINE_SETTINGS_KEYS, MACHINE_SETTINGS_CHOICE_KEYS, MACHINE_SETTINGS_SPEED_KEYS
 from costhetaio.commonplc.PLCDataIO import PLCDataIO
 from costhetaio.commonplc.PLCDataIOFactory import createPLCDataIO, plcDataIOClass, plcVendor
 from camera.CameraPreset import PRESET_ON as CAMERA_PRESET_ON, PresetRequester
@@ -441,6 +441,18 @@ class PLCIOServer:
     PC_PLC_RotationRPM: str = CosThetaConfigurator.getInstance().getPcPlcRotationRPMTagName()             # REAL rpm
     PC_PLC_NoOfRotation1CCW: str = CosThetaConfigurator.getInstance().getPcPlcNoOfRotation1CCWTagName()   # REAL 1 / 2
     PC_PLC_NoOfRotation1CW: str = CosThetaConfigurator.getInstance().getPcPlcNoOfRotation1CWTagName()     # REAL 1 / 2
+    # Station 2 first tightening (CHANGES 474): REAL, from machine_settings; optional tags (OPTIONAL_TAG_ATTRS)
+    PC_PLC_InitialTighteningSpeed: str = CosThetaConfigurator.getInstance().getPcPlcInitialTighteningSpeedTagName()
+    PC_PLC_FinalTighteningSpeed: str = CosThetaConfigurator.getInstance().getPcPlcFinalTighteningSpeedTagName()
+    PC_PLC_InitialHubRotationSpeed: str = CosThetaConfigurator.getInstance().getPcPlcInitialHubRotationSpeedTagName()
+    PC_PLC_FinalHubRotationSpeed: str = CosThetaConfigurator.getInstance().getPcPlcFinalHubRotationSpeedTagName()
+    PC_PLC_TorqueValueForSpeedChangeover: str = CosThetaConfigurator.getInstance().getPcPlcTorqueValueForSpeedChangeoverTagName()
+    # tag attribute -> its machine_settings key (written in state 2 where the tag exists)
+    SPEED_SETTING_ATTRS = (("PC_PLC_InitialTighteningSpeed", "initial_tightening_speed"),
+                           ("PC_PLC_FinalTighteningSpeed", "final_tightening_speed"),
+                           ("PC_PLC_InitialHubRotationSpeed", "initial_hub_rotation_speed"),
+                           ("PC_PLC_FinalHubRotationSpeed", "final_hub_rotation_speed"),
+                           ("PC_PLC_TorqueValueForSpeedChangeover", "torque_for_speed_changeover"))
 
     LHS_CODE: int = 1
     RHS_CODE: int = 2
@@ -458,7 +470,8 @@ class PLCIOServer:
     # True in state 2 = this component skips states 13-19 (bung, component press, bung removal, second tightening):
     # the model's Machine Setting "Bypass Component Press and Second Tightening"; the PLC branches on it
     PC_PLC_Skip_Second_Tightening: str = CosThetaConfigurator.getInstance().getPcPlcSkipSecondTighteningTagName()
-    OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening")
+    OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening") \
+        + tuple(a for a, k in SPEED_SETTING_ATTRS)                  # CHANGES 474
     # states skipped by the bypass: after the Torque 1 value (state 12) straight to the split pin picture (state 20)
     SKIP_TO_STATE_AFTER_TORQUE_1 = MachineState.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER
     # the frontend's abort: PC_PLC_CycleAborted = True, then abort
@@ -797,6 +810,8 @@ class PLCIOServer:
         cycle.settings.source = database (both PLCs): the settings in force in machine_settings for the QR code's model
         (frontend: Machine Settings, per model), all REAL:
           TighteningTorque1/2Setpoint, RotationRPM, NoOfRotation1CW, NoOfRotation1CCW
+          and (CHANGES 474, optional tags - skipped where the PLC has no address / tag) Initial_ / Final_Tightening_Speed,
+          Initial_ / Final_Hub_Rotation_Speed, Torque_Value_For_Speed_Changeover
         The two rotation counts (CHANGES 234): the model's rounds 1 / 2 and the order of the component's side
         (rotation_order_lhs / _rhs): CW.CCW -> CW = round 1, CCW = round 2; CCW.CW -> CCW = round 1, CW = round 2
         (rotationCountsForSide). The tags and addresses are as before.
@@ -840,7 +855,8 @@ class PLCIOServer:
             config = CosThetaConfigurator.getInstance()
             used = {"rotation_rpm": None, "tightening_torque1_setpoint": None, "tightening_torque2_setpoint": None,
                     "no_of_rotation1_ccw": None, "no_of_rotation1_cw": None,      # the counts written to the CCW / CW tags
-                    "rotation_order": None}                                       # the side's order they came from
+                    "rotation_order": None,                                       # the side's order they came from
+                    **{k: None for k in MACHINE_SETTINGS_SPEED_KEYS}}             # Station 2 speeds (CHANGES 474)
             keyOfTag = {}                   # settings tag -> its key in `used`
             problems = []                   # settings not written this cycle (the cycle goes ahead with the PLC's)
             bypassWanted = False            # the model's "Bypass Component Press and Second Tightening"
@@ -864,6 +880,7 @@ class PLCIOServer:
                         values = {k: float(settings[k]) for k in ("tightening_torque1_setpoint",
                                                                   "tightening_torque2_setpoint", "rotation_rpm")}
                         values.update(no_of_rotation1_cw=cw, no_of_rotation1_ccw=ccw)
+                        values.update({k: float(settings[k]) for k in MACHINE_SETTINGS_SPEED_KEYS})
                     except (ValueError, KeyError, TypeError) as e:
                         problems.append(f"machine settings not usable ({e})")
                 if values:
@@ -873,6 +890,14 @@ class PLCIOServer:
                                      (PLCIOServer.PC_PLC_NoOfRotation1CW, "no_of_rotation1_cw"),
                                      (PLCIOServer.PC_PLC_NoOfRotation1CCW, "no_of_rotation1_ccw")):
                         if tag:
+                            writes.append((tag, values[key], float))
+                            keyOfTag[tag] = key
+                    # Station 2 first tightening speeds and changeover torque (CHANGES 474): optional tags - written
+                    # only where the PLC has them (Siemens: an address in IOServerProperties.yaml; Allen-Bradley: not
+                    # missing from the controller's tag list); otherwise skipped, logged once (_optionalTagNotice)
+                    for attr, key in PLCIOServer.SPEED_SETTING_ATTRS:
+                        tag = getattr(PLCIOServer, attr)
+                        if tag and self._optionalTagWritable(tag):
                             writes.append((tag, values[key], float))
                             keyOfTag[tag] = key
             else:
@@ -3283,6 +3308,10 @@ class PLCIOServer:
                             (PLCIOServer.PC_PLC_NoOfRotation1CW, self.read_float)):
             if tag:                      # empty name = not on this PLC
                 tag_values[tag] = reader(tag, debug=False)
+        for attr, _ in PLCIOServer.SPEED_SETTING_ATTRS:          # optional (CHANGES 474): None where the PLC lacks it
+            tag = getattr(PLCIOServer, attr)
+            if tag:
+                tag_values[tag] = self.read_float(tag, debug=False) if self._optionalTagWritable(tag) else None
         tag_values[PLCIOServer.PC_PLC_ConnectionStatusTag] = self.read_bool(PLCIOServer.PC_PLC_ConnectionStatusTag, debug=False)
         for tag in (PLCIOServer.PC_PLC_CycleAborted, PLCIOServer.PC_PLC_Skip_Second_Tightening):
             if tag:                              # optional: None where the PLC has no address for it

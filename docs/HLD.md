@@ -210,6 +210,9 @@ No values or words are written on the pictures sent to the frontend (outlines on
   - `machine_settings`: append-only, per model; a model's latest row is in force for it. It includes the switch
     "Bypass Component Press and Second Tightening" (skips states 13–19; needs `PC_PLC_Skip_Second_Tightening` on the
     PLC, else full run).
+    Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
+    the changeover torque (Nm), written in state 2 to optional tags - skipped until the PLC has them - and stored with
+    each component's record (`setting_*`, so in the CSV export and the web service).
   - `users` and `roles`.
 - **Images** are stored in day folders under the images root. The DB server creates the folder each day.
 - **Logs** go under `logs/` (rotated daily and by size), with each process's levels set by `log.file.level.<server>` / `log.console.level.<server>` in the properties file (applied by `logutils/LogSettings.py`). The PLC audit trail is written whatever the level.
