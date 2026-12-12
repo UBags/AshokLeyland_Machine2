@@ -172,6 +172,8 @@ class FakeS7:
         for a in addresses:
             db, letter, byte, bit = PB.parse_address(a)
             m = DB[db]
+            if letter in ("S", "WS"):                     # CHANGES 473: S7 STRING / WSTRING layout
+                out.append(s7String(m, letter, byte)); continue
             out.append(bool((m[byte] >> bit) & 1) if letter == "X" else
                        struct.unpack(">h", m[byte:byte + 2])[0] if letter == "I" else
                        struct.unpack(">f", m[byte:byte + 4])[0] if letter == "R" else
@@ -185,6 +187,28 @@ class FakeS7:
             elif letter == "I": m[byte:byte + 2] = struct.pack(">h", int(v))
             elif letter == "R": m[byte:byte + 4] = struct.pack(">f", float(v))
             elif letter == "LR": m[byte:byte + 8] = struct.pack(">d", float(v))
+            elif letter in ("S", "WS"): setS7String(m, letter, byte, bit, v)
+
+
+def s7String(m, letter, byte):
+    """A STRING (max, current, latin-1 chars) / WSTRING (two big-endian words, UTF-16 BE chars) as the CPU holds it,
+    cut to its current length - what pyS7's read returns."""
+    if letter == "S":
+        return bytes(m[byte + 2:byte + 2 + m[byte + 1]]).decode("latin-1")
+    cur = struct.unpack(">H", m[byte + 2:byte + 4])[0]
+    return bytes(m[byte + 4:byte + 4 + 2 * cur]).decode("utf-16-be")
+
+
+def setS7String(m, letter, byte, length, value):
+    """Write as pyS7 does: the header with the declared length, the text, zero padding; longer than declared refused."""
+    data = value.encode("latin-1" if letter == "S" else "utf-16-be")
+    chars = len(data) if letter == "S" else len(data) // 2
+    if chars > length:
+        raise ValueError(f"string too long: {chars} > {length}")
+    if letter == "S":
+        m[byte:byte + 2 + length] = bytes([length, chars]) + data + bytes(length - chars)
+    else:
+        m[byte:byte + 4 + 2 * length] = struct.pack(">HH", length, chars) + data + bytes(2 * (length - chars))
 
 
 originalS7 = PB.S7Client
@@ -203,7 +227,61 @@ check("P13 Siemens: tag with no address -> PLCIOError", raises(lambda: s7.read("
 check("P14 Siemens: checkTagConfiguration refuses a tag with no address",
       raises(lambda: SiemensPLCDataIO.checkTagConfiguration({"X": "NoSuchTag"}), ValueError))
 s7.close()
+
+# CHANGES 473: STRING / WSTRING tags (alarm texts) - address forms, sizes, clashes, read / write through the backend
+import tempfile
+check("P19 S7 string addresses: S<b>.<n> / WS<b>.<n> parsed with the declared length; sizes n+2 / 4+2n",
+      PB.parse_address("DB600,S0.80") == (600, "S", 0, 80) and PB.parse_address("DB600,WS82.40") == (600, "WS", 82, 40)
+      and PB.address_size("S", 80) == 82 and PB.address_size("WS", 40) == 84 and PB.address_size("I", 0) == 2)
+check("P20 S7 string addresses refused: no length, length 0, STRING > 254, WSTRING > 16382",
+      all(raises(lambda a=a: PB.parse_address(a), ValueError)
+          for a in ("DB600,S0", "DB600,S0.0", "DB600,S0.255", "DB600,WS0.16383")))
+
+
+def tagMapFile(tags):
+    f = tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8")
+    f.write("plc:\n  rack: 0\n  slot: 1\ntags:\n" + "".join(f"  {n}: {{ address: \"{a}\", type: {t}, dir: r }}\n"
+                                                         for n, a, t in tags))
+    f.close()
+    return f.name
+
+
+okMap = tagMapFile([("Alarm1", "DB600,S0.80", "str"), ("Alarm2", "DB600,S82.80", "str"),
+                    ("AlarmW", "DB600,WS164.20", "str"), ("AlarmCount", "DB600,I208", "int")])
+check("P21 tag map: STRING[80] at 0 and 82, WSTRING[20] at 164 (44 bytes), INT at 208 -> accepted, type str",
+      [PB.load_tag_map(okMap)[1][n][1] for n in ("Alarm1", "Alarm2", "AlarmW", "AlarmCount")] == ["str", "str", "str", "int"])
+check("P22 tag map: a STRING[80] at 0 overlaps an INT at 80 (bytes 0 - 81) -> refused",
+      raises(lambda: PB.load_tag_map(tagMapFile([("A", "DB600,S0.80", "str"), ("B", "DB600,I80", "int")])), ValueError))
+check("P23 tag map: a string declared type int -> refused",
+      raises(lambda: PB.load_tag_map(tagMapFile([("A", "DB600,S0.80", "int")])), ValueError))
+be = PB.PyS7PLCBackend(ip="192.168.1.10", properties_path=okMap)
+be.open()
+setS7String(DB[600], "S", 0, 80, "E-STOP PRESSED AT STATION 2")            # as the PLC writes it
+setS7String(DB[600], "WS", 164, 20, "Guard door open")
+check("P24 read STRING / WSTRING written by the PLC -> str cut to its current length",
+      be.read("Alarm1").value == "E-STOP PRESSED AT STATION 2" and be.read("AlarmW").value == "Guard door open"
+      and be.read("Alarm2").value == "")
+be.write("Alarm2", "Low air pressure")
+check("P25 write a STRING -> the PLC's bytes: max 80, current 16, text, zero padding; read back",
+      bytes(DB[600][82:84]) == bytes([80, 16]) and bytes(DB[600][84:100]) == b"Low air pressure"
+      and not any(DB[600][100:164]) and be.read("Alarm2").value == "Low air pressure")
+check("P26 write a non-str / an 81-char text to STRING[80] -> refused",
+      raises(lambda: be.write("Alarm1", 5), ValueError) and raises(lambda: be.write("Alarm1", "x" * 81), ValueError))
+be.close()
 PB.S7Client = originalS7
+try:                                                    # the fake's byte layout = pyS7's own (3.1.2: private helpers)
+    import pyS7.requests as _PR, pyS7.responses as _PP
+    from pyS7.address_parser import map_address_to_tag as _tagOf
+    _m = bytearray(300)
+    setS7String(_m, "S", 0, 80, "Hydraulic oil temperature high")
+    setS7String(_m, "WS", 100, 20, "Guard door open")
+    check("P27 pyS7's own STRING / WSTRING packing and parsing give the fake's bytes and texts",
+          _PR._pack_string_data("Hydraulic oil temperature high", 80, _tagOf("DB600,S0.80")) == bytes(_m[0:82])
+          and _PR._pack_wstring_data("Guard door open", 20, _tagOf("DB600,WS100.20")) == bytes(_m[100:144])
+          and _PP._parse_string(bytes(_m), 0, 80) == "Hydraulic oil temperature high"
+          and _PP._parse_wstring(bytes(_m), 100, 20) == "Guard door open")
+except ImportError as e:
+    print(f"      P27 skipped: pyS7 helpers not importable ({e})", flush=True)
 
 from costhetaio.commonplc.MockPLCDataIO import MockPLCDataIO
 m1, m2 = MockPLCDataIO(name="reads"), MockPLCDataIO(name="writes")

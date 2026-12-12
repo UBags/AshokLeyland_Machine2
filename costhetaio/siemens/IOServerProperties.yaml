@@ -9,6 +9,9 @@
 # Address syntax (pyS7): DB<n>,X<byte>.<bit> = BOOL, DB<n>,I<byte> = INT (16-bit), DB<n>,R<byte> = REAL (32-bit),
 # DB<n>,LR<byte> = LREAL (64-bit). Use exactly the data type declared in the PLC: an R write to an LReal sets only
 # half of it and the PLC reads a different number.
+# Strings (CHANGES 473; e.g. alarm texts): DB<n>,S<byte>.<len> = STRING[len] (len+2 bytes, latin-1 - English only),
+# DB<n>,WS<byte>.<len> = WSTRING[len] (4+2*len bytes, UTF-16), type: str. <len> is the length DECLARED in the PLC
+# (a plain `String` is String[254] = 256 bytes); a wrong <len> misreads the string and every offset after it.
 # The `type` field must agree with the address letter (checked at start-up). `dir`: r = PLC writes / PC reads,
 # w = PC writes / PLC reads. Start-up also refuses two tags at the same address or overlapping words.
 #

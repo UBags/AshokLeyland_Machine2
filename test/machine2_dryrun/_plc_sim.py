@@ -188,6 +188,9 @@ class S7Memory:
             if letter == "DI": return struct.unpack(">i", m[byte:byte + 4])[0]
             if letter == "R": return struct.unpack(">f", m[byte:byte + 4])[0]
             if letter == "LR": return struct.unpack(">d", m[byte:byte + 8])[0]
+            if letter == "S": return bytes(m[byte + 2:byte + 2 + m[byte + 1]]).decode("latin-1")      # CHANGES 473
+            if letter == "WS":
+                return bytes(m[byte + 4:byte + 4 + 2 * struct.unpack(">H", m[byte + 2:byte + 4])[0]]).decode("utf-16-be")
 
     def set(self, address, value):
         from costhetaio.siemens.plc_backend import parse_address
@@ -201,6 +204,12 @@ class S7Memory:
             elif letter == "DI": m[byte:byte + 4] = struct.pack(">i", int(value))
             elif letter == "R": m[byte:byte + 4] = struct.pack(">f", float(value))
             elif letter == "LR": m[byte:byte + 8] = struct.pack(">d", float(value))
+            elif letter == "S":                          # CHANGES 473: header (declared, current) + text + padding
+                data = str(value).encode("latin-1")[:bit]
+                m[byte:byte + 2 + bit] = bytes([bit, len(data)]) + data + bytes(bit - len(data))
+            elif letter == "WS":
+                data = str(value).encode("utf-16-be")[:2 * bit]
+                m[byte:byte + 4 + 2 * bit] = struct.pack(">HH", bit, len(data) // 2) + data + bytes(2 * bit - len(data))
 
 
 def _setup_siemens():
@@ -257,7 +266,7 @@ def _setup_siemens():
         def raw(self, tag):
             """The tag's bytes in PLC memory exactly as the CPU holds them (size from the address type)."""
             db, letter, byte, bit = PB.parse_address(tagmap[tag][0])
-            with MEM.lock: return bytes(MEM.dbs[db][byte:byte + max(1, PB._SIZES[letter])])
+            with MEM.lock: return bytes(MEM.dbs[db][byte:byte + max(1, PB.address_size(letter, bit))])
 
     from costhetaio.commonplc.PLCIOServer import PLCIOServer
     return PLCIOServer, TagView(), WRITES, LOCK, "siemens"

@@ -11244,3 +11244,25 @@ per-stage figures. Production unchanged.
 **Run (sandbox):** no CUDA here - the plumbing run with torch.cuda's memory functions faked (3 pictures, `--auto
 --sequential --gpu-mem`): the lines, csv columns and summary block filled, stages set_image / points / hub-holes masks
 counted (no YOLO weights here, so no yolo / boxes). The real figures need the laptop.
+
+## 473. Siemens tag map: STRING / WSTRING addresses (for the PLC's alarm texts) (2026-12-12)
+
+**Why (Uddi 2026-12-12):** the PC is to pick up the alarms the S7-1515 raises (all English). The tag map
+(`costhetaio/siemens/plc_backend.py`) accepted only `X / B / I / DI / R / LR`, so a string address was refused at start.
+pyS7 3.1.2 (the version in requirements.txt and on the laptop) reads and writes S7 strings itself.
+
+**Changed:** `plc_backend.py` - `parse_address` takes `DB<n>,S<byte>.<len>` (STRING[len]) and `DB<n>,WS<byte>.<len>`
+(WSTRING[len]), pyS7's own syntax: `<len>` is the length declared in the PLC (1 - 254 / 1 - 16382), returned as the 4th
+value; type `str`; new `address_size(letter, len)`: STRING n+2 bytes, WSTRING 4+2n, used by the overlap check (a
+string overlapping a neighbour is refused at start like any other clash); a read is coerced to `str`, a write must be a
+`str` (pyS7 itself refuses a text longer than declared or, for STRING, not latin-1). Existing forms unchanged.
+`IOServerProperties.yaml`: the syntax in its header. No alarm tag added yet - their addresses / form are not known.
+Dry runs (both folders): `_plc_sim.S7Memory` and `DryRun_PLCDataIO`'s fake hold strings in the CPU's byte layout
+(STRING: max, current, chars; WSTRING: two big-endian words, UTF-16 BE); `_SIZES[letter]` -> `address_size`.
+
+**Run (sandbox):** `DryRun_PLCDataIO.py` (both, Siemens) 47 / 47 (was 38): P19 - P27 - parse and sizes, refusals (no
+length, 0, > 254, > 16382), a STRING[80] overlapping an INT refused, a string typed int refused, read of a STRING /
+WSTRING the PLC wrote (cut to its current length, empty string), a write's bytes (80, 16, text, zero padding), non-str
+and 81-char writes refused, and the fake's bytes equal to pyS7's own `_pack_string_data` / `_pack_wstring_data` /
+`_parse_string` / `_parse_wstring`. `DryRun_IOServer_Fault_Scenarios.py` (Siemens, the changed simulator) 213 / 213. Not run against a real
+1515: the first real read is the laptop's `s7_read_all_tags.py` once an alarm tag is in the map.

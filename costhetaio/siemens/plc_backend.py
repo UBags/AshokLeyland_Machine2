@@ -14,8 +14,11 @@ The pyS7 calls are the ones proven in test/s7_smoke_test.py (copied here, not im
     versions differ: pdu_size vs max_pdu), connect() retried up to `connect_retries` times;
   * client.read([address])[0] and client.write([address], [value]);
   * a bit read that fails with INVALID_DATA_SIZE is retried as a byte read plus bit mask (safe_read_one).
-Values are coerced to the address type before writing (bool for X, int for I/DI, float for R / LR).
-Address forms: X = BOOL, B = BYTE, I = INT (16-bit), DI = DINT (32-bit), R = REAL (32-bit), LR = LREAL (64-bit).
+Values are coerced to the address type before writing (bool for X, int for I/DI, float for R / LR, str for S / WS).
+Address forms: X = BOOL, B = BYTE, I = INT (16-bit), DI = DINT (32-bit), R = REAL (32-bit), LR = LREAL (64-bit),
+S<byte>.<n> = STRING[n] (n+2 bytes: max length, current length, n chars; latin-1), WS<byte>.<n> = WSTRING[n] (4+2n bytes:
+two 16-bit header words, n UTF-16 chars) - n is the length DECLARED in the PLC (pyS7's syntax), not a bit (CHANGES 473).
+A string reads as a Python str cut to its current length; pyS7 refuses a write longer than n or not latin-1 (STRING).
 
 Install pyS7:  pip install pyS7   (PyPI release of https://github.com/xtimmy86x/pyS7)
 """
@@ -43,24 +46,41 @@ except Exception:
 
 DEFAULT_PROPERTIES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "IOServerProperties.yaml")
 
-_ADDRESS = re.compile(r"^DB(\d+),(X(\d+)\.([0-7])|I(\d+)|DI(\d+)|R(\d+)|B(\d+)|LR(\d+))$")
+_ADDRESS = re.compile(r"^DB(\d+),(X(\d+)\.([0-7])|I(\d+)|DI(\d+)|R(\d+)|B(\d+)|LR(\d+)|(WS|S)(\d+)\.(\d+))$")
 _SIZES = {"X": 0, "B": 1, "I": 2, "DI": 4, "R": 4, "LR": 8}
-_TYPE_FOR_LETTER = {"X": "bool", "B": "int", "I": "int", "DI": "int", "R": "float", "LR": "float"}
+_TYPE_FOR_LETTER = {"X": "bool", "B": "int", "I": "int", "DI": "int", "R": "float", "LR": "float", "S": "str", "WS": "str"}
+_STRING_MAX = {"S": 254, "WS": 16382}               # longest STRING / WSTRING an S7-1500 declares
 
 
 def parse_address(address: str) -> Tuple[int, str, int, int]:
-    """'DB500,X2.5' -> (500, 'X', 2, 5); 'DB500,I16' -> (500, 'I', 16, 0); 'DB101,LR96' -> (101, 'LR', 96, 0).
-    Raises ValueError otherwise."""
+    """'DB500,X2.5' -> (500, 'X', 2, 5); 'DB500,I16' -> (500, 'I', 16, 0); 'DB101,LR96' -> (101, 'LR', 96, 0);
+    'DB600,S0.80' -> (600, 'S', 0, 80) and 'DB600,WS0.80' -> (600, 'WS', 0, 80): for a string the 4th value is its declared
+    length (CHANGES 473). Raises ValueError otherwise."""
     m = _ADDRESS.match(address.strip())
     if not m:
-        raise ValueError(f"unsupported S7 address {address!r} (use DB<n>,X<b>.<bit> / I<b> / DI<b> / R<b> / LR<b> / B<b>)")
+        raise ValueError(f"unsupported S7 address {address!r} "
+                         f"(use DB<n>,X<b>.<bit> / I<b> / DI<b> / R<b> / LR<b> / B<b> / S<b>.<len> / WS<b>.<len>)")
     db = int(m.group(1))
     if m.group(3) is not None:
         return db, "X", int(m.group(3)), int(m.group(4))
+    if m.group(10) is not None:
+        letter, length = m.group(10), int(m.group(12))
+        if not 1 <= length <= _STRING_MAX[letter]:
+            raise ValueError(f"S7 address {address!r}: string length {length} outside 1 - {_STRING_MAX[letter]}")
+        return db, letter, int(m.group(11)), length
     for letter, group in (("I", 5), ("DI", 6), ("R", 7), ("B", 8), ("LR", 9)):
         if m.group(group) is not None:
             return db, letter, int(m.group(group)), 0
     raise ValueError(address)
+
+
+def address_size(letter: str, length: int = 0) -> int:
+    """Bytes the value occupies in the DB: STRING[n] n+2, WSTRING[n] 4+2n, otherwise _SIZES (X: 0 - one bit)."""
+    if letter == "S":
+        return length + 2
+    if letter == "WS":
+        return 4 + 2 * length
+    return _SIZES[letter]
 
 
 def load_tag_map(path: str = DEFAULT_PROPERTIES_PATH) -> Tuple[Dict[str, Any], Dict[str, Tuple[str, str, str]]]:
@@ -91,7 +111,7 @@ def load_tag_map(path: str = DEFAULT_PROPERTIES_PATH) -> Tuple[Dict[str, Any], D
             bits[(db, byte, bit)] = name
             spans.append((db, byte, byte + 1, name))
         else:
-            spans.append((db, byte, byte + _SIZES[letter], name))
+            spans.append((db, byte, byte + address_size(letter, bit), name))
         tags[name] = (address, typ, direction)
     # words / reals must not overlap each other or bit bytes (bits in the same byte are fine)
     words = [s for s in spans if tags.get(s[3], ("", "", ""))[1] != "bool"]
@@ -224,6 +244,8 @@ class PyS7PLCBackend:
             value = float(value)
         elif typ == "int":
             value = int(value)
+        elif typ == "str":
+            value = str(value)
         return _TagValue(tag, value)
 
     def read(self, *tags: str):
@@ -245,6 +267,9 @@ class PyS7PLCBackend:
             value = int(value)
             if not -32768 <= value <= 32767 and ",I" in address:
                 raise ValueError(f"{tag}: {value} does not fit a 16-bit INT")
+        elif typ == "str":
+            if not isinstance(value, str):
+                raise ValueError(f"{tag}: a string tag takes a str, not {type(value).__name__}")
         with self._lock:
             self._client.write([address], [value])
         return _TagValue(tag, value)
