@@ -14,7 +14,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:936
+#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:949
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr "{mode} ಮೋಡ್‌ನಲ್ಲಿ"
@@ -23,7 +23,7 @@ msgstr "{mode} ಮೋಡ್‌ನಲ್ಲಿ"
 msgid "Mode"
 msgstr "ಮೋಡ್"
 
-#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:937
+#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:950
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr "{mode} - ನಕಲ್, ಹಬ್ ಮತ್ತು ಡಿಸ್ಕ್ ಜೋಡಣೆ"
@@ -64,7 +64,7 @@ msgstr "QR ಕೋಡ್ ಸ್ಕ್ಯಾನರ್ ಸಂಪರ್ಕಗೊಂ�
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr "ಸಾಧನಗಳ ಸಂಪರ್ಕ ಸ್ಥಿತಿ"
 
-#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:939
+#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:952
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr "ಕಾಸ್‌ಥೀಟಾ ಟೆಕ್ನಾಲಜೀಸ್ ಮತ್ತು ಅಶೋಕ್ ಲೇಲ್ಯಾಂಡ್ ರಚಿಸಿದ್ದು"
 
@@ -149,7 +149,7 @@ msgstr "ಸಕ್ರಿಯ / ನಿಷ್ಕ್ರಿಯ"
 msgid "Report"
 msgstr "ವರದಿ"
 
-#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:906
+#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:919
 msgid "Information"
 msgstr "ಮಾಹಿತಿ"
 
@@ -162,15 +162,27 @@ msgstr "ಯಂತ್ರ ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
 msgid "Test each Vision Check"
 msgstr "ಪ್ರತಿ ದೃಷ್ಟಿ ಪರಿಶೀಲನೆಯನ್ನು ಪರೀಕ್ಷಿಸಿ"
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:847
+msgid "Define Tags"
+msgstr "ಟ್ಯಾಗ್‌ಗಳನ್ನು ನಿರ್ಧರಿಸಿ"
+
+#: frontend/AshokLeylandFrontEnd.py:849
+msgid "View Alarms"
+msgstr "ಅಲಾರಂಗಳನ್ನು ನೋಡಿ"
+
+#: frontend/AshokLeylandFrontEnd.py:851
+msgid "Alarms"
+msgstr "ಅಲಾರಂಗಳು"
+
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Close Application"
 msgstr "ಅಪ್ಲಿಕೇಶನ್ ಮುಚ್ಚಿ"
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Are you sure you want to exit the application ?"
 msgstr "ಅಪ್ಲಿಕೇಶನ್‌ನಿಂದ ನಿರ್ಗಮಿಸಲು ಖಚಿತವೇ ?"
 
-#: frontend/AshokLeylandFrontEnd.py:907
+#: frontend/AshokLeylandFrontEnd.py:920
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -187,11 +199,11 @@ msgstr ""
 "ಈ ಅಪ್ಲಿಕೇಶನ್ ಮುಂಭಾಗದ ಆಕ್ಸಲ್‌ನ ನಕಲ್, ಹಬ್ ಮತ್ತು ಡಿಸ್ಕ್ ಜೋಡಣೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ದಾಖಲಿಸುತ್ತದೆ: ಪ್ರತಿ ಘಟಕದ ಪ್ರತಿಯೊಂದು ದೃಶ್ಯ "
 "ಪರಿಶೀಲನೆ, ಟಾರ್ಕ್ ಮತ್ತು ಪ್ರೆಸ್, ಅದರ QR ಕೋಡ್ ಸಹಿತ.\n"
 
-#: frontend/AshokLeylandFrontEnd.py:917
+#: frontend/AshokLeylandFrontEnd.py:930
 msgid "Help about using the menu"
 msgstr "ಮೆನು ಬಳಕೆಯ ಕುರಿತು ಸಹಾಯ"
 
-#: frontend/AshokLeylandFrontEnd.py:918
+#: frontend/AshokLeylandFrontEnd.py:931
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -207,7 +219,7 @@ msgstr ""
 "ಅಥವಾ ರದ್ದಾಗುವವರೆಗೆ, ಬೇರೆ ಯಾವುದೇ ಮೆನು ಐಟಂ ಕ್ಲಿಕ್‌ಗೆ \n"
 "ವ್ಯವಸ್ಥೆ ಪ್ರತಿಕ್ರಿಯಿಸುವುದಿಲ್ಲ.\n"
 
-#: frontend/AshokLeylandFrontEnd.py:1243
+#: frontend/AshokLeylandFrontEnd.py:1257
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -217,7 +229,7 @@ msgstr ""
 "ಇಂದು {today}. ಆರಂಭ: {started}; ಚಾಲನಾ ಸಮಯ: {running}    ; ಉತ್ಪಾದಿತ ಘಟಕಗಳು : ಈ ವಾರ - {week}; ಈ ತಿಂಗಳು - {month}\n"
 "ಬಳಕೆದಾರ: {user}; ಪ್ರಸ್ತುತ ಘಟಕದ ಸಂಸ್ಕರಣಾ ಸಮಯ: {processing}    ; ಇಂದು ಉತ್ಪಾದಿತ ಘಟಕಗಳು - {todayCount}"
 
-#: frontend/AshokLeylandFrontEnd.py:1350
+#: frontend/AshokLeylandFrontEnd.py:1364
 msgid ""
 "Test each Vision Check.\n"
 "Enter the password:"
@@ -225,15 +237,35 @@ msgstr ""
 "ಪ್ರತಿ ದೃಷ್ಟಿ ಪರಿಶೀಲನೆಯನ್ನು ಪರೀಕ್ಷಿಸಿ.\n"
 "ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ:"
 
-#: frontend/AshokLeylandFrontEnd.py:1354
+#: frontend/AshokLeylandFrontEnd.py:1368
 msgid "Wrong password - the vision test is not opened"
 msgstr "ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್ - ದೃಷ್ಟಿ ಪರೀಕ್ಷೆ ತೆರೆಯಲಾಗಿಲ್ಲ"
 
-#: frontend/AshokLeylandFrontEnd.py:1365
+#: frontend/AshokLeylandFrontEnd.py:1379
 msgid "The vision test could not be opened"
 msgstr "ದೃಷ್ಟಿ ಪರೀಕ್ಷೆಯನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ"
 
-#: frontend/AshokLeylandFrontEnd.py:1388
+#: frontend/AshokLeylandFrontEnd.py:1403
+msgid "The alarms window could not be opened"
+msgstr "ಅಲಾರಂ ವಿಂಡೋವನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ"
+
+#: frontend/AshokLeylandFrontEnd.py:1408
+msgid "Only an Administrator or a Supervisor can define the alarm tags"
+msgstr "ನಿರ್ವಾಹಕ ಅಥವಾ ಮೇಲ್ವಿಚಾರಕ ಮಾತ್ರ ಅಲಾರಂ ಟ್ಯಾಗ್‌ಗಳನ್ನು ನಿರ್ಧರಿಸಬಹುದು"
+
+#: frontend/AshokLeylandFrontEnd.py:1412
+msgid ""
+"Define the alarm tags.\n"
+"Enter the machine settings password:"
+msgstr ""
+"ಅಲಾರಂ ಟ್ಯಾಗ್‌ಗಳನ್ನು ನಿರ್ಧರಿಸಿ.\n"
+"ಯಂತ್ರ ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ:"
+
+#: frontend/AshokLeylandFrontEnd.py:1416
+msgid "Wrong password - the alarm tags are not opened"
+msgstr "ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್ - ಅಲಾರಂ ಟ್ಯಾಗ್‌ಗಳನ್ನು ತೆರೆಯಲಾಗಿಲ್ಲ"
+
+#: frontend/AshokLeylandFrontEnd.py:1450
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
@@ -241,31 +273,31 @@ msgstr ""
 "ಫ್ರಂಟ್‌ಎಂಡ್ ರದ್ದತಿ (ಈ ಪರದೆ ಮಾತ್ರ).\n"
 "ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ:"
 
-#: frontend/AshokLeylandFrontEnd.py:1393 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
 msgid "Wrong password - nothing aborted"
 msgstr "ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್ - ಏನನ್ನೂ ರದ್ದುಗೊಳಿಸಲಾಗಿಲ್ಲ"
 
-#: frontend/AshokLeylandFrontEnd.py:1426 frontend/AshokLeylandFrontEnd.py:1430
+#: frontend/AshokLeylandFrontEnd.py:1488 frontend/AshokLeylandFrontEnd.py:1492
 msgid "QR CODE : "
 msgstr "QR ಕೋಡ್ : "
 
-#: frontend/AshokLeylandFrontEnd.py:1773 frontend/AshokLeylandFrontEnd.py:1797 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1835 frontend/AshokLeylandFrontEnd.py:1859 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr "ಮುಗಿದಿದೆ"
 
-#: frontend/AshokLeylandFrontEnd.py:2539
+#: frontend/AshokLeylandFrontEnd.py:2601
 msgid "Large Image Display"
 msgstr "ದೊಡ್ಡ ಚಿತ್ರ ಪ್ರದರ್ಶನ"
 
-#: frontend/AshokLeylandFrontEnd.py:2587
+#: frontend/AshokLeylandFrontEnd.py:2649
 msgid "Component Successfully Done"
 msgstr "ಕಾಂಪೊನೆಂಟ್ ಯಶಸ್ವಿಯಾಗಿ ಮುಗಿದಿದೆ"
 
-#: frontend/AshokLeylandFrontEnd.py:2593
+#: frontend/AshokLeylandFrontEnd.py:2655
 msgid "Component Not Successfully Done"
 msgstr "ಕಾಂಪೊನೆಂಟ್ ಯಶಸ್ವಿಯಾಗಿ ಮುಗಿದಿಲ್ಲ"
 
-#: frontend/AshokLeylandFrontEnd.py:2599
+#: frontend/AshokLeylandFrontEnd.py:2661
 msgid "Component Processing Aborted"
 msgstr "ಕಾಂಪೊನೆಂಟ್ ಪ್ರಕ್ರಿಯೆ ರದ್ದಾಗಿದೆ"
 

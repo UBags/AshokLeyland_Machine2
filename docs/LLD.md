@@ -761,6 +761,31 @@ orders `CW.CCW`, so the PLC is given the same values as before.
 | `model_name` | the model (NULL: the one set for all models used before 2026-11-08) |
 | `updated_by`, `updated_on_date` | — |
 
+### `plc_alarm_tags` and `plc_alarms` (CHANGES 475)
+
+| Table | Column | Meaning |
+|---|---|---|
+| `plc_alarm_tags` | `tag_id` | identity, primary key |
+| | `tag_name` | varchar 100, not blank; unique ignoring case (`uq_plc_alarm_tags_name` on `lower(tag_name)`) |
+| | `sensor`, `description` | varchar 100 / 255 |
+| | `updated_by`, `updated_on` | who changed the row last, when |
+| `plc_alarms` | `alarm_id` | bigint identity, primary key |
+| | `raised_at` | when the alarm was raised (default now) |
+| | `tag_name` | the tag (no foreign key: history kept when a definition is deleted or renamed) |
+| | `alarm_text` | varchar 255: the tag's description when raised |
+| | `cleared_at` | when it cleared; NULL if not known |
+
+Indexes: `idx_plc_alarms_raised_at` (raised_at DESC), `idx_plc_alarms_tag_raised` (tag_name, raised_at DESC).
+Functions (`persistence/Persistence.py`, each takes the database name): `getAlarmTags`, `getAlarmTag`, `insertAlarmTag`,
+`updateAlarmTag` (sensor / description / new name), `deleteAlarmTag`, `readAlarmTagsCsv` (header
+`tag_name,sensor,description`; the whole file checked, any error -> no rows), `compareAlarmTags` (new / changed /
+unchanged / missing), `loadAlarmTags` (one transaction; `remove_missing`), `alarmTagsCsvText`; `insertAlarm`,
+`clearAlarm` (the tag's latest open alarm), `getAlarms` (newest first; tags, dates as whole days, `ALARMS_LIST_LIMIT`
+2000), `countAlarms`, `updateAlarm`, `deleteAlarms` (ids / before), `countAlarmsOlderThanOneYear`,
+`deleteAlarmsOlderThanOneYear`, `getAlarmFrequency` (per tag, descending / ascending, `include_zero`).
+Frontend: `frontend/PlcAlarmsFE.py` - `AlarmTagsWindow` (Define Tags) and `AlarmsViewWindow` (View Alarms; quick
+ranges: the last 30 / 60 / 90 days, 6 months, 1 year, or between two dates), non-modal windows, English only.
+
 ### `users` and `roles`
 
 Login and role (Administrator, Supervisor, Operator).

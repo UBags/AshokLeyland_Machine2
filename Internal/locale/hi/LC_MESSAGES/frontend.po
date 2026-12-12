@@ -14,7 +14,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:936
+#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:949
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr "{mode} मोड में"
@@ -23,7 +23,7 @@ msgstr "{mode} मोड में"
 msgid "Mode"
 msgstr "मोड"
 
-#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:937
+#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:950
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr "{mode} - नकल, हब और डिस्क असेंबली"
@@ -64,7 +64,7 @@ msgstr "QR कोड स्कैनर नहीं जुड़ा"
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr "उपकरणों की कनेक्शन स्थिति"
 
-#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:939
+#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:952
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr "कॉसथीटा टेक्नोलॉजीज़ और अशोक लेलैंड द्वारा निर्मित"
 
@@ -149,7 +149,7 @@ msgstr "सक्रिय / निष्क्रिय"
 msgid "Report"
 msgstr "रिपोर्ट"
 
-#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:906
+#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:919
 msgid "Information"
 msgstr "जानकारी"
 
@@ -162,15 +162,27 @@ msgstr "मशीन सेटिंग्स"
 msgid "Test each Vision Check"
 msgstr "प्रत्येक विज़न जाँच का परीक्षण करें"
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:847
+msgid "Define Tags"
+msgstr "टैग परिभाषित करें"
+
+#: frontend/AshokLeylandFrontEnd.py:849
+msgid "View Alarms"
+msgstr "अलार्म देखें"
+
+#: frontend/AshokLeylandFrontEnd.py:851
+msgid "Alarms"
+msgstr "अलार्म"
+
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Close Application"
 msgstr "एप्लिकेशन बंद करें"
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Are you sure you want to exit the application ?"
 msgstr "क्या आप वाकई एप्लिकेशन से बाहर निकलना चाहते हैं ?"
 
-#: frontend/AshokLeylandFrontEnd.py:907
+#: frontend/AshokLeylandFrontEnd.py:920
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -186,11 +198,11 @@ msgstr ""
 "यह एप्लिकेशन फ्रंट एक्सल के नकल, हब और डिस्क की असेंबली की जाँच और रिकॉर्डिंग करता है: हर कंपोनेंट की हर विज़न जाँच, "
 "टॉर्क और प्रेस, उसके QR कोड के साथ।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:917
+#: frontend/AshokLeylandFrontEnd.py:930
 msgid "Help about using the menu"
 msgstr "मेनू के उपयोग में सहायता"
 
-#: frontend/AshokLeylandFrontEnd.py:918
+#: frontend/AshokLeylandFrontEnd.py:931
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -206,7 +218,7 @@ msgstr ""
 "या रद्द नहीं होती, तब तक किसी अन्य मेनू आइटम पर क्लिक करने पर \n"
 "सिस्टम कोई कार्रवाई नहीं करेगा।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:1243
+#: frontend/AshokLeylandFrontEnd.py:1257
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -217,7 +229,7 @@ msgstr ""
 "\n"
 "उपयोगकर्ता: {user}; वर्तमान कंपोनेंट का प्रोसेसिंग समय: {processing}    ; आज उत्पादित कंपोनेंट - {todayCount}"
 
-#: frontend/AshokLeylandFrontEnd.py:1350
+#: frontend/AshokLeylandFrontEnd.py:1364
 msgid ""
 "Test each Vision Check.\n"
 "Enter the password:"
@@ -225,15 +237,35 @@ msgstr ""
 "प्रत्येक विज़न जाँच का परीक्षण करें।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1354
+#: frontend/AshokLeylandFrontEnd.py:1368
 msgid "Wrong password - the vision test is not opened"
 msgstr "गलत पासवर्ड - विज़न परीक्षण नहीं खोला गया"
 
-#: frontend/AshokLeylandFrontEnd.py:1365
+#: frontend/AshokLeylandFrontEnd.py:1379
 msgid "The vision test could not be opened"
 msgstr "विज़न परीक्षण नहीं खोला जा सका"
 
-#: frontend/AshokLeylandFrontEnd.py:1388
+#: frontend/AshokLeylandFrontEnd.py:1403
+msgid "The alarms window could not be opened"
+msgstr "अलार्म विंडो नहीं खुल सकी"
+
+#: frontend/AshokLeylandFrontEnd.py:1408
+msgid "Only an Administrator or a Supervisor can define the alarm tags"
+msgstr "केवल प्रशासक या पर्यवेक्षक ही अलार्म टैग परिभाषित कर सकते हैं"
+
+#: frontend/AshokLeylandFrontEnd.py:1412
+msgid ""
+"Define the alarm tags.\n"
+"Enter the machine settings password:"
+msgstr ""
+"अलार्म टैग परिभाषित करें।\n"
+"मशीन सेटिंग्स पासवर्ड दर्ज करें:"
+
+#: frontend/AshokLeylandFrontEnd.py:1416
+msgid "Wrong password - the alarm tags are not opened"
+msgstr "गलत पासवर्ड - अलार्म टैग नहीं खोले गए"
+
+#: frontend/AshokLeylandFrontEnd.py:1450
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
@@ -241,31 +273,31 @@ msgstr ""
 "फ्रंटएंड रद्द (केवल यह स्क्रीन)।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1393 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
 msgid "Wrong password - nothing aborted"
 msgstr "गलत पासवर्ड - कुछ भी रद्द नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:1426 frontend/AshokLeylandFrontEnd.py:1430
+#: frontend/AshokLeylandFrontEnd.py:1488 frontend/AshokLeylandFrontEnd.py:1492
 msgid "QR CODE : "
 msgstr "QR कोड : "
 
-#: frontend/AshokLeylandFrontEnd.py:1773 frontend/AshokLeylandFrontEnd.py:1797 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1835 frontend/AshokLeylandFrontEnd.py:1859 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr "पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2539
+#: frontend/AshokLeylandFrontEnd.py:2601
 msgid "Large Image Display"
 msgstr "बड़ी छवि प्रदर्शन"
 
-#: frontend/AshokLeylandFrontEnd.py:2587
+#: frontend/AshokLeylandFrontEnd.py:2649
 msgid "Component Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2593
+#: frontend/AshokLeylandFrontEnd.py:2655
 msgid "Component Not Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:2599
+#: frontend/AshokLeylandFrontEnd.py:2661
 msgid "Component Processing Aborted"
 msgstr "कंपोनेंट प्रोसेसिंग रद्द हुई"
 

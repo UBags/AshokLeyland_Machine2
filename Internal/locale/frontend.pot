@@ -12,7 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:936
+#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:949
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr ""
@@ -21,7 +21,7 @@ msgstr ""
 msgid "Mode"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:937
+#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:950
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr ""
@@ -62,7 +62,7 @@ msgstr ""
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:939
+#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:952
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr ""
 
@@ -147,7 +147,7 @@ msgstr ""
 msgid "Report"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:906
+#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:919
 msgid "Information"
 msgstr ""
 
@@ -160,15 +160,27 @@ msgstr ""
 msgid "Test each Vision Check"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:847
+msgid "Define Tags"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:849
+msgid "View Alarms"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:851
+msgid "Alarms"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Close Application"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:868
+#: frontend/AshokLeylandFrontEnd.py:880
 msgid "Are you sure you want to exit the application ?"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:907
+#: frontend/AshokLeylandFrontEnd.py:920
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -178,11 +190,11 @@ msgid ""
 "torque and press of each component, with its QR code.\n"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:917
+#: frontend/AshokLeylandFrontEnd.py:930
 msgid "Help about using the menu"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:918
+#: frontend/AshokLeylandFrontEnd.py:931
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -192,7 +204,7 @@ msgid ""
 "or cancelled.\n"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1243
+#: frontend/AshokLeylandFrontEnd.py:1257
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -200,51 +212,69 @@ msgid ""
 "User: {user}; Current component processing time: {processing}    ; Components produced today - {todayCount}"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1350
+#: frontend/AshokLeylandFrontEnd.py:1364
 msgid ""
 "Test each Vision Check.\n"
 "Enter the password:"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1354
+#: frontend/AshokLeylandFrontEnd.py:1368
 msgid "Wrong password - the vision test is not opened"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1365
+#: frontend/AshokLeylandFrontEnd.py:1379
 msgid "The vision test could not be opened"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1388
+#: frontend/AshokLeylandFrontEnd.py:1403
+msgid "The alarms window could not be opened"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1408
+msgid "Only an Administrator or a Supervisor can define the alarm tags"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1412
+msgid ""
+"Define the alarm tags.\n"
+"Enter the machine settings password:"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1416
+msgid "Wrong password - the alarm tags are not opened"
+msgstr ""
+
+#: frontend/AshokLeylandFrontEnd.py:1450
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1393 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
 msgid "Wrong password - nothing aborted"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1426 frontend/AshokLeylandFrontEnd.py:1430
+#: frontend/AshokLeylandFrontEnd.py:1488 frontend/AshokLeylandFrontEnd.py:1492
 msgid "QR CODE : "
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1773 frontend/AshokLeylandFrontEnd.py:1797 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1835 frontend/AshokLeylandFrontEnd.py:1859 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2539
+#: frontend/AshokLeylandFrontEnd.py:2601
 msgid "Large Image Display"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2587
+#: frontend/AshokLeylandFrontEnd.py:2649
 msgid "Component Successfully Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2593
+#: frontend/AshokLeylandFrontEnd.py:2655
 msgid "Component Not Successfully Done"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:2599
+#: frontend/AshokLeylandFrontEnd.py:2661
 msgid "Component Processing Aborted"
 msgstr ""
 

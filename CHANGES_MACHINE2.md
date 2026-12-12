@@ -11326,3 +11326,44 @@ the plant PC); `DryRun_FEServer_Cycles.py` 182 / 182 both (F6: the five fields, 
 five new columns NULL (Siemens, no addresses), in sync; `DryRun_Tuning_Keys.py` 307 / 307. The Machine Settings dialog
 rendered under Xvfb with the five fields (FreeSimpleGUI's Windows-only `disable_minimize` taken out for the render only).
 Not run: a real PLC - the tags do not exist yet.
+
+## 475. PLC alarms: tag definitions, alarm records, the Alarms menu (Define Tags, View Alarms) (2026-12-13)
+
+**Why (Uddi 2026-12-13):** the 1515 shows its alarms in red on the HMI (the last ~10); the PC is to record them. This
+change builds the database and the frontend; the IOServer's part waits for the PLC programmer's answer on how the
+alarms are raised (CHANGES 473 gave the tag map STRING / WSTRING). Decisions (Uddi): a table relating tags to sensors
+with a description (tag unique), filled from a CSV upload or by add / update / delete; a table of alarms raised (time,
+originator tag, alarm string) plus `cleared_at`, nullable as the clear may not be known; CSV upload adds and updates,
+removing the tags not in the file only when asked; Define Tags for Administrator / Supervisor, View Alarms for every
+role, deleting alarms older than a year for Administrator / Supervisor; no Siemens addresses in the database (the
+properties file, if needed). Claude's choices: tables named `plc_*` (the heartbeat server's siren is "alarm" already);
+the tag unique ignoring case (Allen-Bradley names are case-insensitive); no foreign key (deleting / renaming a
+definition keeps the history); the alarm's text copied from the description when raised; the machine settings password
+for Define Tags and the old-alarm delete; the windows non-modal PySide6 (Qt keeps running - the heartbeat, the cycle)
+and English only like the vision test window (the menu and its messages are translated).
+
+**Changed:**
+- `persistence/Persistence.py`: `plc_alarm_tags` (tag_id, tag_name, sensor, description, updated_by, updated_on;
+  unique index on lower(tag_name)) and `plc_alarms` (alarm_id, raised_at, tag_name, alarm_text, cleared_at; indexes on
+  raised_at DESC and tag_name, raised_at DESC) in the start-up SQL; the functions listed in LLD (tags CRUD, CSV read /
+  compare / load in one transaction / text, alarms insert / clear / get / count / update / delete, the older-than-a-year
+  count and delete on the database's clock, frequency per tag).
+- `frontend/PlcAlarmsFE.py` (new): `AlarmTagsWindow`, `AlarmsViewWindow` (filters: tags ticked, between two dates or the
+  last 30 / 60 / 90 days, 6 months, 1 year; Alarms tab newest first, at most 2,000 rows with the total shown, Export
+  CSV; Frequency tab - horizontal bars, first row on top, whole-number axis steps, and a table; most / fewest first;
+  tags with no alarms on request; "Delete alarms older than 1 year...").
+- `frontend/AshokLeylandFrontEnd.py`: menu Alarms -> Define Tags (disabled for an Operator; the password asked), View
+  Alarms; one window of each; closed with the frontend. Catalogues: 7 texts, draft translations.
+- Docs: HLD §8, LLD (the two tables, the functions), CODE_GRAPH (106 of 489 live modules; `graph.py` now leaves out
+  `src/`, pip's editable MobileSAM checkout - it had counted 213 non-project files; the frontend's DB edge), plant
+  verification step 38, CLAUDE.md, both READMEs, sandbox-setup counts.
+
+**Dry runs (sandbox):** new `DryRun_PLC_Alarms.py` (both folders) 58 / 58 - database of its own, created and dropped;
+the windows driven offscreen with the questions, files and password answered by the script. `DryRun_FEServer_Cycles.py`
+F6: the Alarms menu with Define Tags enabled for an Administrator and View Alarms. The windows rendered and looked at
+(sample data: 6 tags, 60 alarms over 28 days). Counts: `DryRun_PLC_Alarms.py` 58 / 58 both folders;
+`DryRun_FEServer_Cycles.py` 183 / 183 both (the new menu check first crashed the scenario: a QMenu wrapper from
+`QAction.menu()` kept in a list is deleted by PySide6 - reproduced alone; the check now reads the menu in one expression,
+as the existing F6 check does; the menu itself was never affected); `DryRun_Frontend_Languages.py` 100 / 100;
+`DryRun_DBServer_And_Persistence.py` 71 / 71 (`TZ=UTC`, see 474); `DryRun_Endpoints.py` 98 / 98. Not run: a person
+using the windows; the IOServer part (not built).

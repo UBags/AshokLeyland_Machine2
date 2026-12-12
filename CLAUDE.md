@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 105 live modules (of 487; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 106 live modules (of 489; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -301,6 +301,14 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   address yet - skipped, logged once; Allen-Bradley: skipped if the controller lacks them, else written in
   `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
   (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
+- **PLC alarms (CHANGES 475, Uddi 2026-12-13):** tables `plc_alarm_tags` (tag unique ignoring case, sensor,
+  description) and `plc_alarms` (raised_at, tag, alarm_text, cleared_at nullable); no Siemens addresses in the
+  database (properties / YAML, Uddi). Frontend menu Alarms (`frontend/PlcAlarmsFE.py`, English-only windows): Define
+  Tags (Administrator / Supervisor + machine settings password; add / update / delete, CSV upload adds and updates,
+  removes the tags not in the file only if ticked; download) and View Alarms (any role; newest first, tags / dates /
+  quick ranges, frequency bars most or fewest first; Administrator / Supervisor may delete alarms older than a year,
+  password again). The IOServer's alarm thread (raise / clear from the PLC) waits for the PLC programmer's answer on
+  how the 1515 raises its alarms. Dry run `DryRun_PLC_Alarms.py`.
 - IOServer reset rule: at start, cycle end and every abort one routine resets every per-cycle tag (not the settings)
   with retries and read-back, then arms `PLC_PC_CheckQRCode`. After a lost PLC connection: the last PLC_PC tag the
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->
@@ -386,6 +394,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
 | 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
 | 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
+| 38 PLC alarms (CHANGES 475): Alarms menu - Define Tags refused for an Operator / wrong password; add / update / delete; a CSV uploaded and downloaded; View Alarms with the quick ranges and the frequency chart; alarms older than a year deletable by an Administrator / Supervisor only | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

@@ -556,3 +556,16 @@ On the plant PC with the new exe:
    changeover torque in the first tightening.
 4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written; NULL while
    the PLC has no addresses.
+
+## Step 38 - PLC alarms: Alarms menu (CHANGES 475)
+
+On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 58/58.
+
+On the plant PC with the new exe (the tables are made at start-up):
+1. Alarms -> Define Tags as an Operator: disabled; as an Administrator / Supervisor: the machine settings password,
+   then the window. Add, update, delete a tag; a duplicate (any case) refused.
+2. Upload a CSV (`tag_name,sensor,description`, saved from Excel as "CSV UTF-8"): the summary (new / changed / unchanged /
+   not in the file), the box to remove the tags not in the file; a file with a bad line refused whole, the line named.
+   Download CSV opens in Excel.
+3. Alarms -> View Alarms (any role): empty until the IOServer writes alarms (to follow). The quick ranges set the dates;
+   the Frequency tab draws the bars. "Delete alarms older than 1 year" disabled for an Operator.

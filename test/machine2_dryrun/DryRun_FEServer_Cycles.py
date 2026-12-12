@@ -462,6 +462,11 @@ def driver():
         acts = [a for m in fe.menuBar().actions() if m.menu() for a in m.menu().actions() if "Machine Settings" in a.text()]
         check("F6 Machine Settings action in the menu, enabled for an Administrator", len(acts) == 1 and acts[0].isEnabled(),
               str([(a.text(), a.isEnabled()) for a in acts]))
+        # read in one expression: a QMenu wrapper from QAction.menu() kept in a list is deleted (PySide6)
+        _alarmActs = [(a.text().strip(), a.isEnabled()) for m in fe.menuBar().actions()
+                      if m.menu() and "Alarms" in m.menu().title() for a in m.menu().actions()]
+        check("F6 Alarms menu (CHANGES 475): Define Tags (enabled for an Administrator) and View Alarms",
+              _alarmActs == [("Define Tags", True), ("View Alarms", True)], str(_alarmActs))
         check("F6 Administrator and Supervisor may change the settings, Operator may not",
               (SP.canChangeMachineSettings("Administrator"), SP.canChangeMachineSettings("Supervisor"),
                SP.canChangeMachineSettings("Operator")) == (True, True, False))

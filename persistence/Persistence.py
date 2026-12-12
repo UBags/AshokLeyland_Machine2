@@ -711,6 +711,36 @@ ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF 
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_tightening_speeds_check CHECK (final_tightening_speed < initial_tightening_speed);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_changeover_torque_check;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_changeover_torque_check CHECK (torque_for_speed_changeover < tightening_torque1_setpoint);
+
+-- 2026-12-13 (CHANGES 475): PLC alarms. plc_alarm_tags = the PLC tags that raise alarms, their sensor and what the
+-- alarm means (frontend: Alarms -> Define Tags; CSV upload); a tag name is unique ignoring case. plc_alarms = every
+-- alarm raised (written by the IOServer): when, the tag, the text (the tag's description when it was raised), and
+-- when it cleared (NULL if not known). No foreign key: deleting or renaming a definition keeps the alarm history.
+-- Siemens addresses for these tags are not in the database (properties file / IOServerProperties.yaml).
+CREATE TABLE IF NOT EXISTS al_hub_and_disc_assembly_schema.plc_alarm_tags
+(
+    tag_id integer NOT NULL GENERATED ALWAYS AS IDENTITY,
+    tag_name character varying(100) COLLATE pg_catalog."default" NOT NULL CHECK (btrim(tag_name) <> ''),
+    sensor character varying(100) COLLATE pg_catalog."default" NOT NULL,
+    description character varying(255) COLLATE pg_catalog."default" NOT NULL,
+    updated_by character varying(100) COLLATE pg_catalog."default" NOT NULL DEFAULT 'system',
+    updated_on timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT plc_alarm_tags_pkey PRIMARY KEY (tag_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_plc_alarm_tags_name ON al_hub_and_disc_assembly_schema.plc_alarm_tags (lower(tag_name));
+
+CREATE TABLE IF NOT EXISTS al_hub_and_disc_assembly_schema.plc_alarms
+(
+    alarm_id bigint NOT NULL GENERATED ALWAYS AS IDENTITY,
+    raised_at timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    tag_name character varying(100) COLLATE pg_catalog."default" NOT NULL,
+    alarm_text character varying(255) COLLATE pg_catalog."default" NOT NULL,
+    cleared_at timestamp without time zone,
+    CONSTRAINT plc_alarms_pkey PRIMARY KEY (alarm_id)
+);
+ALTER TABLE al_hub_and_disc_assembly_schema.plc_alarms ADD COLUMN IF NOT EXISTS cleared_at timestamp without time zone;
+CREATE INDEX IF NOT EXISTS idx_plc_alarms_raised_at ON al_hub_and_disc_assembly_schema.plc_alarms (raised_at DESC);
+CREATE INDEX IF NOT EXISTS idx_plc_alarms_tag_raised ON al_hub_and_disc_assembly_schema.plc_alarms (tag_name, raised_at DESC);
 '''
 
 
@@ -3198,3 +3228,402 @@ def getMachineSettingsHistory(db_name: str, limit: int = 10, model_name: Optiona
         return []
 
 # ************************* END - MACHINE_SETTINGS TABLE ******************************************
+
+
+# ************************* BEGIN - PLC ALARMS (CHANGES 475) ******************************************
+#
+# plc_alarm_tags: tag -> sensor, description (frontend Alarms -> Define Tags; Administrator / Supervisor with the machine
+# settings password; CSV upload adds and updates, removing the tags not in the file only if asked). plc_alarms: one row
+# per alarm raised (the IOServer), newest first in the frontend's View Alarms; rows older than a year may be deleted by
+# an Administrator / Supervisor. Every function takes the database name (Test / Production) as the others here.
+
+ALARM_TAGS_CSV_HEADER = ("tag_name", "sensor", "description")
+ALARM_TAG_LENGTHS = {"tag_name": 100, "sensor": 100, "description": 255}
+ALARM_TEXT_LENGTH = 255
+ALARMS_LIST_LIMIT = 2000                          # the most rows View Alarms lists at once (the counts are never cut)
+
+
+def _alarmsConnection(db_name: str, autocommit: bool = True):
+    aConnection = psycopg2.connect(user="postgres", password="postgres", host="127.0.0.1", port="5432",
+                                   database=db_name)
+    if autocommit:
+        aConnection.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
+    return aConnection
+
+
+def _alarmTagRow(row) -> dict:
+    return dict(zip(("tag_id", "tag_name", "sensor", "description", "updated_by", "updated_on"), row))
+
+
+def _cleanAlarmTag(tag_name, sensor, description) -> tuple:
+    """Trimmed values, or ValueError naming what is wrong (empty tag, too long)."""
+    values = {"tag_name": str(tag_name or "").strip(), "sensor": str(sensor or "").strip(),
+              "description": str(description or "").strip()}
+    if not values["tag_name"]:
+        raise ValueError("tag_name: empty")
+    for key, n in ALARM_TAG_LENGTHS.items():
+        if len(values[key]) > n:
+            raise ValueError(f"{key}: longer than {n} characters")
+    return values["tag_name"], values["sensor"], values["description"]
+
+
+def getAlarmTags(db_name: str) -> list:
+    """Every defined alarm tag (dicts: tag_id, tag_name, sensor, description, updated_by, updated_on), by tag name.
+    [] on error."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"SELECT tag_id, tag_name, sensor, description, updated_by, updated_on "
+                        f"FROM {schema_name}.plc_alarm_tags ORDER BY lower(tag_name)")
+            return [_alarmTagRow(r) for r in cur.fetchall()]
+    except Exception as error:
+        printBoldRed(f"Error reading the alarm tags: {error}")
+        return []
+
+
+def getAlarmTag(db_name: str, tag_name: str) -> dict:
+    """One alarm tag by name (case ignored); {} if none or on error."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"SELECT tag_id, tag_name, sensor, description, updated_by, updated_on "
+                        f"FROM {schema_name}.plc_alarm_tags WHERE lower(tag_name) = lower(%s)", (str(tag_name).strip(),))
+            row = cur.fetchone()
+            return _alarmTagRow(row) if row else {}
+    except Exception as error:
+        printBoldRed(f"Error reading alarm tag {tag_name}: {error}")
+        return {}
+
+
+def insertAlarmTag(db_name: str, tag_name: str, sensor: str, description: str, updated_by: str = "unknown") -> bool:
+    """Add a tag. False (printed) if it is empty, too long or already defined (case ignored)."""
+    try:
+        tag_name, sensor, description = _cleanAlarmTag(tag_name, sensor, description)
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"INSERT INTO {schema_name}.plc_alarm_tags (tag_name, sensor, description, updated_by) "
+                        f"VALUES (%s, %s, %s, %s)", (tag_name, sensor, description, str(updated_by)[:100]))
+        return True
+    except psycopg2.errors.UniqueViolation:
+        printBoldRed(f"Alarm tag {tag_name} not added: already defined")
+    except Exception as error:
+        printBoldRed(f"Alarm tag {tag_name} not added: {error}")
+    return False
+
+
+def updateAlarmTag(db_name: str, tag_name: str, sensor: Optional[str] = None, description: Optional[str] = None,
+                   new_tag_name: Optional[str] = None, updated_by: str = "unknown") -> bool:
+    """Change a tag's sensor / description / name (None = keep). False if the tag is not defined, a value is not valid,
+    or the new name is another tag's."""
+    current = getAlarmTag(db_name, tag_name)
+    if not current:
+        printBoldRed(f"Alarm tag {tag_name} not updated: not defined")
+        return False
+    try:
+        name, sens, desc = _cleanAlarmTag(current["tag_name"] if new_tag_name is None else new_tag_name,
+                                          current["sensor"] if sensor is None else sensor,
+                                          current["description"] if description is None else description)
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"UPDATE {schema_name}.plc_alarm_tags SET tag_name = %s, sensor = %s, description = %s, "
+                        f"updated_by = %s, updated_on = CURRENT_TIMESTAMP WHERE tag_id = %s",
+                        (name, sens, desc, str(updated_by)[:100], current["tag_id"]))
+        return True
+    except psycopg2.errors.UniqueViolation:
+        printBoldRed(f"Alarm tag {tag_name} not renamed to {new_tag_name}: that name is already defined")
+    except Exception as error:
+        printBoldRed(f"Alarm tag {tag_name} not updated: {error}")
+    return False
+
+
+def deleteAlarmTag(db_name: str, tag_name: str) -> bool:
+    """Remove a tag's definition (its alarms stay). False if not defined or on error."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"DELETE FROM {schema_name}.plc_alarm_tags WHERE lower(tag_name) = lower(%s)",
+                        (str(tag_name).strip(),))
+            return cur.rowcount == 1
+    except Exception as error:
+        printBoldRed(f"Alarm tag {tag_name} not deleted: {error}")
+        return False
+
+
+def readAlarmTagsCsv(path: str) -> tuple:
+    """A CSV of alarm tags -> (rows, errors). Header tag_name,sensor,description (case and spaces ignored; UTF-8, an
+    Excel BOM allowed); every row checked: three fields, a tag, lengths, no tag twice (case ignored). Any error ->
+    rows is [] (the file is taken whole or not at all). Blank lines are skipped."""
+    rows, errors, seen = [], [], {}
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+            records = list(csv.reader(fh))
+    except UnicodeDecodeError:
+        return [], ["the file is not UTF-8 text (save it from Excel as 'CSV UTF-8')"]
+    except Exception as error:
+        return [], [f"the file could not be read: {error}"]
+    records = [r for r in records if any(str(f).strip() for f in r)]
+    if not records:
+        return [], ["the file is empty"]
+    header = tuple(str(f).strip().lower() for f in records[0])
+    if header != ALARM_TAGS_CSV_HEADER:
+        return [], [f"line 1: the header must be {','.join(ALARM_TAGS_CSV_HEADER)} (found {','.join(header)})"]
+    for line, record in enumerate(records[1:], start=2):
+        if len(record) != 3:
+            errors.append(f"line {line}: {len(record)} fields, 3 expected")
+            continue
+        try:
+            tag, sensor, description = _cleanAlarmTag(*record)
+        except ValueError as e:
+            errors.append(f"line {line}: {e}")
+            continue
+        if tag.lower() in seen:
+            errors.append(f"line {line}: tag {tag} already on line {seen[tag.lower()]}")
+            continue
+        seen[tag.lower()] = line
+        rows.append({"tag_name": tag, "sensor": sensor, "description": description})
+    if not rows and not errors:
+        errors.append("no tags in the file")
+    return ([] if errors else rows), errors
+
+
+def compareAlarmTags(db_name: str, rows: list) -> dict:
+    """What loading these rows would do: {"new": [...], "changed": [...], "unchanged": [...], "missing": [...]} (tag
+    names; missing = defined but not in the rows)."""
+    current = {t["tag_name"].lower(): t for t in getAlarmTags(db_name)}
+    out = {"new": [], "changed": [], "unchanged": [], "missing": []}
+    names = set()
+    for r in rows:
+        key = r["tag_name"].lower(); names.add(key)
+        t = current.get(key)
+        if t is None:
+            out["new"].append(r["tag_name"])
+        elif (t["tag_name"], t["sensor"], t["description"]) != (r["tag_name"], r["sensor"], r["description"]):
+            out["changed"].append(r["tag_name"])
+        else:
+            out["unchanged"].append(r["tag_name"])
+    out["missing"] = [t["tag_name"] for k, t in current.items() if k not in names]
+    return out
+
+
+def loadAlarmTags(db_name: str, rows: list, updated_by: str = "unknown", remove_missing: bool = False) -> tuple:
+    """Load rows from readAlarmTagsCsv in ONE transaction: new tags added, changed ones updated (a name differing only
+    in case takes the file's spelling), and - only if remove_missing - the tags not in the rows deleted. Returns
+    (added, updated, removed); on any error nothing is changed and ValueError is raised."""
+    plan = compareAlarmTags(db_name, rows)
+    byName = {r["tag_name"].lower(): r for r in rows}
+    who = str(updated_by)[:100]
+    c = _alarmsConnection(db_name, autocommit=False)
+    try:
+        with closing(c.cursor()) as cur:
+            for name in plan["new"]:
+                r = byName[name.lower()]
+                cur.execute(f"INSERT INTO {schema_name}.plc_alarm_tags (tag_name, sensor, description, updated_by) "
+                            f"VALUES (%s, %s, %s, %s)", (r["tag_name"], r["sensor"], r["description"], who))
+            for name in plan["changed"]:
+                r = byName[name.lower()]
+                cur.execute(f"UPDATE {schema_name}.plc_alarm_tags SET tag_name = %s, sensor = %s, description = %s, "
+                            f"updated_by = %s, updated_on = CURRENT_TIMESTAMP WHERE lower(tag_name) = lower(%s)",
+                            (r["tag_name"], r["sensor"], r["description"], who, r["tag_name"]))
+            if remove_missing and plan["missing"]:
+                cur.execute(f"DELETE FROM {schema_name}.plc_alarm_tags WHERE lower(tag_name) = ANY(%s)",
+                            ([n.lower() for n in plan["missing"]],))
+        c.commit()
+        return len(plan["new"]), len(plan["changed"]), len(plan["missing"]) if remove_missing else 0
+    except Exception as error:
+        c.rollback()
+        raise ValueError(f"alarm tags not loaded (nothing changed): {error}") from error
+    finally:
+        c.close()
+
+
+def alarmTagsCsvText(db_name: str) -> str:
+    """The defined tags as CSV text (the upload's format; header only when none is defined)."""
+    buffer = StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(ALARM_TAGS_CSV_HEADER)
+    for t in getAlarmTags(db_name):
+        writer.writerow([t["tag_name"], t["sensor"], t["description"]])
+    return buffer.getvalue()
+
+
+def _alarmRow(row) -> dict:
+    return dict(zip(("alarm_id", "raised_at", "tag_name", "alarm_text", "cleared_at", "sensor"), row))
+
+
+def _dayEnd(end):
+    """An end given as a date counts as the whole day: the bound is the next midnight (exclusive)."""
+    from datetime import timedelta
+    if isinstance(end, datetime):
+        return end
+    return datetime.combine(end, datetime.min.time()) + timedelta(days=1)
+
+
+def _dayStart(start):
+    return start if isinstance(start, datetime) else datetime.combine(start, datetime.min.time())
+
+
+def insertAlarm(db_name: str, tag_name: str, alarm_text: str, raised_at: Optional[datetime] = None) -> Optional[int]:
+    """Record an alarm raised (raised_at None = now, the database's clock). Returns its alarm_id, None on error."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"INSERT INTO {schema_name}.plc_alarms (raised_at, tag_name, alarm_text) "
+                        f"VALUES (COALESCE(%s, CURRENT_TIMESTAMP), %s, %s) RETURNING alarm_id",
+                        (raised_at, str(tag_name).strip()[:100], str(alarm_text or "")[:ALARM_TEXT_LENGTH]))
+            return int(cur.fetchone()[0])
+    except Exception as error:
+        printBoldRed(f"Alarm {tag_name} not recorded: {error}")
+        return None
+
+
+def clearAlarm(db_name: str, tag_name: str, cleared_at: Optional[datetime] = None) -> int:
+    """The tag's alarm went off: cleared_at set (None = now) on its latest alarm not yet cleared. Returns the rows
+    changed (0 if none open, -1 on error)."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"UPDATE {schema_name}.plc_alarms SET cleared_at = COALESCE(%s, CURRENT_TIMESTAMP) "
+                        f"WHERE alarm_id = (SELECT alarm_id FROM {schema_name}.plc_alarms WHERE tag_name = %s "
+                        f"AND cleared_at IS NULL ORDER BY raised_at DESC, alarm_id DESC LIMIT 1)",
+                        (cleared_at, str(tag_name).strip()))
+            return cur.rowcount
+    except Exception as error:
+        printBoldRed(f"Alarm {tag_name} not cleared: {error}")
+        return -1
+
+
+def getAlarms(db_name: str, tags: Optional[list] = None, start=None, end=None,
+              limit: Optional[int] = ALARMS_LIST_LIMIT) -> list:
+    """Alarms newest first (dicts: alarm_id, raised_at, tag_name, alarm_text, cleared_at, sensor - the tag's sensor
+    now, '' if no longer defined). tags: only these (case ignored; None / [] = all); start / end: dates (whole days)
+    or datetimes; limit None = all. [] on error."""
+    where, params = [], []
+    if tags:
+        where.append("lower(a.tag_name) = ANY(%s)"); params.append([str(t).strip().lower() for t in tags])
+    if start is not None:
+        where.append("a.raised_at >= %s"); params.append(_dayStart(start))
+    if end is not None:
+        where.append("a.raised_at < %s"); params.append(_dayEnd(end))
+    query = (f"SELECT a.alarm_id, a.raised_at, a.tag_name, a.alarm_text, a.cleared_at, COALESCE(t.sensor, '') "
+             f"FROM {schema_name}.plc_alarms a LEFT JOIN {schema_name}.plc_alarm_tags t "
+             f"ON lower(t.tag_name) = lower(a.tag_name)"
+             + (" WHERE " + " AND ".join(where) if where else "")
+             + " ORDER BY a.raised_at DESC, a.alarm_id DESC" + (" LIMIT %s" if limit else ""))
+    if limit:
+        params.append(int(limit))
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(query, params)
+            return [_alarmRow(r) for r in cur.fetchall()]
+    except Exception as error:
+        printBoldRed(f"Error reading the alarms: {error}")
+        return []
+
+
+def countAlarms(db_name: str, tags: Optional[list] = None, start=None, end=None) -> int:
+    """How many alarms getAlarms(..., limit=None) would return (-1 on error)."""
+    where, params = [], []
+    if tags:
+        where.append("lower(tag_name) = ANY(%s)"); params.append([str(t).strip().lower() for t in tags])
+    if start is not None:
+        where.append("raised_at >= %s"); params.append(_dayStart(start))
+    if end is not None:
+        where.append("raised_at < %s"); params.append(_dayEnd(end))
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"SELECT COUNT(*) FROM {schema_name}.plc_alarms"
+                        + (" WHERE " + " AND ".join(where) if where else ""), params)
+            return int(cur.fetchone()[0])
+    except Exception as error:
+        printBoldRed(f"Error counting the alarms: {error}")
+        return -1
+
+
+def updateAlarm(db_name: str, alarm_id: int, tag_name: Optional[str] = None, alarm_text: Optional[str] = None,
+                raised_at: Optional[datetime] = None, cleared_at: Optional[datetime] = None) -> bool:
+    """Change fields of one alarm (None = keep). False if it does not exist or on error."""
+    sets, params = [], []
+    for col, v in (("tag_name", tag_name), ("alarm_text", alarm_text), ("raised_at", raised_at),
+                   ("cleared_at", cleared_at)):
+        if v is not None:
+            sets.append(f"{col} = %s")
+            params.append(str(v).strip()[:100] if col == "tag_name" else str(v)[:ALARM_TEXT_LENGTH]
+                          if col == "alarm_text" else v)
+    if not sets:
+        return False
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"UPDATE {schema_name}.plc_alarms SET {', '.join(sets)} WHERE alarm_id = %s",
+                        params + [int(alarm_id)])
+            return cur.rowcount == 1
+    except Exception as error:
+        printBoldRed(f"Alarm {alarm_id} not updated: {error}")
+        return False
+
+
+def deleteAlarms(db_name: str, alarm_ids: Optional[list] = None, before: Optional[datetime] = None) -> int:
+    """Delete alarms by id and / or raised before a time (both None: nothing). Returns the rows deleted (-1 on
+    error). The frontend uses only deleteAlarmsOlderThanOneYear."""
+    where, params = [], []
+    if alarm_ids:
+        where.append("alarm_id = ANY(%s)"); params.append([int(i) for i in alarm_ids])
+    if before is not None:
+        where.append("raised_at < %s"); params.append(before)
+    if not where:
+        return 0
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"DELETE FROM {schema_name}.plc_alarms WHERE " + " AND ".join(where), params)
+            return cur.rowcount
+    except Exception as error:
+        printBoldRed(f"Alarms not deleted: {error}")
+        return -1
+
+
+def countAlarmsOlderThanOneYear(db_name: str) -> int:
+    """Alarms raised more than a year ago (the database's clock); -1 on error."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"SELECT COUNT(*) FROM {schema_name}.plc_alarms "
+                        f"WHERE raised_at < CURRENT_TIMESTAMP - INTERVAL '1 year'")
+            return int(cur.fetchone()[0])
+    except Exception as error:
+        printBoldRed(f"Error counting the old alarms: {error}")
+        return -1
+
+
+def deleteAlarmsOlderThanOneYear(db_name: str) -> int:
+    """Delete the alarms raised more than a year ago - the only deletion the frontend offers (Administrator /
+    Supervisor, CHANGES 475). Returns the rows deleted (-1 on error)."""
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(f"DELETE FROM {schema_name}.plc_alarms WHERE raised_at < CURRENT_TIMESTAMP - INTERVAL '1 year'")
+            return cur.rowcount
+    except Exception as error:
+        printBoldRed(f"Old alarms not deleted: {error}")
+        return -1
+
+
+def getAlarmFrequency(db_name: str, start, end, tags: Optional[list] = None, descending: bool = True,
+                      include_zero: bool = False) -> list:
+    """How often each tag raised an alarm between start and end (dates = whole days): [(tag, sensor, count)], by count
+    (descending or ascending), then tag. include_zero: every defined tag (within tags, if given) is listed, 0 where it
+    raised none; a tag no longer defined is listed with its alarms and sensor ''. [] on error."""
+    tagFilter = [str(t).strip().lower() for t in tags] if tags else None
+    params = [_dayStart(start), _dayEnd(end)]
+    counted = (f"SELECT lower(tag_name) AS k, MIN(tag_name) AS tag_name, COUNT(*) AS n FROM {schema_name}.plc_alarms "
+               f"WHERE raised_at >= %s AND raised_at < %s" + (" AND lower(tag_name) = ANY(%s)" if tagFilter else "")
+               + " GROUP BY lower(tag_name)")
+    if tagFilter:
+        params.append(tagFilter)
+    join = "FULL OUTER JOIN" if include_zero else "LEFT JOIN"
+    defined = f"SELECT lower(tag_name) AS k, tag_name, sensor FROM {schema_name}.plc_alarm_tags" \
+              + (" WHERE lower(tag_name) = ANY(%s)" if tagFilter and include_zero else "")
+    if tagFilter and include_zero:
+        params.append(tagFilter)
+    order = "DESC" if descending else "ASC"
+    query = (f"SELECT COALESCE(d.tag_name, c.tag_name), COALESCE(d.sensor, ''), COALESCE(c.n, 0) AS n "
+             f"FROM ({counted}) c {join} ({defined}) d ON d.k = c.k "
+             f"ORDER BY n {order}, lower(COALESCE(d.tag_name, c.tag_name))")
+    try:
+        with closing(_alarmsConnection(db_name)) as c, closing(c.cursor()) as cur:
+            cur.execute(query, params)
+            return [(r[0], r[1], int(r[2])) for r in cur.fetchall()]
+    except Exception as error:
+        printBoldRed(f"Error counting the alarms per tag: {error}")
+        return []
+
+# ************************* END - PLC ALARMS ******************************************

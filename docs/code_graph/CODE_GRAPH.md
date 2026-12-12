@@ -22,7 +22,7 @@ zooming. The `.mmd` files are the sources.
 - **Entry points:** `MainProgram.py` (the station; built to `MainProgram.exe`) and `OtherServices.py` (web service, MI
   dashboard, screen share; built to `OtherServices.exe`). Both are started by
   `Start-Hub-And-Disc-application - Production.vbs`.
-- **Live:** 105 of 487 Python modules (as of CHANGES 459) are reachable from those two (imports at module level and inside functions).
+- **Live:** 106 of 489 Python modules (as of CHANGES 475) are reachable from those two (imports at module level and inside functions).
 - **Not reachable (303, as of CHANGES 176):** `test/machine2_dryrun` 71, `test/machine1_dryrun` 67, `archive/` 46, other `test/` 41,
   leftovers in `frontend/` (old widgets), `costhetaio/` (`IOServer_ModbusTCP.py`, `siemens/test`), `processors/`,
   `utils/`, `video/`, `camera/` (`HandDetector`; `ONVIFCam` deleted in CHANGES 342, `CameraRecorderServer`, `VideoCamera`, `PhotoCamera` in 343),
@@ -106,7 +106,7 @@ flowchart TB
   P2 --> FS
   P3 -->|duplicate check| PG
   P4 -->|machine_settings| PG
-  P6 -->|login, users, reports, settings| PG
+  P6 -->|login, users, reports, settings, PLC alarm tags / alarms| PG
   MP -->|pg_dump| PG
   WS & MI --> EDB --> PG
 ```
@@ -427,34 +427,34 @@ flowchart LR
   end
   subgraph pkg_camera["camera"]
     camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
-    camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>256 lines</small>"]
-    camera_BungSegmenter["BungSegmenter<br/><small>2586 lines</small>"]
+    camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>377 lines</small>"]
+    camera_BungSegmenter["BungSegmenter<br/><small>2589 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1788 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>413 lines</small>"]
     camera_CapFaceCheck["CapFaceCheck<br/><small>744 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>803 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>906 lines</small>"]
     camera_CheckCap["CheckCap<br/><small>1248 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
     camera_CheckNoBung["CheckNoBung<br/><small>202 lines</small>"]
-    camera_CheckNoCapBung["CheckNoCapBung<br/><small>549 lines</small>"]
+    camera_CheckNoCapBung["CheckNoCapBung<br/><small>601 lines</small>"]
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1546 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
-    camera_FindHubHoles["FindHubHoles<br/><small>1180 lines</small>"]
+    camera_FindHubHoles["FindHubHoles<br/><small>1220 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
     camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
-    camera_ModelManager["ModelManager<br/><small>622 lines</small>"]
+    camera_ModelManager["ModelManager<br/><small>733 lines</small>"]
     camera_RTSPCam["RTSPCam<br/><small>1239 lines</small>"]
     camera_SplitPinLegsLength["SplitPinLegsLength<br/><small>148 lines</small>"]
     camera_SplitPinLegsProfile["SplitPinLegsProfile<br/><small>165 lines</small>"]
     camera_SplitPinV2["SplitPinV2<br/><small>685 lines</small>"]
     camera_SplitPinV3["SplitPinV3<br/><small>381 lines</small>"]
-    camera_SplitPinV5["SplitPinV5<br/><small>1072 lines</small>"]
+    camera_SplitPinV5["SplitPinV5<br/><small>1086 lines</small>"]
     camera_SplitPinWasherSAM["SplitPinWasherSAM<br/><small>67 lines</small>"]
     camera_TestImagesCameraServer["TestImagesCameraServer<br/><small>309 lines</small>"]
     camera_VisionCheckWorker["VisionCheckWorker<br/><small>395 lines</small>"]
@@ -468,14 +468,14 @@ flowchart LR
     costhetaio_commonplc_MockPLCDataIO["MockPLCDataIO<br/><small>42 lines</small>"]
     costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>141 lines</small>"]
     costhetaio_commonplc_PLCDataIOFactory["PLCDataIOFactory<br/><small>44 lines</small>"]
-    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3360 lines</small>"]
+    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3389 lines</small>"]
   end
   subgraph pkg_costhetaio_qrcodescanner["costhetaio.qrcodescanner"]
     costhetaio_qrcodescanner_QRCodeScanningServer["QRCodeScanningServer<br/><small>711 lines</small>"]
   end
   subgraph pkg_costhetaio_siemens["costhetaio.siemens"]
     costhetaio_siemens_SiemensPLCDataIO["SiemensPLCDataIO<br/><small>73 lines</small>"]
-    costhetaio_siemens_plc_backend["plc_backend<br/><small>250 lines</small>"]
+    costhetaio_siemens_plc_backend["plc_backend<br/><small>275 lines</small>"]
   end
   subgraph pkg_endpoints["endpoints"]
     endpoints_AshokLeylandWebService["AshokLeylandWebService<br/><small>385 lines</small>"]
@@ -484,13 +484,14 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2627 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2689 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>146 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
     frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
+    frontend_PlcAlarmsFE["PlcAlarmsFE<br/><small>495 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
-    frontend_SimplePopups["SimplePopups<br/><small>2207 lines</small>"]
+    frontend_SimplePopups["SimplePopups<br/><small>2223 lines</small>"]
     frontend_TestImagesFE["TestImagesFE<br/><small>398 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
@@ -516,8 +517,8 @@ flowchart LR
     monitorAllConnections_HeartbeatAndAlarmServer["HeartbeatAndAlarmServer<br/><small>436 lines</small>"]
   end
   subgraph pkg_persistence["persistence"]
-    persistence_DBServer["DBServer<br/><small>725 lines</small>"]
-    persistence_Persistence["Persistence<br/><small>3072 lines</small>"]
+    persistence_DBServer["DBServer<br/><small>731 lines</small>"]
+    persistence_Persistence["Persistence<br/><small>3629 lines</small>"]
     persistence_PostgresBackupUtility["PostgresBackupUtility<br/><small>1351 lines</small>"]
   end
   subgraph pkg_utils["utils"]
@@ -671,9 +672,11 @@ flowchart LR
   frontend_AshokLeylandFrontEnd --> frontend_widgets_CosThetaSeparators
   frontend_AshokLeylandFrontEnd --> persistence_Persistence
   frontend_AshokLeylandFrontEnd --> utils_StateSync
+  frontend_AshokLeylandFrontEnd -.-> frontend_PlcAlarmsFE
   frontend_AshokLeylandFrontEnd -.-> frontend_TestImagesFE
   frontend_CosThetaMonitorDimensions -.-> frontend_QtMessages
   frontend_FrontendNotices --> frontend_FrontendI18n
+  frontend_PlcAlarmsFE --> persistence_Persistence
   frontend_SimplePopups --> frontend_FrontendI18n
   frontend_SimplePopups --> persistence_Persistence
   frontend_SimplePopups -.-> utils_CameraReboot

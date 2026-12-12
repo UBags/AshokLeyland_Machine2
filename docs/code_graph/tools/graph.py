@@ -15,7 +15,7 @@ def mod_of(path):
 
 mods = {}
 for d, dirs, files in os.walk(ROOT):
-    dirs[:] = [x for x in dirs if x not in (".git", "models", ".venv", "bokeh", "onvif")]
+    dirs[:] = [x for x in dirs if x not in (".git", "models", ".venv", "bokeh", "onvif", "src")]   # src: pip's editable MobileSAM checkout (not in git)
     for f in files:
         if f.endswith(".py") and " " not in f and "-" not in f:
             p = os.path.join(d, f)

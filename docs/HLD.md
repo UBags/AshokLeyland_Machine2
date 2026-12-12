@@ -213,6 +213,12 @@ No values or words are written on the pictures sent to the frontend (outlines on
     Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
     the changeover torque (Nm), written in state 2 to optional tags - skipped until the PLC has them - and stored with
     each component's record (`setting_*`, so in the CSV export and the web service).
+  - `plc_alarm_tags` (CHANGES 475): the PLC tags that raise alarms - tag (unique, case ignored), sensor, description;
+    frontend Alarms -> Define Tags (Administrator / Supervisor, machine settings password; CSV upload / download).
+  - `plc_alarms` (CHANGES 475): one row per alarm raised - time, tag, text (the description when raised), cleared time
+    (NULL if not known); written by the IOServer (to follow, once the PLC programmer says how the alarms are raised);
+    frontend Alarms -> View Alarms (any role; frequency per tag; alarms older than a year deletable by Administrator /
+    Supervisor). No Siemens addresses in the database: those go into the properties / IOServerProperties.yaml.
   - `users` and `roles`.
 - **Images** are stored in day folders under the images root. The DB server creates the folder each day.
 - **Logs** go under `logs/` (rotated daily and by size), with each process's levels set by `log.file.level.<server>` / `log.console.level.<server>` in the properties file (applied by `logutils/LogSettings.py`). The PLC audit trail is written whatever the level.

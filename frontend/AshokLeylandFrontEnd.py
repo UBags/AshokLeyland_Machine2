@@ -842,6 +842,18 @@ class AshokLeylandFrontEnd(QMainWindow):
         if not canChangeMachineSettings(self.role):
             machine_settings_act.setDisabled(True)
 
+        # CHANGES 475: PLC alarms - Define Tags (Administrator / Supervisor, machine settings password) and View Alarms
+        # (every role; deleting alarms older than a year only for Administrator / Supervisor). frontend/PlcAlarmsFE.py
+        define_alarm_tags_act = bind(QAction('Define Tags', self), 'Define Tags', fmt=' {} ')
+        define_alarm_tags_act.triggered.connect(self.openAlarmTags)
+        view_alarms_act = bind(QAction('View Alarms', self), 'View Alarms', fmt=' {} ')
+        view_alarms_act.triggered.connect(self.openViewAlarms)
+        alarms_menu = bind(menu_bar.addMenu('Alarms'), 'Alarms', 'setTitle', fmt=' {} ')
+        alarms_menu.addAction(define_alarm_tags_act)
+        alarms_menu.addAction(view_alarms_act)
+        if not canChangeMachineSettings(self.role):
+            define_alarm_tags_act.setDisabled(True)
+
         if self.role == "Operator":
             addnewuser_act.setDisabled(True)
             manageuserpasswords_act.setDisabled(True)
@@ -877,6 +889,7 @@ class AshokLeylandFrontEnd(QMainWindow):
 
             AshokLeylandFrontEnd.shutdownThreads = True
             self.closeVisionTest()         # CHANGES 416: and its camera server
+            self.closeAlarmWindows()       # CHANGES 475
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -975,6 +988,7 @@ class AshokLeylandFrontEnd(QMainWindow):
                 noteSuppressed()
             AshokLeylandFrontEnd.shutdownThreads = True
             self.closeVisionTest()         # CHANGES 416: and its camera server
+            self.closeAlarmWindows()       # CHANGES 475
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -1370,6 +1384,54 @@ class AshokLeylandFrontEnd(QMainWindow):
             logBoth('logInfo', AshokLeylandFrontEnd.logSource, "Vision test window closed; stopping its camera server (outcome logged by frontend.TestImagesFE)")
         except Exception:
             noteSuppressed()
+
+    def _showAlarmWindow(self, attr: str, make) -> None:
+        """CHANGES 475: one window of each kind; asked again, the open one comes to the front."""
+        window = getattr(self, attr, None)
+        if window is not None:
+            window.show(); window.raise_(); window.activateWindow()
+            return
+        try:
+            window = make()
+            window.closed.connect(lambda: setattr(self, attr, None))
+            setattr(self, attr, window)
+            window.show()
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource, f"{window.windowTitle()} opened by {self.username}")
+        except Exception as e:
+            setattr(self, attr, None)
+            printRed(f"Could not open the alarms window: {e}")
+            self._runDialog(showErrorMessage, tr("The alarms window could not be opened"), auto_close_duration=3)
+
+    def openAlarmTags(self):
+        """CHANGES 475: Alarms -> Define Tags - Administrator / Supervisor, after the machine settings password."""
+        if not canChangeMachineSettings(self.role):
+            self._runDialog(showErrorMessage, tr("Only an Administrator or a Supervisor can define the alarm tags"),
+                            auto_close_duration=3)
+            return
+        if getattr(self, "alarmTagsWindow", None) is None:
+            entered = self._runDialog(getJustPassword, textToShow=tr("Define the alarm tags.\nEnter the machine settings password:"))
+            if not entered:
+                return
+            if entered != CosThetaConfigurator.getInstance().getMachineSettingsPassword():
+                self._runDialog(showErrorMessage, tr("Wrong password - the alarm tags are not opened"), auto_close_duration=3)
+                return
+        from frontend.PlcAlarmsFE import AlarmTagsWindow
+        self._showAlarmWindow("alarmTagsWindow", lambda: AlarmTagsWindow(user=self.username))
+
+    def openViewAlarms(self):
+        """CHANGES 475: Alarms -> View Alarms (every role)."""
+        from frontend.PlcAlarmsFE import AlarmsViewWindow
+        self._showAlarmWindow("alarmsViewWindow", lambda: AlarmsViewWindow(user=self.username, role=self.role))
+
+    def closeAlarmWindows(self):
+        """CHANGES 475: the frontend closing - its alarm windows too."""
+        for attr in ("alarmTagsWindow", "alarmsViewWindow"):
+            window = getattr(self, attr, None)
+            if window is not None:
+                try:
+                    window.close()
+                except Exception:
+                    noteSuppressed()
 
     def closeVisionTest(self):
         """CHANGES 416: the frontend closing - the vision test window too, and so its camera server."""
