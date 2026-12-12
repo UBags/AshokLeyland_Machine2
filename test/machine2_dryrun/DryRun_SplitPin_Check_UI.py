@@ -555,7 +555,7 @@ def window():
     root.mainloop()
 
 
-FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre", "--seconds")
+FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre", "--seconds", "--mem-cap")
 
 
 def folderFromArgs(argv=None):
@@ -569,6 +569,10 @@ def folderFromArgs(argv=None):
 
 
 if __name__ == "__main__":
+    if "--mem-cap" in sys.argv[:-1]:     # CHANGES 470: PyTorch's share of the GPU (models.gpu.memory.fraction, 0.9) for this run
+        import camera.ModelManager as _MM          # - study v5 runs with 0.80 (its GPU_MEM_CAP); before the model sets load
+        _MM.GPU_MEMORY_FRACTION = float(sys.argv[sys.argv.index("--mem-cap") + 1])
+        print(f"PyTorch's GPU share for this run: {_MM.GPU_MEMORY_FRACTION:.0%} (--mem-cap)", flush=True)
     from _hub_holes_option import HubHolesRecorder, applyHolesOption
     applyHolesOption()
     _recorder = HubHolesRecorder()

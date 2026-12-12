@@ -11175,3 +11175,25 @@ between pictures) slowed from its 49th picture to ~4.3 s. The laptop GPU idles a
 check with NVIDIA's thermal slowdown (`0x20`) on most busy seconds (gpu_v5.csv). To compare the two at the same gap, the
 check window now starts with "Seconds between pictures" 2 (was 1); `--seconds N` starts it with another value (the
 dropdown still changes it). The checks unchanged.
+
+## 470. Study v5 vs the split pin check window: the differences; --mem-cap for the window (2026-12-12)
+
+**Asked (Uddi 2026-12-12):** the check window "goes haywire" (checks slowing to 4 - 5 s) where study v5 holds ~1.6 s on
+the same laptop; what differs between them.
+
+**Compared (the code each runs per picture):** the GPU work is the same - the same three gammas (0.75, 1, 2), one model
+set each (own MobileSAM + predictor, own YOLO, own CUDA stream; built the same way: `ModelManager._loadModelSet` = the
+study's `loadSet`), batched decoding 16 boxes a call, three threads, matrix products without TF32 during the check, the
+cache given back after each picture. What differs:
+1. PyTorch's share of the GPU: study v5 0.80 (`GPU_MEM_CAP`, 3.2 GB of the laptop's 4 GB); production / the window 0.9
+   (`models.gpu.memory.fraction`, 3.6 GB). The window's log showed 2.8 - 3.6 GB reserved during a check (above the
+   study's 3.2 GB). With Windows and other programs on the same 4 GB, the driver can move GPU memory to system memory
+   instead of failing - every kernel then runs several times slower, and stays slow; the study at 0.80 gets an
+   out-of-memory error instead and reruns the gamma on one set (logged).
+2. Logging: production's `log` goes through `logBoth` (the Redis slave logger and its thread); the study prints.
+3. The window also captures FindHubHoles' calls (`HubHolesRecorder`) - not called by the v5 method - and runs the check
+   on Tk's main thread; the study runs it on a worker thread of its Qt window.
+4. The gap between pictures: 1 s in the window until CHANGES 469, 2 s in the study's runs.
+
+**Changed (the window only):** `--mem-cap F` sets PyTorch's share for the run before the model sets load (as the study's
+`--mem-cap`), to test difference 1. Production unchanged.
