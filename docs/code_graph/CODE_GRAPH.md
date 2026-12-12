@@ -239,6 +239,7 @@ flowchart TB
   HS & HN & KL -.-> MM["ModelManager<br/>YOLO ObjectAwareModel + MobileSAM (lazy, CUDA if present)<br/>+ model sets · GPU cap models.gpu.memory.fraction 0.9 (CHANGES 459)"]
   FH -.->|"gammas 3 at a time on the model sets (CHANGES 460)"| MM
   BS -.->|"bung gammas 3 at a time on the model sets, GammaBatches (CHANGES 460)"| MM
+  CB -.->|"checkBung_Combined: findHolesForBungCheck, seating + breach on two model sets (CHANGES 461)"| FH
   CP -.-> MM
   SP -.->|"v2: own SamPredictor per thread"| MM
   ALLV["every check"] -.-> VC["VisionConfig<br/>vInt / vFloat / vTuple … ← vision.&lt;vendor&gt;[.&lt;model&gt;].* keys (CHANGES 213)"]
@@ -269,6 +270,10 @@ SVG: [`3_camera.svg`](3_camera.svg)
     -> NOT OK). Its three gammas run on three `ModelManager` model sets (`getModelSets`, `runParallel`) - separate from
     the shared predictor / YOLO the other checks use. The worker warms the sets up (`SplitPinV5.warmUp`). The v2
     method (`measure()`, CHANGES 337 - 458) is kept.
+  - Bung check combined (CHANGES 461): `CheckBung.checkBung` -> `checkBung_Combined` (`vision.<vendor>.bung.check.method`;
+    `old` = `checkBung_Old`): `FindHubHoles.findHolesForBungCheck` gives the hub's holes, the hub centre and the bung's
+    holes from one segmentation per gamma (3 at a time on the model sets); seating and breach then run on two model sets
+    at the same time. CheckNoCapBung unchanged.
   - Gamma batches (CHANGES 460): `FindHubHoles`' two wide-annulus searches (`_gammaCandidates`) and the bung checks'
     hole-pattern loop (`BungSegmenter.GammaBatches`, asked by `CheckBung` / `CheckNoCapBung`) make their gammas'
     masks 3 at a time on the same model sets (`ModelManager.generateMasks`: a copy of the check's generator per set),
@@ -421,14 +426,14 @@ flowchart LR
   subgraph pkg_camera["camera"]
     camera_BungAnnulus["BungAnnulus<br/><small>216 lines</small>"]
     camera_BungAnnulus_v2["BungAnnulus_v2<br/><small>256 lines</small>"]
-    camera_BungSegmenter["BungSegmenter<br/><small>2444 lines</small>"]
+    camera_BungSegmenter["BungSegmenter<br/><small>2586 lines</small>"]
     camera_CameraPreset["CameraPreset<br/><small>205 lines</small>"]
     camera_CameraProcessorServer["CameraProcessorServer<br/><small>1788 lines</small>"]
     camera_CameraStateFile["CameraStateFile<br/><small>97 lines</small>"]
     camera_CapAnnulus["CapAnnulus<br/><small>413 lines</small>"]
     camera_CapFaceCheck["CapFaceCheck<br/><small>744 lines</small>"]
     camera_CapMaskFinder["CapMaskFinder<br/><small>289 lines</small>"]
-    camera_CheckBung["CheckBung<br/><small>603 lines</small>"]
+    camera_CheckBung["CheckBung<br/><small>803 lines</small>"]
     camera_CheckCap["CheckCap<br/><small>1248 lines</small>"]
     camera_CheckHubAndBottomBearing["CheckHubAndBottomBearing<br/><small>613 lines</small>"]
     camera_CheckKnuckle["CheckKnuckle<br/><small>1091 lines</small>"]
@@ -437,7 +442,7 @@ flowchart LR
     camera_CheckNutAndPlateWasher["CheckNutAndPlateWasher<br/><small>817 lines</small>"]
     camera_CheckSplitPinAndWasher["CheckSplitPinAndWasher<br/><small>1546 lines</small>"]
     camera_CheckTopBearing["CheckTopBearing<br/><small>2216 lines</small>"]
-    camera_FindHubHoles["FindHubHoles<br/><small>906 lines</small>"]
+    camera_FindHubHoles["FindHubHoles<br/><small>1180 lines</small>"]
     camera_HexagonNutDetector["HexagonNutDetector<br/><small>2952 lines</small>"]
     camera_HubAndBearingSegmenter["HubAndBearingSegmenter<br/><small>3734 lines</small>"]
     camera_KnuckleLocator["KnuckleLocator<br/><small>552 lines</small>"]
@@ -576,6 +581,8 @@ flowchart LR
   camera_CheckBung --> camera_BungAnnulus
   camera_CheckBung --> camera_BungAnnulus_v2
   camera_CheckBung --> camera_BungSegmenter
+  camera_CheckBung -.-> camera_FindHubHoles
+  camera_CheckBung -.-> camera_ModelManager
   camera_CheckCap --> camera_FindHubHoles
   camera_CheckCap -.-> camera_CapAnnulus
   camera_CheckCap -.-> camera_CapFaceCheck
@@ -596,10 +603,12 @@ flowchart LR
   camera_CheckSplitPinAndWasher -.-> camera_ModelManager
   camera_CheckSplitPinAndWasher -.-> camera_SplitPinV5
   camera_CheckTopBearing --> utils_ImageNormalisationWithMask
+  camera_FindHubHoles -.-> camera_BungSegmenter
   camera_FindHubHoles -.-> camera_CheckCap
   camera_FindHubHoles -.-> camera_CheckHubAndBottomBearing
   camera_FindHubHoles -.-> camera_HubAndBearingSegmenter
   camera_FindHubHoles -.-> camera_ModelManager
+  camera_FindHubHoles -.-> utils_ImageNormalisationWithMask
   camera_HexagonNutDetector --> camera_ModelManager
   camera_HexagonNutDetector --> utils_ImageNormalisationWithMask
   camera_HubAndBearingSegmenter --> camera_ModelManager

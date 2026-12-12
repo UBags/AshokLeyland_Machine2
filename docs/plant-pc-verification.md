@@ -516,3 +516,14 @@ On the plant PC with the new exe (Machine 2 first): cap, bung and split pin verd
 line; `vision.siemens.hubholes.gammas.parallel=False` and `vision.siemens.bung.gammas.parallel=False` for part of a shift
 (restart) to compare times.
 
+## Step 36 - Bung check combined (CHANGES 461)
+
+On the laptop first (PowerShell, from the repo):
+`python test\machine2_dryrun\DryRun_Bung_Check_Combined_UI.py <labelled folder>` - Run all with "Compare with old": the new
+and the old verdicts against the OK / NOT_OK labels, the pictures where they differ, the times (target 1.5 s ideal / 2 s
+average), the hub's holes found; the masks of each gamma in the middle panel. The labelled DOST and DOSTPLUS folders of
+13 Nov, 3 Dec and 5 Dec, the tilted 3 Dec bung and the bad DOSTPLUS bungs (858141, 693850, C15, C03) in particular.
+
+On the plant PC with the new exe, only once the laptop verdicts are right: cap-press bung verdicts of a shift, the
+`[BungHoles]` and `[CheckBung] summary ... (combined check, x s)` lines; `vision.siemens.bung.check.method=old` (restart)
+goes back to the check before 461.

@@ -223,7 +223,7 @@ def main():
                 def bung(check, im=image, m=model):
                     marked, ok, gamma = check(im.copy(), QR[m], None)
                     return {"ok": bool(ok), "gamma": gamma, "picture": digest(marked) if marked is not None else None}
-                checks = [("CheckBung", lambda: bung(CheckBung.checkBung)),
+                checks = [("CheckBung", lambda: bung(CheckBung.checkBung_Old)),      # CHANGES 461: the path of CHANGES 460
                           ("CheckNoCapBung", lambda: bung(CheckNoCapBung.checkNoCapBung))]
             for title, fn in checks:
                 try:

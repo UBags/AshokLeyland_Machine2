@@ -168,7 +168,7 @@ class CheckBung:
         return result
 
     @staticmethod
-    def checkBung(
+    def checkBung_Old(
             anImage: np.ndarray,
             componentQRCode: str | None = None,
             bearing_geometry: Optional[Dict[str, Any]] = None
@@ -484,6 +484,206 @@ class CheckBung:
                 import traceback
                 traceback.print_exc()
             return _maybe_crop(cv2.cvtColor(anImage_rgb, cv2.COLOR_RGB2BGR)), False, None
+
+    # ------------------------------------------------------------------ CHANGES 461 (Uddi 2026-12-12)
+
+    lastTrace: Dict[str, Any] = {}      # the last checkBung_Combined's steps and times (dry runs, test windows)
+
+    @staticmethod
+    def checkBung(
+            anImage: np.ndarray,
+            componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None
+    ) -> Tuple[np.ndarray | None, bool, None | float]:
+        """The bung check before the cap press (state 24): vision.bung.check.method "combined" = checkBung_Combined
+        (CHANGES 461, Machine 2), "old" = checkBung_Old (the check until CHANGES 460). Same arguments and result."""
+        if SAM_AVAILABLE and BS_MODULE.bungCheckMethod() == "old":
+            return CheckBung.checkBung_Old(anImage, componentQRCode, bearing_geometry)
+        return CheckBung.checkBung_Combined(anImage, componentQRCode, bearing_geometry)
+
+    @staticmethod
+    def checkBung_Combined(
+            anImage: np.ndarray,
+            componentQRCode: str | None = None,
+            bearing_geometry: Optional[Dict[str, Any]] = None
+    ) -> Tuple[np.ndarray | None, bool, None | float]:
+        """checkBung_Old's steps and verdicts with (Uddi 2026-12-12):
+          1. the hub's holes, the hub centre and the bung's holes from ONE segmentation per gamma
+             (FindHubHoles.findHolesForBungCheck: SAMSegmentation_v0.996's picture and generator, gammas 2, 6, 3, 4, 1,
+             7, three at a time on ModelManager's model sets) - started on this cycle's checkHub() centre, else on
+             vision.hubholes.bungcheck.default.centre (644, 342);
+          2. after a bung hole pattern that passed: the seating (model set 1: the top-face prompts, exactly as today)
+             and the breach step (model set 0: exactly as today) at the same time; the verdict combined as today -
+             the breach step's result counts only for a seated bung (vision.bung.check.seating.breach.parallel False:
+             one after the other on one set).
+        Everything after the masks (the rules, limits, log lines, the result picture) is checkBung_Old's."""
+        _src = getFullyQualifiedName(__file__, CheckBung)
+        t0 = time.perf_counter()
+        trace: Dict[str, Any] = dict(method="combined", times={})
+        CheckBung.lastTrace = trace
+        crop_center = bearing_geometry["center"] if bearing_geometry is not None else None
+
+        def _maybe_crop(bgr_img: np.ndarray) -> np.ndarray:
+            if crop_center is not None:
+                return CheckBung._crop300(bgr_img, crop_center)
+            return bgr_img
+
+        def _done(picture, ok, gamma, verdict_reason):
+            trace.update(ok=bool(ok), gamma=gamma, reason=verdict_reason)
+            trace["times"]["total"] = time.perf_counter() - t0
+            return picture, ok, gamma
+
+        if anImage is None:
+            return _done(None, False, None, "no picture")
+        if componentQRCode is None:
+            return _done(_maybe_crop(anImage), False, None, "no QR code")
+        segmenter = BungSegmenter.get_instance() if SAM_AVAILABLE else None
+        if segmenter is None:
+            logBoth('logError', _src, "[CheckBung] Segmenter not available", MessageType.ISSUE)
+            return _done(_maybe_crop(anImage), False, None, "segmenter not available")
+        try:
+            model, lhs_rhs, tonnage = getModel_LHSRHS_AndTonnage(componentQRCode)
+            expected_count = CosThetaConfigurator.getNoOfHolesInBung(model)
+            if expected_count not in (2, 4):
+                logBoth('logError', _src, f"[CheckBung] Unknown model or no {model}.NoOfHolesInBung (2 or 4): {model}",
+                        MessageType.ISSUE)
+                return _done(_maybe_crop(anImage), False, None, "unknown model")
+        except Exception as e:
+            logBoth('logError', _src, f"[CheckBung] Failed to parse QR code: {e}", MessageType.ISSUE)
+            return _done(_maybe_crop(anImage), False, None, f"QR code not parsed: {e}")
+        trace["model"] = model
+
+        # This model's bung values (vision.<vendor>.<dost|dostplus>.bung.*, CHANGES 215)
+        BS_MODULE.useModel(model)
+
+        # 1. the start centre: checkHub()'s of this cycle, else the default
+        from camera.FindHubHoles import FindHubHoles
+        given = None
+        if FindHubHoles.hubCentreProvider is not None:
+            try:
+                given = FindHubHoles.hubCentreProvider()
+            except Exception:
+                given = None
+        if given and given.get("cx") is not None and given.get("cy") is not None:
+            start, fromHubCheck = (float(given["cx"]), float(given["cy"])), True
+        else:
+            start, fromHubCheck = tuple(float(v) for v in FindHubHoles.BUNGCHECK_DEFAULT_CENTRE), False
+        found = FindHubHoles.findHolesForBungCheck(anImage, model, startingCenter=start,
+                                                   croppingRadius=int(FindHubHoles.BUNGCHECK_CROP_RADIUS),
+                                                   startingCenterFromHubCheck=fromHubCheck, bungHoles=expected_count)
+        trace.update(found=found, start=start, startFromHubCheck=fromHubCheck)
+        trace["times"].update({f"holes.{k}": v for k, v in found["times"].items() if isinstance(v, float)})
+        holes = found["hub"]
+
+        # as checkBung_Old: DOSTPLUS on the hub centre - the hub's holes not found -> NOT OK; DOST on checkHub()'s
+        # centre - neither it nor the hub's holes -> NOT OK
+        hub = None
+        disc = None
+        if BS_MODULE.onHubCentre(model):
+            hub = holes
+            if not holes.get("found"):
+                logBoth('logError', _src, f"[CheckBung] summary: NOT OK - model {model}, the hub's holes not found "
+                        f"({holes.get('reason')}), bung not checked", MessageType.ISSUE)
+                return _done(_maybe_crop(anImage), False, None, "the hub's holes not found")
+        if BS_MODULE.onHubCheckCentre(model):
+            if found["disc"] is None:
+                reason = (f"no hub centre from checkHub() in this cycle, and the hub's holes not found in this picture "
+                          f"({holes.get('reason')})")
+                logBoth('logError', _src, f"[CheckBung] summary: NOT OK - model {model}, {reason}, bung not checked",
+                        MessageType.ISSUE)
+                return _done(_maybe_crop(anImage), False, None, reason)
+            disc = found["disc"]
+            logBoth('logInfo', _src, f"[CheckBung] Disc: disc centred on ({disc['cx']:.1f}, {disc['cy']:.1f}) from "
+                    f"{disc['source']}", MessageType.GENERAL)
+
+        anImage_rgb = cv2.cvtColor(anImage, cv2.COLOR_BGR2RGB)
+        bung = found["bung"]
+        if bung is None:
+            logBoth('logError', _src, f"[CheckBung] ✗ FAIL - No definitive pattern found in any gamma ({found['bungReason']})",
+                    MessageType.ISSUE)
+            no_pattern = drawBungPicture(anImage_rgb, [], None, None, hub, model)
+            return _done(_maybe_crop(cv2.cvtColor(no_pattern, cv2.COLOR_RGB2BGR)), False, None, "no definitive pattern")
+        detected_count, components, gamma = bung["count"], bung["components"], bung["gamma"]
+        success = detected_count == expected_count
+        if expected_count == 2 and detected_count == 4:
+            logBoth('logError', _src, "[CheckBung] ✗ FAIL - Found 4-hole DOST pattern but expected 2-hole DOSTPLUS",
+                    MessageType.ISSUE)
+            success = False
+        elif not success:
+            logBoth('logError', _src, f"[CheckBung] ✗ FAIL - Count {detected_count} != expected {expected_count} OR "
+                    f"invalid geometry", MessageType.ISSUE)
+        else:
+            logBoth('logInfo', _src, f"[CheckBung] ✓ SUCCESS - Count {detected_count} matches expected with valid "
+                    f"geometry (gamma {gamma:g})", MessageType.SUCCESS)
+
+        # 2. the seating and the breach step at the same time
+        seating = None
+        annulus = None
+        breach = None
+        runSeating = success and BS_MODULE.SEATING_CHECK
+        runBreach = success and BungAnnulus_v2.breachOn(model)
+        if runSeating or runBreach:
+            ox = BS_MODULE.OUTER_DISC_CENTER[0] - BS_MODULE.INNER_DISC_RADIUS
+            oy = BS_MODULE.OUTER_DISC_CENTER[1] - BS_MODULE.INNER_DISC_RADIUS
+            holePoints = [(float(c[0]) + ox, float(c[1]) + oy) for c, _ in components]
+            centre = ((disc["cx"], disc["cy"]) if disc is not None else
+                      (float(BS_MODULE.OUTER_DISC_CENTER[0]), float(BS_MODULE.OUTER_DISC_CENTER[1])))
+
+            def step(mset, what):
+                t = time.perf_counter()
+                try:
+                    if what == "breach":
+                        value = BungAnnulus_v2.check(anImage, centre, holePoints, holes, model,
+                                                     predictor=mset["pred"], yolo=mset["yolo"])
+                    elif hub is not None:
+                        value = BS_MODULE.withSeatingPredictor(mset["pred"], BS_MODULE.check_bung_seating_on_hub_centre,
+                                                               anImage_rgb, components, hub, model)
+                    else:
+                        value = BS_MODULE.withSeatingPredictor(mset["pred"], BS_MODULE.check_bung_seating_from_holes,
+                                                               anImage_rgb, components, model, holes)
+                except Exception as e:
+                    value = (dict(ok=False, reason=f"breach check error: {e}", bung=None, breach=None) if what == "breach"
+                             else dict(seated=False, reason=f"segmenter error: {e}", face_contour=None))
+                return value, time.perf_counter() - t
+
+            from camera.ModelManager import ModelManager
+            steps = (["breach"] if runBreach else []) + (["seating"] if runSeating else [])
+            t = time.perf_counter()
+            results, note = ModelManager.get_instance().runParallel(
+                step, steps, parallel=bool(BS_MODULE.BUNG_CHECK_SEATING_BREACH_PARALLEL) and len(steps) > 1)
+            trace["times"]["seating+breach"] = time.perf_counter() - t
+            if note:
+                logBoth('logWarning', _src, f"[CheckBung] {note}", MessageType.RISK)
+            byName = dict(zip(steps, results))
+            if "seating" in byName:
+                seating, trace["times"]["seating"] = byName["seating"]
+                success = bool(seating["seated"])
+                logBoth('logInfo' if success else 'logError', _src,
+                        f"[CheckBung] Seating: {'SEATED' if success else 'NOT SEATED'} - {seating['reason']}",
+                        MessageType.SUCCESS if success else MessageType.ISSUE)
+            if "breach" in byName:
+                computed, trace["times"]["breach"] = byName["breach"]
+                trace["breachComputed"] = computed
+                if success:                              # as checkBung_Old: the breach step only for a seated bung
+                    breach = computed
+                    success = bool(breach["ok"])
+                    logBoth('logInfo' if success else 'logError', _src,
+                            f"[CheckBung] Breach: {'OK' if success else 'NOT OK'} - {breach['reason']}",
+                            MessageType.SUCCESS if success else MessageType.ISSUE)
+                else:
+                    logBoth('logInfo', _src, f"[CheckBung] Breach (computed beside the seating, not used - NOT SEATED): "
+                            f"{'OK' if computed['ok'] else 'NOT OK'} - {computed['reason']}", MessageType.GENERAL)
+            ModelManager.freeGpuCache()
+        logBoth('logInfo', _src,
+                f"[CheckBung] summary: {'OK' if success else 'NOT OK'} - model {model}, {detected_count} holes "
+                f"(expected {expected_count}), gamma {gamma}"
+                + (f", seating: {seating['reason']}" if seating is not None else "")
+                + (f", breach: {breach['reason']}" if breach is not None else "")
+                + f" (combined check, {time.perf_counter() - t0:.2f} s)", MessageType.GENERAL)
+        trace.update(seating=seating, breach=breach)
+        result_image = drawBungPicture(anImage_rgb, components, seating, annulus, hub, model, breach=breach)
+        return _done(_maybe_crop(cv2.cvtColor(result_image, cv2.COLOR_RGB2BGR)), success, gamma,
+                     (seating or {}).get("reason") or "")
 
 def test_checkBung():
     """Test function for CheckBung v2.0."""

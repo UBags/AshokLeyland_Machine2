@@ -10898,3 +10898,59 @@ e81d384 + the 460 logic, values as there; manifest lines 1577 -> 1582 for the pa
 **Not run:** anything on a GPU (the gain, the GPU memory with 3 sets in the hub-hole / bung searches), the YOLO boxes,
 the full picture folders (CPU: ~1 - 2.5 min per check), the exe, the plant. Laptop: `DryRun_Gamma_Batches.py` on all
 three sets, plant: step 35.
+
+## 461. Bung check (cap press): one segmentation per gamma for the hub holes, hub centre and bung holes; seating and breach in parallel (2026-12-12)
+
+**Asked (Uddi, 2026-12-12):** the bung check ran SAM four or more times per picture (hub-hole centre pass and holes pass,
+each up to 6 gammas; bung holes up to 5 gammas; top face; breach). (A) Combine the hub-hole and bung-hole segmentations:
+`FindHubHoles.findHolesForBungCheck` with gammas 2.0, 6.0, 3.0, 4.0, 1.0, 7.0, three at a time in parallel as the split pin
+check; the picture prepared as SAMSegmentation_v0.996 with his settings (BgNorm 40 / 40, bilateral then gamma, grid,
+conf 0.02, IoU 0.95, area 150 - 10000; brightness order dropped); start on this cycle's checkHub() centre, else (644, 342).
+(B) The top face and the breach step at the same time on two model sets, each exactly as today. Rename the old check
+`checkBung_Old`; do not alter existing methods - new ones only; a new dry-run window.
+
+**Built (new methods only; nothing existing changed apart from the rename):**
+- `FindHubHoles.findHolesForBungCheck(anImage, model, startingCenter=(644, 342), croppingRadius=250,
+  startingCenterFromHubCheck=False, bungHoles=None)`: `bungCheckPreprocessed` (SAMSegmentation_v0.996's steps:
+  `extract_annular_region` inner 0, `pixBackgroundNorm_masked` 40 / 40, bilateral (21, 30, 30), gamma LUT, grey, RGB);
+  `_bungCheckGenerator` (checkHub()'s generator class = the study's, conf 0.02, IoU 0.95, 150 - 10000 px, grid when YOLO
+  gives under 5 masks; masks marked yolo / grid for the bung's log line); the gammas in batches of 3 on the model sets
+  (`ModelManager.generateMasks`); per gamma in order: the hub's holes by `_holesInWideAnnulus`' rules
+  (`_bungCheckHubHoles`: `_candidateSets` on the masks whose centre lies 116 - 253 px from the start centre - the region
+  that search segments today -, best set per group, circle r 135 - 165, total area <= holes.area.max, the smallest area);
+  the bung's disc as today (DOSTPLUS: the hub-hole circle; DOST: checkHub()'s centre, else the hub-hole centre; `fixed`:
+  outer.disc.center); the bung's holes by `segment_holes_single(..., generated=)` on the same masks cut to that disc
+  (`_bungFrameMasks`), the first definitive gamma deciding. A second batch only while the hub's holes or the bung's
+  pattern are open. 11 keys `vision.<vendor>.hubholes.bungcheck.*`.
+- `CheckBung.checkBung` = dispatcher (`vision.<vendor>.bung.check.method` combined / old); `checkBung_Old` = the check
+  until 460, unchanged; `checkBung_Combined` = its steps, verdicts, log lines and picture with (A), then seating
+  (model set 1) and breach (model set 0) together through `ModelManager.runParallel`
+  (`vision.<vendor>.bung.check.seating.breach.parallel`); as today the breach counts only for a seated bung (its
+  result is logged as "computed beside the seating, not used" otherwise). `CheckBung.lastTrace` holds the steps and
+  times.
+- BungSegmenter (appended): `bungCheckMethod`, `seated_position_from_holes` (seated_position with the holes given),
+  `check_bung_seating_from_holes` (check_bung_seating with only that line changed), `withSeatingPredictor` (the seating
+  on a model set's predictor). `check_bung_seating_on_hub_centre` and `BungAnnulus_v2.check` are called unchanged.
+- CheckNoCapBung (component press) is not changed.
+- Window `DryRun_Bung_Check_Combined_UI.py` (both folders): new and old check side by side, the masks of a chosen
+  gamma, times, log lines; Run all with a csv and a summary against OK / NOT_OK labels; `--auto` on the terminal.
+  `DryRun_Gamma_Batches.py` now calls `checkBung_Old` (the path CHANGES 460 changed).
+
+Reference commit 150f235 (FindHubHoles.py all values hard-coded; BungSegmenter.py = b980166 + the appended functions).
+
+**What moves (to be judged on labelled pictures before production):** the hub's holes and the bung's holes now come from
+a different picture and generator, so every limit measured on the old masks may move: hub-hole area cut-offs
+(holes.area.max), the two DOST hole-circle modes, bung hole shapes and areas, the bung seated offsets, the DOSTPLUS
+region and outside share, the breach circle. Pass 1 (the centre from the picture) is gone: with the default centre a
+part sitting far from (644, 342) may split checkHub()'s distance groups.
+
+**Run (sandbox, CPU, MobileSAM, no YOLO weights - grid points only, so no verdict here says anything about the plant):**
+- the window's `--auto` on 2 pictures of 13 Nov with a checkHub() centre: both checks run end to end (new NOT OK, no
+  hole set from 64 grid points; old NOT OK); the picture SAM is given matches SAMSegmentation_v0.996's look; the window
+  opened under Xvfb;
+- seating and breach on a model set against today's functions, same picture and holes (A01, A05, C03; DOST and DOSTPLUS):
+  12 / 12 identical;
+- the parallel seating + breach path with a stand-in hole result: runs in parallel and one after the other, same verdicts;
+- verifier ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303 on both.
+
+**Not run:** anything with YOLO or a GPU (verdicts, times), the labelled folders, the exe, the plant.

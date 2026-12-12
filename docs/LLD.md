@@ -496,6 +496,19 @@ after another. One call at a time; a call from inside fn raises. `capGpuMemory()
 = none) of the GPU for the whole process, before the first model is loaded (`load_models` / `getModelSets`).
 `freeGpuCache()`, `isOutOfMemory()`.
 
+**Bung check combined** (CHANGES 461, cap press): `CheckBung.checkBung` -> `checkBung_Combined` (or `checkBung_Old`
+by `vision.<vendor>.bung.check.method`). `FindHubHoles.findHolesForBungCheck(image, model, startingCenter, croppingRadius,
+startingCenterFromHubCheck, bungHoles)`: `bungCheckPreprocessed` (disc r 250, `pixBackgroundNorm_masked` 40 / 40, bilateral
+21/30/30, gamma, grey -> RGB), `_bungCheckGenerator` (checkHub()'s generator class, conf 0.02, IoU 0.95, 150 - 10000 px,
+grid < 5 masks), gammas `hubholes.bungcheck.gammas` in batches of 3 (`generateMasks`); per gamma in order
+`_bungCheckHubHoles` (`_candidateSets` on the masks 116 - 253 px from the start centre, `_holesInWideAnnulus`' pick)
+until the hub's holes are found, the bung disc set as placeOnHubCentre / placeOnHubCheckCentre / fixed would
+(OUTER_DISC_CENTER / _RADIUS, `_applyGrid`), `_bungFrameMasks` + `segment_holes_single(generated=)` until definitive;
+a second batch only while either is open. -> hub, disc, bung, times, masks, pictures. Then `runParallel(["breach",
+"seating"])`: breach `BungAnnulus_v2.check(..., predictor=set 0, yolo=set 0)`, seating `withSeatingPredictor(set 1,
+check_bung_seating_on_hub_centre | check_bung_seating_from_holes)`; the breach counts only for a seated bung.
+`CheckBung.lastTrace` = the last run's steps and times.
+
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i
 (`runParallel`), each with `copy.copy(generator)` on that set's predictor and YOLO (the check's settings of the moment:
