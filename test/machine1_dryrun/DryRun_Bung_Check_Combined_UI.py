@@ -19,8 +19,10 @@ DOST_ / DOSTPLUS_, else DOST); checkHub() centre; "Compare with old" (also runs 
 gammas one at a time and the seating / breach one after the other - the same results, for timing); "Masks of gamma".
 Second line: "Seconds between pictures" (Run all waits that long after each picture: 0.5 - 5.0), "Sound" (OK beep /
 NOT OK buzz on the new check's verdict, utils/VerdictSound.playVerdictSound - Windows), "Batched masks (v5)" (CHANGES 462:
-the masks as study v5 makes them - boxes 16, grid points 32 a decoder call, areas on the GPU; off / --unbatched = one
-decoder call per box / point, the same masks).
+the masks as study v5 makes them - boxes 16, grid points 32 a decoder call, areas on the GPU; the same masks; off by
+default since CHANGES 463 - slower on the laptop; --batched ticks it), "Gamma 2 alone first" (CHANGES 463: the first
+gamma segmented alone, then the rest 3 at a time - the same result; off / --first-in-batch = 2, 6, 3 together).
+The text box's times line also has the breach step's stages (CHANGES 463): breach.setimage, .yolo, .boxes, .grid, .rest.
 Pictures (no text on them, titles with the times above): left - the old check's result picture (the picture as taken
 when "Compare with old" is off); middle - step 1, the hub's holes and the bung's holes: the SAM masks of the chosen
 gamma on the picture SAM was given (each mask its own colour; the hub's holes found ringed blue, the bung's holes
@@ -32,7 +34,7 @@ Pictures in subfolders OK / NOT_OK (or GOOD / BAD) are labelled: the summary cou
 labels. <folder>/bung_results/bung_combined_<date-time>.csv, rewritten after every picture.
 
   python test/machine2_dryrun/DryRun_Bung_Check_Combined_UI.py [folder] [--model DOST|DOSTPLUS|auto]
-         [--hub-centre x,y] [--no-old] [--sequential] [--unbatched] [--run-all] [--auto [--limit N]]
+         [--hub-centre x,y] [--no-old] [--sequential] [--batched] [--first-in-batch] [--run-all] [--auto [--limit N]]
 --run-all: the window starts Run all as it opens. --auto: no window - every picture of the folder, the lines on the terminal, the summary at the end.
 Without the YOLO weights (the sandbox) a stand-in with no boxes: the generators use their grid points only, so the
 verdicts there say nothing about the plant - only that the steps run.
@@ -122,6 +124,12 @@ def setBatched(on: bool):
     from camera.FindHubHoles import FindHubHoles
     FindHubHoles.BUNGCHECK_BATCHED = bool(on)
     BS.BUNG_CHECK_BREACH_BATCHED = bool(on)
+
+
+def setFirstAlone(on: bool):
+    """CHANGES 463: the first gamma segmented alone, then the rest in batches (True), or batches from the first."""
+    from camera.FindHubHoles import FindHubHoles
+    FindHubHoles.BUNGCHECK_FIRST_GAMMA_ALONE = bool(on)
 
 
 def setHubCentre(centre):
@@ -314,7 +322,8 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     gammaVar = tk.StringVar(value="hub holes")
     gapVar = tk.StringVar(value="1.0")
     soundVar = tk.BooleanVar(value=True)
-    batchedVar = tk.BooleanVar(value="--unbatched" not in sys.argv)
+    batchedVar = tk.BooleanVar(value="--batched" in sys.argv)
+    firstVar = tk.BooleanVar(value="--first-in-batch" not in sys.argv)
     status = tk.StringVar(value="")
 
     def items():
@@ -334,6 +343,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     def settings():
         setParallel(parVar.get())
         setBatched(batchedVar.get())
+        setFirstAlone(firstVar.get())
         try:
             cx, cy = float(cxVar.get()), float(cyVar.get())
             setHubCentre((cx, cy))
@@ -392,6 +402,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
                  state="readonly").pack(side="left", padx=(2, 12))
     ttk.Checkbutton(bar2, text="Sound (OK / NOT OK)", variable=soundVar).pack(side="left")
     ttk.Checkbutton(bar2, text="Batched masks (v5)", variable=batchedVar).pack(side="left", padx=12)
+    ttk.Checkbutton(bar2, text="Gamma 2 alone first", variable=firstVar).pack(side="left")
     ttk.Label(root, textvariable=status).pack(fill="x", padx=4)
     panes = ttk.Frame(root)
     panes.pack(fill="both", expand=True)
@@ -523,7 +534,8 @@ def main():
     hubCentre = tuple(float(v) for v in arg("--hub-centre").split(",")) if "--hub-centre" in sys.argv else None
     captured = setUp()
     setParallel("--sequential" not in sys.argv)
-    setBatched("--unbatched" not in sys.argv)
+    setBatched("--batched" in sys.argv)
+    setFirstAlone("--first-in-batch" not in sys.argv)
     setHubCentre(hubCentre)
     if "--auto" in sys.argv:
         auto(folder.resolve(), modelChoice, "--no-old" not in sys.argv, captured)

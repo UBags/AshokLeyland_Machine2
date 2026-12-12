@@ -10984,3 +10984,38 @@ CPU times say nothing here (the decoder's work per mask stays; the GPU's per-cal
 
 **Not run:** the laptop / plant GPU - the saving is to be measured there (the window's "Batched masks (v5)" box, the
 profiler).
+
+## 463. Bung check combined: batched masks off, the first gamma alone, the breach step's stages timed (2026-12-12)
+
+**Measured (Uddi's laptop, RTX 3050 Ti, 11 DOST pictures of 13 Nov, `DryRun_Bung_Check_Combined_UI.py`, Compare with old
+off):** batched masks (CHANGES 462) on: mean 4.37 s, median 4.00 s, first picture segmentation 3.15 s, breach 1.18 s;
+off: mean 3.32 s, median 3.25 s, segmentation 2.47 s, breach 1.09 s. 11 / 11 OK both ways. On every picture gamma 2
+decided, yet gammas 6 and 3 were segmented beside it ("gammas segmented: 2, 6, 3").
+
+**Diagnosis:** CHANGES 462 read the profile wrongly. On the GPU the work is queued; the profiler charges the wait to the
+first call that needs a result (`.cpu()`, `interpolate`), so those looked like the cost of 312 separate calls. The cost
+is the decoder's work per mask (about 50 boxes a gamma), and three model sets on one 4 GB GPU take turns rather than run
+together. Batching adds work (50 boxes padded to 64) and saves nothing measurable there.
+
+**Changed:**
+- `vision.<vendor>.hubholes.bungcheck.batched` and `vision.<vendor>.bung.check.breach.batched`: False (code default and
+  both vendors in all six properties files); the batched code is kept.
+- `FindHubHoles.findHolesForBungCheck`: new key `vision.<vendor>.hubholes.bungcheck.gammas.first.alone` (True) - the
+  batches are [2], [6, 3, 4], [1, 7] instead of [2, 6, 3], [4, 1, 7]. The gammas are judged in the same order and the
+  first decision wins, so the result is the one of CHANGES 461; a picture decided at gamma 2 costs one segmentation.
+  False = 461's batches.
+- `CheckBung.checkBung_Combined`, breach step (unbatched): the model set's SamPredictor and YOLO passed to
+  `BungAnnulus_v2.check` through `_TimedPredictor` / `_TimedYolo` (new, in CheckBung.py): every call passed through
+  unchanged and timed - set_image, box prompts, point prompts (grid), YOLO; the rest = judging. Into
+  `trace["times"]["breach.setimage|yolo|boxes|grid|rest"]` and the log line `[CheckBung] Breach times: ...` (with the
+  boxes, the calls and the masks kept). `BungAnnulus_v2` is not changed.
+- `DryRun_Bung_Check_Combined_UI.py` (both folders): "Batched masks (v5)" off by default (`--batched`), new box "Gamma 2
+  alone first" (`--first-in-batch` = off).
+- Reference commit 3bb3e2d (FindHubHoles.py, BungSegmenter.py) in both manifests.
+
+**Run (sandbox, CPU, no YOLO weights):** the timed wrappers against the plain predictor / YOLO on A01's breach crop, grid
+only and with 2 boxes: same verdict, reason, masks and counts (grid 52 points). `--auto --limit 2` with and without
+`--first-in-batch`: same verdicts (the sandbox finds no hub holes without YOLO, so all six gammas ran both ways and the
+breach step did not run). Verifier ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303 on both.
+
+**Not run:** the laptop GPU - the step 1 saving and the breach stage times are to be measured there.

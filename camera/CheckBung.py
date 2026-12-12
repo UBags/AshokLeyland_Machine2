@@ -120,6 +120,50 @@ def drawBungPicture(image_rgb: np.ndarray, components, seating: Optional[Dict[st
     return result
 
 
+class _TimedPredictor:
+    """CHANGES 463: SamPredictor passed through unchanged, its calls timed into times (seconds): set_image, a box prompt
+    (boxes) or a point prompt (grid); counted in calls. For the breach step's log line - nothing else changes."""
+
+    def __init__(self, predictor, times: Dict[str, float], calls: Dict[str, int]):
+        self._p, self._t, self._c = predictor, times, calls
+
+    def set_image(self, *a, **k):
+        t = time.perf_counter()
+        try:
+            return self._p.set_image(*a, **k)
+        finally:
+            self._t["setimage"] = self._t.get("setimage", 0.0) + time.perf_counter() - t
+
+    def predict(self, *a, **k):
+        what = "boxes" if k.get("box") is not None else "grid"
+        t = time.perf_counter()
+        try:
+            return self._p.predict(*a, **k)
+        finally:
+            self._t[what] = self._t.get(what, 0.0) + time.perf_counter() - t
+            self._c[what] = self._c.get(what, 0) + 1
+
+    def __getattr__(self, name):
+        return getattr(self._p, name)
+
+
+class _TimedYolo:
+    """CHANGES 463: the YOLO model passed through unchanged, its predict calls timed into times['yolo']."""
+
+    def __init__(self, yolo, times: Dict[str, float]):
+        self._y, self._t = yolo, times
+
+    def predict(self, *a, **k):
+        t = time.perf_counter()
+        try:
+            return self._y.predict(*a, **k)
+        finally:
+            self._t["yolo"] = self._t.get("yolo", 0.0) + time.perf_counter() - t
+
+    def __getattr__(self, name):
+        return getattr(self._y, name)
+
+
 class CheckBung:
     """
     Checks bung assembly by detecting holes in the bung region.
@@ -638,9 +682,13 @@ class CheckBung:
                             boxBatch=int(FindHubHoles.BUNGCHECK_BOX_BATCH),
                             pointBatch=int(FindHubHoles.BUNGCHECK_POINT_BATCH), device=str(mset.get("device", "")),
                             stream=mset.get("stream"))
-                    elif what == "breach":
-                        value = BungAnnulus_v2.check(anImage, centre, holePoints, holes, model,
-                                                     predictor=mset["pred"], yolo=mset["yolo"])
+                    elif what == "breach":                   # CHANGES 463: its stages timed (same calls, same masks)
+                        stageTimes, stageCalls = {}, {}
+                        value = BungAnnulus_v2.check(
+                            anImage, centre, holePoints, holes, model,
+                            predictor=_TimedPredictor(mset["pred"], stageTimes, stageCalls),
+                            yolo=_TimedYolo(mset["yolo"], stageTimes) if mset["yolo"] is not None else None)
+                        value["stageTimes"], value["stageCalls"] = stageTimes, stageCalls
                     elif hub is not None:
                         value = BS_MODULE.withSeatingPredictor(mset["pred"], BS_MODULE.check_bung_seating_on_hub_centre,
                                                                anImage_rgb, components, hub, model)
@@ -670,6 +718,20 @@ class CheckBung:
             if "breach" in byName:
                 computed, trace["times"]["breach"] = byName["breach"]
                 trace["breachComputed"] = computed
+                if computed.get("stageTimes") is not None:     # CHANGES 463: where the breach step's time goes
+                    st, sc = computed["stageTimes"], computed.get("stageCalls", {})
+                    for k in ("setimage", "yolo", "boxes", "grid"):
+                        trace["times"][f"breach.{k}"] = float(st.get(k, 0.0))
+                    trace["times"]["breach.rest"] = max(0.0, trace["times"]["breach"] - sum(st.values()))
+                    counts = computed.get("counts") or {}
+                    logBoth('logInfo', _src,
+                            f"[CheckBung] Breach times: set_image {st.get('setimage', 0.0):.2f} s, YOLO "
+                            f"{st.get('yolo', 0.0):.2f} s ({counts.get('boxes', 0)} boxes), boxes {st.get('boxes', 0.0):.2f} s "
+                            f"({sc.get('boxes', 0)} calls, {counts.get('box_masks', 0)} masks kept), grid "
+                            f"{st.get('grid', 0.0):.2f} s ({sc.get('grid', 0)} points, {counts.get('grid_masks', 0)} masks "
+                            f"kept), the rest {trace['times']['breach.rest']:.2f} s, breach {trace['times']['breach']:.2f} s"
+                            + (" (beside the seating step)" if len(steps) > 1 and BS_MODULE.BUNG_CHECK_SEATING_BREACH_PARALLEL
+                               else ""), MessageType.GENERAL)
                 if success:                              # as checkBung_Old: the breach step only for a seated bung
                     breach = computed
                     success = bool(breach["ok"])

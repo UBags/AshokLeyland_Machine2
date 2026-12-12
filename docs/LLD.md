@@ -512,6 +512,12 @@ CHANGES 462: both steps' masks by `ModelManager.batchedMasks` (study v5's `gener
 parameters: boxes `box.batch` (16) per `predict_torch` call, the last padded; areas on the GPU, only the masks in range
 copied; grid points `point.batch` (32) per call; own CUDA stream) - `FindHubHoles._bungCheckBatchedMasks`,
 `BungAnnulus_v2.generateMasksBatched` / `checkBatched`; keys `hubholes.bungcheck.batched`, `bung.check.breach.batched`.
+CHANGES 463: both keys False (batched slower on the laptop's GPU: the decoder's work per mask, not the number of calls,
+is the cost; three model sets on one GPU take turns). `hubholes.bungcheck.gammas.first.alone` (True): the batches are
+[first gamma], then the rest `gammas.batch` at a time - judged in the same order, first decision wins, so the same result
+with one segmentation when the first gamma decides. The breach step (unbatched) gets its predictor / YOLO wrapped by
+`CheckBung._TimedPredictor` / `_TimedYolo` (calls passed through unchanged, timed: set_image, box prompts, point prompts,
+YOLO) -> `trace["times"]["breach.setimage|yolo|boxes|grid|rest"]` and the `[CheckBung] Breach times:` line.
 
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i
