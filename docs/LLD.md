@@ -518,6 +518,7 @@ is the cost; three model sets on one GPU take turns). `hubholes.bungcheck.gammas
 with one segmentation when the first gamma decides. The breach step (unbatched) gets its predictor / YOLO wrapped by
 `CheckBung._TimedPredictor` / `_TimedYolo` (calls passed through unchanged, timed: set_image, box prompts, point prompts,
 YOLO) -> `trace["times"]["breach.setimage|yolo|boxes|grid|rest"]` and the `[CheckBung] Breach times:` line.
+CHANGES 464: both batched keys True again (with the first gamma alone, batched is the faster on the laptop).
 
 **Gamma batches** (CHANGES 460, Uddi 2026-12-12: no change in the order of checks; where SAM runs on several gammas one
 after another, three at a time on the model sets). `ModelManager.generateMasks(generator, images)`: picture i on set i

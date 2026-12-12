@@ -254,6 +254,9 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   segmented alone, then the rest 3 at a time (`hubholes.bungcheck.gammas.first.alone` True; same order, same result -
   gamma 2 decided on every good laptop picture); the breach step's stages timed (`[CheckBung] Breach times:` - set_image,
   YOLO, boxes, grid, rest; SAM / YOLO wrapped in CheckBung, BungAnnulus_v2 untouched). Reference commit 3bb3e2d.
+  CHANGES 464: batched True again - with gamma 2 alone it is the faster (laptop, good DOST 11: mean 1.45 s batched vs
+  2.50 s per box; good DOSTPLUS 21: 1.43 s); 463's "slower" was three batched sets on one GPU. Reference commit 55a7315.
+  Open: NOT OK pictures run all six gammas (DOST 15 bad: mean 3.97 s, max 6.67 s); 2 of 19 DOSTPLUS labelled NOT OK pass.
 - **Hub holes for the cap, bung and split pin checks** (CHANGES 164, 169; Uddi's design of 2026-11-20 - do not deviate):
   `camera/FindHubHoles.py`. `findHolesWithSAM` (default, `vision.hubholes.method=sam`): (a) the centre - since CHANGES 182 from the picture being
   checked itself (`vision.hubholes.centre.source=picture`, Uddi 2026-11-21: pass 1 = checkHub()'s steps round

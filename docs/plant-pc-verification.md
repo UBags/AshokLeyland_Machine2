@@ -530,5 +530,5 @@ goes back to the check before 461.
 
 CHANGES 463: Run all twice with "Compare with old" off - "Gamma 2 alone first" on and off - and compare the step 1 times
 (segmentation) and the verdicts (must be the same); the text box's times line and the `[CheckBung] Breach times:` lines
-show where the breach step's time goes (set_image, YOLO, boxes, grid, rest). "Batched masks (v5)" stays off (slower on
-the laptop, CHANGES 463).
+show where the breach step's time goes (set_image, YOLO, boxes, grid, rest). "Batched masks (v5)" on (CHANGES 464:
+the faster with gamma 2 alone first).

@@ -11019,3 +11019,35 @@ only and with 2 boxes: same verdict, reason, masks and counts (grid 52 points). 
 breach step did not run). Verifier ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303 on both.
 
 **Not run:** the laptop GPU - the step 1 saving and the breach stage times are to be measured there.
+
+## 464. Bung check combined: batched masks on again (2026-12-12)
+
+**Measured (Uddi's laptop, CHANGES 463 code, `DryRun_Bung_Check_Combined_UI.py`, Compare with old off, gamma 2 alone
+first):**
+
+| Pictures | Batched | Parallel | Mean / median / max |
+|---|---|---|---|
+| 11 good DOST | no | yes | 2.50 / 2.24 / 5.56 s |
+| 11 good DOST | no | no | 2.11 / 2.10 / 2.32 s |
+| 11 good DOST | yes | yes | 1.45 / 1.42 / 1.72 s |
+| 11 good DOST | yes | no | 1.45 / 1.43 / 1.64 s |
+| 21 good DOSTPLUS | yes | yes | 1.43 / 1.40 / 1.72 s (21 OK) |
+| 15 NOT OK DOST | yes | yes | 3.97 / 3.82 / 6.67 s (15 NOT OK) |
+| 19 NOT OK DOSTPLUS | yes | yes | 2.60 / 1.61 / 8.35 s (17 NOT OK, 2 OK) |
+
+Unbatched, one picture: segmentation 0.90 s (gamma 2 only), breach 1.06 s = set_image 0.06, YOLO 0.24 (20 boxes),
+boxes 0.20 (4 masks kept), grid 0.53 (52 points, 0 kept), rest 0.03.
+
+**Diagnosis:** CHANGES 463 set batched off from a run where three batched model sets segmented gammas 2, 6 and 3 on one
+GPU at once; with the first gamma alone batched masks are the faster - per-call costs do matter when the GPU is not
+shared. 463's conclusion ("the cost is the decoder's work, not the calls") was wrong; the first-gamma change was what
+made batching pay.
+
+**Changed:** `vision.<vendor>.hubholes.bungcheck.batched` and `vision.<vendor>.bung.check.breach.batched` True again
+(code default, six properties files); the window's "Batched masks (v5)" ticked by default again (`--unbatched`).
+Reference commit 55a7315 (FindHubHoles.py, BungSegmenter.py).
+
+**Run:** verifier ALL EQUIVALENT on both machines; DryRun_Tuning_Keys 303 / 303 on both.
+
+**Open:** NOT OK pictures segment all six gammas (DOST 3.97 s mean, 6.67 s max); 2 of 19 DOSTPLUS pictures labelled
+NOT OK pass the combined check - to be compared with the old check before going further.
