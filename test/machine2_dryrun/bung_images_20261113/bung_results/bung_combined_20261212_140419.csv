@@ -1,2 +1,0 @@
-picture,model,label,new_verdict,new_bung_gamma,new_time,hub_found,hub_cx,hub_cy,hub_r,hub_gamma,new_reason,t_holes.preprocess,t_holes.segmentation,t_holes.judging,t_holes.total,t_total
-/home/claude/ashokleyland_machine2/test/machine2_dryrun/bung_images_20261113/A01.jpg,DOST,,NOT OK,,42.402,False,,,,,no definitive pattern,0.211,42.141,0.046,42.4,42.402

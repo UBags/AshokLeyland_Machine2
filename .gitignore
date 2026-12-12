@@ -77,3 +77,4 @@ src/mobile-sam/
 
 # Project copies written by docs/tools/make_project_copies.py (uploaded to the claude.ai Project, not kept in git)
 ProjectCopies/
+test/machine*_dryrun/**/bung_results/
