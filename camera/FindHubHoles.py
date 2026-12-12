@@ -59,38 +59,38 @@ class _LockedYolo:
 
 class FindHubHoles:
 
-    METHOD = vStr("vision.hubholes.method", "sam")  # "sam" (wide annulus, CHANGES 169), "sam_slow" (thin annulus, 164 - 166) or "morphology" (dark blobs)
+    METHOD = "sam"  # "sam" (wide annulus, CHANGES 169), "sam_slow" (thin annulus, 164 - 166) or "morphology" (dark blobs)
     # SAM: the annulus round the seed (this cycle's hub centre) in which the holes lie and the bolts do not
-    SAM_ANNULUS_INNER = vInt("vision.hubholes.sam.annulus.inner", 130)  # px; holes from 140 (DOST) / 133.5 (DOSTPLUS)
-    SAM_ANNULUS_OUTER_DOST = vInt("vision.dost.hubholes.sam.annulus.outer", 166)  # holes to 161, stud tops from 169
-    SAM_ANNULUS_OUTER_DOSTPLUS = vInt("vision.dostplus.hubholes.sam.annulus.outer", 172)  # holes to 163, stud tops from 183
-    SAM_HOLES_RADIUS = vTuple("vision.hubholes.sam.radius", (140.0, 155.0))  # px, circle through the holes found (laptop: 147 - 149; 161 = not the holes)
-    SAM_SPREAD_MAX = vFloat("vision.hubholes.sam.spread.max", 3.0)  # px, the holes' distances from that circle (sd)
-    SAM_GAP_MAX = vFloat("vision.hubholes.sam.gap.max", 15.0)  # deg, an angle between neighbouring holes off 360 / count
-    SAM_SEED_DISTANCE_MAX = vFloat("vision.hubholes.sam.seed.distance.max", 8.0)  # px, the holes' circle centre from the seed
+    SAM_ANNULUS_INNER = 130  # px; holes from 140 (DOST) / 133.5 (DOSTPLUS)
+    SAM_ANNULUS_OUTER_DOST = 166  # holes to 161, stud tops from 169
+    SAM_ANNULUS_OUTER_DOSTPLUS = 172  # holes to 163, stud tops from 183
+    SAM_HOLES_RADIUS = (140.0, 155.0)  # px, circle through the holes found (laptop: 147 - 149; 161 = not the holes)
+    SAM_SPREAD_MAX = 3.0  # px, the holes' distances from that circle (sd)
+    SAM_GAP_MAX = 15.0  # deg, an angle between neighbouring holes off 360 / count
+    SAM_SEED_DISTANCE_MAX = 8.0  # px, the holes' circle centre from the seed
     # checkHub()'s centre from the bolts sits off the holes' centre (the stud tops are higher; CHANGES 96, 147): added to
     # a seed from bolts, per model (holes - bolts; DOST from the CHANGES 147 offsets, DOSTPLUS measured on the laptop,
     # DryRun_Hub_Holes_SAM --seed hubcheck, CHANGES 165)
-    SAM_SEED_BOLTS_OFFSET_DOST = vTuple("vision.dost.hubholes.sam.seed.bolts.offset", (-0.7, 4.4))
-    SAM_SEED_BOLTS_OFFSET_DOSTPLUS = vTuple("vision.dostplus.hubholes.sam.seed.bolts.offset", (-0.7, 3.7))
-    SAM_WIDE_SEED_MAX = vFloat("vision.hubholes.sam.wide.seed.max", 15.0)  # px, a seed from the hub check's annulus from hub.segment.center (parts: within 13)
-    SAM_CACHE_SIZE = vInt("vision.hubholes.sam.cache.size", 12)  # pictures whose result is kept
+    SAM_SEED_BOLTS_OFFSET_DOST = (-0.7, 4.4)
+    SAM_SEED_BOLTS_OFFSET_DOSTPLUS = (-0.7, 3.7)
+    SAM_WIDE_SEED_MAX = 15.0  # px, a seed from the hub check's annulus from hub.segment.center (parts: within 13)
+    SAM_CACHE_SIZE = 12  # pictures whose result is kept
     # CHANGES 460 (Uddi 2026-12-12): the gammas of the wide-annulus searches (pass 1 and the holes) made GAMMAS_BATCH at a
     # time, each on its own ModelManager model set in its own thread, in checkHub()'s order; judged one by one in that
     # order, the first gamma that decides wins as before - the same result. False = one gamma after another (before)
-    GAMMAS_PARALLEL = vBool("vision.hubholes.gammas.parallel", True)
-    GAMMAS_BATCH = vInt("vision.hubholes.gammas.batch", 3)
+    GAMMAS_PARALLEL = True
+    GAMMAS_BATCH = 3
     # Each hole of the group found, refined on the picture as taken (CHANGES 166): MobileSAM box prompt of +-half px round
     # it, three masks, the largest with an area in refine.area taken (the hole's whole outline), centred again on it and
     # prompted once more (iterations). Without it the DOST groups came either as the whole outlines or as their darker
     # lower part - centres 2 - 2.5 px apart in y on one still part; refined, the centre holds within 0.1 - 0.2 px sd.
-    SAM_REFINE = vBool("vision.hubholes.sam.refine", True)
-    SAM_REFINE_HALF_DOST = vInt("vision.dost.hubholes.sam.refine.half", 18)  # px; holes r ~10
-    SAM_REFINE_HALF_DOSTPLUS = vInt("vision.dostplus.hubholes.sam.refine.half", 24)  # px; holes r ~14.5
-    SAM_REFINE_AREA_DOST = vTuple("vision.dost.hubholes.sam.refine.area", (60, 1200))  # px
-    SAM_REFINE_AREA_DOSTPLUS = vTuple("vision.dostplus.hubholes.sam.refine.area", (60, 2000))  # px
-    SAM_REFINE_ITERATIONS = vInt("vision.hubholes.sam.refine.iterations", 2)
-    SAM_REFINE_MOVE_MAX = vFloat("vision.hubholes.sam.refine.move.max", 6.0)  # px; more = the group was not the holes
+    SAM_REFINE = True
+    SAM_REFINE_HALF_DOST = 18  # px; holes r ~10
+    SAM_REFINE_HALF_DOSTPLUS = 24  # px; holes r ~14.5
+    SAM_REFINE_AREA_DOST = (60, 1200)  # px
+    SAM_REFINE_AREA_DOSTPLUS = (60, 2000)  # px
+    SAM_REFINE_ITERATIONS = 2
+    SAM_REFINE_MOVE_MAX = 6.0  # px; more = the group was not the holes
 
     # "sam" since CHANGES 169 (findHolesWithSAM): a wide annulus round this cycle's hub-check centre that holds the holes
     # (circle r ~148) and the bolts (circle r 178 - 196); checkHub()'s steps up to the candidate sets that pass its
@@ -99,21 +99,21 @@ class FindHubHoles:
     # ~148, bolts 178 and more) and a total mask area <= HOLES_AREA_MAX_<model> (a DOST stud top's mask is larger than a
     # hole's: holes 2100 - 2700, bolts ~4200 in the sandbox; DOSTPLUS holes and stud tops both 3000 - 3500, so there the
     # radius decides), the one with the smallest total mask area is the holes.
-    WIDE_ANNULUS_INNER = vInt("vision.hubholes.annulus.inner", 116)  # px round the hub-check centre (checkHub's own 116 - 253)
-    WIDE_ANNULUS_OUTER = vInt("vision.hubholes.annulus.outer", 253)
-    CANDIDATES_MAX = vInt("vision.hubholes.candidates.max", 3)  # candidate sets kept per gamma (least distance variance first)
-    HOLES_AREA_MAX_DOST = vInt("vision.dost.hubholes.holes.area.max", 3400)  # px, total mask area of the 4 holes at most
-    HOLES_AREA_MAX_DOSTPLUS = vInt("vision.dostplus.hubholes.holes.area.max", 4500)  # px, total mask area of the 5 holes at most
-    HOLES_CIRCLE_RADIUS = vTuple("vision.hubholes.holes.circle.radius", (135.0, 165.0))  # px, circle through the holes
+    WIDE_ANNULUS_INNER = 116  # px round the hub-check centre (checkHub's own 116 - 253)
+    WIDE_ANNULUS_OUTER = 253
+    CANDIDATES_MAX = 3  # candidate sets kept per gamma (least distance variance first)
+    HOLES_AREA_MAX_DOST = 3400  # px, total mask area of the 4 holes at most
+    HOLES_AREA_MAX_DOSTPLUS = 4500  # px, total mask area of the 5 holes at most
+    HOLES_CIRCLE_RADIUS = (135.0, 165.0)  # px, circle through the holes
     # Where the wide annulus is centred (CHANGES 182, Uddi 2026-11-21): "picture" = from the picture being checked
     # itself - checkHub()'s steps replayed round hub.segment.center (pass 1: any equally spaced set of the model's count,
     # holes or bolts; its circle's centre, a bolts centre moved by sam.seed.bolts.offset), then the wide annulus round
     # that centre (pass 2) - the cycle's hub-check centre only when pass 1 finds no set; "hubcheck" = this cycle's
     # hub-check centre (ImageProcessor.hubCentre) as before. A caller may name its own source per call (findHoles(...,
     # centreSource=...); CHANGES 362: the cap check's vision.cap.holes.centre.source, "hubcheck" on Machine 2).
-    CENTRE_SOURCE = vStr("vision.hubholes.centre.source", "picture")
+    CENTRE_SOURCE = "picture"
     NO_HUB_CHECK_CENTRE = "no hub-check centre in this cycle"   # in seedFrom / reason when a caller's "hubcheck" had none
-    BOLTS_CIRCLE_RADIUS = vTuple("vision.hubholes.bolts.circle.radius", (165.0, 210.0))  # px, circle through the bolts' tops (laptop: 178 - 196) - pass 1 only
+    BOLTS_CIRCLE_RADIUS = (165.0, 210.0)  # px, circle through the bolts' tops (laptop: 178 - 196) - pass 1 only
     # The checks whose holes from the wide annulus are refined (CHANGES 183, Uddi 2026-11-21): each hole of the set found
     # re-segmented on the picture as taken by a MobileSAM box prompt (_refine, the sam.refine.* values of CHANGES 166:
     # the largest of the three masks with an area in refine.area, centred again and prompted once more), then the circle
@@ -125,25 +125,25 @@ class FindHubHoles:
     # CHANGES 184 ("none"; comma-separated check names otherwise): on the laptop (78 split pin pictures) the refined holes were
     # no more repeatable than the unrefined ones (washer - holes sd 0.72 / 1.15 px against 0.91 / 0.95) and slower
     # (+0.25 s per picture) - Uddi, 2026-11-21: stay with the unrefined holes.
-    REFINE_CHECKS = vStr("vision.hubholes.refine.checks", "none")
+    REFINE_CHECKS = "none"
 
     # Morphology (CHANGES 152, 157; moved from CheckCap, same keys). The holes (dark, at r ~150) - never the bolts
     # (bright stud tops at r 182 - 196): dark blobs only, searched in the band round cap.center, the circle through them
     # must have a radius in holes.radius, all the holes of the model (DOST 4, DOSTPLUS 5) evenly spaced.
-    SEATING_HUB_HOLES_BAND = vTuple("vision.cap.seating.hub.holes.band", (128, 168))  # px from cap.center
-    SEATING_HUB_HOLES_DARK_PERCENTILES = vList("vision.cap.seating.hub.holes.dark.percentiles", [6.0, 9.0, 12.0])  # darkest % of the band, tried in turn
-    SEATING_HUB_HOLES_AREA = vTuple("vision.cap.seating.hub.holes.area", (150, 2500))  # px, one hole's dark blob
-    SEATING_HUB_HOLES_OPEN = vInt("vision.cap.seating.hub.holes.open", 5)  # px; opening that drops thin dark lines
-    SEATING_HUB_HOLES_BLOBS_KEEP = vInt("vision.cap.seating.hub.holes.blobs.keep", 8)  # largest blobs tried
-    SEATING_HUB_HOLES_RADIUS = vTuple("vision.cap.seating.hub.holes.radius", (140.0, 160.0))  # px, hole circle
-    SEATING_HUB_HOLES_SPREAD_MAX = vFloat("vision.cap.seating.hub.holes.spread.max", 3.0)  # px, holes off the circle (sd)
-    SEATING_HUB_HOLES_GAP_MAX = vFloat("vision.cap.seating.hub.holes.gap.max", 15.0)  # deg, a gap off 360 / count
+    SEATING_HUB_HOLES_BAND = (128, 168)  # px from cap.center
+    SEATING_HUB_HOLES_DARK_PERCENTILES = [6.0, 9.0, 12.0]  # darkest % of the band, tried in turn
+    SEATING_HUB_HOLES_AREA = (150, 2500)  # px, one hole's dark blob
+    SEATING_HUB_HOLES_OPEN = 5  # px; opening that drops thin dark lines
+    SEATING_HUB_HOLES_BLOBS_KEEP = 8  # largest blobs tried
+    SEATING_HUB_HOLES_RADIUS = (140.0, 160.0)  # px, hole circle
+    SEATING_HUB_HOLES_SPREAD_MAX = 3.0  # px, holes off the circle (sd)
+    SEATING_HUB_HOLES_GAP_MAX = 15.0  # deg, a gap off 360 / count
     # the model's hole count (both methods)
-    SEATING_HUB_HOLES_COUNT_DOST = vInt("vision.dost.cap.seating.hub.holes.count", 4)
-    SEATING_HUB_HOLES_COUNT_DOSTPLUS = vInt("vision.dostplus.cap.seating.hub.holes.count", 5)
+    SEATING_HUB_HOLES_COUNT_DOST = 4
+    SEATING_HUB_HOLES_COUNT_DOSTPLUS = 5
     # True: the radius / spread / angle-gap checks are applied to every combination of blobs and the most evenly spaced
     # combination that passes them is taken; False: the most evenly spaced combination first, then checked. CHANGES 157.
-    SEATING_HUB_HOLES_GATE_EACH_COMBINATION = vBool("vision.cap.seating.hub.holes.gate.each.combination", True)
+    SEATING_HUB_HOLES_GATE_EACH_COMBINATION = True
 
     # This cycle's hub centre (dict cx, cy, ... from checkHub(); ImageProcessor.hubCentre) when the caller does not
     # pass one: set by the camera server. samModelProvider / yoloModelProvider replace ModelManager's models (tests).
@@ -904,3 +904,277 @@ class FindHubHoles:
         result.update(found=not bad, cx=cx, cy=cy, radius=radius, spread=spread, gap=gap, points=points,
                       failed=len(bad), reason=reason)
         return result
+
+    # ------------------------------------------------------------------ CHANGES 461: one segmentation per gamma for the bung check
+
+    # Uddi 2026-12-12: the hub's holes, the hub centre and the bung's holes from ONE segmentation per gamma - the picture
+    # prepared as SAMSegmentation_v0.996 with his settings of that day (disc r croppingRadius round the start centre, inner
+    # region kept; background normalisation 40 x 40; bilateral (21, 30, 30) THEN gamma; grey; no contrast normalisation,
+    # no final bilateral, all channels, no inversion) and its generator (YOLO conf 0.02, IoU 0.95, masks 150 - 10000 px,
+    # grid points when YOLO gives under 5 masks); gammas in this order, BUNGCHECK_GAMMAS_BATCH at a time on ModelManager's
+    # model sets (as the split pin check); the masks judged by today's rules: the hub's holes by _holesInWideAnnulus'
+    # (checkHub()'s steps, masks with their centre in the annulus WIDE_ANNULUS_INNER - _OUTER round the start centre - the
+    # region that search segments today), the bung's holes by BungSegmenter's (segment_holes_single on the same masks,
+    # cut to the bung check's disc). The brightness order of the gammas is not used.
+    BUNGCHECK_GAMMAS = [2.0, 6.0, 3.0, 4.0, 1.0, 7.0]
+    BUNGCHECK_GAMMAS_PARALLEL = True
+    BUNGCHECK_GAMMAS_BATCH = 3
+    BUNGCHECK_DEFAULT_CENTRE = (644, 342)  # no checkHub() centre in this cycle
+    BUNGCHECK_CROP_RADIUS = 250
+    BUNGCHECK_BGNORM = (40, 40)                    # sx, sy
+    BUNGCHECK_BILATERAL = (21, 30, 30)          # d, sigma colour, sigma space
+    BUNGCHECK_YOLO_CONF = 0.02
+    BUNGCHECK_YOLO_IOU = 0.95
+    BUNGCHECK_MASK_AREA = (150, 10000)           # px, min - max
+    BUNGCHECK_GRID = True                              # grid points when YOLO gives under 5 masks
+
+    @staticmethod
+    def bungCheckPreprocessed(anImage: np.ndarray, centre, croppingRadius: int, gammas):
+        """SAMSegmentation_v0.996's pipeline with Uddi's settings of 2026-12-12 (see BUNGCHECK_GAMMAS): the disc r
+        croppingRadius round centre (outside black, cropped to its bounding box), background normalisation, bilateral,
+        then each gamma, grey, as RGB for SAM. -> ({gamma: RGB picture}, (x0, y0) = the crop's top left in the picture)."""
+        from utils.ImageNormalisationWithMask import extract_annular_region, pixBackgroundNorm_masked
+        rgb = cv2.cvtColor(anImage, cv2.COLOR_BGR2RGB)
+        cx, cy = int(round(centre[0])), int(round(centre[1]))
+        crop, mask = extract_annular_region(rgb, center=(cx, cy), outer_radius=int(croppingRadius), inner_radius=0,
+                                            fill_color=0)
+        sx, sy = (int(v) for v in FindHubHoles.BUNGCHECK_BGNORM)
+        normalised = pixBackgroundNorm_masked(crop, mask, sx=sx, sy=sy)
+        d, sc, ss = (int(v) for v in FindHubHoles.BUNGCHECK_BILATERAL)
+        filtered = cv2.bilateralFilter(normalised, d=d, sigmaColor=sc, sigmaSpace=ss)
+        pictures = {}
+        for gamma in gammas:
+            lut = np.array([((i / 255.0) ** (1.0 / float(gamma))) * 255 for i in range(256)], dtype=np.uint8)
+            corrected = lut[filtered]
+            grey = cv2.cvtColor(corrected, cv2.COLOR_RGB2GRAY) if corrected.ndim == 3 else corrected
+            pictures[gamma] = cv2.cvtColor(grey, cv2.COLOR_GRAY2RGB)
+        return pictures, (max(0, cx - int(croppingRadius)), max(0, cy - int(croppingRadius)))
+
+    @staticmethod
+    def _bungCheckGenerator():
+        """SAMSegmentation_v0.996's generator (= checkHub()'s class) with BUNGCHECK_YOLO_* / MASK_AREA / GRID, its masks
+        marked 'source' yolo / grid and counted in last_counts (for the bung's log line); ModelManager.generateMasks puts a
+        copy of it on each model set."""
+        import camera.HubAndBearingSegmenter as H
+
+        class _BungCheckGenerator(H.MobileSAMv2AutomaticMaskGenerator):
+            def _predict_mask_from_box(self, box):
+                data = super()._predict_mask_from_box(box)
+                if data is not None:
+                    data['source'] = 'yolo'
+                return data
+
+            def _generate_grid_masks(self, image):
+                masks = super()._generate_grid_masks(image)
+                step = max(1, self.points_per_side // 8)
+                self._gridPoints = len(range(0, self.points_per_side, step)) ** 2
+                for m in masks:
+                    m['source'] = 'grid'
+                return masks
+
+            def generate(self, image):
+                self._gridPoints = 0
+                masks = super().generate(image)
+                grid = sum(1 for m in masks if m.get('source') == 'grid')
+                self.last_counts = {"yolo": len(masks) - grid, "grid": grid, "grid_points": self._gridPoints,
+                                    "grid_outside": max(0, self._gridPoints - grid)}
+                return masks
+
+        low, high = (int(v) for v in FindHubHoles.BUNGCHECK_MASK_AREA)
+        return _BungCheckGenerator(sam_predictor=None, yolo_model=None,
+                                   conf_threshold=float(FindHubHoles.BUNGCHECK_YOLO_CONF),
+                                   iou_threshold=float(FindHubHoles.BUNGCHECK_YOLO_IOU),
+                                   min_mask_region_area=low, max_mask_region_area=high,
+                                   use_grid_points=bool(FindHubHoles.BUNGCHECK_GRID), points_per_side=32)
+
+    @staticmethod
+    def _bungCheckHubHoles(masks, model: str, centre, offset, croppingRadius: int):
+        """_holesInWideAnnulus' judging (checkHub()'s steps, the holes rule) on one gamma's masks of the crop round centre:
+        only the masks whose centre lies in WIDE_ANNULUS_INNER - _OUTER round it (the region that search segments today).
+        -> (result dict as _holesInWideAnnulus' when found, else None, sets looked at, text)."""
+        n = FindHubHoles.holeCount(model)
+        seg = FindHubHoles._engine()
+        seg.annular_center = (int(round(centre[0])), int(round(centre[1])))
+        seg.annular_inner_radius = int(FindHubHoles.WIDE_ANNULUS_INNER)
+        seg.annular_outer_radius = int(croppingRadius)          # the crop's centre (_candidateSets: cx = cy = this)
+        x0, y0 = offset
+        ccx, ccy = float(centre[0]) - x0, float(centre[1]) - y0  # the start centre in the crop
+        inner, outer = float(FindHubHoles.WIDE_ANNULUS_INNER), float(FindHubHoles.WIDE_ANNULUS_OUTER)
+        ring = []
+        for m in masks:
+            ys, xs = np.nonzero(m['segmentation'])
+            if len(xs) and inner <= float(np.hypot(xs.mean() - ccx, ys.mean() - ccy)) <= outer:
+                ring.append(dict(m))
+        candidates, kept, others = FindHubHoles._candidateSets(seg, None, n, ring) if ring else ([], [], 0)
+        if not candidates:
+            return None, [], f"no set of {n}" + (f" ({others} of the other count)" if others else "") + f" ({len(ring)} masks in the annulus)"
+        areaMax = float(FindHubHoles.HOLES_AREA_MAX_DOSTPLUS if model == DOSTPLUS else FindHubHoles.HOLES_AREA_MAX_DOST)
+        low, high = (float(v) for v in FindHubHoles.HOLES_CIRCLE_RADIUS)
+        bestPerGroup = {}
+        for c in candidates:
+            if c['group_id'] not in bestPerGroup or c['distance_variance'] < bestPerGroup[c['group_id']]['distance_variance']:
+                bestPerGroup[c['group_id']] = c
+        sets = []
+        for c in sorted(bestPerGroup.values(), key=lambda c: c['distance_variance'])[:max(1, int(FindHubHoles.CANDIDATES_MAX))]:
+            points = [(float(kept[i]['shape_info']['center'][0]) + x0, float(kept[i]['shape_info']['center'][1]) + y0)
+                      for i in c['indices']]
+            area = float(sum(float(kept[i]['area']) for i in c['indices']))
+            cx, cy, radius, spread, gap = FindHubHoles._circleOf(points)
+            sets.append(dict(area=area, cx=cx, cy=cy, radius=radius, spread=spread, gap=gap, points=points))
+        sets.sort(key=lambda s: s['area'])
+        summary = [dict(area=round(s['area']), radius=round(s['radius'], 1), centre=(round(s['cx'], 1), round(s['cy'], 1)),
+                        count=n) for s in sets]
+        holes = [s for s in sets if low <= s['radius'] <= high and s['area'] <= areaMax]
+        text = "sets (area, r): " + ", ".join(f"({s['area']:.0f}, {s['radius']:.1f})" for s in sets)
+        if not holes:
+            return None, summary, (f"no set with circle r {low:g} - {high:g} and total mask area <= {areaMax:g}; " + text)
+        best = holes[0]                                 # the smallest total mask area, as _holesInWideAnnulus
+        return (dict(found=True, cx=best['cx'], cy=best['cy'], radius=best['radius'], spread=best['spread'],
+                     gap=best['gap'], count=n, points=best['points'], area=best['area'], kind="holes", reason=""),
+                summary, text)
+
+    @staticmethod
+    def _bungFrameMasks(masks, offset, discCentre, discRadius: int, shape):
+        """The masks of the crop moved into the bung check's disc frame (the bounding box of the disc r discRadius round
+        discCentre, as BungSegmenter's extract_circular_region crops it) - what segment_holes_single expects."""
+        h, w = shape[:2]
+        bx1, by1 = max(0, discCentre[0] - discRadius), max(0, discCentre[1] - discRadius)
+        bx2, by2 = min(w, discCentre[0] + discRadius), min(h, discCentre[1] + discRadius)
+        out = []
+        for m in masks:
+            seg = m['segmentation']
+            frame = np.zeros((by2 - by1, bx2 - bx1), dtype=bool)
+            mx1, my1 = offset                            # the crop's top left in the picture
+            ox1, oy1 = max(bx1, mx1), max(by1, my1)
+            ox2, oy2 = min(bx2, mx1 + seg.shape[1]), min(by2, my1 + seg.shape[0])
+            if ox2 > ox1 and oy2 > oy1:
+                frame[oy1 - by1:oy2 - by1, ox1 - bx1:ox2 - bx1] = seg[oy1 - my1:oy2 - my1, ox1 - mx1:ox2 - mx1]
+            out.append(dict(m, segmentation=frame, area=int(frame.sum())))
+        return out, np.zeros((by2 - by1, bx2 - bx1, 3), dtype=np.uint8)
+
+    @staticmethod
+    def findHolesForBungCheck(anImage: np.ndarray, model: str, startingCenter=(644, 342), croppingRadius: int = 250,
+                              startingCenterFromHubCheck: bool = False, bungHoles: Optional[int] = None) -> Dict:
+        """CHANGES 461 (Uddi 2026-12-12): the hub's holes, the hub centre and the bung's holes for the bung check from
+        one segmentation per gamma (see BUNGCHECK_GAMMAS). anImage BGR; model DOST / DOSTPLUS (hub holes 4 / 5,
+        bung holes bungHoles, None = 4 / 2); startingCenter = this cycle's checkHub() centre when there is one
+        (startingCenterFromHubCheck True), else BUNGCHECK_DEFAULT_CENTRE.
+        Gammas BUNGCHECK_GAMMAS_BATCH at a time (a model set and a thread each); per gamma in order: the hub's holes
+        (first gamma with a set = the hub); the bung's holes on the bung check's disc as today - DOSTPLUS (method
+        hubcentre) the hub-hole circle, DOST (disc.centre.source hubcheck) the checkHub() centre, else the hub-hole
+        centre, "fixed" outer.disc.center - first definitive gamma decides. The next batch only while either is open.
+        Leaves BungSegmenter's disc (OUTER_DISC_CENTER / _RADIUS) set as the bung check uses it afterwards (until the
+        next useModel). -> dict(hub (as findHoles' result; found False with reason), disc (cx, cy, radius, source),
+        bung (count, components, definitive, gamma) | None, bungReason, gammas looked at, times, masks {gamma: masks of
+        the crop}, offset, pictures {gamma: SAM's picture})."""
+        import time as _time
+        import camera.BungSegmenter as BS
+        from camera.ModelManager import ModelManager
+        from logutils.Logger import MessageType
+        from logutils.SlaveLoggers import logBoth
+        src = "camera.FindHubHoles.findHolesForBungCheck"
+        t0 = _time.perf_counter()
+        model = DOSTPLUS if model == DOSTPLUS else DOST
+        nBung = int(bungHoles) if bungHoles else (2 if model == DOSTPLUS else 4)
+        centre = (float(startingCenter[0]), float(startingCenter[1]))
+        seedFrom = "checkHub() of this cycle" if startingCenterFromHubCheck else "the default start centre (no checkHub() centre)"
+        gammas = [float(g) for g in FindHubHoles.BUNGCHECK_GAMMAS]
+        batch = max(1, int(FindHubHoles.BUNGCHECK_GAMMAS_BATCH)) if bool(FindHubHoles.BUNGCHECK_GAMMAS_PARALLEL) else 1
+        out = dict(hub=dict(found=False, count=FindHubHoles.holeCount(model), method="sam-bungcheck",
+                            seed=(round(centre[0], 1), round(centre[1], 1)), seedFrom=seedFrom, reason=""),
+                   disc=None, bung=None, bungReason="", looked=[], times={}, masks={}, offset=None, pictures={},
+                   model=model)
+        pictures, offset = FindHubHoles.bungCheckPreprocessed(anImage, centre, croppingRadius, gammas)
+        out.update(pictures=pictures, offset=offset)
+        out["times"]["preprocess"] = _time.perf_counter() - t0
+        generator = FindHubHoles._bungCheckGenerator()
+        BS.useModel(model)
+        segmenter = BS.BungSegmenter.get_instance()
+        hubTries, bungTries, judgedBung = [], [], 0
+        segTime = judgeTime = 0.0
+        for start in range(0, len(gammas), batch):
+            part = gammas[start:start + batch]
+            t = _time.perf_counter()
+            results, note = ModelManager.get_instance().generateMasks(generator, [pictures[g] for g in part],
+                                                                      parallel=batch > 1)
+            segTime += _time.perf_counter() - t
+            if note:
+                logBoth('logWarning', src, f"[BungHoles] {note}", MessageType.RISK)
+            for g, (masks, counts) in zip(part, results):
+                out["masks"][g] = (masks, counts)
+            t = _time.perf_counter()
+            # the hub's holes, gamma by gamma in order, until found
+            if not out["hub"]["found"]:
+                for g in part:
+                    hub, sets, text = FindHubHoles._bungCheckHubHoles(out["masks"][g][0], model, centre, offset,
+                                                                       croppingRadius)
+                    out["looked"].append(dict(gamma=g, sets=sets))
+                    if hub is not None:
+                        hub.update(gamma=g, candidates=list(out["looked"]), method="sam-bungcheck",
+                                   seed=(round(centre[0], 1), round(centre[1], 1)), seedFrom=seedFrom)
+                        out["hub"] = hub
+                        break
+                    hubTries.append(f"gamma {g:g}: {text}")
+                if not out["hub"]["found"]:
+                    out["hub"]["reason"] = (f"annulus {int(FindHubHoles.WIDE_ANNULUS_INNER)} - "
+                                            f"{int(FindHubHoles.WIDE_ANNULUS_OUTER)} px round ({centre[0]:.1f}, "
+                                            f"{centre[1]:.1f}) from {seedFrom}: " + "; ".join(hubTries))
+            # the bung check's disc, as today's placeOnHubCentre / placeOnHubCheckCentre / fixed
+            if out["disc"] is None:
+                hub = out["hub"]
+                if BS.onHubCentre(model):
+                    if hub["found"]:
+                        out["disc"] = dict(cx=float(hub["cx"]), cy=float(hub["cy"]), radius=int(round(hub["radius"])),
+                                           source="the hub-hole circle")
+                elif BS.onHubCheckCentre(model):
+                    if startingCenterFromHubCheck:
+                        out["disc"] = dict(cx=centre[0], cy=centre[1], radius=int(BS.OUTER_DISC_RADIUS),
+                                           source="checkHub() of this cycle")
+                    elif hub["found"]:
+                        out["disc"] = dict(cx=float(hub["cx"]), cy=float(hub["cy"]), radius=int(BS.OUTER_DISC_RADIUS),
+                                           source=f"the hub's {hub['count']} holes in this picture (no hub centre from "
+                                                  f"checkHub() in this cycle)")
+                else:
+                    out["disc"] = dict(cx=float(BS.OUTER_DISC_CENTER[0]), cy=float(BS.OUTER_DISC_CENTER[1]),
+                                       radius=int(BS.OUTER_DISC_RADIUS), source="fixed outer.disc.center")
+                if out["disc"] is not None:
+                    BS.OUTER_DISC_CENTER = (int(round(out["disc"]["cx"])), int(round(out["disc"]["cy"])))
+                    BS.OUTER_DISC_RADIUS = int(out["disc"]["radius"])
+                    BS._applyGrid()
+            # the bung's holes, gamma by gamma in order (from the first not yet judged), until definitive
+            if out["disc"] is not None and out["bung"] is None:
+                done = [g for g in gammas if g in out["masks"]]
+                for g in done[judgedBung:]:
+                    judgedBung += 1
+                    frame, blank = FindHubHoles._bungFrameMasks(out["masks"][g][0], offset, BS.OUTER_DISC_CENTER,
+                                                                BS.OUTER_DISC_RADIUS, anImage.shape)
+                    count, components, definitive = segmenter.segment_holes_single(
+                        blank, g, expected_count=nBung, model_type=model, generated=(frame, out["masks"][g][1]))
+                    if definitive:
+                        out["bung"] = dict(count=count, components=components, definitive=True, gamma=g)
+                        break
+                    bungTries.append(f"gamma {g:g}: {count} candidate(s), no definitive pattern")
+            judgeTime += _time.perf_counter() - t
+            hubOpen = not out["hub"]["found"]
+            bungOpen = out["bung"] is None
+            if not hubOpen and not bungOpen:
+                break
+            if not hubOpen and bungOpen and out["disc"] is None:
+                break                                   # cannot happen (a found hub gives the disc) - safety
+        if out["bung"] is None:
+            out["bungReason"] = ("no disc for the bung's holes (" + out["hub"]["reason"] + ")" if out["disc"] is None
+                                 else "no definitive pattern in any gamma: " + "; ".join(bungTries))
+        out["times"].update(segmentation=segTime, judging=judgeTime, total=_time.perf_counter() - t0,
+                            gammasSegmented=len(out["masks"]))
+        hub = out["hub"]
+        logBoth('logInfo', src,
+                f"[BungHoles] {model}: start ({centre[0]:.1f}, {centre[1]:.1f}) from {seedFrom}; "
+                + (FindHubHoles.describe(hub) if hub["found"] else f"hub's holes NOT found ({hub['reason']})")
+                + (f"; disc ({out['disc']['cx']:.1f}, {out['disc']['cy']:.1f}) r {out['disc']['radius']} from "
+                   f"{out['disc']['source']}" if out["disc"] else "; no disc")
+                + (f"; bung {out['bung']['count']} holes at gamma {out['bung']['gamma']:g}" if out["bung"]
+                   else f"; bung: {out['bungReason']}")
+                + f"; gammas segmented {len(out['masks'])} ({', '.join(f'{g:g}' for g in out['masks'])}) in "
+                  f"{segTime:.2f} s, judged in {judgeTime:.2f} s, total {out['times']['total']:.2f} s",
+                MessageType.GENERAL)
+        return out
