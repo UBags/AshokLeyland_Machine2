@@ -422,7 +422,9 @@ def window():
             addHubPictureControl(bar, root, report=lambda line: self.status.set(line))
             self.source = tk.StringVar(master=root, value="")
             ttk.Label(bar2, text="Seconds between pictures").pack(side="left", padx=(0, 2))
-            self.seconds = tk.StringVar(master=root, value="1")
+            # CHANGES 469: 2 s by default (as study v5's window), --seconds N to start with another gap
+            gap = sys.argv[sys.argv.index("--seconds") + 1] if "--seconds" in sys.argv[:-1] else "2"
+            self.seconds = tk.StringVar(master=root, value=gap)
             ttk.Combobox(bar2, textvariable=self.seconds, values=["0.5"] + [str(i) for i in range(1, 11)],
                          state="readonly", width=4).pack(side="left")
             self.onlyMismatches = tk.BooleanVar(master=root, value=False)
@@ -553,7 +555,7 @@ def window():
     root.mainloop()
 
 
-FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre")
+FLAGS_WITH_VALUE = ("--model", "--side", "--holes", "--hub-image", "--sam", "--method", "--hub-centre", "--seconds")
 
 
 def folderFromArgs(argv=None):

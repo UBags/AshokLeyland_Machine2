@@ -11167,3 +11167,11 @@ in pixels, scaled down to fit the screen (width - 40, height - 360). The checks,
 **Run (sandbox, Xvfb):** the window asks for 1,325 x 940 px on a 1920 x 1080 screen and 1,325 x 718 on 1366 x 768 (before:
 the top line alone 2,262); screenshot at 1366 x 768 with Run all / Stop at the top left; Run all pressed
 programmatically: picture 4 of 79 checked after 90 s on the CPU (OK as expected).
+
+## 469. DryRun_SplitPin_Check_UI: 2 s between pictures by default (2026-12-12)
+
+Uddi's runs (12 Dec): study v5's window with 2 s between pictures stayed at ~1.6 s a check; the check window (1 s
+between pictures) slowed from its 49th picture to ~4.3 s. The laptop GPU idles at 69 °C and runs at 85 - 91 °C under the
+check with NVIDIA's thermal slowdown (`0x20`) on most busy seconds (gpu_v5.csv). To compare the two at the same gap, the
+check window now starts with "Seconds between pictures" 2 (was 1); `--seconds N` starts it with another value (the
+dropdown still changes it). The checks unchanged.
