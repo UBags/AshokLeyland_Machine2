@@ -11367,3 +11367,45 @@ F6: the Alarms menu with Define Tags enabled for an Administrator and View Alarm
 as the existing F6 check does; the menu itself was never affected); `DryRun_Frontend_Languages.py` 100 / 100;
 `DryRun_DBServer_And_Persistence.py` 71 / 71 (`TZ=UTC`, see 474); `DryRun_Endpoints.py` 98 / 98. Not run: a person
 using the windows; the IOServer part (not built).
+
+## 476. Bypass grid of 10 tiles; the latest PLC alarm flashing on the main screen; a longer OK beep (2026-12-13)
+
+**Asked (Uddi 2026-12-13 01:30):** (1) with "Bypass component press and second tightening", recast the tile grid: no 4
+grey "Bypassed" tiles, a grid of the 10 others; (2) the latest alarm raised to flash in the red notice area right of the
+QR code; (3) the OK sound is sometimes not heard properly - lengthen it by 150 - 200 (taken as ms).
+
+**(1) Found:** the 14 tiles sit in a 2 x 7 grid built once (`CosThetaResultsContainer.initializeUI`); the bypass only
+set the 4 tiles "Bypassed" (`setPressAndTightening2Bypassed`, CHANGES 411), back by `setPressAndTightening2Default` and
+the default displays. **Changed:** `_placeTiles(compact)` - 2 x 7, or the 10 others in 2 x 5 (cycle order: knuckle, hub,
+top bearing, nut, Torque 1 / split pin, cap, bung, cap press, free rotation), the 4 hidden, the instruction across the
+used columns, the unused columns' stretch 0. Compact where the 4 are set "Bypassed", full wherever the tiles go back to
+waiting (setPressAndTightening2Default, setInitialDefaultDisplay, setInProcessDefaultDisplay) - so the IOServer's
+correction (CHANGES 411) and the next component restore the 14. The 4 hidden tiles still hold "Bypassed" (the record
+is built as before). Fonts not refitted: those fitted for the narrower 7-column tiles fit the wider ones (render checked).
+**(2) Found:** the area right of the QR code is the frontend's notice label (`feNotice:<name>` Redis keys with an expiry,
+`FrontendNoticeWorker` once a second, red / white every 0.5 s). **Changed:** notice `plcalarm` (second in
+`FRONTEND_NOTICE_ORDER`, after an abort), text "PLC alarm: <text> (<tag>)" - `RedisUtils.showPlcAlarmOnFrontend(tag,
+text, ttlSecs)` (one key: a newer alarm replaces the one shown; the expiry takes it off if not renewed) and
+`clearPlcAlarmOnFrontend`; `FrontendNotices` translates the prefix (draft Kannada / Tamil / Hindi), the alarm's text and
+tag stay as defined. Who calls them is the IOServer's alarm thread (CHANGES 475: waits for the PLC programmer) - until
+then nothing flashes. Rule for that thread (documented in the helper): show on raise, renew while active, on clear show
+the latest still active or clear.
+**(3) Found:** `wavs/ok_sound.wav` (CHANGES 409) is a 2,670 Hz beep loud for only ~75 ms (rms > 5000 in 25 ms windows;
+0.03 - 0.125 s), then 20 dB down and fading - short enough to miss on a noisy floor; a Windows audio device waking from
+idle can also swallow the first ~100 - 200 ms of a sound after a pause, which fits "sometimes". **Changed:** the loud
+steady part lengthened by 154 ms (`test/sounds/extend_ok_sound.py`: a 52.4 ms stretch of it - a whole number of the
+tone's periods, chosen by correlation, 0.944 - repeated 3 times with 1 ms crossfades): loud ~75 -> ~225 ms, file 0.636 ->
+0.790 s, same pitch (2,660 - 2,670 Hz) and peak (30,988); energy above 8 kHz at the joins 0.0085 - 0.0102, inside the
+original's own steady range (0.0015 - 0.019): no clicks expected. Claude cannot listen - Uddi to check. The original kept
+as `wavs/ok_sound_636ms_original.wav` (`runNuitka.bat` copies `wavs\`). Not changed (known, CHANGES 409): a sound started
+by another thread of the heartbeat server (siren, BadComponent) cuts the one playing; if the beep's start is still lost
+after a pause, a short silence before it is the next step.
+
+**Docs:** HLD §4 (`feNotice:plcalarm`), LLD (FrontendNoticeWorker), plant verification steps 30 / 32 / 38 and new 39,
+CLAUDE.md, both READMEs.
+
+**Dry runs (sandbox):** `DryRun_FEServer_Cycles.py` 185 / 185 both folders (F12 + 2: bypassed -> the 4 hidden, the 10 in
+2 x 5 in the cycle's order; next model not bypassed -> 14 in 2 x 7); `DryRun_PLC_Alarms.py` 63 / 63 both (E1 - E5: the
+notice shown second after an abort, replaced by a newer alarm, gone after its expiry, cleared, the Kannada prefix);
+`DryRun_Frontend_Languages.py` 100 / 100; `DryRun_Heartbeat_And_Startup.py` 29 / 29 (the OK sound file); `DryRun_Models_Check.py`
+23 / 23. The two grids rendered and looked at. Not run: the sound heard (no audio here), the notice from a real PLC alarm.

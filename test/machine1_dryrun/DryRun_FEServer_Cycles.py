@@ -709,6 +709,13 @@ def driver():
         check("F12 (CHANGES 411) the 4 skipped tiles show 'Bypassed' as soon as the QR code is in (before the knuckle result)",
               wait_for(lambda: all(t.getResult() == BYPASSED_TEXT for t in skippedTiles), 4)
               and state() == MS.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE, [t.getResult() for t in skippedTiles])
+        _rc = fe.resultsContainer
+        def _gridOf():
+            return [_rc.gridLayout.getItemPosition(_rc.gridLayout.indexOf(t))[:2] for t in _rc.tilesInOrder() if not t.isHidden()]
+        check("F12 (CHANGES 476) bypassed: the 4 tiles out of the grid, the other 10 in 2 rows of 5 in the cycle's order",
+              wait_for(lambda: _rc.isCompact(), 4) and all(t.isHidden() for t in skippedTiles)
+              and _gridOf() == [(r_, c_) for r_ in (0, 1) for c_ in range(5)]
+              and [t.title for t in _rc.tilesInOrder() if not t.isHidden()][5] == "Split Pin & Washer", str(_gridOf()))
         from frontend.CosThetaStylesheets import bypassedImageStylesheet
         check("F12 (CHANGES 411) ... their picture areas dark grey with no text in them, titles as they are",
               all(t.image_label.text() == "" and t.image_label.styleSheet() == bypassedImageStylesheet for t in skippedTiles)
@@ -756,6 +763,9 @@ def driver():
               wait_for(lambda: all(t.getResult() == "Result Awaited" for t in skippedTiles), 4),
               [t.getResult() for t in skippedTiles])
         time.sleep(0.5)
+        check("F12 (CHANGES 476) next component not bypassed: all 14 tiles back in 2 rows of 7",
+              not _rc.isCompact() and not any(t.isHidden() for t in _rc.tilesInOrder())
+              and _gridOf() == [(r_, c_) for r_ in (0, 1) for c_ in range(7)], str(_gridOf()))
         check("F12 (CHANGES 411) ... and they stay so (DOSTPLUS not bypassed in machine_settings), the hints back",
               all(t.getResult() == "Result Awaited" and t.image_label.text() != "" for t in skippedTiles),
               [(t.getResult(), t.image_label.text()) for t in skippedTiles])

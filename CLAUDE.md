@@ -308,7 +308,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   removes the tags not in the file only if ticked; download) and View Alarms (any role; newest first, tags / dates /
   quick ranges, frequency bars most or fewest first; Administrator / Supervisor may delete alarms older than a year,
   password again). The IOServer's alarm thread (raise / clear from the PLC) waits for the PLC programmer's answer on
-  how the 1515 raises its alarms. Dry run `DryRun_PLC_Alarms.py`.
+  how the 1515 raises its alarms. Dry run `DryRun_PLC_Alarms.py`. CHANGES 476: the latest PLC alarm flashes in the
+  main screen's notice area as `feNotice:plcalarm` ("PLC alarm: <text> (<tag>)", second after an abort) -
+  `RedisUtils.showPlcAlarmOnFrontend` (expiry renewed while active) / `clearPlcAlarmOnFrontend`, for that thread.
+- **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets
+  10 tiles in 2 rows of 5 (`CosThetaResultsContainer._placeTiles`): the 4 skipped tiles hidden (still set "Bypassed"
+  inside, so the record is unchanged); back to 14 in 2 rows of 7 wherever the tiles go back to waiting.
+- **OK beep (CHANGES 476):** `wavs/ok_sound.wav` is the scanner beep with its loud part lengthened ~75 -> ~225 ms (0.79 s
+  file; `test/sounds/extend_ok_sound.py`, a whole number of the 2,670 Hz tone's periods repeated, 1 ms crossfades); the
+  0.64 s original kept as `wavs/ok_sound_636ms_original.wav`.
 - IOServer reset rule: at start, cycle end and every abort one routine resets every per-cycle tag (not the settings)
   with retries and read-back, then arms `PLC_PC_CheckQRCode`. After a lost PLC connection: the last PLC_PC tag the
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->
@@ -395,6 +403,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
 | 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
 | 38 PLC alarms (CHANGES 475): Alarms menu - Define Tags refused for an Operator / wrong password; add / update / delete; a CSV uploaded and downloaded; View Alarms with the quick ranges and the frequency chart; alarms older than a year deletable by an Administrator / Supervisor only | Not reported yet |
+| 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause, PLC alarm notice once the IOServer part exists (CHANGES 476) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

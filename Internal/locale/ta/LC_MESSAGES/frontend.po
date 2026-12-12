@@ -274,7 +274,7 @@ msgstr ""
 "முன்பக்க ரத்து (இந்தத் திரை மட்டும்).\n"
 "கடவுச்சொல்லை உள்ளிடவும்:"
 
-#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:58
 msgid "Wrong password - nothing aborted"
 msgstr "தவறான கடவுச்சொல் - எதுவும் ரத்து செய்யப்படவில்லை"
 
@@ -403,103 +403,108 @@ msgstr "ஆய்வு தோல்வியடைந்தது ({error})"
 
 #: frontend/FrontendNotices.py:39
 #, python-brace-format
+msgid "PLC alarm: {text} ({tag})"
+msgstr "PLC அலாரம்: {text} ({tag})"
+
+#: frontend/FrontendNotices.py:41
+#, python-brace-format
 msgid "bearing-ring guard: no answer in {secs} s after the check"
 msgstr "பேரிங்-ரிங் காவல்: ஆய்வுக்குப் பிறகு {secs} வினாடிகளில் பதில் இல்லை"
 
-#: frontend/FrontendNotices.py:41
+#: frontend/FrontendNotices.py:43
 #, python-brace-format
 msgid "bearing-ring guard: ring finder failed ({error})"
 msgstr "பேரிங்-ரிங் காவல்: ரிங் கண்டறிதல் தோல்வியடைந்தது ({error})"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera server down"
 msgstr "கேமரா சர்வர் செயலிழந்தது"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera not connected"
 msgstr "கேமரா இணைக்கப்படவில்லை"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "no picture from the camera"
 msgstr "கேமராவிலிருந்து படம் இல்லை"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision check worker starting"
 msgstr "காட்சி ஆய்வு வொர்க்கர் தொடங்குகிறது"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision dependencies missing"
 msgstr "காட்சி ஆய்வுக்குத் தேவையானவை இல்லை"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped; restarting"
 msgstr "காட்சி ஆய்வு வொர்க்கர் நின்றது; மறுதொடக்கம் செய்யப்படுகிறது"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped during the check; restarting"
 msgstr "ஆய்வின்போது காட்சி ஆய்வு வொர்க்கர் நின்றது; மறுதொடக்கம் செய்யப்படுகிறது"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "heartbeat server down"
 msgstr "ஹார்ட்பீட் சர்வர் செயலிழந்தது"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "frontend down"
 msgstr "முன்பக்கம் செயலிழந்தது"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "manual abort (Ctrl+Alt+Z) in the frontend"
 msgstr "முன்பக்கத்தில் கைமுறை ரத்து (Ctrl+Alt+Z)"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "no reason given"
 msgstr "காரணம் கொடுக்கப்படவில்லை"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first"
 msgstr "முதல்"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second"
 msgstr "இரண்டாவது"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "third"
 msgstr "மூன்றாவது"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first, second"
 msgstr "முதல், இரண்டாவது"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second, third"
 msgstr "இரண்டாவது, மூன்றாவது"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:53
 msgid "first, second, third"
 msgstr "முதல், இரண்டாவது, மூன்றாவது"
 
-#: frontend/FrontendNotices.py:53
+#: frontend/FrontendNotices.py:55
 msgid "Machine settings not updated: previous settings used"
 msgstr "இயந்திர அமைப்புகள் புதுப்பிக்கப்படவில்லை: முந்தைய அமைப்புகள் பயன்படுத்தப்பட்டன"
 
-#: frontend/FrontendNotices.py:54
+#: frontend/FrontendNotices.py:56
 msgid "Heartbeat server down: cycle aborted; next cycle on hold"
 msgstr "ஹார்ட்பீட் சர்வர் செயலிழந்தது: சுழற்சி ரத்து; அடுத்த சுழற்சி நிறுத்தி வைக்கப்பட்டது"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: continue till end of cycle"
 msgstr "தரவுத்தளம் செயலிழந்தது: சுழற்சி முடியும் வரை தொடரவும்"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: next cycle on hold"
 msgstr "தரவுத்தளம் செயலிழந்தது: அடுத்த சுழற்சி நிறுத்தி வைக்கப்பட்டது"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "QR Code not valid"
 msgstr "QR குறியீடு செல்லாது"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "Redis is not storing data: restart the PC"
 msgstr "Redis தரவைச் சேமிக்கவில்லை: PC-ஐ மறுதொடக்கம் செய்யவும்"
 
@@ -1343,11 +1348,11 @@ msgstr ""
 "சுழற்சி\n"
 "டார்க்"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Done"
 msgstr "சுழற்சி முடிந்தது"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Not Done"
 msgstr "சுழற்சி செய்யப்படவில்லை"
 

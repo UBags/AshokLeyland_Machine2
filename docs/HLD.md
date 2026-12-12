@@ -88,7 +88,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `log:cycleContext` | IO → loggers | Cycle context in log lines (6 h expiry) |
 | `camera:activeRequest` | IO → camera, FE | The one picture request that is current |
 | `io:state` | IO → FE | The IOServer's latest state snapshot (state sync; read by a frontend that starts mid-cycle) |
-| `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`) |
+| `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`); the latest PLC alarm, "PLC alarm: <text> (<tag>)" (`feNotice:plcalarm`, CHANGES 476: shown second after an abort; for the IOServer's alarm thread - `showPlcAlarmOnFrontend` / `clearPlcAlarmOnFrontend`) |
 | `ioserver:started` | IO | Lets a restarted IOServer know it is a restart |
 | `camera:splitPinCheck` | FE → camera | `on` / `off`: the split pin and washer check (Machine Settings; the frontend writes `off` at every start since CHANGES 370 - `frontend.splitpin.check.on.at.start`). The camera server reads it at every split pin check; missing or unreadable = on (CHANGES 307) |
 | `redis.healthcheck.q` | Heartbeat server, MainProgram | Write and read-back check. Not used by anything else |

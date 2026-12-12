@@ -16,6 +16,9 @@ code 1 on failure. Needs PostgreSQL (postgres / postgres on 127.0.0.1:5432); use
      delete / upload / download; View Alarms - newest first, the tag ticks, the quick ranges, dates typed -> "Between
      dates", frequency bars in the table's order (first on top), the no-alarm tags, export, and deleting the alarms
      older than a year (Operator: button disabled and refused; wrong password: nothing; right password: only those).
+  E  The flashing PLC alarm on the main screen (CHANGES 476; needs Redis on localhost:6379): the notice key, shown
+     second after an abort, the latest replacing the one before, its expiry, cleared; the text in the frontend's
+     language (prefix translated, alarm text and tag as given).
 
 Run from anywhere:  python test/machine1_dryrun/DryRun_PLC_Alarms.py
 """
@@ -291,6 +294,37 @@ try:
     answers["password"] = None
     check("D25 nothing older than a year -> told so, no password asked", s.deleteOld() == 0)
     s.close()
+
+    # ================================================================================================ E. notice
+    print("\n=== E. The latest PLC alarm flashing on the main screen ===", flush=True)
+    import redis, time
+    from utils import RedisUtils as RU
+    r = redis.Redis("localhost", 6379)
+    for name in RU.FRONTEND_NOTICE_ORDER:
+        r.delete(f"{RU.FRONTEND_NOTICE_PREFIX}{name}")
+    RU.setFrontendNotice(r, "abort", "Cycle aborted: dry run", 30)
+    RU.setFrontendNotice(r, "settings", "Machine settings not updated: previous settings used", 30)
+    check("E1 an alarm shown: 'PLC alarm: <text> (<tag>)', second after an abort, before the other notices",
+          RU.showPlcAlarmOnFrontend(r, "Air_Low", "Low air pressure", 5)
+          and RU.readFrontendNotices(r) == ["Cycle aborted: dry run", "PLC alarm: Low air pressure (Air_Low)",
+                                           "Machine settings not updated: previous settings used"], str(RU.readFrontendNotices(r)))
+    RU.showPlcAlarmOnFrontend(r, "Door_Open", "Guard door open (front)", 1)
+    check("E2 a newer alarm replaces it (the latest raised is the one shown)",
+          RU.readFrontendNotices(r)[1] == "PLC alarm: Guard door open (front) (Door_Open)")
+    time.sleep(1.3)
+    check("E3 not renewed -> gone after its expiry", not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
+    RU.showPlcAlarmOnFrontend(r, "Air_Low", "Low air pressure", 30); RU.clearPlcAlarmOnFrontend(r)
+    check("E4 cleared -> gone, the other notices kept", RU.readFrontendNotices(r) == ["Cycle aborted: dry run",
+          "Machine settings not updated: previous settings used"], str(RU.readFrontendNotices(r)))
+    import frontend.FrontendI18n as I18N
+    from frontend.FrontendNotices import translateNotice
+    I18N.setLanguage("kn", save=False)
+    shown = translateNotice("PLC alarm: Guard door open (front) (Door_Open)")
+    I18N.setLanguage("en", save=False)
+    check("E5 in Kannada: the prefix translated, the alarm's text (with its own brackets) and tag as given",
+          shown.endswith(": Guard door open (front) (Door_Open)") and not shown.startswith("PLC alarm"), shown)
+    for name in RU.FRONTEND_NOTICE_ORDER:
+        r.delete(f"{RU.FRONTEND_NOTICE_PREFIX}{name}")
 finally:
     conn.close()
     admin.cursor().execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")

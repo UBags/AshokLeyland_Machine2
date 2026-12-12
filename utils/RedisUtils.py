@@ -1122,7 +1122,10 @@ def setActiveCameraRequest(redisConnection: redis.client.Redis, requestId: Optio
 # One Redis key per notice (FRONTEND_NOTICE_PREFIX + name), with an expiry; the frontend shows the ones present, in
 # FRONTEND_NOTICE_ORDER. Redis is the inter-process link here, as for every other IOServer -> frontend message.
 # "qrcode": the QR code server, a scanned code that is not valid (CHANGES 110)
-FRONTEND_NOTICE_ORDER = ("abort", "heartbeat", "db", "camera", "qrcode", "check", "settings")
+# "plcalarm" (CHANGES 476): the latest PLC alarm raised, next after an abort (showPlcAlarmOnFrontend)
+FRONTEND_NOTICE_ORDER = ("abort", "plcalarm", "heartbeat", "db", "camera", "qrcode", "check", "settings")
+PLC_ALARM_NOTICE : str = "plcalarm"
+PLC_ALARM_NOTICE_FORMAT : str = "PLC alarm: {text} ({tag})"
 
 
 def setFrontendNotice(redisConnection: redis.client.Redis, name: str, text: str, ttlSecs: float = 3600) -> bool:
@@ -1139,6 +1142,22 @@ def clearFrontendNotice(redisConnection: redis.client.Redis, name: str) -> None:
         redisConnection.delete(f"{FRONTEND_NOTICE_PREFIX}{name}")
     except Exception:
         noteSuppressed()
+
+
+def showPlcAlarmOnFrontend(redisConnection: redis.client.Redis, tag: str, text: str, ttlSecs: float) -> bool:
+    """CHANGES 476: the PLC alarm to flash in the frontend's notice area (to the right of the QR code, red / white): one
+    notice, so a newer alarm replaces the one shown - the latest raised is shown. Written by the IOServer's alarm thread
+    when an alarm is raised and again (its expiry renewed) while it stays active; when it clears, that thread shows the
+    latest alarm still active, or clears the notice (clearPlcAlarmOnFrontend). The expiry takes it off the screen if
+    the IOServer stops renewing it. False if Redis did not take it."""
+    return setFrontendNotice(redisConnection, PLC_ALARM_NOTICE,
+                             PLC_ALARM_NOTICE_FORMAT.format(text=str(text or "").strip() or str(tag), tag=str(tag)),
+                             ttlSecs)
+
+
+def clearPlcAlarmOnFrontend(redisConnection: redis.client.Redis) -> None:
+    """CHANGES 476: no PLC alarm active - the notice goes off the screen."""
+    clearFrontendNotice(redisConnection, PLC_ALARM_NOTICE)
 
 
 def setSplitPinCheckSwitch(redisConnection: redis.client.Redis, on: bool, user: str = "", aProducer: str = "FEServer") -> bool:

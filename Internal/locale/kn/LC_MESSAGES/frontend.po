@@ -273,7 +273,7 @@ msgstr ""
 "ಫ್ರಂಟ್‌ಎಂಡ್ ರದ್ದತಿ (ಈ ಪರದೆ ಮಾತ್ರ).\n"
 "ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ:"
 
-#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:58
 msgid "Wrong password - nothing aborted"
 msgstr "ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್ - ಏನನ್ನೂ ರದ್ದುಗೊಳಿಸಲಾಗಿಲ್ಲ"
 
@@ -402,103 +402,108 @@ msgstr "ಪರಿಶೀಲನೆ ವಿಫಲವಾಗಿದೆ ({error})"
 
 #: frontend/FrontendNotices.py:39
 #, python-brace-format
+msgid "PLC alarm: {text} ({tag})"
+msgstr "PLC ಅಲಾರಂ: {text} ({tag})"
+
+#: frontend/FrontendNotices.py:41
+#, python-brace-format
 msgid "bearing-ring guard: no answer in {secs} s after the check"
 msgstr "ಬೇರಿಂಗ್-ರಿಂಗ್ ಗಾರ್ಡ್: ಪರಿಶೀಲನೆಯ ನಂತರ {secs} ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಉತ್ತರವಿಲ್ಲ"
 
-#: frontend/FrontendNotices.py:41
+#: frontend/FrontendNotices.py:43
 #, python-brace-format
 msgid "bearing-ring guard: ring finder failed ({error})"
 msgstr "ಬೇರಿಂಗ್-ರಿಂಗ್ ಗಾರ್ಡ್: ರಿಂಗ್ ಹುಡುಕುವಿಕೆ ವಿಫಲವಾಗಿದೆ ({error})"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera server down"
 msgstr "ಕ್ಯಾಮೆರಾ ಸರ್ವರ್ ಸ್ಥಗಿತಗೊಂಡಿದೆ"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera not connected"
 msgstr "ಕ್ಯಾಮೆರಾ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "no picture from the camera"
 msgstr "ಕ್ಯಾಮೆರಾದಿಂದ ಚಿತ್ರವಿಲ್ಲ"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision check worker starting"
 msgstr "ದೃಶ್ಯ ಪರಿಶೀಲನಾ ವರ್ಕರ್ ಆರಂಭವಾಗುತ್ತಿದೆ"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision dependencies missing"
 msgstr "ದೃಶ್ಯ ಪರಿಶೀಲನೆಗೆ ಬೇಕಾದವು ಇಲ್ಲ"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped; restarting"
 msgstr "ದೃಶ್ಯ ಪರಿಶೀಲನಾ ವರ್ಕರ್ ನಿಂತಿದೆ; ಮರುಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped during the check; restarting"
 msgstr "ಪರಿಶೀಲನೆಯ ವೇಳೆ ದೃಶ್ಯ ಪರಿಶೀಲನಾ ವರ್ಕರ್ ನಿಂತಿತು; ಮರುಪ್ರಾರಂಭಿಸಲಾಗುತ್ತಿದೆ"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "heartbeat server down"
 msgstr "ಹಾರ್ಟ್‌ಬೀಟ್ ಸರ್ವರ್ ಸ್ಥಗಿತಗೊಂಡಿದೆ"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "frontend down"
 msgstr "ಫ್ರಂಟ್‌ಎಂಡ್ ಸ್ಥಗಿತಗೊಂಡಿದೆ"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "manual abort (Ctrl+Alt+Z) in the frontend"
 msgstr "ಫ್ರಂಟ್‌ಎಂಡ್‌ನಲ್ಲಿ ಕೈಯಾರೆ ರದ್ದತಿ (Ctrl+Alt+Z)"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "no reason given"
 msgstr "ಕಾರಣ ನೀಡಿಲ್ಲ"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first"
 msgstr "ಮೊದಲ"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second"
 msgstr "ಎರಡನೇ"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "third"
 msgstr "ಮೂರನೇ"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first, second"
 msgstr "ಮೊದಲ, ಎರಡನೇ"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second, third"
 msgstr "ಎರಡನೇ, ಮೂರನೇ"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:53
 msgid "first, second, third"
 msgstr "ಮೊದಲ, ಎರಡನೇ, ಮೂರನೇ"
 
-#: frontend/FrontendNotices.py:53
+#: frontend/FrontendNotices.py:55
 msgid "Machine settings not updated: previous settings used"
 msgstr "ಯಂತ್ರ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ನವೀಕರಿಸಲಾಗಿಲ್ಲ: ಹಿಂದಿನ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಬಳಸಲಾಗಿದೆ"
 
-#: frontend/FrontendNotices.py:54
+#: frontend/FrontendNotices.py:56
 msgid "Heartbeat server down: cycle aborted; next cycle on hold"
 msgstr "ಹಾರ್ಟ್‌ಬೀಟ್ ಸರ್ವರ್ ಸ್ಥಗಿತ: ಸೈಕಲ್ ರದ್ದಾಗಿದೆ; ಮುಂದಿನ ಸೈಕಲ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: continue till end of cycle"
 msgstr "ಡೇಟಾಬೇಸ್ ಸ್ಥಗಿತ: ಸೈಕಲ್ ಮುಗಿಯುವವರೆಗೆ ಮುಂದುವರಿಸಿ"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: next cycle on hold"
 msgstr "ಡೇಟಾಬೇಸ್ ಸ್ಥಗಿತ: ಮುಂದಿನ ಸೈಕಲ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "QR Code not valid"
 msgstr "QR ಕೋಡ್ ಮಾನ್ಯವಲ್ಲ"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "Redis is not storing data: restart the PC"
 msgstr "Redis ಡೇಟಾ ಸಂಗ್ರಹಿಸುತ್ತಿಲ್ಲ: PC ಮರುಪ್ರಾರಂಭಿಸಿ"
 
@@ -1340,11 +1345,11 @@ msgstr ""
 "ತಿರುಗುವಿಕೆ\n"
 "ಟಾರ್ಕ್"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Done"
 msgstr "ತಿರುಗುವಿಕೆ ಮುಗಿದಿದೆ"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Not Done"
 msgstr "ತಿರುಗುವಿಕೆ ಆಗಿಲ್ಲ"
 

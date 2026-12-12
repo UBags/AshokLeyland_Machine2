@@ -250,7 +250,7 @@ msgid ""
 "Enter the password:"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:58
 msgid "Wrong password - nothing aborted"
 msgstr ""
 
@@ -377,103 +377,108 @@ msgstr ""
 
 #: frontend/FrontendNotices.py:39
 #, python-brace-format
-msgid "bearing-ring guard: no answer in {secs} s after the check"
+msgid "PLC alarm: {text} ({tag})"
 msgstr ""
 
 #: frontend/FrontendNotices.py:41
 #, python-brace-format
+msgid "bearing-ring guard: no answer in {secs} s after the check"
+msgstr ""
+
+#: frontend/FrontendNotices.py:43
+#, python-brace-format
 msgid "bearing-ring guard: ring finder failed ({error})"
 msgstr ""
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera server down"
 msgstr ""
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera not connected"
 msgstr ""
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "no picture from the camera"
 msgstr ""
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision check worker starting"
 msgstr ""
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision dependencies missing"
 msgstr ""
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped; restarting"
 msgstr ""
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped during the check; restarting"
 msgstr ""
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "heartbeat server down"
 msgstr ""
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "frontend down"
 msgstr ""
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "manual abort (Ctrl+Alt+Z) in the frontend"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "no reason given"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "third"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first, second"
 msgstr ""
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second, third"
 msgstr ""
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:53
 msgid "first, second, third"
 msgstr ""
 
-#: frontend/FrontendNotices.py:53
+#: frontend/FrontendNotices.py:55
 msgid "Machine settings not updated: previous settings used"
 msgstr ""
 
-#: frontend/FrontendNotices.py:54
+#: frontend/FrontendNotices.py:56
 msgid "Heartbeat server down: cycle aborted; next cycle on hold"
 msgstr ""
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: continue till end of cycle"
 msgstr ""
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: next cycle on hold"
 msgstr ""
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "QR Code not valid"
 msgstr ""
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "Redis is not storing data: restart the PC"
 msgstr ""
 
@@ -1243,11 +1248,11 @@ msgid ""
 "Torque"
 msgstr ""
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Done"
 msgstr ""
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Not Done"
 msgstr ""
 

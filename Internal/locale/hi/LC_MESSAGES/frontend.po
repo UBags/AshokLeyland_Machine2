@@ -273,7 +273,7 @@ msgstr ""
 "फ्रंटएंड रद्द (केवल यह स्क्रीन)।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:56
+#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:58
 msgid "Wrong password - nothing aborted"
 msgstr "गलत पासवर्ड - कुछ भी रद्द नहीं हुआ"
 
@@ -402,103 +402,108 @@ msgstr "जाँच विफल ({error})"
 
 #: frontend/FrontendNotices.py:39
 #, python-brace-format
+msgid "PLC alarm: {text} ({tag})"
+msgstr "PLC अलार्म: {text} ({tag})"
+
+#: frontend/FrontendNotices.py:41
+#, python-brace-format
 msgid "bearing-ring guard: no answer in {secs} s after the check"
 msgstr "बेयरिंग-रिंग गार्ड: जाँच के बाद {secs} सेकंड में कोई उत्तर नहीं"
 
-#: frontend/FrontendNotices.py:41
+#: frontend/FrontendNotices.py:43
 #, python-brace-format
 msgid "bearing-ring guard: ring finder failed ({error})"
 msgstr "बेयरिंग-रिंग गार्ड: रिंग खोज विफल ({error})"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera server down"
 msgstr "कैमरा सर्वर बंद है"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "camera not connected"
 msgstr "कैमरा नहीं जुड़ा"
 
-#: frontend/FrontendNotices.py:46
+#: frontend/FrontendNotices.py:48
 msgid "no picture from the camera"
 msgstr "कैमरे से कोई चित्र नहीं"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision check worker starting"
 msgstr "विज़न जाँच वर्कर शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:47
+#: frontend/FrontendNotices.py:49
 msgid "vision dependencies missing"
 msgstr "विज़न जाँच की आवश्यक चीज़ें नहीं हैं"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped; restarting"
 msgstr "विज़न जाँच वर्कर रुका; दोबारा शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker stopped during the check; restarting"
 msgstr "जाँच के दौरान विज़न जाँच वर्कर रुका; दोबारा शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "heartbeat server down"
 msgstr "हार्टबीट सर्वर बंद है"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "frontend down"
 msgstr "फ्रंटएंड बंद है"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:51
 msgid "manual abort (Ctrl+Alt+Z) in the frontend"
 msgstr "फ्रंटएंड में मैनुअल रद्द (Ctrl+Alt+Z)"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "no reason given"
 msgstr "कोई कारण नहीं दिया"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first"
 msgstr "पहला"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second"
 msgstr "दूसरा"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "third"
 msgstr "तीसरा"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "first, second"
 msgstr "पहला, दूसरा"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:52
 msgid "second, third"
 msgstr "दूसरा, तीसरा"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:53
 msgid "first, second, third"
 msgstr "पहला, दूसरा, तीसरा"
 
-#: frontend/FrontendNotices.py:53
+#: frontend/FrontendNotices.py:55
 msgid "Machine settings not updated: previous settings used"
 msgstr "मशीन सेटिंग्स अपडेट नहीं हुईं: पिछली सेटिंग्स उपयोग की गईं"
 
-#: frontend/FrontendNotices.py:54
+#: frontend/FrontendNotices.py:56
 msgid "Heartbeat server down: cycle aborted; next cycle on hold"
 msgstr "हार्टबीट सर्वर बंद: साइकिल रद्द; अगली साइकिल रोकी गई"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: continue till end of cycle"
 msgstr "डेटाबेस बंद: साइकिल के अंत तक जारी रखें"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:57
 msgid "Database down: next cycle on hold"
 msgstr "डेटाबेस बंद: अगली साइकिल रोकी गई"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "QR Code not valid"
 msgstr "QR कोड मान्य नहीं"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:58
 msgid "Redis is not storing data: restart the PC"
 msgstr "Redis डेटा संग्रहीत नहीं कर रहा: PC दोबारा शुरू करें"
 
@@ -1340,11 +1345,11 @@ msgstr ""
 "रोटेशन\n"
 "टॉर्क"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Done"
 msgstr "रोटेशन पूर्ण"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:241 frontend/newwidgets/CosThetaResultsContainer.py:287
+#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
 msgid "Rotation Not Done"
 msgstr "रोटेशन नहीं हुआ"
 

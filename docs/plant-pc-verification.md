@@ -456,7 +456,8 @@ On the laptop: `python test\machine2_dryrun\DryRun_Knuckle_Arm_UI.py` on `test\m
 ## Step 30 - OK sound from wavs/ok_sound.wav (CHANGES 409)
 
 On the plant PC after the new exe: `D:\AshokLeyland\MainProgram.dist\wavs\ok_sound.wav` present (the build checks `wavs\`);
-every vision check passed gives the short scanner beep (about 0.15 s heard, 0.64 s file), a skipped split pin check none;
+every vision check passed gives the short scanner beep (about 0.15 s heard, 0.64 s file - since CHANGES 476 about 0.3 s
+heard, 0.79 s file; the old file kept as `ok_sound_636ms_original.wav`), a skipped split pin check none;
 no "OK sound file missing" line in the log. `camera.ok.sound=False` in the properties -> no OK sound.
 
 ## Step 31 - "System is ready" and "Choose Test or Production" (CHANGES 410)
@@ -484,6 +485,9 @@ Comp Press, Component Press, Remove bung, Tightening Torque 2) go dark grey with
 the QR code is shown, before the knuckle picture; the frontend log has "Bypass tiles shown for <QR>: machine settings
 (database)". A component of a model not bypassed: the 4 tiles stay waiting. If the PLC cannot be told to bypass ("Bypass
 not possible ... full run" notice), the tiles go back to waiting at the knuckle OK ("Bypass tiles cleared").
+Since CHANGES 476 the 4 tiles are not shown at all for a bypassed component: the other 10 fill the grid in 2 rows of 5
+(knuckle, hub, top bearing, nut, Torque 1 / split pin, cap, bung, cap press, free rotation); the next component not
+bypassed gets all 14 back in 2 rows of 7.
 
 ## Step 34 - Split pin check v5 in production (CHANGES 459)
 
@@ -559,7 +563,7 @@ On the plant PC with the new exe:
 
 ## Step 38 - PLC alarms: Alarms menu (CHANGES 475)
 
-On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 58/58.
+On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 63/63 (58 until CHANGES 476).
 
 On the plant PC with the new exe (the tables are made at start-up):
 1. Alarms -> Define Tags as an Operator: disabled; as an Administrator / Supervisor: the machine settings password,
@@ -569,3 +573,12 @@ On the plant PC with the new exe (the tables are made at start-up):
    Download CSV opens in Excel.
 3. Alarms -> View Alarms (any role): empty until the IOServer writes alarms (to follow). The quick ranges set the dates;
    the Frequency tab draws the bars. "Delete alarms older than 1 year" disabled for an Operator.
+
+## Step 39 - Bypass grid, PLC alarm notice, longer OK beep (CHANGES 476)
+
+1. A component of a model with "Bypass Component Press and Second Tightening": 10 tiles in 2 rows of 5 from the QR code
+   on, the pictures and results in them as usual; the next component of a model without it: 14 tiles in 2 rows of 7.
+   If the IOServer runs the full cycle after all (bypass tag not on the PLC), the grid goes back to 14 at the knuckle OK.
+2. The OK beep (`wavs\ok_sound.wav`, 0.79 s): heard clearly after every passed check at the station, also after a long
+   pause. If its start is still lost after a pause, report it - a short silence before the beep is the next step.
+3. The PLC alarm notice shows only once the IOServer's alarm thread is built (after the PLC programmer's answer).

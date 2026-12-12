@@ -91,31 +91,12 @@ class CosThetaResultsContainer(QFrame):
         grid_layout.setSpacing(0)
         grid_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setLayout(grid_layout)
+        self.gridLayout = grid_layout
 
-        # Machine 2 tile order follows the 28-state sequence
-        grid_layout.addWidget(self.knuckle_check_container, 0, 0, 1, 1)
-        grid_layout.addWidget(self.hub_and_bottom_bearing_check_container, 0, 1, 1, 1)
-        grid_layout.addWidget(self.top_bearing_check_container, 0, 2, 1, 1)
-        grid_layout.addWidget(self.nut_and_plate_washer_check_container, 0, 3, 1, 1)
-        grid_layout.addWidget(self.tightening_torque1_check_container, 0, 4, 1, 1)
-        grid_layout.addWidget(self.bung_for_component_press_check_container, 0, 5, 1, 1)
-        grid_layout.addWidget(self.component_press_check_container, 0, 6, 1, 1)
-
-        grid_layout.addWidget(self.no_bung_after_component_press_check_container, 1, 0, 1, 1)
-        grid_layout.addWidget(self.tightening_torque2_check_container, 1, 1, 1, 1)
-        grid_layout.addWidget(self.splitpin_and_washer_check_container, 1, 2, 1, 1)
-        grid_layout.addWidget(self.cap_check_container, 1, 3, 1, 1)
-        grid_layout.addWidget(self.bung_check_container, 1, 4, 1, 1)
-        grid_layout.addWidget(self.cap_press_result_container, 1, 5, 1, 1)
-        grid_layout.addWidget(self.free_rotation_torque_container, 1, 6, 1, 1)
-
-        grid_layout.addWidget(self.instructionLabel, 2, 0, 1, 7)
-
-        # ********************************** DEFINE HORIZONTAL SPACE OF EACH COLUMN *********************************
-
-        # Set equal column stretch for all 7 columns to ensure uniform width
-        for col in range(7):
-            grid_layout.setColumnStretch(col, 1)
+        # Machine 2 tile order follows the 28-state sequence: 2 rows of 7; with the bypass of the component press and
+        # second tightening, the 10 tiles left in 2 rows of 5 (CHANGES 476, _placeTiles)
+        self.compactTiles = None
+        self._placeTiles(compact=False)
 
         # ********************************** DEFINE VERTICAL SPACE OF EACH ROW *********************************
 
@@ -127,6 +108,40 @@ class CosThetaResultsContainer(QFrame):
         self.update()
 
     # ****************************************
+
+    def tilesInOrder(self) -> list:
+        """The 14 tiles in the order of the cycle (the grid's order, row by row)."""
+        return self.outcomeContainers()
+
+    def _placeTiles(self, compact: bool) -> None:
+        """CHANGES 476 (Uddi 2026-12-13): the grid - 2 rows of 7 tiles, or (compact: the component's model bypasses the
+        component press and second tightening) the 10 other tiles in 2 rows of 5, the 4 skipped tiles hidden, the
+        instruction across the row's width. Only when that changes what is shown. The tiles keep their states (the 4
+        hidden ones "Bypassed"), so nothing else changes; the fonts fitted for the narrower 7-column tiles fit the wider
+        ones too."""
+        compact = bool(compact)
+        if self.compactTiles is compact:
+            return
+        grid = self.gridLayout
+        skipped = set(self.pressAndTightening2Tiles())
+        tiles = [t for t in self.tilesInOrder() if not (compact and t in skipped)]
+        columns = 5 if compact else 7
+        for t in self.tilesInOrder():
+            grid.removeWidget(t)
+        grid.removeWidget(self.instructionLabel)
+        for i, t in enumerate(tiles):
+            grid.addWidget(t, i // columns, i % columns, 1, 1)
+            t.setVisible(True)
+        for t in skipped:
+            t.setVisible(not compact)
+        grid.addWidget(self.instructionLabel, 2, 0, 1, columns)
+        for col in range(7):                               # equal widths for the columns in use, none for the others
+            grid.setColumnStretch(col, 1 if col < columns else 0)
+        self.compactTiles = compact
+        self.update()
+
+    def isCompact(self) -> bool:
+        return bool(self.compactTiles)
 
     # ****************************************
 
@@ -396,11 +411,13 @@ class CosThetaResultsContainer(QFrame):
         """Machine Setting "Bypass Component Press and Second Tightening": the 4 skipped steps show "Bypassed"."""
         for tile in self.pressAndTightening2Tiles():
             tile.setBypassed()
+        self._placeTiles(compact=True)              # CHANGES 476: the 4 tiles out of the grid, 10 tiles in 2 rows of 5
 
     def setPressAndTightening2Default(self):
         """CHANGES 411: the 4 tiles back to waiting (a bypass shown from the database that the IOServer did not make)."""
         for tile in self.pressAndTightening2Tiles():
             tile.setDefault()
+        self._placeTiles(compact=False)             # CHANGES 476: back to 14 tiles in 2 rows of 7
 
     def setInstructionDefault(self):
         self._instructionSource = "Instruction Label"
@@ -409,6 +426,7 @@ class CosThetaResultsContainer(QFrame):
     # ****************************************
 
     def setInitialDefaultDisplay(self):
+        self._placeTiles(compact=False)             # CHANGES 476: every tile back, 2 rows of 7
         self.setKnuckleCheckDefault()
         self.setHubAndBottomBearingCheckDefault()
         self.setTopBearingCheckDefault()
@@ -427,6 +445,7 @@ class CosThetaResultsContainer(QFrame):
 
     def setInProcessDefaultDisplay(self):
         # print(f"setInProcessDefaultDisplay() called")
+        self._placeTiles(compact=False)             # CHANGES 476: every tile back, 2 rows of 7
         self.setKnuckleCheckDefault()
         self.setHubAndBottomBearingCheckDefault()
         self.setTopBearingCheckDefault()
