@@ -35,7 +35,11 @@ Pictures in subfolders OK / NOT_OK (or GOOD / BAD) are labelled: the summary cou
 labels. <folder>/bung_results/bung_combined_<date-time>.csv, rewritten after every picture.
 
   python test/machine2_dryrun/DryRun_Bung_Check_Combined_UI.py [folder] [--model DOST|DOSTPLUS|auto]
-         [--hub-centre x,y] [--no-old] [--sequential] [--unbatched] [--first-in-batch] [--press cap|component] [--run-all] [--auto [--limit N]]
+         [--hub-centre x,y] [--no-old] [--sequential] [--unbatched] [--first-in-batch] [--press cap|component] [--run-all] [--auto [--limit N]] [--gpu-mem]
+--gpu-mem (CHANGES 472): per picture two more lines (and gpu_* columns in the csv, a GPU block in the summary) - PyTorch's
+memory at the start (the models), its peak, the card's memory in use (with the CUDA context, other programs and the cache),
+and per stage (set_image, yolo, boxes, points, predict, hub-holes masks, seating, breach) its peak and how far it raised it;
+with Parallel off the per-stage figures are clean (calls of different sets overlap otherwise). Production unchanged.
 --run-all: the window starts Run all as it opens. --auto: no window - every picture of the folder, the lines on the terminal, the summary at the end.
 Without the YOLO weights (the sandbox) a stand-in with no boxes: the generators use their grid points only, so the
 verdicts there say nothing about the plant - only that the steps run.
@@ -157,6 +161,173 @@ def pictures(folder: pathlib.Path):
     return out
 
 
+# ----------------------------------------------------------------------------------------------------------- GPU memory
+
+class GpuMem:
+    """CHANGES 472 (--gpu-mem): where the GPU's memory goes during the new check, per picture. PyTorch's numbers
+    (torch.cuda.memory_allocated / max_memory_allocated / memory_reserved: inside the cap) and the card's (total - free of
+    torch.cuda.mem_get_info: the CUDA context, other programs and the cache too - as nvidia-smi). The peak is reset at the
+    start of each picture. Stages (wrapped here, production unchanged): set_image, yolo, boxes (batched box decoder calls),
+    points (batched grid-point calls), predict (one-at-a-time SAM calls), and the steps hub-holes masks, seating, breach.
+    Per stage: peak = PyTorch's peak at the end of the stage's calls, rise = how far the stage's calls raised the peak.
+    With Parallel on, calls of different sets overlap and a rise can belong to a call running beside it - untick Parallel
+    (or --sequential) for clean per-stage figures."""
+    on = False
+    active = False
+    lock = threading.Lock()
+    stages = {}
+    deviceMax = 0.0
+
+    MiB = 1024 ** 2
+
+    @staticmethod
+    def available():
+        try:
+            import torch
+            return torch.cuda.is_available()
+        except Exception:
+            return False
+
+    @staticmethod
+    def device():
+        import torch
+        free, total = torch.cuda.mem_get_info(0)
+        return (total - free) / GpuMem.MiB, total / GpuMem.MiB
+
+    @staticmethod
+    def install():
+        """Wrap the stages; the window / --auto then calls start() and end() round each new check."""
+        if not GpuMem.available():
+            print("--gpu-mem: no CUDA device - nothing to measure", flush=True)
+            return
+        GpuMem.on = True
+        from mobile_sam import SamPredictor
+        import camera.BungSegmenter as BS
+        from camera import BungAnnulus_v2 as V2
+        from camera.FindHubHoles import FindHubHoles
+
+        inner = threading.local()            # SamPredictor.predict calls predict_torch: only the outer call counts
+
+        def wrap(fn, stageOf):
+            def wrapped(*a, **k):
+                stage = stageOf(a, k)
+                low = not stage.startswith("step ")
+                if not GpuMem.active or (low and getattr(inner, "busy", False)):
+                    return fn(*a, **k)
+                import torch
+                before = torch.cuda.max_memory_allocated()
+                if low:
+                    inner.busy = True
+                try:
+                    return fn(*a, **k)
+                finally:
+                    if low:
+                        inner.busy = False
+                    GpuMem.record(stage, before)
+            wrapped.__wrapped__ = fn
+            return wrapped
+
+        SamPredictor.set_image = wrap(SamPredictor.set_image, lambda a, k: "set_image")
+        SamPredictor.predict_torch = wrap(SamPredictor.predict_torch,
+                                          lambda a, k: "boxes" if k.get("boxes") is not None else "points")
+        SamPredictor.predict = wrap(SamPredictor.predict, lambda a, k: "predict")
+        try:
+            from ultralytics.engine.model import Model
+            Model.predict = wrap(Model.predict, lambda a, k: "yolo")
+        except Exception as e:
+            print(f"--gpu-mem: YOLO not wrapped ({e})", flush=True)
+        V2.check = wrap(V2.check, lambda a, k: "step breach")
+        V2.checkBatched = wrap(V2.checkBatched, lambda a, k: "step breach")
+        BS.withSeatingPredictor = wrap(BS.withSeatingPredictor, lambda a, k: "step seating")
+        FindHubHoles._bungCheckBatchedMasks = staticmethod(wrap(FindHubHoles._bungCheckBatchedMasks,
+                                                                lambda a, k: "step hub-holes masks"))
+        used, total = GpuMem.device()
+        print(f"--gpu-mem: card {total:.0f} MiB, {used:.0f} MiB in use before the models (CUDA context of this "
+              f"process + other programs)", flush=True)
+
+    @staticmethod
+    def record(stage, before):
+        import torch
+        peak = torch.cuda.max_memory_allocated()
+        used, _ = GpuMem.device()
+        with GpuMem.lock:
+            s = GpuMem.stages.setdefault(stage, dict(calls=0, peak=0.0, rise=0.0))
+            s["calls"] += 1
+            s["peak"] = max(s["peak"], peak / GpuMem.MiB)
+            s["rise"] = max(s["rise"], (peak - before) / GpuMem.MiB)
+            GpuMem.deviceMax = max(GpuMem.deviceMax, used)
+
+    @staticmethod
+    def start():
+        if not GpuMem.on:
+            return None
+        import torch
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+        with GpuMem.lock:
+            GpuMem.stages = {}
+            GpuMem.deviceMax = 0.0
+        used, _ = GpuMem.device()
+        GpuMem.active = True
+        return dict(allocatedStart=torch.cuda.memory_allocated() / GpuMem.MiB, deviceStart=used)
+
+    @staticmethod
+    def end(started):
+        if started is None:
+            return None
+        import torch
+        torch.cuda.synchronize()
+        GpuMem.active = False
+        used, total = GpuMem.device()
+        with GpuMem.lock:
+            return dict(started, peak=torch.cuda.max_memory_allocated() / GpuMem.MiB,
+                        reservedPeak=torch.cuda.max_memory_reserved() / GpuMem.MiB,
+                        allocatedEnd=torch.cuda.memory_allocated() / GpuMem.MiB,
+                        deviceMax=max(GpuMem.deviceMax, used), deviceEnd=used, total=total,
+                        stages={k: dict(v) for k, v in GpuMem.stages.items()})
+
+    ORDER = ("set_image", "yolo", "boxes", "points", "predict", "step hub-holes masks", "step seating", "step breach")
+
+    @staticmethod
+    def lines(g):
+        if not g:
+            return []
+        st = g["stages"]
+        parts = [f"{k.replace('step ', '')} peak {st[k]['peak']:.0f} rise +{st[k]['rise']:.0f} ({st[k]['calls']})"
+                 for k in GpuMem.ORDER if k in st]
+        return [f"     GPU MiB: PyTorch at start {g['allocatedStart']:.0f} (models), peak {g['peak']:.0f}, reserved peak "
+                f"{g['reservedPeak']:.0f}, at end {g['allocatedEnd']:.0f}; card in use {g['deviceStart']:.0f} at start, "
+                f"max {g['deviceMax']:.0f} of {g['total']:.0f} (incl. CUDA context, other programs, cache)",
+                "     GPU MiB per stage: " + "; ".join(parts)]
+
+    @staticmethod
+    def csv(g):
+        if not g:
+            return {}
+        row = dict(gpu_alloc_start=round(g["allocatedStart"]), gpu_peak=round(g["peak"]),
+                   gpu_reserved_peak=round(g["reservedPeak"]), gpu_card_max=round(g["deviceMax"]))
+        for k, v in g["stages"].items():
+            name = k.replace("step ", "").replace(" ", "_").replace("-", "_")
+            row[f"gpu_{name}_peak"] = round(v["peak"])
+            row[f"gpu_{name}_rise"] = round(v["rise"])
+        return row
+
+    @staticmethod
+    def summary(results):
+        gs = [r["gpu"] for r in results if r.get("gpu")]
+        if not gs:
+            return []
+        out = [f"  GPU MiB over {len(gs)} pictures: PyTorch peak max {max(g['peak'] for g in gs):.0f} (mean "
+               f"{np.mean([g['peak'] for g in gs]):.0f}), reserved peak max {max(g['reservedPeak'] for g in gs):.0f}, card "
+               f"in use max {max(g['deviceMax'] for g in gs):.0f} of {gs[0]['total']:.0f}"]
+        for k in GpuMem.ORDER:
+            vs = [g["stages"][k] for g in gs if k in g["stages"]]
+            if vs:
+                out.append(f"    {k.replace('step ', ''):<16} peak max {max(v['peak'] for v in vs):.0f}, rise max "
+                           f"+{max(v['rise'] for v in vs):.0f}, calls per picture {np.mean([v['calls'] for v in vs]):.1f}")
+        return out
+
+
 # ----------------------------------------------------------------------------------------------------------- one run
 
 PRESS = {"which": "cap"}       # CHANGES 465: "cap" = CheckBung (state 24), "component" = CheckNoCapBung (state 13)
@@ -180,9 +351,13 @@ def runOne(item, modelChoice, compareOld, captured):
     image = cv2.imread(str(item["path"]))
     model = item["model"] if modelChoice == "auto" and item["model"] else ("DOST" if modelChoice == "auto" else modelChoice)
     del captured[:]
+    gpu = GpuMem.start()
     t = time.perf_counter()
-    newPicture, newOk, newGamma = newCheck(image.copy(), QR[model], None)
-    newTime = time.perf_counter() - t
+    try:
+        newPicture, newOk, newGamma = newCheck(image.copy(), QR[model], None)
+    finally:
+        newTime = time.perf_counter() - t
+        gpu = GpuMem.end(gpu)
     trace = dict(owner.lastTrace)
     newLog = list(captured)
     old = None
@@ -192,7 +367,7 @@ def runOne(item, modelChoice, compareOld, captured):
         oldPicture, oldOk, oldGamma = oldCheck(image.copy(), QR[model], None)
         old = dict(picture=oldPicture, ok=bool(oldOk), gamma=oldGamma, time=time.perf_counter() - t, log=list(captured))
     return dict(item=item, model=model, image=image, new=dict(picture=newPicture, ok=bool(newOk), gamma=newGamma,
-                                                               time=newTime, log=newLog, trace=trace), old=old)
+                                                               time=newTime, log=newLog, trace=trace), old=old, gpu=gpu)
 
 
 def lines(r):
@@ -211,6 +386,7 @@ def lines(r):
               f"{hub['gap']:.0f} deg, gamma {hub['gamma']:g}, area {hub['area']:.0f}" if hub.get("found")
               else f"NOT found ({hub.get('reason', '')})"),
            f"     gammas segmented: {', '.join(f'{g:g}' for g in (found.get('masks') or {}))}"]
+    out += GpuMem.lines(r.get("gpu"))
     if r["old"] is not None:
         out.append(f"OLD  {name}  {r['model']}  {'OK' if r['old']['ok'] else 'NOT OK'}  bung gamma {r['old']['gamma']}  "
                    f"{r['old']['time']:.2f} s" + ("" if r["old"]["ok"] == r["new"]["ok"] else "   <-- VERDICTS DIFFER"))
@@ -228,6 +404,7 @@ def csvRow(r):
                hub_r=round(hub["radius"], 1) if hub.get("found") else "", hub_gamma=hub.get("gamma", ""),
                new_reason=tr.get("reason", ""))
     row.update({f"t_{k}": round(v, 3) for k, v in times.items() if isinstance(v, float)})
+    row.update(GpuMem.csv(r.get("gpu")))
     if r["old"] is not None:
         row.update(old_verdict="OK" if r["old"]["ok"] else "NOT OK", old_bung_gamma=r["old"]["gamma"],
                    old_time=round(r["old"]["time"], 3))
@@ -252,7 +429,7 @@ def summary(results):
     if both:
         differ = [r["item"]["path"].name for r in both if r["old"]["ok"] != r["new"]["ok"]]
         out.append(f"  verdicts differ on {len(differ)} of {len(both)}" + (": " + ", ".join(differ) if differ else ""))
-    return out
+    return out + GpuMem.summary(results)
 
 
 def maskPicture(r, gamma):
@@ -555,6 +732,8 @@ def main():
     modelChoice = arg("--model", "auto")
     hubCentre = tuple(float(v) for v in arg("--hub-centre").split(",")) if "--hub-centre" in sys.argv else None
     captured = setUp()
+    if "--gpu-mem" in sys.argv:                          # CHANGES 472: where the GPU's memory goes, per picture and stage
+        GpuMem.install()
     setParallel("--sequential" not in sys.argv)
     setBatched("--unbatched" not in sys.argv)
     setFirstAlone("--first-in-batch" not in sys.argv)

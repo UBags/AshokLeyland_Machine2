@@ -11220,3 +11220,27 @@ longer is waiting - on memory moved to system RAM, or on the processor - not com
 **Run (sandbox):** `gpuMemoryFraction` 3.68 / 4 / 8 / 15.9 / 16 GB -> 0.78 / 0.80 / 0.90 / 0.90 / 0.90. The Qt window under
 Xvfb: 945 x 687 px, Run all pressed - every picture's `measure` on a worker thread (`Thread-n (work)`), pictures and list
 filled, status updated. DryRun_Tuning_Keys 307 / 307 on both machines; verifier ALL EQUIVALENT on both.
+
+## 472. Bung check window: where the GPU's memory goes (`--gpu-mem`) (2026-12-12)
+
+**Why (Uddi, 20:01 / 20:12):** with "Gamma 2 alone first" off the combined bung check ran out of GPU memory on the
+laptop (`[BungHoles] GPU out of memory with 3 sets in parallel ... run again on one set`; 11 good DOST: mean 3.59 s, max
+6.87 s, all OK; with the box on: 1.45 s). The cap is not the cause: the bung check loads its models through ModelManager
+(`load_models` / `getModelSets` -> `capGpuMemory`, 471's rule - 80 % on the 4 GB laptop, 90 % on 16 GB), the same as the
+split pin check; a lower cap only makes the out-of-memory come sooner. Asked: what uses the memory, by how much - estimated
+in the reply (models resident ~1.5 - 1.9 GB with the CUDA context; the batched decoder's 1024 x 1024 upsampled masks
+~200 MB per 16-box call, ~400 MB per 32-point call; MobileSAM vit_t 39 MiB per set, measured), now to be measured.
+
+**What:** `DryRun_Bung_Check_Combined_UI.py --gpu-mem` (both machines; window and `--auto`): class `GpuMem` wraps, in the
+dry run only, SamPredictor.set_image / predict_torch (boxes / points) / predict, ultralytics Model.predict (YOLO),
+FindHubHoles._bungCheckBatchedMasks (hub-holes masks), BungSegmenter.withSeatingPredictor (seating) and
+BungAnnulus_v2.check / checkBatched (breach). Per picture (peak reset at its start): PyTorch's memory at the start (the
+models), its peak, reserved peak, at the end; the card's memory in use (`mem_get_info`: with the CUDA context, other
+programs and the cache) at the start and its maximum; per stage its peak and how far its calls raised the peak (a nested
+SAM call counted once). Two lines per picture in the text box, `gpu_*` csv columns, a GPU block in the summary. With
+Parallel on, calls of different sets overlap, so a rise can belong to a call beside it - `--sequential` for clean
+per-stage figures. Production unchanged.
+
+**Run (sandbox):** no CUDA here - the plumbing run with torch.cuda's memory functions faked (3 pictures, `--auto
+--sequential --gpu-mem`): the lines, csv columns and summary block filled, stages set_image / points / hub-holes masks
+counted (no YOLO weights here, so no yolo / boxes). The real figures need the laptop.
