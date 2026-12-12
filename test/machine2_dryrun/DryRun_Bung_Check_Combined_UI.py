@@ -17,16 +17,21 @@ The new check (Uddi 2026-12-12):
 Window: Folder..., Prev / Next, Run (this picture), Run all, Stop; Model (auto = from hole_centres.json / the file name
 DOST_ / DOSTPLUS_, else DOST); checkHub() centre; "Compare with old" (also runs checkBung_Old); "Parallel" (off = the
 gammas one at a time and the seating / breach one after the other - the same results, for timing); "Masks of gamma".
-Pictures (no text on them, titles above): the new check's result picture; the SAM masks of the chosen gamma on the
-picture SAM was given (each mask its own colour; the hub's holes and the bung's holes found ringed); the old check's
-result picture. Text box: per picture the verdicts, the deciding gammas, the times (preprocessing, segmentation,
+Second line: "Seconds between pictures" (Run all waits that long after each picture: 0.5 - 5.0), "Sound" (OK beep /
+NOT OK buzz on the new check's verdict, utils/VerdictSound.playVerdictSound - Windows).
+Pictures (no text on them, titles with the times above): left - the old check's result picture (the picture as taken
+when "Compare with old" is off); middle - step 1, the hub's holes and the bung's holes: the SAM masks of the chosen
+gamma on the picture SAM was given (each mask its own colour; the hub's holes found ringed blue, the bung's holes
+green), its title the time of step 1 (preprocessing + segmentation + judging); right - step 2, the top face (seating)
+and the breach step: the new check's result picture (the bung's holes, the reference oval, the bung's outline green /
+red), its title the time of step 2 (seating and breach together, and each). Text box: per picture the verdicts, the deciding gammas, the times (preprocessing, segmentation,
 judging, seating + breach, total - against 1.5 s ideal / 2 s average), the hub's holes, then the check's log lines.
 Pictures in subfolders OK / NOT_OK (or GOOD / BAD) are labelled: the summary counts each check's verdicts against the
 labels. <folder>/bung_results/bung_combined_<date-time>.csv, rewritten after every picture.
 
   python test/machine2_dryrun/DryRun_Bung_Check_Combined_UI.py [folder] [--model DOST|DOSTPLUS|auto]
-         [--hub-centre x,y] [--no-old] [--sequential] [--auto [--limit N]]
---auto: no window - every picture of the folder, the lines on the terminal, the summary at the end.
+         [--hub-centre x,y] [--no-old] [--sequential] [--run-all] [--auto [--limit N]]
+--run-all: the window starts Run all as it opens. --auto: no window - every picture of the folder, the lines on the terminal, the summary at the end.
 Without the YOLO weights (the sandbox) a stand-in with no boxes: the generators use their grid points only, so the
 verdicts there say nothing about the plant - only that the steps run.
 """
@@ -297,6 +302,8 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     cxVar = tk.StringVar(value="" if not hubCentre else str(hubCentre[0]))
     cyVar = tk.StringVar(value="" if not hubCentre else str(hubCentre[1]))
     gammaVar = tk.StringVar(value="hub holes")
+    gapVar = tk.StringVar(value="1.0")
+    soundVar = tk.BooleanVar(value=True)
     status = tk.StringVar(value="")
 
     def items():
@@ -334,6 +341,10 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
                 import traceback
                 traceback.print_exc()
                 posts.put(("status", f"error on {items()[i]['path'].name}: {e}"))
+            if len(indices) > 1 and i != indices[-1]:
+                end = time.time() + float(gapVar.get())         # the gap between pictures (Run all)
+                while time.time() < end and not state["stop"]:
+                    time.sleep(0.05)
         posts.put(("done",))
 
     def start(indices):
@@ -344,7 +355,7 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
             out = state["folder"] / "bung_results"
             out.mkdir(exist_ok=True)
             state["csv"] = out / f"bung_combined_{time.strftime('%Y%m%d_%H%M%S')}.csv"
-        threading.Thread(target=work, args=(indices,), daemon=True).start()
+        threading.Thread(target=work, args=(list(indices),), daemon=True).start()
 
     for text, cmd in (("Folder...", chooseFolder), ("← Prev", lambda: go(-1)), ("Next →", lambda: go(1)),
                       ("Run", lambda: start([state["index"]])), ("Run all", lambda: start(range(len(items())))),
@@ -362,14 +373,22 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
     gammaBox = ttk.Combobox(bar, textvariable=gammaVar, width=11, state="readonly")
     gammaBox.pack(side="left")
     gammaBox.bind("<<ComboboxSelected>>", lambda e: show())
+    bar2 = ttk.Frame(root)
+    bar2.pack(fill="x", padx=4, pady=2)
+    ttk.Label(bar2, text="Seconds between pictures").pack(side="left")
+    ttk.Combobox(bar2, textvariable=gapVar, values=[f"{0.5 * k:.1f}" for k in range(1, 11)], width=5,
+                 state="readonly").pack(side="left", padx=(2, 12))
+    ttk.Checkbutton(bar2, text="Sound (OK / NOT OK)", variable=soundVar).pack(side="left")
     ttk.Label(root, textvariable=status).pack(fill="x", padx=4)
     panes = ttk.Frame(root)
     panes.pack(fill="both", expand=True)
-    canvases = []
-    for title in ("New check (combined)", "SAM masks of the gamma (hub's holes blue, bung's holes green)", "Old check"):
+    canvases, titles = [], []
+    for title in ("Old check", "Step 1 - hub's holes and bung's holes", "Step 2 - top face (seating) and breach"):
         f = ttk.Frame(panes)
         f.pack(side="left", fill="both", expand=True, padx=2)
-        ttk.Label(f, text=title).pack()
+        titleVar = tk.StringVar(value=title)
+        titles.append((titleVar, title))
+        ttk.Label(f, textvariable=titleVar, font=("TkDefaultFont", 10, "bold")).pack()
         canvas = tk.Canvas(f, width=SIZE, height=SIZE, bg="black", highlightthickness=0)
         canvas.pack()
         canvases.append(canvas)
@@ -398,12 +417,31 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
         status.set(f"{state['index'] + 1} / {len(items())}  {item['path']}  model {item['model'] or '-'}  label "
                    f"{item['label'] or '-'}" + ("" if r else "  (not run)"))
         text.delete("1.0", "end")
+        for var, title in titles:
+            var.set(title)
         if r is None:
             put(canvases[0], cv2.imread(str(item["path"])))
+            titles[0][0].set("The picture")
             put(canvases[1], None)
             put(canvases[2], None)
             return
-        put(canvases[0], r["new"]["picture"])
+        times = r["new"]["trace"].get("times", {})
+        step1 = times.get("holes.total")
+        step2 = times.get("seating+breach")
+        titles[1][0].set("Step 1 - hub + bung holes: " + (f"{step1:.2f} s" if step1 is not None else "-")
+                         + (f" (segmentation {times['holes.segmentation']:.2f})" if "holes.segmentation" in times else ""))
+        titles[2][0].set("Step 2 - top face + breach: "
+                         + (f"{step2:.2f} s (seating {times.get('seating', 0):.2f}, breach {times.get('breach', 0):.2f})"
+                            if step2 is not None else "not run"))
+        status.set(status.get() + f"   NEW: {'OK' if r['new']['ok'] else 'NOT OK'} in {r['new']['time']:.2f} s"
+                   + (f"   OLD: {'OK' if r['old']['ok'] else 'NOT OK'} in {r['old']['time']:.2f} s" if r["old"] else ""))
+        if r["old"]:
+            put(canvases[0], r["old"]["picture"])
+            titles[0][0].set(f"Old check: {'OK' if r['old']['ok'] else 'NOT OK'}, {r['old']['time']:.2f} s")
+        else:
+            put(canvases[0], cv2.imread(str(item["path"])))
+            titles[0][0].set("The picture (old check not run)")
+        put(canvases[2], r["new"]["picture"])
         found = r["new"]["trace"].get("found") or {}
         gammas = [f"{g:g}" for g in (found.get("masks") or {})]
         gammaBox.configure(values=["hub holes", "bung holes"] + gammas)
@@ -417,7 +455,6 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
         if g is None and found.get("masks"):
             g = next(iter(found["masks"]))
         put(canvases[1], maskPicture(r, g) if g is not None else None, rgb=True)
-        put(canvases[2], r["old"]["picture"] if r["old"] else None)
         for line in lines(r):
             text.insert("end", line + "\n")
         text.insert("end", "\n--- new check's log lines ---\n" + "\n".join(r["new"]["log"]) + "\n")
@@ -441,6 +478,12 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
                         print(line, flush=True)
                     state["index"] = i
                     show()
+                    if soundVar.get():
+                        try:
+                            from utils.VerdictSound import playVerdictSound
+                            playVerdictSound(bool(r["new"]["ok"]))
+                        except Exception as e:
+                            print(f"sound not played: {e}", flush=True)
                 elif msg[0] == "done":
                     state["busy"] = False
                     if len(state["results"]) > 1:
@@ -450,9 +493,11 @@ def window(folder, modelChoice, compareOld, hubCentre, captured):
             pass
         root.after(150, poll)
 
-    root.geometry("1420x920")
+    root.geometry("1420x940")
     show()
     poll()
+    if "--run-all" in sys.argv:                          # start Run all as the window opens
+        root.after(500, lambda: start(range(len(items()))))
     root.mainloop()
 
 
