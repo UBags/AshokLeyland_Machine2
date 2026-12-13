@@ -334,7 +334,7 @@ msgstr "ತಪ್ಪು ಪಾಸ್‌ವರ್ಡ್ - ಏನನ್ನೂ ರ�
 msgid "QR CODE : "
 msgstr "QR ಕೋಡ್ : "
 
-#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:273
 msgid "Done"
 msgstr "ಮುಗಿದಿದೆ"
 
@@ -354,48 +354,48 @@ msgstr "ಕಾಂಪೊನೆಂಟ್ ಯಶಸ್ವಿಯಾಗಿ ಮುಗ�
 msgid "Component Processing Aborted"
 msgstr "ಕಾಂಪೊನೆಂಟ್ ಪ್ರಕ್ರಿಯೆ ರದ್ದಾಗಿದೆ"
 
-#: frontend/FrontendI18n.py:266 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
+#: frontend/FrontendI18n.py:273 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
 #: frontend/SimplePopups.py:332 frontend/SimplePopups.py:407 frontend/SimplePopups.py:514
 msgid "OK"
 msgstr "ಸರಿ"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Not OK"
 msgstr "ಸರಿ ಇಲ್ಲ"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Bypassed"
 msgstr "ಬೈಪಾಸ್ ಮಾಡಲಾಗಿದೆ"
 
-#: frontend/FrontendI18n.py:266 frontend/newwidgets/CosThetaOutcomeContainer.py:42
+#: frontend/FrontendI18n.py:273 frontend/newwidgets/CosThetaOutcomeContainer.py:42
 msgid "Result Awaited"
 msgstr "ಫಲಿತಾಂಶಕ್ಕೆ ಕಾಯಲಾಗುತ್ತಿದೆ"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "TEST"
 msgstr "ಪರೀಕ್ಷಾ"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "PRODUCTION"
 msgstr "ಉತ್ಪಾದನಾ"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Operator"
 msgstr "ಆಪರೇಟರ್"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Supervisor"
 msgstr "ಸೂಪರ್‌ವೈಸರ್"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Administrator"
 msgstr "ಆಡಳಿತಗಾರ"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "Yes"
 msgstr "ಹೌದು"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "No"
 msgstr "ಇಲ್ಲ"
 
@@ -1408,11 +1408,11 @@ msgstr ""
 "ತಿರುಗುವಿಕೆ\n"
 "ಟಾರ್ಕ್"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Done"
 msgstr "ತಿರುಗುವಿಕೆ ಮುಗಿದಿದೆ"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Not Done"
 msgstr "ತಿರುಗುವಿಕೆ ಆಗಿಲ್ಲ"
 

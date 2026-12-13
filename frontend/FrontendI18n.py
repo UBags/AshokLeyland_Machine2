@@ -5,12 +5,12 @@
 Languages of the frontend's main screen and the dialogs opened from it (CHANGES 156).
 
   * English is the source language: every text in the code is the English one, and it is the message id of the
-    gettext catalogues. Kannada (kn), Tamil (ta) and Hindi (hi) come from
+    gettext catalogues. Kannada (kn), Tamil (ta), Hindi (hi) and Telugu (te, CHANGES 485) come from
     Internal/locale/<lang>/LC_MESSAGES/frontend.po (GNU gettext format, read with Babel at start so that an edited .po
     applies without a compile step; if Babel cannot read it, the compiled frontend.mo next to it is read with the
     standard library's gettext). A message missing or empty in a catalogue is shown in English.
   * The language chosen on the main screen (dropdown at the top) is kept in Internal/frontend_language.txt (one line:
-    en / kn / ta / hi) and used again at the next start. The login and mode screens before the main screen stay in
+    en / kn / ta / hi / te) and used again at the next start. The login and mode screens before the main screen stay in
     English; the database, the logs and the PLC are not affected.
   * tr(text) translates one text; trf(text, **values) translates a text with {named} placeholders, then fills them in
     (translators may move the placeholders); N_(text) only marks a text for extraction (translated where it is shown).
@@ -31,8 +31,14 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from BaseUtils import get_project_root
 
-LANGUAGES: Tuple[Tuple[str, str], ...] = (("en", "English"), ("kn", "ಕನ್ನಡ"), ("ta", "தமிழ்"), ("hi", "हिन्दी"))
+# The one list of languages (CHANGES 485): the main screen's dropdown, its tooltip, the catalogue tool
+# (test/i18n/update_frontend_catalogues.py) and the dry runs take theirs from here. A new language: add it here, in
+# PROPERTIES_NAMES / DEFAULT_FONT_SIZE_ADJUSTMENTS below and as language.<name>.fontsize.adjustment in the six properties
+# files, then run the catalogue tool and translate Internal/locale/<code>/LC_MESSAGES/frontend.po.
+LANGUAGES: Tuple[Tuple[str, str], ...] = (("en", "English"), ("kn", "ಕನ್ನಡ"), ("ta", "தமிழ்"), ("hi", "हिन्दी"),
+                                          ("te", "తెలుగు"))
 LANGUAGE_CODES = tuple(code for code, _ in LANGUAGES)
+TRANSLATED_CODES = tuple(code for code in LANGUAGE_CODES if code != "en")      # the languages with a catalogue
 DEFAULT_LANGUAGE = "en"
 DOMAIN = "frontend"
 
@@ -140,15 +146,16 @@ def currentLanguage() -> str:
 
 
 # The properties name of each language, for language.<name>.fontsize.adjustment (CHANGES 157), and the code default
-# of each adjustment (= the properties value; CHANGES 158: Kannada and Hindi -2)
-PROPERTIES_NAMES: Dict[str, str] = {"en": "english", "kn": "kannada", "ta": "tamil", "hi": "hindi"}
-DEFAULT_FONT_SIZE_ADJUSTMENTS: Dict[str, int] = {"en": 0, "kn": -2, "ta": 0, "hi": -2}
+# of each adjustment (= the properties value; CHANGES 158: Kannada and Hindi -2; CHANGES 485: Telugu -2, its script as
+# tall as Kannada's)
+PROPERTIES_NAMES: Dict[str, str] = {"en": "english", "kn": "kannada", "ta": "tamil", "hi": "hindi", "te": "telugu"}
+DEFAULT_FONT_SIZE_ADJUSTMENTS: Dict[str, int] = {"en": 0, "kn": -2, "ta": 0, "hi": -2, "te": -2}
 
 
 def fontSizeAdjustment(code: Optional[str] = None) -> int:
     """Points added to every font size the main screen fits to its widgets, for the language shown (CHANGES 157):
-    language.<english|kannada|tamil|hindi>.fontsize.adjustment in the properties file (Kannada and Hindi -2, English
-    and Tamil 0). Read at each fit, so a changed value applies at the next change of language or start."""
+    language.<english|kannada|tamil|hindi|telugu>.fontsize.adjustment in the properties file (Kannada, Hindi and
+    Telugu -2, English and Tamil 0). Read at each fit, so a changed value applies at the next change of language or start."""
     code = code or _current
     name = PROPERTIES_NAMES.get(code, "english")
     default = DEFAULT_FONT_SIZE_ADJUSTMENTS.get(code, 0)
@@ -275,13 +282,14 @@ def missingMessages(code: str, messageIds) -> List[str]:
 
 def installIndicFonts(families) -> List[str]:
     """Indic fallbacks for the frontend's font families (CHANGES 156). The tiles use Latin fonts (Courier, Segoe UI)
-    that have no Kannada, Tamil or Devanagari glyphs; without a substitution Qt may fall back to a font that cannot
-    shape the script (vowel signs in the wrong place). Nirmala UI (Windows 8+) covers all three; the Noto fonts and
-    Tunga / Latha / Mangal are further fallbacks. Call once the QApplication exists. Returns the fallbacks set."""
+    that have no Kannada, Tamil, Devanagari or Telugu glyphs; without a substitution Qt may fall back to a font that cannot
+    shape the script (vowel signs in the wrong place). Nirmala UI (Windows 8+) covers all four; the Noto fonts and
+    Tunga / Latha / Mangal / Gautami are further fallbacks. Call once the QApplication exists. Returns the fallbacks set."""
     from PySide6.QtGui import QFont
     from Configuration import CosThetaConfigurator
     fallbacks = [f.strip() for f in CosThetaConfigurator.getTuning(
-        "frontend.indic.fonts", "Nirmala UI,Noto Sans Kannada,Noto Sans Tamil,Noto Sans Devanagari,Tunga,Latha,Mangal"
+        "frontend.indic.fonts",
+        "Nirmala UI,Noto Sans Kannada,Noto Sans Tamil,Noto Sans Devanagari,Noto Sans Telugu,Tunga,Latha,Mangal,Gautami"
     ).split(",") if f.strip()]
     for family in dict.fromkeys(f for f in families if f):
         QFont.insertSubstitutions(family, fallbacks)

@@ -483,7 +483,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         modeLayout.addWidget(CosThetaQVLine(), 0)
         modeLayout.addWidget(self.qrCodeLabel, 1)
 
-        # Language of the main screen (CHANGES 156): English / Kannada / Tamil / Hindi, each in its own script; the
+        # Language of the main screen (CHANGES 156; Telugu CHANGES 485): FrontendI18n.LANGUAGES, each in its own script; the
         # choice is kept in Internal/frontend_language.txt for the next start
         self.languageSelector = QComboBox()
         for code, name in LANGUAGES:
@@ -491,7 +491,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         self.languageSelector.setCurrentIndex(max(0, self.languageSelector.findData(currentLanguage())))
         self.languageSelector.setFont(QFont('Segoe UI', pointSize=max(10, CosThetaConfigurator.getInstance().getInitialFontsize() - 2),
                                             weight=QFont.Weight.Bold))
-        self.languageSelector.setToolTip("English / ಕನ್ನಡ / தமிழ் / हिन्दी")
+        self.languageSelector.setToolTip(" / ".join(name for _, name in LANGUAGES))
         self.languageSelector.currentIndexChanged.connect(self.languageChosen)
         modeLayout.addWidget(CosThetaQVLine(), 0)
         modeLayout.addWidget(self.languageSelector, 0)

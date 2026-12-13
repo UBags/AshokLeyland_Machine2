@@ -335,7 +335,7 @@ msgstr "தவறான கடவுச்சொல் - எதுவும் �
 msgid "QR CODE : "
 msgstr "QR குறியீடு : "
 
-#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:273
 msgid "Done"
 msgstr "முடிந்தது"
 
@@ -355,48 +355,48 @@ msgstr "காம்போனென்ட் வெற்றிகரமாக �
 msgid "Component Processing Aborted"
 msgstr "காம்போனென்ட் செயலாக்கம் ரத்து செய்யப்பட்டது"
 
-#: frontend/FrontendI18n.py:266 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
+#: frontend/FrontendI18n.py:273 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
 #: frontend/SimplePopups.py:332 frontend/SimplePopups.py:407 frontend/SimplePopups.py:514
 msgid "OK"
 msgstr "சரி"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Not OK"
 msgstr "சரி இல்லை"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Bypassed"
 msgstr "தவிர்க்கப்பட்டது"
 
-#: frontend/FrontendI18n.py:266 frontend/newwidgets/CosThetaOutcomeContainer.py:42
+#: frontend/FrontendI18n.py:273 frontend/newwidgets/CosThetaOutcomeContainer.py:42
 msgid "Result Awaited"
 msgstr "முடிவுக்காகக் காத்திருக்கிறது"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "TEST"
 msgstr "சோதனை"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "PRODUCTION"
 msgstr "உற்பத்தி"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Operator"
 msgstr "ஆப்பரேட்டர்"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Supervisor"
 msgstr "சூப்பர்வைசர்"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Administrator"
 msgstr "நிர்வாகி"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "Yes"
 msgstr "ஆம்"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "No"
 msgstr "இல்லை"
 
@@ -1411,11 +1411,11 @@ msgstr ""
 "சுழற்சி\n"
 "டார்க்"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Done"
 msgstr "சுழற்சி முடிந்தது"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Not Done"
 msgstr "சுழற்சி செய்யப்படவில்லை"
 

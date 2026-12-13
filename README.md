@@ -58,7 +58,7 @@ For every component the PC:
 | Configure | writes the side (LHS / RHS), model (DOST / DOST+) and the cycle settings from `machine_settings` to the PLC |
 | Inspect | answers each of the PLC's vision-check requests from a camera picture — knuckle, hub + bottom bearing, top bearing, nut + plate washer, bung, no-bung, split pin + washer, cap |
 | Measure | records the tightening and free-rotation torques and the press events (OK / NOT OK is the PLC's decision) |
-| Show | gives the operator a live screen in English, Kannada, Tamil or Hindi, with every picture and result |
+| Show | gives the operator a live screen in English, Kannada, Tamil, Hindi or Telugu, with every picture and result |
 | Store | writes one database row per component (PostgreSQL), with a FIFO that survives a database outage |
 
 One code base serves both machines; the only build-time difference is `plc.vendor`.
@@ -86,6 +86,10 @@ Results stay in English inside the software and in the database.
   <tr>
     <td align="center"><img src="docs/images/operator_screen_ta.jpg" alt="Operator screen in Tamil"><br><sub>தமிழ் — Tamil</sub></td>
     <td align="center"><img src="docs/images/operator_screen_hi.jpg" alt="Operator screen in Hindi"><br><sub>हिन्दी — Hindi</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/operator_screen_te.jpg" alt="Operator screen in Telugu"><br><sub>తెలుగు — Telugu</sub></td>
+    <td></td>
   </tr>
 </table>
 
@@ -488,7 +492,7 @@ persistence/                DB server, PostgreSQL access, FIFO of failed records
 monitorAllConnections/      heartbeat and alarm server
 utils/                      RedisUtils, ProcessSupervisor, ModelsCheck, CameraReboot, image utilities
 endpoints/                  OtherServices: web service, dashboard, screen share
-Internal/locale/            Kannada, Tamil, Hindi catalogues (.po / .mo)
+Internal/locale/            Kannada, Tamil, Hindi, Telugu catalogues (.po / .mo)
 test/machine1_dryrun/       dry runs and studies (Machine 1 settings)
 test/machine2_dryrun/       dry runs and studies (Machine 2 settings)
 docs/                       HLD, LLD, PLC interface, state sync, plant verification, code graphs

@@ -217,7 +217,8 @@ On the Machine 2 PC with the new exe:
 ## 11. Frontend languages (CHANGES 156)
 
 On the Machine 2 PC, with the new exe:
-1. The dist check of `runNuitka.bat` shows `OK: Internal\locale\ - frontend languages`.
+1. The dist check of `runNuitka.bat` shows `OK: Internal\locale\<kn|ta|hi|te> - frontend language` for each (one line
+   per language since CHANGES 485).
 2. On the main screen choose ಕನ್ನಡ, தமிழ், हिन्दी in turn: tile titles, results, the instruction, the connection tiles,
    the menus and a notice change language; Kannada, Tamil and Devanagari letters are joined correctly (Nirmala UI) and
    no tile title is cut off. A dialog (e.g. Report) opens in the chosen language and its buttons work.
@@ -225,7 +226,7 @@ On the Machine 2 PC, with the new exe:
    Internal\frontend_language.txt`). The login and mode screens stay English.
 4. Run one component in Kannada (or Tamil / Hindi): the database row has `OK` / `Not OK` as before and the log is English.
 5. A native speaker of each language reads the screen and the dialogs; wrong words go into the .po files
-   (`Internal/locale/<kn|ta|hi>/LC_MESSAGES/frontend.po` in the repo, then `python test/i18n/update_frontend_catalogues.py
+   (`Internal/locale/<kn|ta|hi|te>/LC_MESSAGES/frontend.po` in the repo, then `python test/i18n/update_frontend_catalogues.py
    --compile`, then a new build).
 6. (CHANGES 157) In each language no instruction, connection message, tile title or tile hint is cut off; in Hindi the
    texts are one point smaller than the fit (`language.hindi.fontsize.adjustment=-1`), in the others at the fit.
@@ -429,7 +430,7 @@ way and a `[Configuration]` line names the missing keys.
 | 8 Picture clean-up lines; invalid QR notice + siren; MainProgram lines in the log; DB retry | | | | |
 | 9 Bung: rotation dry run and Bung_Check_UI on the laptop; failing bungs now OK; [Bung] lines; check time | | | | |
 | 10 Cap seating: seated brass / silver OK; tilted and pushed-aside silver NOT OK; seating lines; check time; hub-centre distance lines (CHANGES 143) | | | | |
-| 11 Frontend languages: dist check; the four languages on screen and in a dialog; restart keeps the choice; DB row and log English; native-speaker review (CHANGES 156) | 2026-11-19 | | Dialogs: passed | Reported by Uddi: the dialogs come out correctly in the Indic scripts; the rest not reported yet |
+| 11 Frontend languages: dist check; the five languages (Telugu: step 41) on screen and in a dialog; restart keeps the choice; DB row and log English; native-speaker review (CHANGES 156) | 2026-11-19 | | Dialogs: passed | Reported by Uddi: the dialogs come out correctly in the Indic scripts; the rest not reported yet |
 | 12 Exit: drained line; with PostgreSQL down the record in FailedRecords; no `[Configuration]` lines (CHANGES 157) | | | | |
 | 13 Split pin and washer (CHANGES 307, unpainted legs): laptop `--auto` on the 30 Nov pictures every picture as the study; legs bent round OK, a leg out over the plate washer NOT OK, no washer / pin NOT OK; the Machine Settings switch ("(OFF)", remark in the DB row, ON after a restart); log lines of a shift | | | | |
 | 14 Hub holes by YOLO + MobileSAM: laptop dry run PASS and its offsets put in the properties; repeatability; seating / split pin lines with (sam); check times (CHANGES 164) | 2026-11-19 | | Laptop: found on every good picture, other model never; offsets set (CHANGES 165) | Reported by Uddi: `--wrong-model` 161 compared, 7 not found (6 bad bungs, 1 NOT OK split pin); `--seed hubcheck` 10/10. Re-run after 165: every good picture found, the other model never; DOST centres still in two modes -> per-hole refinement (CHANGES 166). CHANGES 166 refinement superseded: Uddi found the thin-annulus finder slow and wrong (2026-11-20) -> new finder (CHANGES 169); laptop run of 2026-11-20 with it (Uddi): 163 pictures, 0.5 - 0.7 s each (3 - 4 s when not found), every good picture found, the other model never; cutoffs and offsets set (CHANGES 170). Plant not yet |
@@ -602,3 +603,17 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    off the cycle's preset - sending it to preset 1" and "Camera back to the cycle's preset at the QR code: ... accepted").
    Watch that the knuckle picture is taken at preset 1 (the camera's move takes about a second or two).
 4. Move to Preset 1 from the menu: no move at the next QR code. Camera switched off: an error message, nothing held up.
+
+## Step 41 - Telugu (CHANGES 485)
+
+On the plant PC with the new exe:
+1. The `runNuitka.bat` dist check lists `OK: Internal\locale\te - frontend language`.
+2. The dropdown has తెలుగు last (its tooltip "English / ಕನ್ನಡ / தமிழ் / हिन्दी / తెలుగు"); choose it: tile titles, results, the
+   instruction, the connection tiles, the menus, a notice and a dialog (e.g. Machine Settings) in Telugu; the letters
+   joined correctly (Nirmala UI covers Telugu) and nothing cut off; the log line `Frontend fonts (language changed, te ...)`
+   - send it with a photo of the screen: the Telugu size adjustment (`language.telugu.fontsize.adjustment`, -2 as
+   Kannada) was set in the sandbox with Noto Sans Telugu, not Nirmala UI.
+3. Restart: it starts in Telugu. One component run in Telugu: the database row and the log English.
+4. A native Telugu speaker reads the screen and the dialogs (the translations are drafts, like the other three); wrong
+   words go into `Internal/locale/te/LC_MESSAGES/frontend.po`, then `python test/i18n/update_frontend_catalogues.py
+   --compile` and a new build.

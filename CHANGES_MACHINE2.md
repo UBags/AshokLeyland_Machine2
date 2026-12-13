@@ -11664,3 +11664,36 @@ Not changed: `architecture.md` (a dated baseline review), `ApplicationConfigurat
 
 Run: `DryRun_Tuning_Keys.py` both folders 326/326 (with the old example file T8 fails for it: 2893 vs 2552 lines); the full dry-run
 sweep of the check (17 scripts x 2 folders) all passed before the edits; FE cycles 196/196 and languages 100/100 re-run after (Machine 2).
+
+## 485. Telugu as a fifth frontend language; one list of languages; title / result fit settled (2026-12-13)
+
+Uddi asked (23:11) for Telugu.
+
+- **Catalogue:** `Internal/locale/te/LC_MESSAGES/frontend.po` / `.mo`, all 298 texts (made by
+  `test/i18n/update_frontend_catalogues.py`, then translated). A draft, like the Kannada, Tamil and Hindi ones: every
+  `{placeholder}`, line break and leading / trailing space as in the English (checked text by text); shop-floor words
+  kept as the operators say them (నకల్, హబ్, బంగ్, క్యాప్, టార్క్, కాంపోనెంట్). To be read by a native speaker.
+- **One list of languages:** `FrontendI18n.LANGUAGES` gains `("te", "తెలుగు")` and `TRANSLATED_CODES`; the dropdown's
+  tooltip, the catalogue tool (`LANGUAGES = TRANSLATED_CODES`) and the dry runs (Frontend_Languages, Camera_Reboot)
+  take their lists from it - before, `("kn", "ta", "hi")` was written out in five places. `PROPERTIES_NAMES` /
+  `DEFAULT_FONT_SIZE_ADJUSTMENTS`: `te` -> `telugu`, -2 (Telugu's Noto metrics equal Kannada's: 28 px at 16 pt);
+  `language.telugu.fontsize.adjustment=-2` in the six properties files; `frontend.indic.fonts` + `Noto Sans Telugu`,
+  `Gautami` (Nirmala UI, first, covers Telugu on Windows). `runNuitka.bat`'s dist check: one line per language.
+- **Title / result fit settled** (`CosThetaResultsContainer._fitTitlesAndResultsSettled`, `_relayoutNow`): found while
+  testing Telugu. A title label asks for its text's width, so a title wider than its tile at the old size widens its
+  column; one fit pass could set a size that is not the fit of the layout it leads to. Seen with the sandbox's first
+  Telugu fonts (`fonts-telu`: a `&` inside Telugu drawn in a display font, 50 px high): one pass set 11 pt where the
+  screen then shown fitted 10 - 2 = 8, and each refit gave a smaller size. Now the fit is repeated (each tile's layout
+  invalidated and activated, then the grid; no events processed, so the 14-tile grid of `_inFullGrid` is never drawn)
+  until it stops changing, at most 4 passes, else the smallest. With normal metrics every language settles in one pass:
+  English, Kannada, Tamil, Hindi sizes unchanged. Not chosen: the title / result labels `Ignored` horizontally (stable,
+  but equal columns took the Kannada titles from 14 to 7 pt).
+- Sandbox: `fonts-noto-core` installed (Noto Sans Telugu / Kannada, as the properties' fallbacks); `fonts-telu` removed.
+- Docs: CLAUDE.md §4 and plant step 41, HLD §7, LLD §5.1 (how to add a language) and its properties table, the plant
+  document step 11 and a new step 41, both dry-run READMEs, README (Telugu screenshot `docs/images/operator_screen_te.jpg`).
+
+Run (both folders): `DryRun_Frontend_Languages.py` 121/121 (Telugu: tr / trf / bound text, dropdown and tooltip, every
+main-screen text, notices, fonts fitted - titles 17 pt, Kannada 14), `DryRun_FEServer_Cycles.py` 196/196,
+`DryRun_Tuning_Keys.py` 326/326 (T7 with Telugu, one adjustment per language), `DryRun_Qt_Messages.py` 16/16 (Telugu
+laid out in Courier), `DryRun_Camera_Reboot.py` PASS (its texts translated in te too); the catalogue tool: te 298 texts,
+0 without a translation.

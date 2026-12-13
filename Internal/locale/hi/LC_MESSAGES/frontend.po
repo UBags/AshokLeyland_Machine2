@@ -334,7 +334,7 @@ msgstr "गलत पासवर्ड - कुछ भी रद्द नह�
 msgid "QR CODE : "
 msgstr "QR कोड : "
 
-#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:273
 msgid "Done"
 msgstr "पूर्ण"
 
@@ -354,48 +354,48 @@ msgstr "कंपोनेंट सफलतापूर्वक पूर्�
 msgid "Component Processing Aborted"
 msgstr "कंपोनेंट प्रोसेसिंग रद्द हुई"
 
-#: frontend/FrontendI18n.py:266 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
+#: frontend/FrontendI18n.py:273 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
 #: frontend/SimplePopups.py:332 frontend/SimplePopups.py:407 frontend/SimplePopups.py:514
 msgid "OK"
 msgstr "ठीक"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Not OK"
 msgstr "ठीक नहीं"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Bypassed"
 msgstr "बायपास किया गया"
 
-#: frontend/FrontendI18n.py:266 frontend/newwidgets/CosThetaOutcomeContainer.py:42
+#: frontend/FrontendI18n.py:273 frontend/newwidgets/CosThetaOutcomeContainer.py:42
 msgid "Result Awaited"
 msgstr "परिणाम की प्रतीक्षा"
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "TEST"
 msgstr "टेस्ट"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "PRODUCTION"
 msgstr "प्रोडक्शन"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Operator"
 msgstr "ऑपरेटर"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Supervisor"
 msgstr "सुपरवाइज़र"
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Administrator"
 msgstr "एडमिनिस्ट्रेटर"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "Yes"
 msgstr "हाँ"
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "No"
 msgstr "नहीं"
 
@@ -1408,11 +1408,11 @@ msgstr ""
 "रोटेशन\n"
 "टॉर्क"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Done"
 msgstr "रोटेशन पूर्ण"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Not Done"
 msgstr "रोटेशन नहीं हुआ"
 

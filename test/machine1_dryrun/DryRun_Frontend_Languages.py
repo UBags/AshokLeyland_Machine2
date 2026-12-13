@@ -1,18 +1,19 @@
 """
-DryRun_Frontend_Languages - the frontend's languages (CHANGES 156): English, Kannada, Tamil, Hindi.
+DryRun_Frontend_Languages - the frontend's languages (CHANGES 156): English, Kannada, Tamil, Hindi; Telugu since
+CHANGES 485 (every list below is FrontendI18n.LANGUAGES).
 
-  L1  catalogues: every text extracted from the code (Internal/locale/frontend.pot) has a translation in kn, ta and
-      hi, with the same {placeholders}; Babel reads the .po and the compiled .mo gives the same messages (the fallback).
+  L1  catalogues: every text extracted from the code (Internal/locale/frontend.pot) has a translation in every
+      language, with the same {placeholders}; Babel reads the .po and the compiled .mo gives the same messages (the fallback).
   L2  FrontendI18n: tr / trf / bind / listeners; the choice kept in Internal/frontend_language.txt and read back; an
       unknown code refused; a missing text shown in English; a wrong placeholder in a translation falls back to English.
   L3  notices: whole notices and notices with a variable part (Picture NOT OK: <reason>, Cycle aborted: <reason>,
       Bypass not possible (<tag> ...)) in each language; an unknown notice stays English.
-  L4  the real frontend (PySide6, offscreen): the language dropdown with the four languages; choosing each one shows the
+  L4  the real frontend (PySide6, offscreen): the language dropdown with every language; choosing each one shows the
       tiles' titles and results, the instruction, the connection status, the group titles, the menus, the window title
       and a notice in that language, keeps the choice in the file, and fits the fonts (no text wider than its tile);
       results stay English inside (getResult) and the record sent to the database is unchanged; back to English.
   L5  a frontend started with Hindi saved starts in Hindi.
-  --screenshots DIR saves the main screen in each language (needs fonts with Kannada, Tamil and Devanagari).
+  --screenshots DIR saves the main screen in each language (needs fonts with Kannada, Tamil, Devanagari and Telugu).
 
 Needs Redis and PostgreSQL (as DryRun_FEServer_Cycles). Headless:
     QT_QPA_PLATFORM=offscreen python test/machine2_dryrun/DryRun_Frontend_Languages.py [--screenshots DIR]
@@ -64,7 +65,7 @@ with open(ROOT / "Internal" / "locale" / "frontend.pot", "rb") as f:
     template = [m.id for m in read_po(f) if m.id]
 fields = lambda s: sorted(f for _, f, _, _ in string.Formatter().parse(s) if f)
 check("L1 template has the frontend's texts", len(template) > 200, f"{len(template)} texts")
-for code in ("kn", "ta", "hi"):
+for code in I.TRANSLATED_CODES:
     folder = ROOT / "Internal" / "locale" / code / "LC_MESSAGES"
     with open(folder / "frontend.po", "rb") as f:
         po = {m.id: m.string for m in read_po(f) if m.id}
@@ -101,6 +102,9 @@ check("L2 trf takes a placeholder called {text} (positional-only message)",
 check("L2 a text not in the catalogue shown in English", I.tr("no such text 123") == "no such text 123")
 I._catalogues["kn"]["Broken {a}"] = "ಮುರಿದ {b}"
 check("L2 a wrong placeholder in a translation: English", I.trf("Broken {a}", a=1) == "Broken 1")
+I.setLanguage("te", save=False)
+check("L2 Telugu (CHANGES 485): tr / trf / bound text", I.tr("Hub Check") == "హబ్ తనిఖీ" == holder.text
+      and I.trf("Report saved to {file}", file="x.csv") == "నివేదిక x.csvలో సేవ్ చేయబడింది", holder.text)
 I.setLanguage("ta", save=False)
 check("L2 save=False does not change the file", I.readSavedLanguage() == "kn" and holder.text == "ஹப் ஆய்வு")
 I.reload()
@@ -167,16 +171,19 @@ qrStartFit = _fit(fe.qrCodeLabel, [f"   QR CODE : {FE.QR_CODE_SAMPLE}   "], font
                   heightShare=0.95, hMargin=-fe.noticeLabel.width() if fe.noticeLabel.isVisible() else 0)
 tiles = fe.resultsContainer.outcomeContainers()
 selector = fe.languageSelector
-check("L4 dropdown with English, Kannada, Tamil, Hindi (own scripts)",
-      [selector.itemData(i) for i in range(selector.count())] == ["en", "kn", "ta", "hi"]
-      and selector.itemText(1) == "ಕನ್ನಡ" and selector.currentData() == "en")
+check("L4 dropdown with English, Kannada, Tamil, Hindi, Telugu (own scripts); its tooltip names them all",
+      [selector.itemData(i) for i in range(selector.count())] == ["en", "kn", "ta", "hi", "te"]
+      and selector.itemText(1) == "ಕನ್ನಡ" and selector.itemText(4) == "తెలుగు" and selector.currentData() == "en"
+      and selector.toolTip() == "English / ಕನ್ನಡ / தமிழ் / हिन्दी / తెలుగు", selector.toolTip())
 englishTitles = [t.title_label.text() for t in tiles]
 check("L4 English at start", englishTitles[0] == "Knuckle Check" and tiles[0].result_label.text() == "Result Awaited")
 setFrontendNotice(r, "db", "Database down: next cycle on hold", ttlSecs=30)
 pump(2.5)
 EXPECT = {"kn": ("ನಕಲ್ ಪರಿಶೀಲನೆ", "ಫಲಿತಾಂಶಕ್ಕೆ ಕಾಯಲಾಗುತ್ತಿದೆ", "ಡೇಟಾಬೇಸ್ ಸ್ಥಗಿತ: ಮುಂದಿನ ಸೈಕಲ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ", "ಮೋಡ್", " ಕ್ರಿಯೆಗಳು "),
           "ta": ("நக்கிள் ஆய்வு", "முடிவுக்காகக் காத்திருக்கிறது", "தரவுத்தளம் செயலிழந்தது: அடுத்த சுழற்சி நிறுத்தி வைக்கப்பட்டது", "பயன்முறை", " செயல்கள் "),
-          "hi": ("नकल जाँच", "परिणाम की प्रतीक्षा", "डेटाबेस बंद: अगली साइकिल रोकी गई", "मोड", " क्रियाएँ ")}
+          "hi": ("नकल जाँच", "परिणाम की प्रतीक्षा", "डेटाबेस बंद: अगली साइकिल रोकी गई", "मोड", " क्रियाएँ "),
+          "te": ("నకల్ తనిఖీ", "ఫలితం కోసం ఎదురుచూస్తోంది", "డేటాబేస్ పనిచేయడం లేదు: తదుపరి సైకిల్ నిలిపివేయబడింది", "మోడ్",
+                 " చర్యలు ")}
 menuActions = [a for a in fe.menuBar().actions()]
 from frontend.frontendutils.CosThetaLabelUtils import fittingPointSize, largestFittingPointSize   # noqa: E402
 from PySide6.QtGui import QFont, QFontInfo                         # noqa: E402
@@ -248,7 +255,7 @@ def fontChecks(code):
 
 qrSizes = set()
 fontChecks("en")
-for code in ("kn", "ta", "hi"):
+for code in I.TRANSLATED_CODES:
     selector.setCurrentIndex(selector.findData(code))
     pump(1.0)
     fontChecks(code)
@@ -273,7 +280,7 @@ for code in ("kn", "ta", "hi"):
         folder = pathlib.Path(args.screenshots)
         folder.mkdir(parents=True, exist_ok=True)
         fe.grab().save(str(folder / f"frontend_{code}.png"))
-check("L6 the QR code line has one size in all four languages", len(qrSizes) == 1, str(sorted(qrSizes)))
+check("L6 the QR code line has one size in every language", len(qrSizes) == 1, str(sorted(qrSizes)))
 # a QR code shown, then cleared, then the language changed (each sets a new style sheet): the size stays (CHANGES 159)
 fe.setQRCodeContainerDisplay("7204838$400112VA1D$BURSTX$30.10.2026$X$"); pump(0.3)
 afterCode = fe.qrCodeLabel.font().pointSize()
@@ -305,7 +312,7 @@ check("L4 torque tile follows a change of language", "रोटेशन पू�
 
 # ---------------------------------------------------------------- L7 (CHANGES 161)
 # the result box's three texts are in the catalogues (they were tr()-ed but not marked, so never extracted)
-for code in ("kn", "ta", "hi"):
+for code in I.TRANSLATED_CODES:
     cat = I.catalogue(code)
     missing = [t for t in ("Component Successfully Done", "Component Not Successfully Done",
                            "Component Processing Aborted") if not cat.get(t)]
@@ -314,7 +321,7 @@ for code in ("kn", "ta", "hi"):
 # CHANGES 480: a full-run component (the 14 tiles; the default screen is the 10, without the component press tile)
 fe.resultsContainer.setPressAndTightening2Default(); pump(0.3)
 pressTiles = [fe.resultsContainer.component_press_check_container, fe.resultsContainer.cap_press_result_container]
-for code in ("en", "kn", "ta", "hi"):
+for code in I.LANGUAGE_CODES:
     selector.setCurrentIndex(selector.findData(code)); pump(0.6)
     fe.resultsContainer.setComponentPressData(value="Done", result="OK")
     fe.resultsContainer.setCapPressResultData(value="Done", result="OK")

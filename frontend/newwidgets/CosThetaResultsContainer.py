@@ -178,7 +178,52 @@ class CosThetaResultsContainer(QFrame):
         width, so the text with the most characters is not always the widest."""
         # CHANGES 480: fitted in the 14-tile grid (its 7 columns give the narrower tiles), also while the default 10-tile
         # grid is shown, so that the sizes fit both
-        return self._inFullGrid(self._fitTitlesAndResults)
+        return self._inFullGrid(self._fitTitlesAndResultsSettled)
+
+    FIT_PASSES_MAX = 4
+
+    def _relayoutNow(self) -> None:
+        """The grid laid out again at once with the fonts just set, without processing events (nothing is drawn): a
+        label's setFont only posts a layout request, so each tile's own layout is invalidated and activated first
+        (its size hint from the new fonts), then the results grid."""
+        for t in self.outcomeContainers():
+            for label in (t.title_label, t.result_label):
+                label.updateGeometry()
+            layout = t.layout()
+            if layout is not None:
+                layout.invalidate()
+                layout.activate()
+            t.updateGeometry()
+        self.gridLayout.invalidate()
+        self.gridLayout.activate()
+
+    def _fitTitlesAndResultsSettled(self):
+        """CHANGES 485: the fit repeated until it no longer changes. A title (or result) label asks for its text's width,
+        so a title wider than its tile at the old size widens that column and narrows the others; once the new size is
+        set, the columns change and a second fit can give another size. Found with Telugu drawn in a tall fallback font
+        (the sandbox's Telugu display fonts: "Nut & Washer Check" 50 px high): one pass set 11 pt where the screen then
+        shown fitted 12 - 2 = 10, later refits 10 and 8; settled, one call gives 8 and stays. With normal metrics (Noto,
+        Nirmala UI) every language settles in one pass and nothing changes. Each pass sets the sizes, lets the grid lay out again (activate) and measures again; at most
+        FIT_PASSES_MAX passes; if the sizes still move, the smallest of the passes is kept, which fits every layout seen."""
+        seen = []
+        sizes = self._fitTitlesAndResults()
+        for _ in range(CosThetaResultsContainer.FIT_PASSES_MAX - 1):
+            seen.append(sizes)
+            self._relayoutNow()
+            again = self._fitTitlesAndResults()
+            if again == sizes:
+                return sizes
+            sizes = again
+        seen.append(sizes)
+        smallest = (min(s[0] for s in seen), min(s[1] for s in seen))
+        if smallest != sizes:
+            for t in self.outcomeContainers():
+                t.setTitlePointSize(smallest[0])
+                t.setResultPointSize(smallest[1])
+            self.titlePointSize = smallest[0]
+            if getattr(self, "splitPinCheckOff", False):
+                self._fitSplitPinTitle()
+        return smallest
 
     def _inFullGrid(self, measure):
         """CHANGES 480: measure() run with the 14-tile grid laid out (the 7-column tiles are the narrower, so a size that

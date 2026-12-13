@@ -1,0 +1,1521 @@
+# Frontend texts of the Ashok Leyland hub and disc assembly machine (CHANGES 156)
+msgid ""
+msgstr ""
+"Project-Id-Version: AshokLeyland_Machine2 VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-11-19 00:00+0553\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: te\n"
+"Language-Team: te <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: frontend/AshokLeylandFrontEnd.py:447 frontend/AshokLeylandFrontEnd.py:973
+#, python-brace-format
+msgid "IN {mode} MODE"
+msgstr "{mode} మోడ్‌లో"
+
+#: frontend/AshokLeylandFrontEnd.py:455
+msgid "Mode"
+msgstr "మోడ్"
+
+#: frontend/AshokLeylandFrontEnd.py:461 frontend/AshokLeylandFrontEnd.py:974
+#, python-brace-format
+msgid "{mode} - Knuckle, Hub, and Disc Assembly"
+msgstr "{mode} - నకల్, హబ్ మరియు డిస్క్ అసెంబ్లీ"
+
+#: frontend/AshokLeylandFrontEnd.py:522
+msgid "Camera connected"
+msgstr "కెమెరా కనెక్ట్ అయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:523
+msgid "Camera not connected"
+msgstr "కెమెరా కనెక్ట్ కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:529
+msgid "I/O Module connected"
+msgstr "I/O మాడ్యూల్ కనెక్ట్ అయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:530
+msgid "I/O Module not connected"
+msgstr "I/O మాడ్యూల్ కనెక్ట్ కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:537
+msgid "Database connected"
+msgstr "డేటాబేస్ కనెక్ట్ అయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:538
+msgid "Database not connected"
+msgstr "డేటాబేస్ కనెక్ట్ కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:545
+msgid "QRCode Scanner connected"
+msgstr "QR కోడ్ స్కానర్ కనెక్ట్ అయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:546
+msgid "QRCode Scanner not connected"
+msgstr "QR కోడ్ స్కానర్ కనెక్ట్ కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:554
+msgid "CONNECTION STATUS OF DEVICES"
+msgstr "పరికరాల కనెక్షన్ స్థితి"
+
+#: frontend/AshokLeylandFrontEnd.py:598 frontend/AshokLeylandFrontEnd.py:976
+msgid "Created by CosTheta Technologies and Ashok Leyland"
+msgstr "కాస్‌థీటా టెక్నాలజీస్ మరియు అశోక్ లేలాండ్ రూపొందించినది"
+
+#: frontend/AshokLeylandFrontEnd.py:644
+msgid "DATE / RUNNING DURATION PANEL"
+msgstr "తేదీ / నడుస్తున్న వ్యవధి ప్యానెల్"
+
+#: frontend/AshokLeylandFrontEnd.py:738
+msgid "Change Own Password"
+msgstr "స్వంత పాస్‌వర్డ్ మార్చండి"
+
+#: frontend/AshokLeylandFrontEnd.py:742 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
+#: frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677 frontend/SimplePopups.py:1740
+msgid "Exit"
+msgstr "నిష్క్రమించు"
+
+#: frontend/AshokLeylandFrontEnd.py:746
+msgid "Add New User"
+msgstr "కొత్త వినియోగదారుని జోడించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:750
+msgid "Manage Other Users Passwords"
+msgstr "ఇతర వినియోగదారుల పాస్‌వర్డ్‌లను నిర్వహించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:754
+msgid "Change User Role"
+msgstr "వినియోగదారు పాత్ర మార్చండి"
+
+#: frontend/AshokLeylandFrontEnd.py:758
+msgid "Activate an Inactive User"
+msgstr "నిష్క్రియ వినియోగదారుని సక్రియం చేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:762 frontend/SimplePopups.py:1172
+msgid "Inactivate User"
+msgstr "వినియోగదారుని నిష్క్రియం చేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:766
+msgid "Create Production Report By Model Name"
+msgstr "మోడల్ పేరుతో ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:770
+msgid "Create Production Report By Model Name For a Period"
+msgstr "ఒక వ్యవధికి మోడల్ పేరుతో ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:774
+msgid "Create Production Report By Model Name For Today"
+msgstr "ఈరోజు కోసం మోడల్ పేరుతో ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:778
+msgid "Create Production Report for a Period for all Models"
+msgstr "అన్ని మోడళ్లకు ఒక వ్యవధి ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:782
+msgid "Create Full Production Report for Today for all Models"
+msgstr "అన్ని మోడళ్లకు ఈరోజు పూర్తి ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:786
+msgid "About"
+msgstr "గురించి"
+
+#: frontend/AshokLeylandFrontEnd.py:790
+msgid "Help"
+msgstr "సహాయం"
+
+#: frontend/AshokLeylandFrontEnd.py:795
+msgid "(Z)Manual Abort"
+msgstr "(Z)మాన్యువల్ రద్దు"
+
+#: frontend/AshokLeylandFrontEnd.py:805
+msgid "Actions"
+msgstr "చర్యలు"
+
+#: frontend/AshokLeylandFrontEnd.py:812
+msgid "Administration"
+msgstr "నిర్వహణ"
+
+#: frontend/AshokLeylandFrontEnd.py:818
+msgid "Activate / Inactivate"
+msgstr "సక్రియం / నిష్క్రియం"
+
+#: frontend/AshokLeylandFrontEnd.py:823
+msgid "Report"
+msgstr "నివేదిక"
+
+#: frontend/AshokLeylandFrontEnd.py:833 frontend/AshokLeylandFrontEnd.py:943
+msgid "Information"
+msgstr "సమాచారం"
+
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2133
+#: frontend/SimplePopups.py:2146
+msgid "Machine Settings"
+msgstr "యంత్ర సెట్టింగ్‌లు"
+
+#: frontend/AshokLeylandFrontEnd.py:848
+msgid "Test each Vision Check"
+msgstr "ప్రతి విజన్ తనిఖీని పరీక్షించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:855
+msgid "Position Camera"
+msgstr "కెమెరా స్థానం"
+
+#: frontend/AshokLeylandFrontEnd.py:858
+msgid "Move to Preset 1"
+msgstr "ప్రీసెట్ 1కి తరలించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:858
+msgid "Move to Preset 2"
+msgstr "ప్రీసెట్ 2కి తరలించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:859
+msgid "Move to Preset 3"
+msgstr "ప్రీసెట్ 3కి తరలించండి"
+
+#: frontend/AshokLeylandFrontEnd.py:870
+msgid "Alarm Definitions"
+msgstr "అలారం నిర్వచనాలు"
+
+#: frontend/AshokLeylandFrontEnd.py:872
+msgid "View Alarms"
+msgstr "అలారాలు చూడండి"
+
+#: frontend/AshokLeylandFrontEnd.py:874
+msgid "Alarms"
+msgstr "అలారాలు"
+
+#: frontend/AshokLeylandFrontEnd.py:903
+msgid "Close Application"
+msgstr "అప్లికేషన్ మూసివేయండి"
+
+#: frontend/AshokLeylandFrontEnd.py:903
+msgid "Are you sure you want to exit the application ?"
+msgstr "మీరు నిజంగా అప్లికేషన్ నుండి నిష్క్రమించాలనుకుంటున్నారా ?"
+
+#: frontend/AshokLeylandFrontEnd.py:944
+msgid ""
+"Software Version: v 1.0\n"
+"\n"
+"This application is built by CosTheta Technologies Pvt Ltd. All copyright belongs to CosTheta Technologies Pvt Ltd.\n"
+"\n"
+"This application inspects and records the assembly of the front axle knuckle, hub and disc: every vision check, "
+"torque and press of each component, with its QR code.\n"
+msgstr ""
+"సాఫ్ట్‌వేర్ వెర్షన్: v 1.0\n"
+"\n"
+"ఈ అప్లికేషన్‌ను కాస్‌థీటా టెక్నాలజీస్ ప్రై. లి. రూపొందించింది. అన్ని కాపీరైట్‌లు కాస్‌థీటా టెక్నాలజీస్ ప్రై. లి.కి "
+"చెందుతాయి.\n"
+"\n"
+"ఈ అప్లికేషన్ ఫ్రంట్ యాక్సిల్ నకల్, హబ్ మరియు డిస్క్ అసెంబ్లీని తనిఖీ చేసి నమోదు చేస్తుంది: ప్రతి కాంపోనెంట్ యొక్క "
+"ప్రతి విజన్ తనిఖీ, టార్క్ మరియు ప్రెస్, దాని QR కోడ్‌తో సహా.\n"
+
+#: frontend/AshokLeylandFrontEnd.py:954
+msgid "Help about using the menu"
+msgstr "మెనూ వాడకం గురించి సహాయం"
+
+#: frontend/AshokLeylandFrontEnd.py:955
+msgid ""
+"When any of the menu choices are being used, \n"
+"the remaining menu items will be clickable.\n"
+"\n"
+"However, clicking on any other menu item will not be acted upon \n"
+"by the system till the currently-in-use menu action is completed \n"
+"or cancelled.\n"
+msgstr ""
+"ఏదైనా మెనూ ఎంపిక వాడుకలో ఉన్నప్పుడు, \n"
+"మిగిలిన మెనూ అంశాలు క్లిక్ చేయగలిగేలా ఉంటాయి.\n"
+"\n"
+"అయితే, ప్రస్తుతం వాడుకలో ఉన్న మెనూ చర్య పూర్తయ్యే వరకు \n"
+"లేదా రద్దయ్యే వరకు ఇతర మెనూ అంశాలపై క్లిక్‌ను \n"
+"సిస్టమ్ పరిగణించదు.\n"
+
+#: frontend/AshokLeylandFrontEnd.py:1303
+#, python-brace-format
+msgid ""
+"Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
+"month - {month}\n"
+"User: {user}; Current component processing time: {processing}    ; Components produced today - {todayCount}"
+msgstr ""
+"ఈరోజు {today}. ప్రారంభం: {started}; నడుస్తున్న సమయం: {running}    ; ఉత్పత్తి అయిన కాంపోనెంట్లు : ఈ వారం - {week}; ఈ "
+"నెల - {month}\n"
+"వినియోగదారు: {user}; ప్రస్తుత కాంపోనెంట్ ప్రాసెసింగ్ సమయం: {processing}    ; ఈరోజు ఉత్పత్తి అయిన కాంపోనెంట్లు - "
+"{todayCount}"
+
+#: frontend/AshokLeylandFrontEnd.py:1410
+msgid ""
+"Test each Vision Check.\n"
+"Enter the password:"
+msgstr ""
+"ప్రతి విజన్ తనిఖీని పరీక్షించండి.\n"
+"పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/AshokLeylandFrontEnd.py:1414
+msgid "Wrong password - the vision test is not opened"
+msgstr "తప్పు పాస్‌వర్డ్ - విజన్ పరీక్ష తెరవబడలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:1425
+msgid "The vision test could not be opened"
+msgstr "విజన్ పరీక్షను తెరవలేకపోయాం"
+
+#: frontend/AshokLeylandFrontEnd.py:1449
+msgid "The alarms window could not be opened"
+msgstr "అలారాల విండోను తెరవలేకపోయాం"
+
+#: frontend/AshokLeylandFrontEnd.py:1461
+msgid "The camera can be moved only while the machine waits for a QR code"
+msgstr "యంత్రం QR కోడ్ కోసం ఎదురుచూస్తున్నప్పుడు మాత్రమే కెమెరాను కదపవచ్చు"
+
+#: frontend/AshokLeylandFrontEnd.py:1469
+#, python-brace-format
+msgid ""
+"Move the camera to preset {preset}.\n"
+"Enter the machine settings password:"
+msgstr ""
+"కెమెరాను ప్రీసెట్ {preset}కి తరలించండి.\n"
+"యంత్ర సెట్టింగ్‌ల పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/AshokLeylandFrontEnd.py:1473
+msgid "Wrong password - the camera is not moved"
+msgstr "తప్పు పాస్‌వర్డ్ - కెమెరా కదపబడలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:1504
+#, python-brace-format
+msgid "The camera is moving to preset {preset}."
+msgstr "కెమెరా ప్రీసెట్ {preset}కి కదులుతోంది."
+
+#: frontend/AshokLeylandFrontEnd.py:1506
+#, python-brace-format
+msgid "It goes back to preset {home} when the next QR code is read."
+msgstr "తదుపరి QR కోడ్ చదివినప్పుడు అది ప్రీసెట్ {home}కి తిరిగి వెళ్తుంది."
+
+#: frontend/AshokLeylandFrontEnd.py:1509
+#, python-brace-format
+msgid "The camera could not be moved: {reason}"
+msgstr "కెమెరాను కదపలేకపోయాం: {reason}"
+
+#: frontend/AshokLeylandFrontEnd.py:1512
+#, python-brace-format
+msgid "The camera could not be sent back to preset {home}: {reason}"
+msgstr "కెమెరాను ప్రీసెట్ {home}కి తిరిగి పంపలేకపోయాం: {reason}"
+
+#: frontend/AshokLeylandFrontEnd.py:1527
+msgid "Only an Administrator or a Supervisor can change the alarm definitions"
+msgstr "అడ్మినిస్ట్రేటర్ లేదా సూపర్‌వైజర్ మాత్రమే అలారం నిర్వచనాలను మార్చగలరు"
+
+#: frontend/AshokLeylandFrontEnd.py:1532
+msgid ""
+"Alarm definitions.\n"
+"Enter the machine settings password:"
+msgstr ""
+"అలారం నిర్వచనాలు.\n"
+"యంత్ర సెట్టింగ్‌ల పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/AshokLeylandFrontEnd.py:1536
+msgid "Wrong password - the alarm definitions are not opened"
+msgstr "తప్పు పాస్‌వర్డ్ - అలారం నిర్వచనాలు తెరవబడలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:1571
+msgid ""
+"Frontend abort (this screen only).\n"
+"Enter the password:"
+msgstr ""
+"ఫ్రంట్‌ఎండ్ రద్దు (ఈ స్క్రీన్ మాత్రమే).\n"
+"పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/AshokLeylandFrontEnd.py:1576 frontend/FrontendNotices.py:59
+msgid "Wrong password - nothing aborted"
+msgstr "తప్పు పాస్‌వర్డ్ - ఏదీ రద్దు కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:1609 frontend/AshokLeylandFrontEnd.py:1613
+msgid "QR CODE : "
+msgstr "QR కోడ్ : "
+
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:273
+msgid "Done"
+msgstr "పూర్తయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:2846
+msgid "Large Image Display"
+msgstr "పెద్ద చిత్ర ప్రదర్శన"
+
+#: frontend/AshokLeylandFrontEnd.py:2894
+msgid "Component Successfully Done"
+msgstr "కాంపోనెంట్ విజయవంతంగా పూర్తయింది"
+
+#: frontend/AshokLeylandFrontEnd.py:2900
+msgid "Component Not Successfully Done"
+msgstr "కాంపోనెంట్ విజయవంతంగా పూర్తి కాలేదు"
+
+#: frontend/AshokLeylandFrontEnd.py:2906
+msgid "Component Processing Aborted"
+msgstr "కాంపోనెంట్ ప్రాసెసింగ్ రద్దు చేయబడింది"
+
+#: frontend/FrontendI18n.py:273 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
+#: frontend/SimplePopups.py:332 frontend/SimplePopups.py:407 frontend/SimplePopups.py:514
+msgid "OK"
+msgstr "సరే"
+
+#: frontend/FrontendI18n.py:273
+msgid "Not OK"
+msgstr "సరి కాదు"
+
+#: frontend/FrontendI18n.py:273
+msgid "Bypassed"
+msgstr "బైపాస్ చేయబడింది"
+
+#: frontend/FrontendI18n.py:273 frontend/newwidgets/CosThetaOutcomeContainer.py:42
+msgid "Result Awaited"
+msgstr "ఫలితం కోసం ఎదురుచూస్తోంది"
+
+#: frontend/FrontendI18n.py:273
+msgid "TEST"
+msgstr "పరీక్ష"
+
+#: frontend/FrontendI18n.py:274
+msgid "PRODUCTION"
+msgstr "ఉత్పత్తి"
+
+#: frontend/FrontendI18n.py:274
+msgid "Operator"
+msgstr "ఆపరేటర్"
+
+#: frontend/FrontendI18n.py:274
+msgid "Supervisor"
+msgstr "సూపర్‌వైజర్"
+
+#: frontend/FrontendI18n.py:274
+msgid "Administrator"
+msgstr "అడ్మినిస్ట్రేటర్"
+
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+msgid "Yes"
+msgstr "అవును"
+
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+msgid "No"
+msgstr "కాదు"
+
+#: frontend/FrontendNotices.py:22
+#, python-brace-format
+msgid "Picture NOT OK: {reason}"
+msgstr "చిత్రం సరి కాదు: {reason}"
+
+#: frontend/FrontendNotices.py:23
+#, python-brace-format
+msgid "Cycle aborted: {reason}"
+msgstr "సైకిల్ రద్దు చేయబడింది: {reason}"
+
+#: frontend/FrontendNotices.py:25
+#, python-brace-format
+msgid "Bypass not possible ({tag} not on the PLC): full run"
+msgstr "బైపాస్ సాధ్యం కాదు ({tag} PLCలో లేదు): పూర్తి రన్"
+
+#: frontend/FrontendNotices.py:27
+#, python-brace-format
+msgid "no answer from the camera server in {secs} s"
+msgstr "{secs} సె.లో కెమెరా సర్వర్ నుండి సమాధానం లేదు"
+
+#: frontend/FrontendNotices.py:28
+#, python-brace-format
+msgid "check timed out after {secs} s"
+msgstr "{secs} సె. తర్వాత తనిఖీ సమయం ముగిసింది"
+
+#: frontend/FrontendNotices.py:30
+#, python-brace-format
+msgid ""
+"check timed out after {secs} s ({count} in a row: vision checks too slow on this PC - check the GPU, then restart the"
+" application)"
+msgstr ""
+"{secs} సె. తర్వాత తనిఖీ సమయం ముగిసింది (వరుసగా {count}: ఈ PCలో విజన్ తనిఖీలు చాలా నెమ్మదిగా ఉన్నాయి - GPUని తనిఖీ "
+"చేసి, అప్లికేషన్‌ను పునఃప్రారంభించండి)"
+
+#: frontend/FrontendNotices.py:33
+#, python-brace-format
+msgid "camera stream stalled: no new frame in {secs} s ({pictures} picture)"
+msgstr "కెమెరా స్ట్రీమ్ నిలిచిపోయింది: {secs} సె.లో కొత్త ఫ్రేమ్ లేదు ({pictures} చిత్రం)"
+
+#: frontend/FrontendNotices.py:34
+#, python-brace-format
+msgid "abort from the frontend ({reason})"
+msgstr "ఫ్రంట్‌ఎండ్ నుండి రద్దు ({reason})"
+
+#: frontend/FrontendNotices.py:36
+#, python-brace-format
+msgid "PLC restarted while the connection was lost ({why})"
+msgstr "కనెక్షన్ పోయినప్పుడు PLC పునఃప్రారంభమైంది ({why})"
+
+#: frontend/FrontendNotices.py:37
+#, python-brace-format
+msgid "check failed ({error})"
+msgstr "తనిఖీ విఫలమైంది ({error})"
+
+#: frontend/FrontendNotices.py:39
+#, python-brace-format
+msgid "PLC alarm {n}/{count}: {text}"
+msgstr "PLC అలారం {n}/{count}: {text}"
+
+#: frontend/FrontendNotices.py:40
+#, python-brace-format
+msgid "PLC alarm: {text}"
+msgstr "PLC అలారం: {text}"
+
+#: frontend/FrontendNotices.py:42
+#, python-brace-format
+msgid "bearing-ring guard: no answer in {secs} s after the check"
+msgstr "బేరింగ్-రింగ్ గార్డ్: తనిఖీ తర్వాత {secs} సె.లో సమాధానం లేదు"
+
+#: frontend/FrontendNotices.py:44
+#, python-brace-format
+msgid "bearing-ring guard: ring finder failed ({error})"
+msgstr "బేరింగ్-రింగ్ గార్డ్: రింగ్ ఫైండర్ విఫలమైంది ({error})"
+
+#: frontend/FrontendNotices.py:49
+msgid "camera server down"
+msgstr "కెమెరా సర్వర్ పనిచేయడం లేదు"
+
+#: frontend/FrontendNotices.py:49
+msgid "camera not connected"
+msgstr "కెమెరా కనెక్ట్ కాలేదు"
+
+#: frontend/FrontendNotices.py:49
+msgid "no picture from the camera"
+msgstr "కెమెరా నుండి చిత్రం లేదు"
+
+#: frontend/FrontendNotices.py:50
+msgid "vision check worker starting"
+msgstr "విజన్ తనిఖీ వర్కర్ ప్రారంభమవుతోంది"
+
+#: frontend/FrontendNotices.py:50
+msgid "vision dependencies missing"
+msgstr "విజన్ డిపెండెన్సీలు లేవు"
+
+#: frontend/FrontendNotices.py:51
+msgid "vision check worker stopped; restarting"
+msgstr "విజన్ తనిఖీ వర్కర్ ఆగిపోయింది; పునఃప్రారంభమవుతోంది"
+
+#: frontend/FrontendNotices.py:51
+msgid "vision check worker stopped during the check; restarting"
+msgstr "తనిఖీ సమయంలో విజన్ తనిఖీ వర్కర్ ఆగిపోయింది; పునఃప్రారంభమవుతోంది"
+
+#: frontend/FrontendNotices.py:52
+msgid "heartbeat server down"
+msgstr "హార్ట్‌బీట్ సర్వర్ పనిచేయడం లేదు"
+
+#: frontend/FrontendNotices.py:52
+msgid "frontend down"
+msgstr "ఫ్రంట్‌ఎండ్ పనిచేయడం లేదు"
+
+#: frontend/FrontendNotices.py:52
+msgid "manual abort (Ctrl+Alt+Z) in the frontend"
+msgstr "ఫ్రంట్‌ఎండ్‌లో మాన్యువల్ రద్దు (Ctrl+Alt+Z)"
+
+#: frontend/FrontendNotices.py:53
+msgid "no reason given"
+msgstr "కారణం ఇవ్వలేదు"
+
+#: frontend/FrontendNotices.py:53
+msgid "first"
+msgstr "మొదటి"
+
+#: frontend/FrontendNotices.py:53
+msgid "second"
+msgstr "రెండవ"
+
+#: frontend/FrontendNotices.py:53
+msgid "third"
+msgstr "మూడవ"
+
+#: frontend/FrontendNotices.py:53
+msgid "first, second"
+msgstr "మొదటి, రెండవ"
+
+#: frontend/FrontendNotices.py:53
+msgid "second, third"
+msgstr "రెండవ, మూడవ"
+
+#: frontend/FrontendNotices.py:54
+msgid "first, second, third"
+msgstr "మొదటి, రెండవ, మూడవ"
+
+#: frontend/FrontendNotices.py:56
+msgid "Machine settings not updated: previous settings used"
+msgstr "యంత్ర సెట్టింగ్‌లు నవీకరించబడలేదు: మునుపటి సెట్టింగ్‌లు వాడబడ్డాయి"
+
+#: frontend/FrontendNotices.py:57
+msgid "Heartbeat server down: cycle aborted; next cycle on hold"
+msgstr "హార్ట్‌బీట్ సర్వర్ పనిచేయడం లేదు: సైకిల్ రద్దు; తదుపరి సైకిల్ నిలిపివేయబడింది"
+
+#: frontend/FrontendNotices.py:58
+msgid "Database down: continue till end of cycle"
+msgstr "డేటాబేస్ పనిచేయడం లేదు: సైకిల్ ముగిసే వరకు కొనసాగించండి"
+
+#: frontend/FrontendNotices.py:58
+msgid "Database down: next cycle on hold"
+msgstr "డేటాబేస్ పనిచేయడం లేదు: తదుపరి సైకిల్ నిలిపివేయబడింది"
+
+#: frontend/FrontendNotices.py:59
+msgid "QR Code not valid"
+msgstr "QR కోడ్ చెల్లదు"
+
+#: frontend/FrontendNotices.py:59
+msgid "Redis is not storing data: restart the PC"
+msgstr "Redis డేటాను నిల్వ చేయడం లేదు: PCని పునఃప్రారంభించండి"
+
+#: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
+#: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
+#: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2137
+msgid "Cancel"
+msgstr "రద్దు"
+
+#: frontend/SimplePopups.py:209 frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034
+#: frontend/SimplePopups.py:1050 frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233
+#: frontend/SimplePopups.py:1360 frontend/SimplePopups.py:1374 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
+#: frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677 frontend/SimplePopups.py:1740
+msgid "Submit"
+msgstr "సమర్పించు"
+
+#: frontend/SimplePopups.py:222
+msgid "Cancelling this operation"
+msgstr "ఈ చర్య రద్దు చేయబడుతోంది"
+
+#: frontend/SimplePopups.py:232
+msgid "No value provided. Please re-enter and submit."
+msgstr "విలువ ఇవ్వలేదు. దయచేసి మళ్ళీ నమోదు చేసి సమర్పించండి."
+
+#: frontend/SimplePopups.py:235
+#, python-brace-format
+msgid "{what} provided is {value}. Are you sure to proceed ahead ?"
+msgstr "ఇచ్చిన {what} {value}. మీరు ముందుకు కొనసాగాలనుకుంటున్నారా ?"
+
+#: frontend/SimplePopups.py:242
+msgid "Please re-enter and submit."
+msgstr "దయచేసి మళ్ళీ నమోదు చేసి సమర్పించండి."
+
+#: frontend/SimplePopups.py:519
+msgid "Password Input"
+msgstr "పాస్‌వర్డ్ ఇన్‌పుట్"
+
+#: frontend/SimplePopups.py:590
+msgid "Create Username"
+msgstr "వినియోగదారు పేరు సృష్టించండి"
+
+#: frontend/SimplePopups.py:591
+msgid "First Name"
+msgstr "మొదటి పేరు"
+
+#: frontend/SimplePopups.py:592
+msgid "Middle Name"
+msgstr "మధ్య పేరు"
+
+#: frontend/SimplePopups.py:593
+msgid "Last Name"
+msgstr "చివరి పేరు"
+
+#: frontend/SimplePopups.py:594
+msgid "Create Password"
+msgstr "పాస్‌వర్డ్ సృష్టించండి"
+
+#: frontend/SimplePopups.py:595
+msgid "Re-enter Password"
+msgstr "పాస్‌వర్డ్ మళ్ళీ నమోదు చేయండి"
+
+#: frontend/SimplePopups.py:597
+msgid "E-mail"
+msgstr "ఇ-మెయిల్"
+
+#: frontend/SimplePopups.py:598
+msgid "Mobile"
+msgstr "మొబైల్"
+
+#: frontend/SimplePopups.py:599 frontend/SimplePopups.py:602
+msgid "Role"
+msgstr "పాత్ర"
+
+#: frontend/SimplePopups.py:607
+msgid "Create New Account"
+msgstr "కొత్త ఖాతా సృష్టించండి"
+
+#: frontend/SimplePopups.py:627
+msgid "Cancelling user addition."
+msgstr "వినియోగదారుని జోడించడం రద్దు చేయబడుతోంది."
+
+#: frontend/SimplePopups.py:643
+#, python-brace-format
+msgid "Username {username} already exists. Please change and submit."
+msgstr "వినియోగదారు పేరు {username} ఇప్పటికే ఉంది. దయచేసి మార్చి సమర్పించండి."
+
+#: frontend/SimplePopups.py:668
+msgid "Username has to be at least 5 characters. Please re-enter and submit."
+msgstr "వినియోగదారు పేరు కనీసం 5 అక్షరాలు ఉండాలి. దయచేసి మళ్ళీ నమోదు చేసి సమర్పించండి."
+
+#: frontend/SimplePopups.py:682
+msgid "The 2 password entries do not match. Please re-enter and submit."
+msgstr "రెండు పాస్‌వర్డ్‌లు సరిపోలడం లేదు. దయచేసి మళ్ళీ నమోదు చేసి సమర్పించండి."
+
+#: frontend/SimplePopups.py:696
+msgid "The password must have at least 6 characters."
+msgstr "పాస్‌వర్డ్‌లో కనీసం 6 అక్షరాలు ఉండాలి."
+
+#: frontend/SimplePopups.py:710
+msgid "At least 1 of first, middle, or last name is needed."
+msgstr "మొదటి, మధ్య లేదా చివరి పేరులో కనీసం ఒకటి అవసరం."
+
+#: frontend/SimplePopups.py:713
+#, python-brace-format
+msgid ""
+"Username : {username}\n"
+"First Name : {firstname}\n"
+"Middle Name : {middlename}\n"
+"Last Name: {lastname}\n"
+"email : {email}\n"
+"Mobile : {mobile}\n"
+"Role : {role}"
+msgstr ""
+"వినియోగదారు పేరు : {username}\n"
+"మొదటి పేరు : {firstname}\n"
+"మధ్య పేరు : {middlename}\n"
+"చివరి పేరు: {lastname}\n"
+"ఇ-మెయిల్ : {email}\n"
+"మొబైల్ : {mobile}\n"
+"పాత్ర : {role}"
+
+#: frontend/SimplePopups.py:731 frontend/SimplePopups.py:755
+msgid "Account could not be created. Likely reason is a database access problem."
+msgstr "ఖాతా సృష్టించలేకపోయాం. డేటాబేస్ యాక్సెస్ సమస్య కావచ్చు."
+
+#: frontend/SimplePopups.py:736
+msgid "Account could not be created. User id already exists"
+msgstr "ఖాతా సృష్టించలేకపోయాం. వినియోగదారు ఐడి ఇప్పటికే ఉంది"
+
+#: frontend/SimplePopups.py:770
+msgid "Please re-enter / re-check and submit."
+msgstr "దయచేసి మళ్ళీ నమోదు చేసి / తనిఖీ చేసి సమర్పించండి."
+
+#: frontend/SimplePopups.py:923
+msgid "Current Password"
+msgstr "ప్రస్తుత పాస్‌వర్డ్"
+
+#: frontend/SimplePopups.py:925 frontend/SimplePopups.py:1030 frontend/SimplePopups.py:1046
+msgid "Enter New Password"
+msgstr "కొత్త పాస్‌వర్డ్ నమోదు చేయండి"
+
+#: frontend/SimplePopups.py:927 frontend/SimplePopups.py:1032 frontend/SimplePopups.py:1048
+msgid "Re-enter New Password"
+msgstr "కొత్త పాస్‌వర్డ్ మళ్ళీ నమోదు చేయండి"
+
+#: frontend/SimplePopups.py:932
+#, python-brace-format
+msgid "Change Password for user : {user}"
+msgstr "వినియోగదారు కోసం పాస్‌వర్డ్ మార్చండి : {user}"
+
+#: frontend/SimplePopups.py:955 frontend/SimplePopups.py:1112
+#, python-brace-format
+msgid "Changing password for {user}"
+msgstr "{user} కోసం పాస్‌వర్డ్ మారుస్తోంది"
+
+#: frontend/SimplePopups.py:965 frontend/SimplePopups.py:1107
+msgid "Minimum length of password should be 6 characters. Enter data again."
+msgstr "పాస్‌వర్డ్ కనీస పొడవు 6 అక్షరాలు ఉండాలి. మళ్ళీ నమోదు చేయండి."
+
+#: frontend/SimplePopups.py:971
+msgid "Current password does not match. Enter data again."
+msgstr "ప్రస్తుత పాస్‌వర్డ్ సరిపోలడం లేదు. మళ్ళీ నమోదు చేయండి."
+
+#: frontend/SimplePopups.py:977 frontend/SimplePopups.py:1101
+msgid "The 2 new passwords do not match. Enter data again."
+msgstr "రెండు కొత్త పాస్‌వర్డ్‌లు సరిపోలడం లేదు. మళ్ళీ నమోదు చేయండి."
+
+#: frontend/SimplePopups.py:983
+msgid "The new password should not be same as previous password. Enter data again."
+msgstr "కొత్త పాస్‌వర్డ్ మునుపటి పాస్‌వర్డ్‌లా ఉండకూడదు. మళ్ళీ నమోదు చేయండి."
+
+#: frontend/SimplePopups.py:1018
+msgid "No users available in database for changing password"
+msgstr "పాస్‌వర్డ్ మార్చడానికి డేటాబేస్‌లో వినియోగదారులు లేరు"
+
+#: frontend/SimplePopups.py:1027 frontend/SimplePopups.py:1042
+msgid "Username"
+msgstr "వినియోగదారు పేరు"
+
+#: frontend/SimplePopups.py:1038
+msgid "No operators available in database for changing password"
+msgstr "పాస్‌వర్డ్ మార్చడానికి డేటాబేస్‌లో ఆపరేటర్లు లేరు"
+
+#: frontend/SimplePopups.py:1053 frontend/SimplePopups.py:1168 frontend/SimplePopups.py:1377
+#, python-brace-format
+msgid "Unknown Role : {role}"
+msgstr "తెలియని పాత్ర : {role}"
+
+#: frontend/SimplePopups.py:1065
+msgid "Change Password for users : "
+msgstr "వినియోగదారుల కోసం పాస్‌వర్డ్ మార్చండి : "
+
+#: frontend/SimplePopups.py:1142 frontend/SimplePopups.py:1157
+msgid "No users registered in database"
+msgstr "డేటాబేస్‌లో వినియోగదారులు నమోదు కాలేదు"
+
+#: frontend/SimplePopups.py:1150 frontend/SimplePopups.py:1161 frontend/SimplePopups.py:1230 frontend/SimplePopups.py:1355
+#: frontend/SimplePopups.py:1368
+msgid "Username : "
+msgstr "వినియోగదారు పేరు : "
+
+#: frontend/SimplePopups.py:1188
+#, python-brace-format
+msgid "Inactivate user {username}. Are you sure ?"
+msgstr "వినియోగదారు {username}ని నిష్క్రియం చేయాలా. మీరు ఖచ్చితంగా ఉన్నారా ?"
+
+#: frontend/SimplePopups.py:1195
+#, python-brace-format
+msgid "Inactivating user {username}"
+msgstr "వినియోగదారు {username}ని నిష్క్రియం చేస్తోంది"
+
+#: frontend/SimplePopups.py:1200
+#, python-brace-format
+msgid "Leaving {username} activated"
+msgstr "{username} సక్రియంగానే ఉంచబడుతోంది"
+
+#: frontend/SimplePopups.py:1223
+msgid "Currently there are no inactive users"
+msgstr "ప్రస్తుతం నిష్క్రియ వినియోగదారులు లేరు"
+
+#: frontend/SimplePopups.py:1235
+msgid "Activate User"
+msgstr "వినియోగదారుని సక్రియం చేయండి"
+
+#: frontend/SimplePopups.py:1251
+#, python-brace-format
+msgid "Activate user {username}. Are you sure ?"
+msgstr "వినియోగదారు {username}ని సక్రియం చేయాలా. మీరు ఖచ్చితంగా ఉన్నారా ?"
+
+#: frontend/SimplePopups.py:1258
+#, python-brace-format
+msgid "Activating user {username}"
+msgstr "వినియోగదారు {username}ని సక్రియం చేస్తోంది"
+
+#: frontend/SimplePopups.py:1265
+#, python-brace-format
+msgid "Leaving {username} inactivated"
+msgstr "{username} నిష్క్రియంగానే ఉంచబడుతోంది"
+
+#: frontend/SimplePopups.py:1346
+msgid "No users available in database for changing role"
+msgstr "పాత్ర మార్చడానికి డేటాబేస్‌లో వినియోగదారులు లేరు"
+
+#: frontend/SimplePopups.py:1358 frontend/SimplePopups.py:1372
+msgid "Change Role to :"
+msgstr "పాత్రను ఇలా మార్చండి :"
+
+#: frontend/SimplePopups.py:1364
+msgid "No operators available in database for changing role"
+msgstr "పాత్ర మార్చడానికి డేటాబేస్‌లో ఆపరేటర్లు లేరు"
+
+#: frontend/SimplePopups.py:1381
+msgid "Change Role"
+msgstr "పాత్ర మార్చండి"
+
+#: frontend/SimplePopups.py:1400
+#, python-brace-format
+msgid "Change role of user {username} to {role}"
+msgstr "వినియోగదారు {username} పాత్రను {role}గా మార్చండి"
+
+#: frontend/SimplePopups.py:1405
+#, python-brace-format
+msgid "Changing role for {username}"
+msgstr "{username} పాత్రను మారుస్తోంది"
+
+#: frontend/SimplePopups.py:1414
+#, python-brace-format
+msgid "Role not changed for {username}"
+msgstr "{username} పాత్ర మార్చబడలేదు"
+
+#: frontend/SimplePopups.py:1439
+msgid "Production Report Needed From Date : "
+msgstr "ఉత్పత్తి నివేదిక కావలసిన ప్రారంభ తేదీ : "
+
+#: frontend/SimplePopups.py:1440 frontend/SimplePopups.py:1443 frontend/SimplePopups.py:1522 frontend/SimplePopups.py:1525
+msgid "Select Date"
+msgstr "తేదీ ఎంచుకోండి"
+
+#: frontend/SimplePopups.py:1442
+msgid "Production Report Needed To Date : "
+msgstr "ఉత్పత్తి నివేదిక కావలసిన ముగింపు తేదీ : "
+
+#: frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527 frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677
+#: frontend/SimplePopups.py:1740
+msgid "Clear"
+msgstr "క్లియర్"
+
+#: frontend/SimplePopups.py:1448
+msgid " Generate production report for a period"
+msgstr " ఒక వ్యవధికి ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1460 frontend/SimplePopups.py:1545 frontend/SimplePopups.py:1628 frontend/SimplePopups.py:1696
+#: frontend/SimplePopups.py:1754
+msgid ""
+"Cancelling.\n"
+"No report generated."
+msgstr ""
+"రద్దు చేయబడుతోంది.\n"
+"నివేదిక తయారు కాలేదు."
+
+#: frontend/SimplePopups.py:1474 frontend/SimplePopups.py:1560
+msgid "'To Date' cannot be less than 'From Date'"
+msgstr "'ముగింపు తేదీ' 'ప్రారంభ తేదీ' కంటే ముందు ఉండకూడదు"
+
+#: frontend/SimplePopups.py:1478
+#, python-brace-format
+msgid ""
+"Generate summary report for period (both days inclusive):\n"
+"StartingDate : {fromDate}\n"
+"End date : {toDate}"
+msgstr ""
+"వ్యవధికి సారాంశ నివేదిక తయారుచేయండి (రెండు రోజులు కలిపి):\n"
+"ప్రారంభ తేదీ : {fromDate}\n"
+"ముగింపు తేదీ : {toDate}"
+
+#: frontend/SimplePopups.py:1487 frontend/SimplePopups.py:1574 frontend/SimplePopups.py:1642 frontend/SimplePopups.py:1710
+#: frontend/SimplePopups.py:1767
+#, python-brace-format
+msgid "Report saved to {file}"
+msgstr "నివేదిక {file}లో సేవ్ చేయబడింది"
+
+#: frontend/SimplePopups.py:1492 frontend/SimplePopups.py:1494 frontend/SimplePopups.py:1579 frontend/SimplePopups.py:1581
+#: frontend/SimplePopups.py:1647 frontend/SimplePopups.py:1649 frontend/SimplePopups.py:1715 frontend/SimplePopups.py:1717
+#: frontend/SimplePopups.py:1772 frontend/SimplePopups.py:1774
+msgid "Report generation failed.\n"
+msgstr "నివేదిక తయారీ విఫలమైంది.\n"
+
+#: frontend/SimplePopups.py:1497 frontend/SimplePopups.py:1584 frontend/SimplePopups.py:1653 frontend/SimplePopups.py:1720
+#: frontend/SimplePopups.py:1777
+msgid ""
+"Cancelling.\n"
+"Please choose dates again."
+msgstr ""
+"రద్దు చేయబడుతోంది.\n"
+"దయచేసి మళ్ళీ తేదీలు ఎంచుకోండి."
+
+#: frontend/SimplePopups.py:1517 frontend/SimplePopups.py:1604
+msgid "Choose Model for which you want to generate report : "
+msgstr "నివేదిక తయారుచేయవలసిన మోడల్‌ను ఎంచుకోండి : "
+
+#: frontend/SimplePopups.py:1521
+msgid "From Date : "
+msgstr "ప్రారంభ తేదీ : "
+
+#: frontend/SimplePopups.py:1524
+msgid "To Date : "
+msgstr "ముగింపు తేదీ : "
+
+#: frontend/SimplePopups.py:1530
+msgid " Generate production report for a model for a period"
+msgstr " ఒక వ్యవధికి ఒక మోడల్ ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1564
+#, python-brace-format
+msgid ""
+"Generate report for model {model} for period (both days inclusive):\n"
+"StartingDate : {fromDate}\n"
+"End date : {toDate}"
+msgstr ""
+"మోడల్ {model} కోసం వ్యవధికి నివేదిక తయారుచేయండి (రెండు రోజులు కలిపి):\n"
+"ప్రారంభ తేదీ : {fromDate}\n"
+"ముగింపు తేదీ : {toDate}"
+
+#: frontend/SimplePopups.py:1611
+msgid " Generate production report for a model"
+msgstr " ఒక మోడల్ ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1634
+#, python-brace-format
+msgid "Generate report for model {model}"
+msgstr "మోడల్ {model} కోసం నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1673
+msgid "Choose Model for which you want to generate today's report : "
+msgstr "ఈరోజు నివేదిక తయారుచేయవలసిన మోడల్‌ను ఎంచుకోండి : "
+
+#: frontend/SimplePopups.py:1680
+msgid " Generate today's production report for a model"
+msgstr " ఒక మోడల్ కోసం ఈరోజు ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1702
+#, python-brace-format
+msgid "Generate today's report for model {model}"
+msgstr "మోడల్ {model} కోసం ఈరోజు నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1739
+msgid "Generate today's full production report "
+msgstr "ఈరోజు పూర్తి ఉత్పత్తి నివేదిక తయారుచేయండి "
+
+#: frontend/SimplePopups.py:1743
+msgid " Generate today's production report for ALL models"
+msgstr " అన్ని మోడళ్ల కోసం ఈరోజు ఉత్పత్తి నివేదిక తయారుచేయండి"
+
+#: frontend/SimplePopups.py:1812
+msgid "Rotation RPM (20 - 40)"
+msgstr "భ్రమణ RPM (20 - 40)"
+
+#: frontend/SimplePopups.py:1813
+msgid "Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"
+msgstr "బిగించే టార్క్ 1 సెట్‌పాయింట్, Nm (0.01 - 19.99)"
+
+#: frontend/SimplePopups.py:1814
+msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
+msgstr "బిగించే టార్క్ 2 సెట్‌పాయింట్, Nm (0.01 - 19.99)"
+
+#: frontend/SimplePopups.py:1815
+msgid "No. of Rotations in 1st Round (1 - 4)"
+msgstr "1వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
+
+#: frontend/SimplePopups.py:1816
+msgid "No. of Rotations in 2nd Round (1 - 4)"
+msgstr "2వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
+
+#: frontend/SimplePopups.py:1821
+#, python-brace-format
+msgid "Initial Tightening Speed, rpm ({range})"
+msgstr "ప్రారంభ బిగింపు వేగం, rpm ({range})"
+
+#: frontend/SimplePopups.py:1822
+#, python-brace-format
+msgid "Final Tightening Speed, rpm ({range}, < initial)"
+msgstr "చివరి బిగింపు వేగం, rpm ({range}, < ప్రారంభ)"
+
+#: frontend/SimplePopups.py:1823
+#, python-brace-format
+msgid "Initial Hub Rotation Speed, rpm ({range})"
+msgstr "ప్రారంభ హబ్ భ్రమణ వేగం, rpm ({range})"
+
+#: frontend/SimplePopups.py:1824
+#, python-brace-format
+msgid "Final Hub Rotation Speed, rpm ({range})"
+msgstr "చివరి హబ్ భ్రమణ వేగం, rpm ({range})"
+
+#: frontend/SimplePopups.py:1825
+#, python-brace-format
+msgid "Speed Changeover Torque, Nm ({range}, < Torque 1)"
+msgstr "వేగ మార్పు టార్క్, Nm ({range}, < టార్క్ 1)"
+
+#: frontend/SimplePopups.py:1840
+msgid "Order of Rotations for LHS"
+msgstr "LHS కోసం భ్రమణాల క్రమం"
+
+#: frontend/SimplePopups.py:1841
+msgid "Order of Rotations for RHS"
+msgstr "RHS కోసం భ్రమణాల క్రమం"
+
+#: frontend/SimplePopups.py:1847
+msgid "Bypass Component Press and Second Tightening"
+msgstr "కాంపోనెంట్ ప్రెస్ మరియు రెండవ బిగింపును బైపాస్ చేయండి"
+
+#: frontend/SimplePopups.py:1882
+msgid "Enter the password to open the machine settings"
+msgstr "యంత్ర సెట్టింగ్‌లు తెరవడానికి పాస్‌వర్డ్ నమోదు చేయండి"
+
+#: frontend/SimplePopups.py:1886
+msgid "Wrong password: machine settings not opened"
+msgstr "తప్పు పాస్‌వర్డ్: యంత్ర సెట్టింగ్‌లు తెరవబడలేదు"
+
+#: frontend/SimplePopups.py:1895
+msgid "(no change)"
+msgstr "(మార్పు లేదు)"
+
+#: frontend/SimplePopups.py:1896
+#, python-brace-format
+msgid ""
+"Change the machine settings for {model}:\n"
+"\n"
+"{changes}\n"
+"\n"
+"Entering the password confirms this change.\n"
+"Enter the machine settings password:"
+msgstr ""
+"{model} కోసం యంత్ర సెట్టింగ్‌లు మార్చండి:\n"
+"\n"
+"{changes}\n"
+"\n"
+"పాస్‌వర్డ్ నమోదు చేయడం ఈ మార్పును నిర్ధారిస్తుంది.\n"
+"యంత్ర సెట్టింగ్‌ల పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/SimplePopups.py:1901
+msgid "Wrong password: machine settings not changed"
+msgstr "తప్పు పాస్‌వర్డ్: యంత్ర సెట్టింగ్‌లు మార్చబడలేదు"
+
+#: frontend/SimplePopups.py:1907
+#, python-brace-format
+msgid ""
+"'Bypass Component Press and Second Tightening' -> {value} for {model}.\n"
+"\n"
+"Entering the password confirms this change.\n"
+"Enter the bypass password:"
+msgstr ""
+"'కాంపోనెంట్ ప్రెస్ మరియు రెండవ బిగింపును బైపాస్ చేయండి' -> {model} కోసం {value}.\n"
+"\n"
+"పాస్‌వర్డ్ నమోదు చేయడం ఈ మార్పును నిర్ధారిస్తుంది.\n"
+"బైపాస్ పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/SimplePopups.py:1912
+msgid "Wrong bypass password: machine settings not changed"
+msgstr "తప్పు బైపాస్ పాస్‌వర్డ్: యంత్ర సెట్టింగ్‌లు మార్చబడలేదు"
+
+#: frontend/SimplePopups.py:1929
+msgid "A component is in the cycle: reboot the camera only between components (while the QR code is awaited)"
+msgstr "ఒక కాంపోనెంట్ సైకిల్‌లో ఉంది: కెమెరాను కాంపోనెంట్ల మధ్య మాత్రమే రీబూట్ చేయండి (QR కోడ్ కోసం ఎదురుచూస్తున్నప్పుడు)"
+
+#: frontend/SimplePopups.py:1936
+#, python-brace-format
+msgid ""
+"Reboot the camera ({ip}).\n"
+"\n"
+"The camera restarts; its picture is back after about one to two minutes.\n"
+"\n"
+"Entering the password is the final confirmation to reboot the camera.\n"
+"Enter the machine settings password:"
+msgstr ""
+"కెమెరాను రీబూట్ చేయండి ({ip}).\n"
+"\n"
+"కెమెరా పునఃప్రారంభమవుతుంది; దాని చిత్రం సుమారు ఒకటి నుండి రెండు నిమిషాల్లో తిరిగి వస్తుంది.\n"
+"\n"
+"పాస్‌వర్డ్ నమోదు చేయడం కెమెరాను రీబూట్ చేయడానికి చివరి నిర్ధారణ.\n"
+"యంత్ర సెట్టింగ్‌ల పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/SimplePopups.py:1942
+msgid "Wrong password: the camera was not rebooted"
+msgstr "తప్పు పాస్‌వర్డ్: కెమెరా రీబూట్ కాలేదు"
+
+#: frontend/SimplePopups.py:1970
+msgid "The camera is rebooting. Its picture is back after about one to two minutes."
+msgstr "కెమెరా రీబూట్ అవుతోంది. దాని చిత్రం సుమారు ఒకటి నుండి రెండు నిమిషాల్లో తిరిగి వస్తుంది."
+
+#: frontend/SimplePopups.py:1972
+#, python-brace-format
+msgid "The camera could not be rebooted: {reason}"
+msgstr "కెమెరాను రీబూట్ చేయలేకపోయాం: {reason}"
+
+#: frontend/SimplePopups.py:1983
+#, python-brace-format
+msgid ""
+"Split pin and washer check -> {value}.\n"
+"\n"
+"Entering the password confirms this change.\n"
+"Enter the machine settings password:"
+msgstr ""
+"స్ప్లిట్ పిన్ మరియు వాషర్ తనిఖీ -> {value}.\n"
+"\n"
+"పాస్‌వర్డ్ నమోదు చేయడం ఈ మార్పును నిర్ధారిస్తుంది.\n"
+"యంత్ర సెట్టింగ్‌ల పాస్‌వర్డ్ నమోదు చేయండి:"
+
+#: frontend/SimplePopups.py:1984
+msgid "ON"
+msgstr "ఆన్"
+
+#: frontend/SimplePopups.py:1984
+msgid "OFF"
+msgstr "ఆఫ్"
+
+#: frontend/SimplePopups.py:1988
+msgid "Wrong password: the split pin and washer check not changed"
+msgstr "తప్పు పాస్‌వర్డ్: స్ప్లిట్ పిన్ మరియు వాషర్ తనిఖీ మార్చబడలేదు"
+
+#: frontend/SimplePopups.py:1991
+msgid "The split pin and washer check could not be changed (Redis)"
+msgstr "స్ప్లిట్ పిన్ మరియు వాషర్ తనిఖీని మార్చలేకపోయాం (Redis)"
+
+#: frontend/SimplePopups.py:2025
+#, python-brace-format
+msgid "{name}: at most 2 decimals"
+msgstr "{name}: గరిష్ఠంగా 2 దశాంశాలు"
+
+#: frontend/SimplePopups.py:2029
+#, python-brace-format
+msgid "{name}: '{text}' is not a valid whole number"
+msgstr "{name}: '{text}' చెల్లుబాటు అయ్యే పూర్ణ సంఖ్య కాదు"
+
+#: frontend/SimplePopups.py:2029 frontend/SimplePopups.py:2067
+#, python-brace-format
+msgid "{name}: '{text}' is not a valid number"
+msgstr "{name}: '{text}' చెల్లుబాటు అయ్యే సంఖ్య కాదు"
+
+#: frontend/SimplePopups.py:2036 frontend/SimplePopups.py:2064
+#, python-brace-format
+msgid "{name}: '{text}' is not one of {allowed}"
+msgstr "{name}: '{text}' {allowed}లో ఒకటి కాదు"
+
+#: frontend/SimplePopups.py:2054
+#, python-brace-format
+msgid "{name}: {value} must be below {other} ({limit})"
+msgstr "{name}: {value} {other} ({limit}) కంటే తక్కువగా ఉండాలి"
+
+#: frontend/SimplePopups.py:2058
+#, python-brace-format
+msgid "{name}: {value} is outside {range}"
+msgstr "{name}: {value} {range} బయట ఉంది"
+
+#: frontend/SimplePopups.py:2061
+#, python-brace-format
+msgid "{name}: {value} has more than {decimals} decimals"
+msgstr "{name}: {value}లో {decimals} కంటే ఎక్కువ దశాంశాలు ఉన్నాయి"
+
+#: frontend/SimplePopups.py:2069
+#, python-brace-format
+msgid "{name}: missing"
+msgstr "{name}: లేదు"
+
+#: frontend/SimplePopups.py:2084
+msgid "Only an Administrator or a Supervisor can change the machine settings"
+msgstr "అడ్మినిస్ట్రేటర్ లేదా సూపర్‌వైజర్ మాత్రమే యంత్ర సెట్టింగ్‌లను మార్చగలరు"
+
+#: frontend/SimplePopups.py:2094
+msgid "No models found in qrcode.partmapping.N of the properties file"
+msgstr "ప్రాపర్టీస్ ఫైల్‌లోని qrcode.partmapping.Nలో మోడళ్లు కనబడలేదు"
+
+#: frontend/SimplePopups.py:2108
+#, python-brace-format
+msgid "In force for {model} since {since} (set by {user})"
+msgstr "{model} కోసం {since} నుండి అమలులో ఉంది ({user} సెట్ చేశారు)"
+
+#: frontend/SimplePopups.py:2110
+#, python-brace-format
+msgid "Default settings for {model}"
+msgstr "{model} కోసం డిఫాల్ట్ సెట్టింగ్‌లు"
+
+#: frontend/SimplePopups.py:2113
+msgid "Model"
+msgstr "మోడల్"
+
+#: frontend/SimplePopups.py:2136
+msgid "New settings apply from the next component of the chosen model."
+msgstr "కొత్త సెట్టింగ్‌లు ఎంచుకున్న మోడల్ యొక్క తదుపరి కాంపోనెంట్ నుండి వర్తిస్తాయి."
+
+#: frontend/SimplePopups.py:2137
+msgid "Save"
+msgstr "సేవ్ చేయండి"
+
+#: frontend/SimplePopups.py:2137
+msgid "Reset"
+msgstr "రీసెట్"
+
+#: frontend/SimplePopups.py:2139
+msgid "Reboot Camera"
+msgstr "కెమెరా రీబూట్"
+
+#: frontend/SimplePopups.py:2140
+msgid "Only between components; the password is asked again as the final confirmation."
+msgstr "కాంపోనెంట్ల మధ్య మాత్రమే; చివరి నిర్ధారణగా పాస్‌వర్డ్ మళ్ళీ అడుగుతారు."
+
+#: frontend/SimplePopups.py:2142
+msgid "Split Pin and Washer Check"
+msgstr "స్ప్లిట్ పిన్ మరియు వాషర్ తనిఖీ"
+
+#: frontend/SimplePopups.py:2144
+msgid "Applies at once to every model; OFF again at every start. The password is asked again."
+msgstr "ప్రతి మోడల్‌కు వెంటనే వర్తిస్తుంది; ప్రతి ప్రారంభంలో మళ్ళీ ఆఫ్. పాస్‌వర్డ్ మళ్ళీ అడుగుతారు."
+
+#: frontend/SimplePopups.py:2184
+#, python-brace-format
+msgid ""
+"Machine settings for {model} saved.\n"
+"They apply from the next {model} component."
+msgstr ""
+"{model} కోసం యంత్ర సెట్టింగ్‌లు సేవ్ చేయబడ్డాయి.\n"
+"అవి తదుపరి {model} కాంపోనెంట్ నుండి వర్తిస్తాయి."
+
+#: frontend/SimplePopups.py:2186
+msgid "Could not save the machine settings"
+msgstr "యంత్ర సెట్టింగ్‌లను సేవ్ చేయలేకపోయాం"
+
+#: frontend/SimplePopups.py:2189
+#, python-brace-format
+msgid "Machine settings: {error}"
+msgstr "యంత్ర సెట్టింగ్‌లు: {error}"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:41
+msgid "Knuckle Check"
+msgstr "నకల్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:41
+msgid ""
+"Knuckle\n"
+"Check"
+msgstr ""
+"నకల్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:43
+msgid "Hub Check"
+msgstr "హబ్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:46
+msgid "Top Bearing Check"
+msgstr "పై బేరింగ్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:46
+msgid ""
+"Second\n"
+"Bearing\n"
+"Check"
+msgstr ""
+"రెండవ\n"
+"బేరింగ్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:49
+msgid "Nut & Washer Check"
+msgstr "నట్ & వాషర్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:49
+msgid ""
+"Nut &\n"
+"Plate Washer\n"
+"Check"
+msgstr ""
+"నట్ &\n"
+"ప్లేట్ వాషర్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:52
+msgid "Tightening Torque 1"
+msgstr "బిగించే టార్క్ 1"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:52
+msgid ""
+"Tightening\n"
+"Torque 1"
+msgstr ""
+"బిగించే\n"
+"టార్క్ 1"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:55
+msgid "Bung - Comp Press"
+msgstr "బంగ్ - కాంప్ ప్రెస్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:55
+msgid ""
+"Place\n"
+"Bung for\n"
+" Component Press"
+msgstr ""
+"కాంపోనెంట్ ప్రెస్‌కు\n"
+"బంగ్\n"
+" ఉంచండి"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:58
+msgid "Component Press"
+msgstr "కాంపోనెంట్ ప్రెస్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:58
+msgid ""
+"Component\n"
+"Press"
+msgstr ""
+"కాంపోనెంట్\n"
+"ప్రెస్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:61
+msgid "Remove bung"
+msgstr "బంగ్ తీసివేయండి"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:61
+msgid ""
+"Remove\n"
+"Bung"
+msgstr ""
+"బంగ్\n"
+"తీసివేయండి"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:64
+msgid "Tightening Torque 2"
+msgstr "బిగించే టార్క్ 2"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:64
+msgid ""
+"Tightening\n"
+"Torque 2"
+msgstr ""
+"బిగించే\n"
+"టార్క్ 2"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:67
+msgid "Split Pin & Washer"
+msgstr "స్ప్లిట్ పిన్ & వాషర్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:67
+msgid ""
+"Split Pin\n"
+"And\n"
+"Washer\n"
+"Check"
+msgstr ""
+"స్ప్లిట్ పిన్\n"
+"మరియు\n"
+"వాషర్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:70
+msgid "Cap Check"
+msgstr "క్యాప్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:70
+msgid ""
+"Cap\n"
+"Check"
+msgstr ""
+"క్యాప్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:72
+msgid "Bung Check"
+msgstr "బంగ్ తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:72
+msgid ""
+"Bung\n"
+"Check"
+msgstr ""
+"బంగ్\n"
+"తనిఖీ"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:74
+msgid "Cap Press Result"
+msgstr "క్యాప్ ప్రెస్ ఫలితం"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:74
+msgid ""
+"Cap\n"
+"Press\n"
+"Result"
+msgstr ""
+"క్యాప్\n"
+"ప్రెస్\n"
+"ఫలితం"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:77
+msgid "Free Rotation Torque"
+msgstr "స్వేచ్ఛా భ్రమణ టార్క్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:77
+msgid ""
+"Free\n"
+"Rotation\n"
+"Torque"
+msgstr ""
+"స్వేచ్ఛా\n"
+"భ్రమణ\n"
+"టార్క్"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
+msgid "Rotation Done"
+msgstr "భ్రమణం పూర్తయింది"
+
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
+msgid "Rotation Not Done"
+msgstr "భ్రమణం కాలేదు"
+
+#. window.title
+#: ApplicationConfiguration.properties
+msgid "Ashok Leyland - Vision System for Acceptance / Rejection of Front Axle Knuckle-Hub-Disc Assembly"
+msgstr "అశోక్ లేలాండ్ - ఫ్రంట్ యాక్సిల్ నకల్-హబ్-డిస్క్ అసెంబ్లీ అంగీకారం / తిరస్కరణ కోసం విజన్ సిస్టమ్"
+
+#. state.1.instruction
+#. state.2.instruction
+#: ApplicationConfiguration.properties
+msgid "Place KNUCKLE on Fixture. Scan QR CODE on the Knuckle"
+msgstr "ఫిక్స్చర్‌పై నకల్ ఉంచండి. నకల్‌పై ఉన్న QR కోడ్‌ను స్కాన్ చేయండి"
+
+#. state.3.instruction
+#. state.4.instruction
+#: ApplicationConfiguration.properties
+msgid "PRESS BOTH BUTTONS to take picture of KNUCKLE and evaluate"
+msgstr "నకల్ చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.5.instruction
+#. state.6.instruction
+#: ApplicationConfiguration.properties
+msgid "Put assembled HUB, with bottom BEARING on KNUCKLE. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "కింది బేరింగ్‌తో అసెంబుల్ చేసిన హబ్‌ను నకల్‌పై ఉంచండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.7.instruction
+#. state.8.instruction
+#: ApplicationConfiguration.properties
+msgid "Place top BEARING on the HUB. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "హబ్‌పై పై బేరింగ్ ఉంచండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.9.instruction
+#. state.10.instruction
+#: ApplicationConfiguration.properties
+msgid ""
+"Place PLATE-WASHER and screw the NUT FOR 5-6 TURNS. Mark the top of bolts with BLUE. PRESS both buttons to take "
+"picture and evaluate"
+msgstr ""
+"ప్లేట్-వాషర్ ఉంచి నట్‌ను 5-6 సార్లు తిప్పండి. బోల్ట్‌ల పైభాగాన్ని నీలం రంగుతో గుర్తించండి. చిత్రం తీసి అంచనా "
+"వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.11.instruction
+#. state.12.instruction
+#: ApplicationConfiguration.properties
+msgid "PRESS BOTH BUTTONS till the component crosses the curtain. Awaiting READING TORQUE for 1st round of NUT TIGHTENING"
+msgstr "కాంపోనెంట్ కర్టెన్ దాటే వరకు రెండు బటన్లను నొక్కండి. నట్ బిగింపు 1వ రౌండ్ టార్క్ రీడింగ్ కోసం ఎదురుచూస్తోంది"
+
+#. state.13.instruction
+#. state.14.instruction
+#: ApplicationConfiguration.properties
+msgid "Place BUNG on COMPONENT. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "కాంపోనెంట్‌పై బంగ్ ఉంచండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.15.instruction
+#: ApplicationConfiguration.properties
+msgid "Awaiting COMPONENT PRESS completion"
+msgstr "కాంపోనెంట్ ప్రెస్ పూర్తి కావడానికి ఎదురుచూస్తోంది"
+
+#. state.16.instruction
+#. state.17.instruction
+#: ApplicationConfiguration.properties
+msgid "Remove BUNG from COMPONENT. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "కాంపోనెంట్ నుండి బంగ్ తీసివేయండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.18.instruction
+#. state.19.instruction
+#: ApplicationConfiguration.properties
+msgid "PRESS BOTH BUTTONS till the component crosses the curtain. Awaiting READING TORQUE for 2nd round of NUT TIGHTENING"
+msgstr "కాంపోనెంట్ కర్టెన్ దాటే వరకు రెండు బటన్లను నొక్కండి. నట్ బిగింపు 2వ రౌండ్ టార్క్ రీడింగ్ కోసం ఎదురుచూస్తోంది"
+
+#. state.20.instruction
+#. state.21.instruction
+#: ApplicationConfiguration.properties
+msgid ""
+"Assemble WASHER and SPLIT PIN. Mark Washer in YELLOW and Split Pin in BLUE. PRESS BOTH BUTTONS to take picture and "
+"evaluate"
+msgstr ""
+"వాషర్ మరియు స్ప్లిట్ పిన్ అసెంబుల్ చేయండి. వాషర్‌ను పసుపు రంగుతో, స్ప్లిట్ పిన్‌ను నీలం రంగుతో గుర్తించండి. చిత్రం "
+"తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.22.instruction
+#. state.23.instruction
+#: ApplicationConfiguration.properties
+msgid "Place CAP on SPLIT PIN. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "స్ప్లిట్ పిన్‌పై క్యాప్ ఉంచండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.24.instruction
+#. state.25.instruction
+#: ApplicationConfiguration.properties
+msgid "Place BUNG on CAP. PRESS BOTH BUTTONS to take picture and evaluate"
+msgstr "క్యాప్‌పై బంగ్ ఉంచండి. చిత్రం తీసి అంచనా వేయడానికి రెండు బటన్లను నొక్కండి"
+
+#. state.26.instruction
+#: ApplicationConfiguration.properties
+msgid "Awaiting CAP PRESS completion"
+msgstr "క్యాప్ ప్రెస్ పూర్తి కావడానికి ఎదురుచూస్తోంది"
+
+#. state.27.instruction
+#. state.28.instruction
+#: ApplicationConfiguration.properties
+msgid "Awaiting READING TORQUE after FREE ROTATION"
+msgstr "స్వేచ్ఛా భ్రమణం తర్వాత టార్క్ రీడింగ్ కోసం ఎదురుచూస్తోంది"
+

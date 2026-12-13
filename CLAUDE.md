@@ -100,13 +100,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   through `expectOneOf`), is logged once per process (`[Configuration] ...`, `reportConfigurationProblem`) and the
   default used; a valid value logs nothing (CHANGES 157).
 - `costhetaio/siemens/IOServerProperties.yaml`: Siemens rack / slot / PDU and tag addresses.
-- Frontend languages (CHANGES 156): English, Kannada, Tamil, Hindi on the main screen and its dialogs only; catalogues
-  `Internal/locale/<kn|ta|hi>/LC_MESSAGES/frontend.po` (Babel; English text = message id); the choice in
+- Frontend languages (CHANGES 156; Telugu CHANGES 485): English, Kannada, Tamil, Hindi, Telugu on the main screen and its
+  dialogs only - the one list is `FrontendI18n.LANGUAGES` (dropdown, tooltip, catalogue tool, dry runs); catalogues
+  `Internal/locale/<kn|ta|hi|te>/LC_MESSAGES/frontend.po` (Babel; English text = message id); the choice in
   `Internal/frontend_language.txt` (not in git). Mark new frontend texts with `tr` / `trf` / `N_` / `bind`, then run
   `test/i18n/update_frontend_catalogues.py` and translate the new entries; results, button keys, logs and the DB stay
   English. The Indic translations are drafts awaiting a native speaker's review. Main-screen fonts are fitted per
-  family with every text measured (`fittingPointSize`, QFontMetrics), then `language.<english|kannada|tamil|hindi>.
-  fontsize.adjustment` added (0 / -2 / 0 / -2; CHANGES 157, 158). The QR code line: fitted once in English to
+  family with every text measured (`fittingPointSize`, QFontMetrics), then `language.<english|kannada|tamil|hindi|telugu>.
+  fontsize.adjustment` added (0 / -2 / 0 / -2, Telugu -2; CHANGES 157, 158, 485); the title / result fit is repeated until
+  it settles (`_fitTitlesAndResultsSettled`, CHANGES 485). The QR code line: fitted once in English to
   "QR CODE : " + 40 sample characters when the window has its final size, no adjustment, same size in every language,
   never refitted; the creator line fills `frontend.creator.fill.share` (0.95) of its label (CHANGES 158, 159). Fitted
   fonts of the QR code, mode, creator and date lines are also written into the label's style sheet (`applyFont` /
@@ -390,7 +392,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 8 Picture clean-up lines, invalid QR notice + siren, MainProgram lines in the log, DB retry (CHANGES 110) | Not reported yet |
 | 9 Bung check: rotation dry run on the laptop, failing bungs now OK, `[Bung]` lines, check time (CHANGES 115) | Not reported yet |
 | 10 Cap seating: seated brass / silver OK, tilted / pushed-aside silver NOT OK, seating lines, check time; hub-centre distance lines (CHANGES 128, 129, 143) | Not reported yet |
-| 11 Frontend languages: the four languages, restart keeps the choice, DB / log English, native-speaker review of the translations (CHANGES 156) | Dialogs **passed** (Uddi, 2026-11-19: Kannada, Tamil, Hindi shown correctly); the rest not reported yet |
+| 11 Frontend languages: the five languages (Telugu since CHANGES 485), restart keeps the choice, DB / log English, native-speaker review of the translations (CHANGES 156) | Dialogs **passed** (Uddi, 2026-11-19: Kannada, Tamil, Hindi shown correctly); the rest not reported yet |
 | 12 Exit: the DB server's drain line, a record in FailedRecords with PostgreSQL down, no `[Configuration]` lines (CHANGES 157) | Not reported yet |
 | 13 Split pin and washer (CHANGES 307, unpainted legs): laptop `DryRun_SplitPin_Check_UI.py --auto` on the 30 Nov pictures (every picture as the study), the Machine Settings switch, log lines of a shift | Not reported yet |
 | 14 Hub holes by YOLO + MobileSAM: laptop `DryRun_Hub_Holes_SAM.py --wrong-model` PASS, its offsets into the properties before the build, repeatability, (sam) in the log lines, check times (CHANGES 164) | Laptop runs of 2026-11-19 (Uddi): every good picture found, the other model never; offsets set (CHANGES 165); re-run after 165: all found, DOST still two modes; Uddi 2026-11-20: thin-annulus finder slow and wrong -> new finder (CHANGES 169); laptop run of 2026-11-20 (Uddi): 163 pictures, 0.5 - 0.7 s each, every good picture found, the other model never, area cutoffs and offsets set (CHANGES 170); plant not yet |
@@ -420,6 +422,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 38 PLC alarms (CHANGES 483): Alarm Definitions (48 Siemens points) refused for an Operator / wrong password, a description edited; an alarm raised on the machine flashes within ~1 s ("PLC alarm n/N" in turn), dismissed on the HMI -> gone; View Alarms list and statistics (counts, mean / median minutes); open alarms dismissed when the frontend closes | Not reported yet |
 | 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause (CHANGES 476; the PLC alarm notice is step 38) | Not reported yet |
 | 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
+| 41 Telugu (CHANGES 485): dist check line for `te`, the dropdown's తెలుగు, every main-screen text and a dialog in Telugu (Nirmala UI), nothing cut off, the `Frontend fonts` line and a photo for the -2 adjustment, restart keeps it, DB / log English, a native speaker's review of the draft | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

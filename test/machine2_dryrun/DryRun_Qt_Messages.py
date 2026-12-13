@@ -6,7 +6,7 @@ DryRun_Qt_Messages - Qt's own messages go to the log through frontend/QtMessages
 Each case runs in a child process whose C-level stderr (file descriptor 2) is captured, so a write by Qt itself
 would be seen:
   Q1  getAppInstance() installs the handler before the QApplication exists
-  Q2  Kannada, Tamil and Hindi laid out in Courier (as the tiles): Qt's messages arrive in the handler, NOT on fd 2;
+  Q2  Kannada, Tamil, Hindi and Telugu laid out in Courier (as the tiles): Qt's messages arrive in the handler, NOT on fd 2;
       each distinct message logged once through logBoth, the repeats only counted
   Q3  English laid out in Courier: no Qt font message (why English never crashed)
   Q4  without the handler (the old behaviour) the same Indic layout writes Qt's warnings to fd 2 - the write that
@@ -53,7 +53,7 @@ if mode == "nohandler":
 else:
     from frontend.CosThetaMonitorDimensions import getAppInstance
     app = getAppInstance()
-texts = {"indic": ["ನಕಲ್ ಪರಿಶೀಲನೆ", "ஹப் சரிபார்ப்பு", "हब जाँच"], "english": ["Knuckle Check", "Hub Check"]}
+texts = {"indic": ["ನಕಲ್ ಪರಿಶೀಲನೆ", "ஹப் சரிபார்ப்பு", "हब जाँच", "నకల్ తనిఖీ"], "english": ["Knuckle Check", "Hub Check"]}
 which = "english" if mode == "english" else "indic"
 font = QFont("Courier", 20)
 pix = QPixmap(400, 100)

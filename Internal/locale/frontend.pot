@@ -309,7 +309,7 @@ msgstr ""
 msgid "QR CODE : "
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:273
 msgid "Done"
 msgstr ""
 
@@ -329,48 +329,48 @@ msgstr ""
 msgid "Component Processing Aborted"
 msgstr ""
 
-#: frontend/FrontendI18n.py:266 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
+#: frontend/FrontendI18n.py:273 frontend/SimplePopups.py:93 frontend/SimplePopups.py:159 frontend/SimplePopups.py:265
 #: frontend/SimplePopups.py:332 frontend/SimplePopups.py:407 frontend/SimplePopups.py:514
 msgid "OK"
 msgstr ""
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Not OK"
 msgstr ""
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "Bypassed"
 msgstr ""
 
-#: frontend/FrontendI18n.py:266 frontend/newwidgets/CosThetaOutcomeContainer.py:42
+#: frontend/FrontendI18n.py:273 frontend/newwidgets/CosThetaOutcomeContainer.py:42
 msgid "Result Awaited"
 msgstr ""
 
-#: frontend/FrontendI18n.py:266
+#: frontend/FrontendI18n.py:273
 msgid "TEST"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "PRODUCTION"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Operator"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Supervisor"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267
+#: frontend/FrontendI18n.py:274
 msgid "Administrator"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "Yes"
 msgstr ""
 
-#: frontend/FrontendI18n.py:267 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
+#: frontend/FrontendI18n.py:274 frontend/SimplePopups.py:1876 frontend/SimplePopups.py:1906
 msgid "No"
 msgstr ""
 
@@ -1309,11 +1309,11 @@ msgid ""
 "Torque"
 msgstr ""
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Done"
 msgstr ""
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
+#: frontend/newwidgets/CosThetaResultsContainer.py:322 frontend/newwidgets/CosThetaResultsContainer.py:368
 msgid "Rotation Not Done"
 msgstr ""
 

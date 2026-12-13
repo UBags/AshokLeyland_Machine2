@@ -223,7 +223,8 @@ from babel.messages.pofile import read_po
 NEW = ("Reboot Camera", "Wrong password: the camera was not rebooted", "The camera could not be rebooted: {reason}",
        "The camera is rebooting. Its picture is back after about one to two minutes.",
        "Only between components; the password is asked again as the final confirmation.")
-for lang in ("kn", "ta", "hi"):
+from frontend.FrontendI18n import TRANSLATED_CODES     # CHANGES 485: every translated language (Telugu too)
+for lang in TRANSLATED_CODES:
     cat = read_po(open(ROOT / "Internal" / "locale" / lang / "LC_MESSAGES" / "frontend.po", "rb"))
     ids = [m for m in cat if m.id and ("camera" in m.id.lower() and ("reboot" in m.id.lower() or "rebooting" in m.id.lower())
                                        or m.id in NEW or m.id.startswith("A component is in the cycle"))]

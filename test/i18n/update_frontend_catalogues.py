@@ -5,7 +5,7 @@ update_frontend_catalogues - keeps the frontend's translation catalogues in step
      showErrorMessage / showMessage / flashSimpleMessage / getConfirmation / getJustPassword - from frontend/**.py
      (Babel), plus the texts that come from the properties file: window.title and every state.<N>.instruction;
   2. writes the template Internal/locale/frontend.pot;
-  3. updates Internal/locale/<kn|ta|hi>/LC_MESSAGES/frontend.po: new texts added (empty: shown in English until
+  3. updates Internal/locale/<code>/LC_MESSAGES/frontend.po for every language of FrontendI18n.LANGUAGES but English: new texts added (empty: shown in English until
      translated), texts no longer used dropped, existing translations kept;
   4. compiles each .po to frontend.mo (the fallback the frontend reads if Babel cannot read the .po).
 Reports, per language, how many texts have no translation.
@@ -32,7 +32,8 @@ from babel.messages.pofile import read_po, write_po                 # noqa: E402
 
 LOCALE = ROOT / "Internal" / "locale"
 DOMAIN = "frontend"
-LANGUAGES = ("kn", "ta", "hi")
+from frontend.FrontendI18n import TRANSLATED_CODES     # noqa: E402  (CHANGES 485: the one list of languages)
+LANGUAGES = TRANSLATED_CODES
 KEYWORDS = {"tr": None, "trf": None, "N_": None, "bind": (2,), "showErrorMessage": None, "showMessage": None,
             "flashSimpleMessage": None, "getConfirmation": None, "getJustPassword": None}
 # not shown on the main screen or its dialogs: event names of key bindings, the splash screens, the login and mode
