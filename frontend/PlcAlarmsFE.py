@@ -2,18 +2,19 @@
 # See LICENSE in the project root for license information.
 
 """
-PLC alarms in the frontend (CHANGES 475, Uddi 2026-12-13): the Alarms menu's two windows.
+PLC alarms in the frontend: the Alarms menu's two windows (CHANGES 483, Uddi 2026-12-13; replaces CHANGES 475's
+Define Tags / View Alarms).
 
-- Define Tags (AlarmTagsWindow; Administrator / Supervisor, after the machine settings password): the table
-  plc_alarm_tags - tag name (unique, case ignored), sensor, description. Add / Update / Delete rows; Upload CSV
-  (header tag_name,sensor,description; the whole file is checked first and taken whole or not at all; new tags are
-  added, existing ones updated, and the tags not in the file are removed only if that box is ticked); Download CSV
-  (the tags defined now, the upload's format - with no tags, the empty template).
-- View Alarms (AlarmsViewWindow; every role): plc_alarms newest first, filtered by tags (none ticked = all) and dates
-  (between two dates, or the last 30 / 60 / 90 days, 6 months, 1 year); at most persistence's ALARMS_LIST_LIMIT rows
-  listed (the count of all is shown); Export CSV of what is listed. Frequency tab: alarms per tag for the same filter
-  as bars and a table, most or fewest first, tags with no alarms optional. "Delete alarms older than 1 year"
-  (Administrator / Supervisor, the machine settings password again).
+- Alarm Definitions (AlarmDefinitionsWindow; Administrator / Supervisor, after the machine settings password): this PLC
+  vendor's alarm points - Siemens: address (plc_alarm_points_siemens), Allen-Bradley: tag name
+  (plc_alarm_points_allenbradley) - with their fault family and description. The points are fixed (seeded at set-up);
+  the family and description of the selected point can be changed. Download CSV.
+- View Alarms (AlarmsViewWindow; every role): plc_alarms newest first, filtered by fault families (none ticked = all)
+  and dates (between two dates, or the last 30 / 60 / 90 days, 6 months, 1 year); at most persistence's
+  ALARMS_LIST_LIMIT rows listed; Export CSV. Statistics tab: per alarm or per fault family, the number of alarms (bars,
+  left axis) beside the mean and median minutes to dismiss them (bars, right axis; dismissed alarms only), most or
+  fewest first, and the same as a table. "Delete alarms older than 1 year" (Administrator / Supervisor, the machine
+  settings password again).
 
 Both are ordinary (non-modal) windows: the main screen, its timers and the cycle go on while they are open. English
 only, like the vision test window (the alarm texts are English; the main screen and its dialogs are the translated
@@ -30,7 +31,7 @@ from PySide6.QtWidgets import (QWidget, QLabel, QPushButton, QLineEdit, QTableWi
                                QVBoxLayout, QGridLayout, QHeaderView, QAbstractItemView, QMessageBox, QCheckBox,
                                QFileDialog, QComboBox, QDateEdit, QListWidget, QListWidgetItem, QTabWidget,
                                QInputDialog, QScrollArea, QSizePolicy)
-from PySide6.QtCharts import QChart, QChartView, QHorizontalBarSeries, QBarSet, QBarCategoryAxis, QValueAxis
+from PySide6.QtCharts import QChart, QChartView, QBarSeries, QBarSet, QBarCategoryAxis, QValueAxis, QAbstractBarSeries
 
 from Configuration import CosThetaConfigurator
 from persistence import Persistence as P
@@ -39,7 +40,8 @@ DELETE_ROLES = ("administrator", "supervisor")         # the roles that may dele
 TIME_FORMAT = "%d-%m-%Y %H:%M:%S"
 RANGES = (("Between dates", None), ("Last 30 days", ("days", 30)), ("Last 60 days", ("days", 60)),
           ("Last 90 days", ("days", 90)), ("Last 6 months", ("months", 6)), ("Last year", ("years", 1)))
-BAR_HEIGHT_PX = 26                                     # chart height per tag (the chart scrolls when there are many)
+BAR_WIDTH_PX = 70                                      # chart width per group (the chart scrolls when there are many)
+GROUPS = (("Alarm", "description"), ("Fault family", "family"))
 
 
 # ---------------------------------------------------------------------------------------------- small helpers
@@ -59,10 +61,6 @@ def ask(parent, title: str, text: str, checkbox: Optional[str] = None) -> tuple:
 
 def inform(parent, title: str, text: str, error: bool = False) -> None:
     (QMessageBox.warning if error else QMessageBox.information)(parent, title, text)
-
-
-def openFileName(parent) -> str:
-    return QFileDialog.getOpenFileName(parent, "Upload alarm tags", "", "CSV files (*.csv);;All files (*)")[0]
 
 
 def saveFileName(parent, suggested: str) -> str:
@@ -99,165 +97,106 @@ def _fill(table: QTableWidget, rows: List[list]) -> None:
             table.setItem(r, c, item)
 
 
-# ---------------------------------------------------------------------------------------------- Define Tags
+# ---------------------------------------------------------------------------------------------- Alarm Definitions
 
-class AlarmTagsWindow(QWidget):
-    """Alarms -> Define Tags. user: written as updated_by; dbName: a callable giving the database of the mode."""
+class AlarmDefinitionsWindow(QWidget):
+    """Alarms -> Alarm Definitions. user: written as updated_by; dbName: a callable giving the database of the mode;
+    vendor: the PLC vendor whose points are shown (default: plc.vendor)."""
     closed = Signal()
 
-    def __init__(self, user: str, dbName: Callable[[], str] = P.getDatabaseName, parent=None):
+    def __init__(self, user: str, dbName: Callable[[], str] = P.getDatabaseName, vendor: Optional[str] = None,
+                 parent=None):
         super().__init__(parent)
         self.user, self.dbName = user, dbName
-        self.setWindowTitle("Alarms - Define Tags")
-        self.resize(1100, 650)
-        self.table = _readOnlyTable(["Tag", "Sensor", "Description", "Updated by", "Updated on"])
+        self.vendor = P.alarmVendor(vendor)
+        self.pointLabel = P.ALARM_POINT_LABEL[self.vendor]
+        self.setWindowTitle(f"Alarms - Alarm Definitions ({'Siemens' if self.vendor == 'siemens' else 'Allen-Bradley'})")
+        self.resize(1150, 700)
+        self.table = _readOnlyTable([self.pointLabel, "Fault family", "Description", "Updated by", "Updated on"])
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table.itemSelectionChanged.connect(self._selected)
-        self.tagEdit, self.sensorEdit, self.descEdit = QLineEdit(), QLineEdit(), QLineEdit()
-        for edit, key in ((self.tagEdit, "tag_name"), (self.sensorEdit, "sensor"), (self.descEdit, "description")):
-            edit.setMaxLength(P.ALARM_TAG_LENGTHS[key])
+        self.pointShown = QLabel("-")
+        self.familyEdit, self.descEdit = QLineEdit(), QLineEdit()
+        self.familyEdit.setMaxLength(P.ALARM_FAMILY_LENGTH)
+        self.descEdit.setMaxLength(P.ALARM_DESCRIPTION_LENGTH)
         form = QGridLayout()
-        for i, (label, edit) in enumerate((("Tag", self.tagEdit), ("Sensor", self.sensorEdit),
-                                           ("Description", self.descEdit))):
+        for i, (label, w) in enumerate(((self.pointLabel, self.pointShown), ("Fault family", self.familyEdit),
+                                        ("Description", self.descEdit))):
             form.addWidget(QLabel(label), i, 0)
-            form.addWidget(edit, i, 1)
-        self.addButton, self.updateButton = QPushButton("Add"), QPushButton("Update selected")
-        self.deleteButton, self.clearButton = QPushButton("Delete selected"), QPushButton("Clear")
-        self.uploadButton, self.downloadButton = QPushButton("Upload CSV..."), QPushButton("Download CSV...")
-        self.closeButton = QPushButton("Close")
-        for b, f in ((self.addButton, self.add), (self.updateButton, self.update_), (self.deleteButton, self.delete),
-                     (self.clearButton, self._clear), (self.uploadButton, self.upload),
-                     (self.downloadButton, self.download), (self.closeButton, self.close)):
+            form.addWidget(w, i, 1)
+        self.updateButton = QPushButton("Update selected")
+        self.downloadButton, self.closeButton = QPushButton("Download CSV..."), QPushButton("Close")
+        for b, f in ((self.updateButton, self.update_), (self.downloadButton, self.download),
+                     (self.closeButton, self.close)):
             b.clicked.connect(f)
-        row1, row2 = QHBoxLayout(), QHBoxLayout()
-        for b in (self.addButton, self.updateButton, self.deleteButton, self.clearButton):
-            row1.addWidget(b)
-        row1.addStretch()
-        for b in (self.uploadButton, self.downloadButton):
-            row2.addWidget(b)
-        row2.addStretch(); row2.addWidget(self.closeButton)
+        row = QHBoxLayout()
+        row.addWidget(self.updateButton); row.addStretch(); row.addWidget(self.downloadButton); row.addWidget(self.closeButton)
         self.status = QLabel("")
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("PLC alarm tags: the tag, its sensor, what the alarm means. CSV header: "
-                                + ",".join(P.ALARM_TAGS_CSV_HEADER)))
+        layout.addWidget(QLabel(f"The PLC's alarm points ({self.pointLabel.lower()} each): their fault family and "
+                                f"description can be changed; the points themselves are fixed. An empty description = "
+                                f"a point kept in reserve."))
         layout.addWidget(self.table)
-        layout.addLayout(form); layout.addLayout(row1); layout.addLayout(row2); layout.addWidget(self.status)
+        layout.addLayout(form); layout.addLayout(row); layout.addWidget(self.status)
         self.reload()
 
-    # -- table
     def reload(self, select: Optional[str] = None) -> None:
-        self.tags = P.getAlarmTags(self.dbName())
-        _fill(self.table, [[t["tag_name"], t["sensor"], t["description"], t["updated_by"], _fmt(t["updated_on"])]
-                           for t in self.tags])
+        self.points = P.getAlarmPoints(self.dbName(), self.vendor)
+        _fill(self.table, [[p["point"], p["fault_family"], p["description"], p["updated_by"], _fmt(p["updated_on"])]
+                           for p in self.points])
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
-        self.status.setText(f"{len(self.tags)} tag(s) defined")
-        if select:
-            for r, t in enumerate(self.tags):
-                if t["tag_name"].lower() == select.lower():
+        if select is not None:
+            for r, p in enumerate(self.points):
+                if p["point"] == select:
                     self.table.selectRow(r)
-        self._enable()
+                    break
+        self._selected()
 
-    def _selectedTag(self) -> Optional[dict]:
+    def selectedPoint(self) -> Optional[dict]:
         rows = self.table.selectionModel().selectedRows()
-        return self.tags[rows[0].row()] if rows else None
+        return self.points[rows[0].row()] if rows else None
+
+    def selectPoint(self, point: str) -> bool:
+        for r, p in enumerate(self.points):
+            if p["point"] == point:
+                self.table.selectRow(r)
+                return True
+        return False
 
     def _selected(self) -> None:
-        t = self._selectedTag()
-        if t:
-            self.tagEdit.setText(t["tag_name"]); self.sensorEdit.setText(t["sensor"]); self.descEdit.setText(t["description"])
-        self._enable()
-
-    def _enable(self) -> None:
-        chosen = self._selectedTag() is not None
-        self.updateButton.setEnabled(chosen); self.deleteButton.setEnabled(chosen)
-
-    def _clear(self) -> None:
-        self.table.clearSelection()
-        for e in (self.tagEdit, self.sensorEdit, self.descEdit):
-            e.clear()
-
-    def _fields(self) -> tuple:
-        return self.tagEdit.text().strip(), self.sensorEdit.text().strip(), self.descEdit.text().strip()
-
-    # -- add / update / delete
-    def add(self) -> bool:
-        tag, sensor, desc = self._fields()
-        if not tag:
-            inform(self, "Add", "Enter a tag name.", error=True); return False
-        if P.getAlarmTag(self.dbName(), tag):
-            inform(self, "Add", f"Tag {tag} is already defined (tag names are unique, case ignored).", error=True)
-            return False
-        if not P.insertAlarmTag(self.dbName(), tag, sensor, desc, self.user):
-            inform(self, "Add", f"Tag {tag} could not be added (see the log).", error=True); return False
-        self.reload(select=tag)
-        return True
+        p = self.selectedPoint()
+        self.pointShown.setText(p["point"] if p else "-")
+        self.familyEdit.setText(p["fault_family"] if p else "")
+        self.descEdit.setText(p["description"] if p else "")
+        for w in (self.familyEdit, self.descEdit, self.updateButton):
+            w.setEnabled(p is not None)
 
     def update_(self) -> bool:
-        t = self._selectedTag()
-        if t is None:
+        p = self.selectedPoint()
+        if p is None:
             return False
-        tag, sensor, desc = self._fields()
-        if not tag:
-            inform(self, "Update", "Enter a tag name.", error=True); return False
-        if tag.lower() != t["tag_name"].lower() and P.getAlarmTag(self.dbName(), tag):
-            inform(self, "Update", f"Tag {tag} is already defined: {t['tag_name']} cannot be renamed to it.", error=True)
+        family, text = self.familyEdit.text().strip(), self.descEdit.text().strip()
+        if (family, text) == (p["fault_family"], p["description"]):
+            self.status.setText("Nothing changed.")
             return False
-        if not P.updateAlarmTag(self.dbName(), t["tag_name"], sensor=sensor, description=desc, new_tag_name=tag,
-                                updated_by=self.user):
-            inform(self, "Update", f"Tag {t['tag_name']} could not be updated (see the log).", error=True); return False
-        self.reload(select=tag)
+        if bool(family) != bool(text):
+            inform(self, "Alarm Definitions", "Give both the fault family and the description, or neither (a point kept "
+                                              "in reserve).", error=True)
+            return False
+        if not P.updateAlarmPoint(self.dbName(), p["point"], family, text, updated_by=self.user, vendor=self.vendor):
+            inform(self, "Alarm Definitions", f"{p['point']} could not be updated (see the log).", error=True)
+            return False
+        self.status.setText(f"{p['point']} updated.")
+        self.reload(select=p["point"])
         return True
 
-    def delete(self) -> bool:
-        t = self._selectedTag()
-        if t is None:
-            return False
-        yes, _ = ask(self, "Delete", f"Delete the definition of tag {t['tag_name']}?\n(Its alarms already recorded are kept.)")
-        if not yes:
-            return False
-        ok = P.deleteAlarmTag(self.dbName(), t["tag_name"])
-        if not ok:
-            inform(self, "Delete", f"Tag {t['tag_name']} could not be deleted (see the log).", error=True)
-        self._clear(); self.reload()
-        return ok
-
-    # -- CSV
-    def upload(self, path: Optional[str] = None) -> Optional[tuple]:
-        path = path or openFileName(self)
-        if not path:
-            return None
-        rows, errors = P.readAlarmTagsCsv(path)
-        if errors:
-            shown = errors[:20] + ([f"... and {len(errors) - 20} more"] if len(errors) > 20 else [])
-            inform(self, "Upload CSV", "The file was not loaded (nothing changed):\n\n" + "\n".join(shown), error=True)
-            return None
-        plan = P.compareAlarmTags(self.dbName(), rows)
-        text = (f"{len(rows)} tag(s) in the file:\n"
-                f"  {len(plan['new'])} new, {len(plan['changed'])} changed, {len(plan['unchanged'])} unchanged.\n"
-                f"{len(plan['missing'])} tag(s) defined now are not in the file"
-                + (": " + ", ".join(plan["missing"][:10]) + (" ..." if len(plan["missing"]) > 10 else "") if plan["missing"] else "")
-                + ".\n\nLoad the file?")
-        yes, remove = ask(self, "Upload CSV", text,
-                          checkbox=f"Also remove the {len(plan['missing'])} tag(s) not in the file" if plan["missing"] else None)
-        if not yes:
-            return None
-        try:
-            result = P.loadAlarmTags(self.dbName(), rows, self.user, remove_missing=remove)
-        except ValueError as e:
-            inform(self, "Upload CSV", str(e), error=True)
-            return None
-        self.reload()
-        self.status.setText(f"Loaded: {result[0]} added, {result[1]} updated, {result[2]} removed; "
-                            f"{len(self.tags)} tag(s) defined")
-        return result
-
     def download(self, path: Optional[str] = None) -> bool:
-        path = path or saveFileName(self, "alarm_tags.csv")
+        path = path or saveFileName(self, f"alarm_points_{self.vendor}.csv")
         if not path:
             return False
         with open(path, "w", encoding="utf-8-sig", newline="") as fh:
-            fh.write(P.alarmTagsCsvText(self.dbName()))
+            fh.write(P.alarmPointsCsvText(self.dbName(), self.vendor))
         self.status.setText(f"Saved {path}")
         return True
 
@@ -277,17 +216,29 @@ def rangeDates(kind, today: Optional[QDate] = None) -> tuple:
     return start, today
 
 
-def countAxis(highest: int, ticks: int = 10) -> tuple:
-    """(step, top) for a count axis: whole-number steps of 1, 2 or 5 x 10^k, at most `ticks` of them, top = the first
-    multiple of the step at or above the highest count (at least 1)."""
-    highest = max(1, int(highest))
-    step, k = 1, 1
-    while True:
+def countAxis(highest: float, ticks: int = 10, integer: bool = True) -> tuple:
+    """(step, top) for an axis from 0: steps of 1, 2 or 5 x 10^k, at most `ticks` of them, top = the first multiple of
+    the step at or above the highest value (at least one step). integer: steps of at least 1 (counts); otherwise down to
+    0.01 (minutes)."""
+    import math
+    highest = float(highest) if highest and highest > 0 else 1.0
+    for e in range(0 if integer else -2, 12):
         for m in (1, 2, 5):
-            step = m * k
+            step = m * 10 ** e
             if highest / step <= ticks:
-                return step, -(-highest // step) * step
-        k *= 10
+                top = step * math.ceil(round(highest / step, 9))
+                return (int(step), int(top)) if step >= 1 else (step, round(top, 6))
+    return highest, highest
+
+
+def _minutes(v) -> str:
+    return "" if v is None else f"{v:.1f}"
+
+
+def _alarmLabel(a: dict) -> str:
+    if a["description"]:
+        return a["description"]
+    return f"(reserve) {a['plc_point']}" if a["plc_point"] else "(no alarm point)"
 
 
 class AlarmsViewWindow(QWidget):
@@ -295,37 +246,41 @@ class AlarmsViewWindow(QWidget):
     after the machine settings password)."""
     closed = Signal()
 
-    def __init__(self, user: str, role: str, dbName: Callable[[], str] = P.getDatabaseName, parent=None):
+    def __init__(self, user: str, role: str, dbName: Callable[[], str] = P.getDatabaseName, vendor: Optional[str] = None,
+                 parent=None):
         super().__init__(parent)
         self.user, self.role, self.dbName = user, role, dbName
+        self.vendor = P.alarmVendor(vendor)
         self.setWindowTitle("Alarms - View Alarms")
-        self.resize(1250, 780)
+        self.resize(1300, 800)
         # filters
-        self.tagList = QListWidget()
-        self.tagList.setMaximumHeight(120)
+        self.familyList = QListWidget()
+        self.familyList.setMaximumHeight(120)
         self.rangeCombo = QComboBox()
         self.rangeCombo.addItems([name for name, _ in RANGES])
         self.fromDate, self.toDate = QDateEdit(), QDateEdit()
         for d in (self.fromDate, self.toDate):
             d.setCalendarPopup(True); d.setDisplayFormat("dd-MM-yyyy")
-        self.applyButton, self.allTagsButton = QPushButton("Show"), QPushButton("All tags")
+        self.applyButton, self.allFamiliesButton = QPushButton("Show"), QPushButton("All families")
         self.applyButton.clicked.connect(self.refresh)
-        self.allTagsButton.clicked.connect(self._untickAll)
+        self.allFamiliesButton.clicked.connect(self._untickAll)
         self.rangeCombo.currentIndexChanged.connect(self._rangeChosen)
         self.fromDate.dateChanged.connect(self._dateEdited); self.toDate.dateChanged.connect(self._dateEdited)
         self._settingRange = False
         self.rangeCombo.setCurrentIndex(1)                  # last 30 days at first
         self._rangeChosen(1)
         filters = QGridLayout()
-        filters.addWidget(QLabel("Tags (none ticked = all)"), 0, 0); filters.addWidget(self.tagList, 1, 0, 3, 1)
-        filters.addWidget(self.allTagsButton, 4, 0)
+        filters.addWidget(QLabel("Fault families (none ticked = all)"), 0, 0)
+        filters.addWidget(self.familyList, 1, 0, 3, 1)
+        filters.addWidget(self.allFamiliesButton, 4, 0)
         filters.addWidget(QLabel("Period"), 0, 1); filters.addWidget(self.rangeCombo, 0, 2)
         filters.addWidget(QLabel("From"), 1, 1); filters.addWidget(self.fromDate, 1, 2)
         filters.addWidget(QLabel("To"), 2, 1); filters.addWidget(self.toDate, 2, 2)
         filters.addWidget(self.applyButton, 3, 2)
         filters.setColumnStretch(0, 3); filters.setColumnStretch(3, 2)
         # alarms tab
-        self.table = _readOnlyTable(["Raised at", "Cleared at", "Tag", "Sensor", "Alarm"])
+        self.table = _readOnlyTable(["Raised at", "Dismissed at", "Minutes", P.ALARM_POINT_LABEL[self.vendor],
+                                     "Fault family", "Alarm"])
         self.countLabel = QLabel("")
         self.exportButton = QPushButton("Export CSV...")
         self.exportButton.clicked.connect(lambda: self.export())
@@ -333,21 +288,22 @@ class AlarmsViewWindow(QWidget):
         al.addWidget(self.table)
         bottom = QHBoxLayout(); bottom.addWidget(self.countLabel); bottom.addStretch(); bottom.addWidget(self.exportButton)
         al.addLayout(bottom)
-        # frequency tab
+        # statistics tab: frequency (left axis) beside mean / median minutes to dismiss (right axis)
+        self.groupCombo = QComboBox(); self.groupCombo.addItems([name for name, _ in GROUPS])
         self.orderCombo = QComboBox(); self.orderCombo.addItems(["Most alarms first", "Fewest alarms first"])
-        self.zeroBox = QCheckBox("Show tags with no alarms")
-        self.orderCombo.currentIndexChanged.connect(lambda _: self.refreshFrequency())
-        self.zeroBox.toggled.connect(lambda _: self.refreshFrequency())
+        self.groupCombo.currentIndexChanged.connect(lambda _: self.refreshStatistics())
+        self.orderCombo.currentIndexChanged.connect(lambda _: self.refreshStatistics())
         self.chartView = QChartView(); self.chartView.setRenderHint(QPainter.Antialiasing)
         self.chartScroll = QScrollArea(); self.chartScroll.setWidgetResizable(True); self.chartScroll.setWidget(self.chartView)
-        self.freqTable = _readOnlyTable(["Tag", "Sensor", "Alarms"])
-        self.freqTable.setMaximumWidth(420)
-        freqTab = QWidget(); fl = QVBoxLayout(freqTab)
-        opts = QHBoxLayout(); opts.addWidget(self.orderCombo); opts.addWidget(self.zeroBox); opts.addStretch()
+        self.statsTable = _readOnlyTable(["Alarm", "Alarms", "Dismissed", "Mean min", "Median min"])
+        self.statsTable.setMaximumWidth(560)
+        statsTab = QWidget(); fl = QVBoxLayout(statsTab)
+        opts = QHBoxLayout(); opts.addWidget(QLabel("Per")); opts.addWidget(self.groupCombo); opts.addWidget(self.orderCombo)
+        opts.addStretch()
         fl.addLayout(opts)
-        body = QHBoxLayout(); body.addWidget(self.chartScroll, 3); body.addWidget(self.freqTable, 1)
+        body = QHBoxLayout(); body.addWidget(self.chartScroll, 3); body.addWidget(self.statsTable, 2)
         fl.addLayout(body)
-        self.tabs = QTabWidget(); self.tabs.addTab(alarmsTab, "Alarms"); self.tabs.addTab(freqTab, "Frequency")
+        self.tabs = QTabWidget(); self.tabs.addTab(alarmsTab, "Alarms"); self.tabs.addTab(statsTab, "Statistics")
         # bottom row
         self.deleteOldButton = QPushButton("Delete alarms older than 1 year...")
         self.deleteOldButton.setEnabled(str(role or "").strip().lower() in DELETE_ROLES)
@@ -356,32 +312,32 @@ class AlarmsViewWindow(QWidget):
         last = QHBoxLayout(); last.addWidget(self.deleteOldButton); last.addStretch(); last.addWidget(self.closeButton)
         layout = QVBoxLayout(self)
         layout.addLayout(filters); layout.addWidget(self.tabs); layout.addLayout(last)
-        self.loadTags()
+        self.loadFamilies()
         self.refresh()
 
     # -- filters
-    def loadTags(self) -> None:
-        ticked = set(self.selectedTags())
-        self.tagList.clear()
-        for t in P.getAlarmTags(self.dbName()):
-            item = QListWidgetItem(f"{t['tag_name']}  ({t['sensor']})" if t["sensor"] else t["tag_name"])
-            item.setData(Qt.UserRole, t["tag_name"])
+    def loadFamilies(self) -> None:
+        ticked = set(self.selectedFamilies())
+        self.familyList.clear()
+        for f in P.alarmFamilies(self.dbName(), self.vendor):
+            item = QListWidgetItem(f)
+            item.setData(Qt.UserRole, f)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if t["tag_name"] in ticked else Qt.Unchecked)
-            self.tagList.addItem(item)
+            item.setCheckState(Qt.Checked if f in ticked else Qt.Unchecked)
+            self.familyList.addItem(item)
 
-    def selectedTags(self) -> List[str]:
-        return [self.tagList.item(i).data(Qt.UserRole) for i in range(self.tagList.count())
-                if self.tagList.item(i).checkState() == Qt.Checked]
+    def selectedFamilies(self) -> List[str]:
+        return [self.familyList.item(i).data(Qt.UserRole) for i in range(self.familyList.count())
+                if self.familyList.item(i).checkState() == Qt.Checked]
 
-    def setSelectedTags(self, tags: List[str]) -> None:
-        wanted = {t.lower() for t in tags}
-        for i in range(self.tagList.count()):
-            item = self.tagList.item(i)
-            item.setCheckState(Qt.Checked if item.data(Qt.UserRole).lower() in wanted else Qt.Unchecked)
+    def setSelectedFamilies(self, families: List[str]) -> None:
+        wanted = set(families)
+        for i in range(self.familyList.count()):
+            item = self.familyList.item(i)
+            item.setCheckState(Qt.Checked if item.data(Qt.UserRole) in wanted else Qt.Unchecked)
 
     def _untickAll(self) -> None:
-        self.setSelectedTags([])
+        self.setSelectedFamilies([])
         self.refresh()
 
     def _rangeChosen(self, index: int) -> None:
@@ -398,57 +354,92 @@ class AlarmsViewWindow(QWidget):
             self.rangeCombo.blockSignals(True); self.rangeCombo.setCurrentIndex(0); self.rangeCombo.blockSignals(False)
 
     def period(self) -> tuple:
-        """(from, to) as dates, swapped if given the wrong way round."""
+        """(from, to) as datetimes: from the first date's midnight to the end of the second date (swapped if given the
+        wrong way round)."""
         a, b = self.fromDate.date().toPython(), self.toDate.date().toPython()
-        return (a, b) if a <= b else (b, a)
+        a, b = (a, b) if a <= b else (b, a)
+        return dt.datetime.combine(a, dt.time()), dt.datetime.combine(b + dt.timedelta(days=1), dt.time())
 
     # -- the two views
     def refresh(self) -> None:
         self.refreshAlarms()
-        self.refreshFrequency()
+        self.refreshStatistics()
 
     def refreshAlarms(self) -> None:
         start, end = self.period()
-        tags = self.selectedTags() or None
-        self.alarms = P.getAlarms(self.dbName(), tags=tags, start=start, end=end, limit=P.ALARMS_LIST_LIMIT)
-        total = P.countAlarms(self.dbName(), tags=tags, start=start, end=end)
-        _fill(self.table, [[_fmt(a["raised_at"]), _fmt(a["cleared_at"]), a["tag_name"], a["sensor"], a["alarm_text"]]
+        fam = self.selectedFamilies() or None
+        self.alarms = P.getAlarms(self.dbName(), families=fam, start=start, end=end, limit=P.ALARMS_LIST_LIMIT)
+        total = P.countAlarms(self.dbName(), families=fam, start=start, end=end)
+        # not dismissed = raised now (open alarms are dismissed when the frontend closes)
+        _fill(self.table, [[_fmt(a["timestamp_alarm_initiated"]),
+                            _fmt(a["timestamp_alarm_dismissed"]) if a["timestamp_alarm_dismissed"] else "open",
+                            _minutes(a["minutes_to_dismiss"]), a["plc_point"], a["fault_family"], _alarmLabel(a)]
                            for a in self.alarms])
         self.table.resizeColumnsToContents()
-        self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
-        span = f"{start:%d-%m-%Y} to {end:%d-%m-%Y}"
+        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)
+        span = f"{start:%d-%m-%Y} to {(end - dt.timedelta(days=1)):%d-%m-%Y}"
         self.countLabel.setText(f"{total} alarm(s) {span}" + (f" - the latest {len(self.alarms)} shown; narrow the "
-                                f"tags or dates to see the rest" if total > len(self.alarms) else ""))
+                                f"families or dates to see the rest" if total > len(self.alarms) else ""))
 
-    def refreshFrequency(self) -> None:
+    def refreshStatistics(self) -> None:
         start, end = self.period()
-        self.frequency = P.getAlarmFrequency(self.dbName(), start, end, tags=self.selectedTags() or None,
-                                             descending=self.orderCombo.currentIndex() == 0,
-                                             include_zero=self.zeroBox.isChecked())
-        _fill(self.freqTable, [[t, s, n] for t, s, n in self.frequency])
-        self.freqTable.resizeColumnsToContents()
+        groupName, group = GROUPS[self.groupCombo.currentIndex()]
+        self.statistics = P.getAlarmStatistics(self.dbName(), start, end, group_by=group,
+                                               descending=self.orderCombo.currentIndex() == 0,
+                                               families=self.selectedFamilies() or None)
+        self.statsTable.setHorizontalHeaderItem(0, QTableWidgetItem(groupName))
+        _fill(self.statsTable, [[s["label"], s["count"], s["dismissed"], _minutes(s["mean_minutes"]),
+                                 _minutes(s["median_minutes"])] for s in self.statistics])
+        self.statsTable.resizeColumnsToContents()
         chart = QChart()
-        chart.setTitle(f"Alarms per tag, {start:%d-%m-%Y} to {end:%d-%m-%Y}")
-        chart.legend().setVisible(False)
+        chart.setTitle(f"Alarms and minutes to dismiss per {groupName.lower()}, {start:%d-%m-%Y} to "
+                       f"{(end - dt.timedelta(days=1)):%d-%m-%Y}")
+        chart.legend().setVisible(True); chart.legend().setAlignment(Qt.AlignBottom)
         chart.setMargins(QMargins(4, 4, 4, 4))
-        if self.frequency:
-            series = QHorizontalBarSeries()
-            bars = QBarSet("Alarms")
-            # a horizontal bar chart draws its first category at the bottom: reversed, the list's first is on top
-            rows = list(reversed(self.frequency))
-            bars.append([float(n) for _, _, n in rows])
-            series.append(bars)
-            series.setLabelsVisible(True)
-            chart.addSeries(series)
-            axisY = QBarCategoryAxis(); axisY.append([f"{t} ({s})" if s else t for t, s, _ in rows])
-            axisX = QValueAxis()
-            step, top = countAxis(max(n for _, _, n in rows))
-            axisX.setRange(0, top); axisX.setLabelFormat("%d")
-            axisX.setTickType(QValueAxis.TicksDynamic); axisX.setTickAnchor(0); axisX.setTickInterval(step)
-            chart.addAxis(axisY, Qt.AlignLeft); chart.addAxis(axisX, Qt.AlignBottom)
-            series.attachAxis(axisY); series.attachAxis(axisX)
+        if self.statistics:
+            rows = self.statistics
+            zeros = [0.0] * len(rows)
+            # two series with three bar places each, so that the three bars of a group stand side by side: the counts
+            # (left axis) in the first place, the mean and median minutes (right axis) in the second and third
+            left, right = QBarSeries(), QBarSeries()
+            count = QBarSet("Alarms"); count.append([float(s["count"]) for s in rows])
+            blankL1, blankL2 = QBarSet(""), QBarSet("")
+            blankL1.append(zeros); blankL2.append(zeros)
+            left.append(count); left.append(blankL1); left.append(blankL2)
+            blankR = QBarSet("")
+            blankR.append(zeros)
+            mean = QBarSet("Mean minutes to dismiss"); mean.append([s["mean_minutes"] or 0.0 for s in rows])
+            median = QBarSet("Median minutes to dismiss"); median.append([s["median_minutes"] or 0.0 for s in rows])
+            right.append(blankR); right.append(mean); right.append(median)
+            for series, precision in ((left, 6), (right, 3)):
+                series.setBarWidth(0.9)
+                series.setLabelsVisible(True)
+                series.setLabelsPosition(QAbstractBarSeries.LabelsOutsideEnd)
+                series.setLabelsPrecision(precision)          # minutes to 3 significant digits
+                chart.addSeries(series)
+            for marker in chart.legend().markers():
+                if marker.label() == "":
+                    marker.setVisible(False)
+            for blank in (blankL1, blankL2, blankR):
+                blank.setLabelColor(Qt.transparent)
+            for shown in (count, mean, median):
+                shown.setLabelColor(Qt.black)
+            axisX = QBarCategoryAxis(); axisX.append([s["label"] for s in rows])
+            axisX.setLabelsAngle(-60)
+            axisL, axisR = QValueAxis(), QValueAxis()
+            step, top = countAxis(max(s["count"] for s in rows) * 1.12)
+            axisL.setRange(0, top); axisL.setLabelFormat("%d"); axisL.setTitleText("Alarms")
+            axisL.setTickType(QValueAxis.TicksDynamic); axisL.setTickAnchor(0); axisL.setTickInterval(step)
+            highest = max([s["mean_minutes"] or 0.0 for s in rows] + [s["median_minutes"] or 0.0 for s in rows])
+            stepR, topR = countAxis(highest * 1.12, integer=False)
+            axisR.setRange(0, topR); axisR.setLabelFormat("%.1f"); axisR.setTitleText("Minutes to dismiss")
+            axisR.setTickType(QValueAxis.TicksDynamic); axisR.setTickAnchor(0); axisR.setTickInterval(stepR)
+            chart.addAxis(axisX, Qt.AlignBottom); chart.addAxis(axisL, Qt.AlignLeft); chart.addAxis(axisR, Qt.AlignRight)
+            left.attachAxis(axisX); left.attachAxis(axisL)
+            right.attachAxis(axisX); right.attachAxis(axisR)
         self.chartView.setChart(chart)
-        self.chartView.setMinimumHeight(max(320, 90 + BAR_HEIGHT_PX * len(self.frequency)))
+        self.chartView.setMinimumWidth(max(600, 160 + BAR_WIDTH_PX * len(self.statistics)))
+        self.chartView.setMinimumHeight(480)
 
     # -- export, delete
     def export(self, path: Optional[str] = None) -> bool:
@@ -457,9 +448,11 @@ class AlarmsViewWindow(QWidget):
             return False
         with open(path, "w", encoding="utf-8-sig", newline="") as fh:
             w = csv.writer(fh)
-            w.writerow(["raised_at", "cleared_at", "tag_name", "sensor", "alarm_text"])
+            w.writerow(["timestamp_alarm_initiated", "timestamp_alarm_dismissed", "minutes_to_dismiss", "plc_point",
+                        "fault_family", "description"])
             for a in self.alarms:
-                w.writerow([_fmt(a["raised_at"]), _fmt(a["cleared_at"]), a["tag_name"], a["sensor"], a["alarm_text"]])
+                w.writerow([_fmt(a["timestamp_alarm_initiated"]), _fmt(a["timestamp_alarm_dismissed"]),
+                            _minutes(a["minutes_to_dismiss"]), a["plc_point"], a["fault_family"], a["description"]])
         return True
 
     def deleteOld(self) -> int:

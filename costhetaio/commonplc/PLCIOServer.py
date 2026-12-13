@@ -17,6 +17,7 @@ from utils.SuppressedExceptions import noteSuppressed   # logs exceptions that a
 import sys
 import contextlib
 import threading
+from datetime import datetime
 import time
 from typing import Any, Dict, List, Optional, Tuple, Type, Union
 from psycopg2.pool import ThreadedConnectionPool
@@ -37,7 +38,7 @@ from utils.RedisUtils import (
     sendAbortFromIOServerToQRCodeServer, sendDataFromCameraServerToFEServer, sendDataFromIOServerToCameraServer,
     sendDataFromIOServerToFEServer, sendDataFromIOServerToQRCodeServer, sendEmergencyAbortFromIOServerToFEServer,
     sendEndOfCycleFromIOServerToCameraServer, sendHeartbeatFromIOServerToHeartbeatServer, sendStoppedResponse,
-    setActiveCameraRequest, setFrontendNotice)
+    setActiveCameraRequest, setFrontendNotice, sendPlcAlarmFromIOServerToFEServer, clearActivePlcAlarm)
 from BaseUtils import getFullyQualifiedName
 
 from Configuration import CosThetaConfigurator
@@ -45,7 +46,7 @@ from statemachine.StateMachine import MachineState, MachineStateMachine
 from processors.GenericQueueProcessor import GenericQueueProcessor
 from utils.QRCodeHelper import getModel_LHSRHS_AndTonnage
 from persistence.Persistence import getDatabaseName, setDatabaseName, getMachineSettings, rotationCountsForSide, \
-    MACHINE_SETTINGS_KEYS, MACHINE_SETTINGS_CHOICE_KEYS, MACHINE_SETTINGS_SPEED_KEYS
+    MACHINE_SETTINGS_KEYS, MACHINE_SETTINGS_CHOICE_KEYS, MACHINE_SETTINGS_SPEED_KEYS, getAlarmPoints
 from costhetaio.commonplc.PLCDataIO import PLCDataIO
 from costhetaio.commonplc.PLCDataIOFactory import createPLCDataIO, plcDataIOClass, plcVendor
 from camera.CameraPreset import PRESET_ON as CAMERA_PRESET_ON, PresetRequester
@@ -470,7 +471,11 @@ class PLCIOServer:
     # True in state 2 = this component skips states 13-19 (bung, component press, bung removal, second tightening):
     # the model's Machine Setting "Bypass Component Press and Second Tightening"; the PLC branches on it
     PC_PLC_Skip_Second_Tightening: str = CosThetaConfigurator.getInstance().getPcPlcSkipSecondTighteningTagName()
-    OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening") \
+    # CHANGES 483: the PLC's alarm bit (True while an alarm is raised); read by the alarm thread only
+    PLC_PC_AlarmRaised: str = CosThetaConfigurator.getInstance().getPlcPcAlarmRaisedTagName()
+    ALARM_POLL_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.poll.sec", 0.5, minimum=0.1)
+    ALARM_RECONNECT_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.reconnect.sec", 5.0, minimum=1.0)
+    OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening", "PLC_PC_AlarmRaised") \
         + tuple(a for a, k in SPEED_SETTING_ATTRS)                  # CHANGES 474
     # states skipped by the bypass: after the Torque 1 value (state 12) straight to the split pin picture (state 20)
     SKIP_TO_STATE_AFTER_TORQUE_1 = MachineState.READ_TAKE_PICTURE_FOR_CHECKING_SPLITPIN_AND_WASHER
@@ -536,6 +541,9 @@ class PLCIOServer:
                          lastTick=lambda: self.lastEmergencyLoopAt)
         self.workers.add("connection-status toggle", lambda: getattr(self, "connectionStatusToggleThread", None),
                          lastTick=lambda: self.lastToggleLoopAt)
+        self.lastAlarmLoopAt: float = time.monotonic()                  # CHANGES 483
+        self.workers.add("PLC alarm monitoring", lambda: getattr(self, "alarmMonitoringThread", None),
+                         lastTick=lambda: self.lastAlarmLoopAt)
         self.abortCount: int = 0
         self.lastAbortReason: str = ""
         self.cycleId: int = 0              # incremented at each accepted QR code (log context "[QR=... cycle=N]")
@@ -1698,6 +1706,98 @@ class PLCIOServer:
                                                      args=(), daemon=True)
         self.emergencyMonitoringThread.start()
 
+    def launchAlarmMonitoringThread(self):
+        """CHANGES 483 (Uddi 2026-12-13): the PLC's alarm bit (PLC_PC_AlarmRaised) read every plc.alarm.poll.sec (0.5 s)
+        on a PLC connection of its own (the cycle's reads and writes never wait for it). False -> True (or True at the
+        thread's start): the alarm points of this PLC's vendor are read from the database (Alarms -> Alarm Definitions)
+        and from the PLC in one request; the frontend gets {raised, time, the points found True} on io2fealarm.q (it
+        records and shows them). True -> False: {dismissed, time}. Then back to watching for the next rise. Idle while
+        the tag has no address (Siemens) / is not on the controller (Allen-Bradley) or is not named; a lost connection is
+        retried every plc.alarm.reconnect.sec without changing what was last seen."""
+        objRef = self
+
+        def available(dio) -> bool:
+            tag = PLCIOServer.PLC_PC_AlarmRaised
+            if not tag:
+                return False
+            if type(dio).addressFor is not PLCDataIO.addressFor:
+                try:
+                    return dio.addressFor(tag) is not None
+                except Exception:
+                    return False
+            return tag not in objRef._tagsMissingOnPlc
+
+        def monitorAlarms():
+            dio, last, nextConnect, idleLogged, errorLogged = None, None, 0.0, False, False
+            redisConn = None
+            while not objRef.shutdown:
+                objRef.lastAlarmLoopAt = time.monotonic()
+                try:
+                    if dio is None or not dio.connected:
+                        if time.monotonic() >= nextConnect:
+                            nextConnect = time.monotonic() + PLCIOServer.ALARM_RECONNECT_SECS
+                            try:
+                                if dio is not None:
+                                    dio.close()
+                                dio = createPLCDataIO(objRef.plc_ip, "alarms", objRef.vendor, mock=objRef.mockInstance)
+                                dio.open()
+                            except Exception as e:
+                                dio = None
+                                if not errorLogged:
+                                    objRef.logger.warning(f"PLC alarm thread: no PLC connection ({e}); retried every "
+                                                          f"{PLCIOServer.ALARM_RECONNECT_SECS:g} s")
+                                    errorLogged = True
+                    if dio is not None and dio.connected:
+                        if not available(dio):
+                            if not idleLogged:
+                                objRef.logger.info(f"PLC alarm thread idle: {PLCIOServer.PLC_PC_AlarmRaised or 'no tag named'}"
+                                                   f" not available on this PLC")
+                                idleLogged = True
+                        else:
+                            raised = bool(dio.read(PLCIOServer.PLC_PC_AlarmRaised))
+                            errorLogged = False
+                            if redisConn is None:
+                                redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True)
+                            if raised and last is not True:
+                                at = datetime.now()
+                                points = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
+                                values = dio.readPoints(points) if points else {}
+                                active = [p for p in points if values.get(p)]
+                                unread = [p for p in points if values.get(p) is None]
+                                sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(), active)
+                                message = (f"PLC alarm raised{' (already raised at start)' if last is None else ''}: "
+                                           f"{', '.join(active) or 'no alarm point True'}"
+                                           + (f"; {len(unread)} point(s) not readable" if unread else ""))
+                                objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
+                            elif not raised and last is True:
+                                at = datetime.now()
+                                sendPlcAlarmFromIOServerToFEServer(redisConn, "dismissed", at.isoformat())
+                                message = "PLC alarm dismissed"
+                                objRef.logger.info(message); objRef._audit(message); printBoldGreen(message)
+                            elif not raised and last is None:
+                                clearActivePlcAlarm(redisConn)
+                            last = raised
+                except Exception as e:
+                    if not errorLogged:
+                        objRef.logger.warning(f"PLC alarm thread: {e}")
+                        errorLogged = True
+                    try:
+                        if dio is not None and not dio.connected:
+                            dio = None
+                    except Exception:
+                        dio = None
+                    redisConn = None
+                time.sleep(PLCIOServer.ALARM_POLL_SECS)
+            try:
+                if dio is not None:
+                    dio.close()
+            except Exception:
+                noteSuppressed()
+
+        self.alarmMonitoringThread = threading.Thread(name="PLC Alarm Monitoring Thread", target=monitorAlarms,
+                                                      daemon=True)
+        self.alarmMonitoringThread.start()
+
     def abortCycle(self, reason: str, notifyQRCodeServer: bool = True, notifyFrontend: bool = True,
                    clearQueues: bool = True, pcAbort: bool = False) -> None:
         """Abort the current cycle and go back to READ_QR_CODE, whatever state the cycle is in. Used for the emergency
@@ -2564,6 +2664,9 @@ class PLCIOServer:
 
         self.launchEmergencyMonitoringThread()
         printLight("Started emergency monitoring thread in IOServer")
+
+        self.launchAlarmMonitoringThread()
+        printLight("Started PLC alarm monitoring thread in IOServer")
 
         self.launchFrontendAbortListenerThread()
         printLight("Started frontend abort listener thread in IOServer")

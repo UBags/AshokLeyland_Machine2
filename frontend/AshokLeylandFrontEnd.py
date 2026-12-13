@@ -91,7 +91,7 @@ from frontend.newwidgets.CosThetaSimpleMessageContainer import SimpleMessageCont
 from frontend.newwidgets.ToggleMessageContainer import ToggleMessageContainer
 
 # From utils.RedisUtils
-from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, setSplitPinCheckSwitch, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
+from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, setSplitPinCheckSwitch, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, readPlcAlarmsInFEServerFromIOServer, readActivePlcAlarm, showPlcAlarmOnFrontend, clearPlcAlarmOnFrontend, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
 
 # From persistence (setDatabaseName is defined here, not in RedisUtils)
 from persistence.Persistence import (
@@ -864,10 +864,11 @@ class AshokLeylandFrontEnd(QMainWindow):
         if not canChangeMachineSettings(self.role):
             machine_settings_act.setDisabled(True)
 
-        # CHANGES 475: PLC alarms - Define Tags (Administrator / Supervisor, machine settings password) and View Alarms
-        # (every role; deleting alarms older than a year only for Administrator / Supervisor). frontend/PlcAlarmsFE.py
-        define_alarm_tags_act = bind(QAction('Define Tags', self), 'Define Tags', fmt=' {} ')
-        define_alarm_tags_act.triggered.connect(self.openAlarmTags)
+        # PLC alarms (CHANGES 483; 475 before): Alarm Definitions (Administrator / Supervisor, machine settings password)
+        # and View Alarms (every role; deleting alarms older than a year only for Administrator / Supervisor).
+        # frontend/PlcAlarmsFE.py
+        define_alarm_tags_act = bind(QAction('Alarm Definitions', self), 'Alarm Definitions', fmt=' {} ')
+        define_alarm_tags_act.triggered.connect(self.openAlarmDefinitions)
         view_alarms_act = bind(QAction('View Alarms', self), 'View Alarms', fmt=' {} ')
         view_alarms_act.triggered.connect(self.openViewAlarms)
         alarms_menu = bind(menu_bar.addMenu('Alarms'), 'Alarms', 'setTitle', fmt=' {} ')
@@ -912,6 +913,7 @@ class AshokLeylandFrontEnd(QMainWindow):
             AshokLeylandFrontEnd.shutdownThreads = True
             self.closeVisionTest()         # CHANGES 416: and its camera server
             self.closeAlarmWindows()       # CHANGES 475
+            self.closeDownPlcAlarms()      # CHANGES 483: open alarms dismissed (the frontend's own DB connection)
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -1011,6 +1013,7 @@ class AshokLeylandFrontEnd(QMainWindow):
             AshokLeylandFrontEnd.shutdownThreads = True
             self.closeVisionTest()         # CHANGES 416: and its camera server
             self.closeAlarmWindows()       # CHANGES 475
+            self.closeDownPlcAlarms()      # CHANGES 483: open alarms dismissed (the frontend's own DB connection)
             sendStopToAll()
             endSplash = CosThetaExitingSplashScreen(self.splashScreenPath,
                                                  CosThetaConfigurator.getInstance().getEndScreenTime())
@@ -1189,8 +1192,28 @@ class AshokLeylandFrontEnd(QMainWindow):
         self.createHeartbeatWorker()
         self.createFrontendNoticeWorker()
         self.createStateSyncWorker()
+        self.createPlcAlarmWorker()
 
     # ********************************************
+
+    def createPlcAlarmWorker(self):
+        """CHANGES 483: the PLC alarms from the IOServer - recorded (own database connection) and shown in the notice
+        area, several one after the other."""
+        self.plcAlarmWorker = PlcAlarmWorker()
+        self.plcAlarmThread = QThread()
+        self.plcAlarmWorker.moveToThread(self.plcAlarmThread)
+        self.plcAlarmThread.started.connect(self.plcAlarmWorker.start)
+        self.plcAlarmThread.start()
+
+    def closeDownPlcAlarms(self):
+        """CHANGES 483 (Uddi 2026-12-13): the frontend closing - every open alarm dismissed now (directly in the
+        database, not through the DB server), the notice cleared. Safe to call more than once."""
+        worker = getattr(self, "plcAlarmWorker", None)
+        if worker is not None:
+            try:
+                worker.closeDown()
+            except Exception:
+                noteSuppressed()
 
     def createStateSyncWorker(self):
         """State sync phase A (CHANGES 108): compares this frontend's state with the IOServer's, logs only."""
@@ -1497,21 +1520,24 @@ class AshokLeylandFrontEnd(QMainWindow):
                     f"QR code read with the camera off the cycle's preset - sending it to preset {CAMERA_CYCLE_PRESET}")
             self._sendCameraPreset(CAMERA_CYCLE_PRESET, fromMenu=False)
 
-    def openAlarmTags(self):
-        """CHANGES 475: Alarms -> Define Tags - Administrator / Supervisor, after the machine settings password."""
+    def openAlarmDefinitions(self):
+        """Alarms -> Alarm Definitions (CHANGES 483; Define Tags of CHANGES 475 before) - Administrator / Supervisor,
+        after the machine settings password."""
         if not canChangeMachineSettings(self.role):
-            self._runDialog(showErrorMessage, tr("Only an Administrator or a Supervisor can define the alarm tags"),
+            self._runDialog(showErrorMessage, tr("Only an Administrator or a Supervisor can change the alarm definitions"),
                             auto_close_duration=3)
             return
-        if getattr(self, "alarmTagsWindow", None) is None:
-            entered = self._runDialog(getJustPassword, textToShow=tr("Define the alarm tags.\nEnter the machine settings password:"))
+        if getattr(self, "alarmDefinitionsWindow", None) is None:
+            entered = self._runDialog(getJustPassword,
+                                      textToShow=tr("Alarm definitions.\nEnter the machine settings password:"))
             if not entered:
                 return
             if entered != CosThetaConfigurator.getInstance().getMachineSettingsPassword():
-                self._runDialog(showErrorMessage, tr("Wrong password - the alarm tags are not opened"), auto_close_duration=3)
+                self._runDialog(showErrorMessage, tr("Wrong password - the alarm definitions are not opened"),
+                                auto_close_duration=3)
                 return
-        from frontend.PlcAlarmsFE import AlarmTagsWindow
-        self._showAlarmWindow("alarmTagsWindow", lambda: AlarmTagsWindow(user=self.username))
+        from frontend.PlcAlarmsFE import AlarmDefinitionsWindow
+        self._showAlarmWindow("alarmDefinitionsWindow", lambda: AlarmDefinitionsWindow(user=self.username))
 
     def openViewAlarms(self):
         """CHANGES 475: Alarms -> View Alarms (every role)."""
@@ -1520,7 +1546,7 @@ class AshokLeylandFrontEnd(QMainWindow):
 
     def closeAlarmWindows(self):
         """CHANGES 475: the frontend closing - its alarm windows too."""
-        for attr in ("alarmTagsWindow", "alarmsViewWindow"):
+        for attr in ("alarmDefinitionsWindow", "alarmsViewWindow"):
             window = getattr(self, attr, None)
             if window is not None:
                 try:
@@ -2598,6 +2624,123 @@ class FrontendNoticeWorker(QObject):
             self.gotNotices.emit(notices)
 
 
+class PlcAlarmWorker(QObject):
+    """CHANGES 483 (Uddi 2026-12-13): the PLC alarms the IOServer reports (io2fealarm.q), read every
+    frontend.plc.alarm.poll.msec in its own thread. 'raised' -> one plc_alarms row per point found True (not twice for a
+    point already open; persistence.AlarmRecorder, the frontend's own database connection) and the alarms shown in the
+    notice area, one after the other every frontend.plc.alarm.rotate.sec when several; 'dismissed' -> every open alarm
+    dismissed at the IOServer's time, the notice cleared. At start: the alarm raised now (io:plcAlarm) is taken up; with
+    none, alarms left open by a frontend that did not close properly are dismissed. closeDown(): the frontend closing -
+    open alarms dismissed."""
+    POLL_MS = CosThetaConfigurator.getTuning("frontend.plc.alarm.poll.msec", 500, minimum=100)
+    ROTATE_SECS = CosThetaConfigurator.getTuning("frontend.plc.alarm.rotate.sec", 3.0, minimum=1.0)
+
+    def __init__(self):
+        super().__init__()
+        self.timer = None
+        self.connection = None
+        self.recorder = None
+        self.started = False
+        self.active = []                # [(point, family, description)] shown in turn
+        self.index = 0
+        self.nextRotate = 0.0
+
+    @staticmethod
+    def _log(level: str, text: str) -> None:
+        try:
+            logBoth(level, "AshokLeylandFrontEnd.PlcAlarms", text)
+        except Exception:
+            noteSuppressed()
+
+    @staticmethod
+    def _text(entry) -> str:
+        point, family, description = entry
+        return description or (f"(reserve) {point}" if point else "no alarm point found")
+
+    def start(self):
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.check)
+        self.timer.start(PlcAlarmWorker.POLL_MS)
+
+    def _recorder(self):
+        if self.recorder is None:
+            from persistence.Persistence import AlarmRecorder, getDatabaseName
+            self.recorder = AlarmRecorder(getDatabaseName())
+        return self.recorder
+
+    @staticmethod
+    def _time(text):
+        try:
+            return datetime.fromisoformat(str(text))
+        except Exception:
+            return datetime.now()
+
+    def _raised(self, message) -> None:
+        self.active = self._recorder().raised(message.get("points") or [], self._time(message.get("at")))
+        self.index, self.nextRotate = 0, 0.0
+        self._log("logWarning", "PLC alarm raised: " + "; ".join(f"{p or '-'} {self._text((p, f, d))}"
+                                                               for p, f, d in self.active))
+
+    def _dismissed(self, message) -> None:
+        n = self._recorder().dismissed(self._time(message.get("at")))
+        self.active = []
+        clearPlcAlarmOnFrontend(self.connection)
+        self._log("logInfo", f"PLC alarm dismissed ({n} alarm(s))")
+
+    def check(self):
+        if AshokLeylandFrontEnd.shutdownThreads:
+            self.timer.stop()
+            return
+        try:
+            if self.connection is None:
+                self.connection = Redis(CosThetaConfigurator.getInstance().getRedisHost(),
+                                        CosThetaConfigurator.getInstance().getRedisPort(),
+                                        socket_timeout=0.5, socket_connect_timeout=0.5)
+            if not self.started:
+                self.started = True
+                current = readActivePlcAlarm(self.connection)
+                if current is not None:
+                    self._raised(current)
+                else:
+                    n = self._recorder().dismissed()
+                    clearPlcAlarmOnFrontend(self.connection)
+                    if n:
+                        self._log("logInfo", f"{n} PLC alarm(s) left open by an earlier run dismissed (none raised now)")
+            messages = readPlcAlarmsInFEServerFromIOServer(self.connection)
+            if messages is None:
+                self.connection = None
+                return
+            for m in messages:
+                (self._raised if m.get("event") == "raised" else self._dismissed)(m)
+            if self.active and time.monotonic() >= self.nextRotate:
+                count = len(self.active)
+                self.index %= count
+                showPlcAlarmOnFrontend(self.connection, self._text(self.active[self.index]),
+                                       ttlSecs=PlcAlarmWorker.ROTATE_SECS * 3, n=self.index + 1, count=count)
+                self.index += 1
+                self.nextRotate = time.monotonic() + PlcAlarmWorker.ROTATE_SECS
+        except Exception:
+            self.connection = None
+            noteSuppressed()
+
+    def closeDown(self) -> None:
+        """The frontend closing: every open alarm dismissed now, the notice cleared, the connection closed. Safe to call
+        more than once."""
+        try:
+            n = self._recorder().dismissed()
+            if n:
+                self._log("logInfo", f"Frontend closing: {n} open PLC alarm(s) dismissed")
+            self._recorder().close()
+        except Exception:
+            noteSuppressed()
+        try:
+            clearPlcAlarmOnFrontend(self.connection or Redis(CosThetaConfigurator.getInstance().getRedisHost(),
+                                                             CosThetaConfigurator.getInstance().getRedisPort(),
+                                                             socket_timeout=0.5, socket_connect_timeout=0.5))
+        except Exception:
+            noteSuppressed()
+
+
 class StateSyncWorker(QObject):
     """State sync phase A (CHANGES 108). The IOServer publishes every state change (io2festate.q, io:state); this
     worker reads them 4 times a second, in its own thread, and compares them with the frontend's own state
@@ -2782,6 +2925,7 @@ class LargeImageWindow(QWidget):
 def startFrontEnd(mode : str, username : str, role : str):
     gfe = AshokLeylandFrontEnd(mode=mode, username=username, role=role)   # noqa: F841 - the name keeps the window alive
     app.exec()
+    gfe.closeDownPlcAlarms()          # CHANGES 483: however the event loop ended, open alarms dismissed
     app.quit()
 
 

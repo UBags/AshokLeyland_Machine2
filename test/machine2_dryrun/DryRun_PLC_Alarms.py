@@ -1,28 +1,33 @@
-"""Dry run of the PLC alarms (CHANGES 475): the tables plc_alarm_tags / plc_alarms, their persistence functions, and
-the frontend's Alarms windows (frontend/PlcAlarmsFE.py) driven without a person. Automatic PASS/FAIL checks, exit
-code 1 on failure. Needs PostgreSQL (postgres / postgres on 127.0.0.1:5432); uses a database of its own
-(ashok_leyland_plc_alarms_dryrun), created and dropped here - the Test / Production databases are not touched.
+"""Dry run of the PLC alarms (CHANGES 483; replaces the CHANGES 475 / 476 dry run): the tables
+plc_alarm_points_siemens / plc_alarm_points_allenbradley / plc_alarms and their persistence functions, the frontend's
+alarm recorder and worker, the IOServer -> frontend messages, and the Alarms windows (frontend/PlcAlarmsFE.py) driven
+without a person. Automatic PASS/FAIL checks, exit code 1 on failure. Needs PostgreSQL (postgres / postgres on
+127.0.0.1:5432) and Redis (localhost:6379); uses a database of its own (ashok_leyland_plc_alarms_dryrun), created and
+dropped here - the Test / Production databases are not touched. The IOServer's alarm thread on a simulated PLC is
+scenario Q of DryRun_IOServer_Fault_Scenarios.py.
 
-  A  Tags: add, unique ignoring case, empty / too long refused, update sensor / description, rename (not onto another
-     tag), delete; listed by name.
-  B  CSV: a good file (Excel BOM, header in any case / spacing, blank lines) read; each kind of bad file refused whole
-     (header, field count, empty tag, too long, a tag twice, not UTF-8, empty); the plan (new / changed / unchanged /
-     missing); load adds and updates, removes the missing tags only when asked; a load that fails changes nothing;
-     the download is the upload's format.
-  C  Alarms: insert, newest first, tag filter (case ignored), dates as whole days, limit and count, clear (only the
-     latest open alarm of the tag), update, delete by id, frequency (most / fewest first, ties by tag, tags with no
-     alarms, a tag no longer defined), alarms older than a year counted and deleted (only those).
-  D  Windows (Qt offscreen; questions, files and the password answered by the script): Define Tags - add / update /
-     delete / upload / download; View Alarms - newest first, the tag ticks, the quick ranges, dates typed -> "Between
-     dates", frequency bars in the table's order (first on top), the no-alarm tags, export, and deleting the alarms
-     older than a year (Operator: button disabled and refused; wrong password: nothing; right password: only those).
-  E  The flashing PLC alarm on the main screen (CHANGES 476; needs Redis on localhost:6379): the notice key, shown
-     second after an abort, the latest replacing the one before, its expiry, cleared; the text in the frontend's
-     language (prefix translated, alarm text and tag as given).
+  0  Set-up: CHANGES 475's tables (plc_alarm_tags, plc_alarms with tag_name) dropped, the three new tables made (twice:
+     no error); the points seeded - Siemens 48 (25 defined, 23 in reserve, DB600,X0.0 - X0.2 the RH locking cylinder),
+     Allen-Bradley 25 (PLC_PC_Alarm_<family>_<n>); seeding again adds nothing and keeps an edited description.
+  A  Definitions: in point order (DB, byte, bit), update of family / description (unknown point, too long refused), the
+     CSV download, the address form DB600.X1.0 -> DB600,X1.0.
+  B  Recorder (the frontend's own connection): raised -> one row per point with its family / description; the same
+     points again (an IOServer restart) -> no second row; no point True -> one row for the bare alarm; dismissed ->
+     every open row at the IOServer's time; a lost connection reopened; close.
+  C  Queries: newest first, families and dates, minutes to dismiss, count, statistics per alarm / per family (count,
+     dismissed, mean, median; open alarms left out of the minutes; most / fewest first), alarms older than a year.
+  D  Windows (Qt offscreen; questions, files and the password answered by the script): Alarm Definitions (Siemens: the
+     Address column, Allen-Bradley: Tag; update of the selected point; family and description both or neither;
+     download); View Alarms (rows, "open", family filter, quick ranges, statistics chart: counts on the left axis,
+     mean / median minutes on the right, the table; export; delete older than a year by role and password).
+  E  Messages and the frontend worker: raised / dismissed on io2fealarm.q and the io:plcAlarm key; the worker records
+     them, shows several alarms one after the other ("PLC alarm 1/2: ..."), clears the notice when dismissed, takes up
+     an alarm raised before it started, dismisses alarms left open when none is raised, and dismisses the open ones when
+     the frontend closes; the notice in Kannada.
 
 Run from anywhere:  python test/machine2_dryrun/DryRun_PLC_Alarms.py
 """
-import csv, datetime as dt, os, pathlib, sys, tempfile
+import csv, datetime as dt, os, pathlib, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -53,278 +58,253 @@ conn.autocommit = True
 cur = conn.cursor()
 cur.execute(f"CREATE SCHEMA {SCHEMA}")
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="plc_alarms_dryrun_"))
+NOW = dt.datetime.now().replace(microsecond=0)
 
 
-def csvFile(name, text, encoding="utf-8"):
-    path = TMP / name
-    path.write_bytes(text.encode(encoding))
-    return str(path)
+def tables():
+    cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = %s AND table_name LIKE 'plc_alarm%%'",
+                (SCHEMA,))
+    return sorted(r[0] for r in cur.fetchall())
 
 
 try:
-    # ================================================================================================ set-up
+    # ================================================================================================ 0. set-up
+    print("\n=== 0. Set-up ===", flush=True)
+    cur.execute(f"CREATE TABLE {SCHEMA}.plc_alarm_tags (tag_id int, tag_name varchar(100))")
+    cur.execute(f"CREATE TABLE {SCHEMA}.plc_alarms (alarm_id int, tag_name varchar(100), raised_at timestamp)")
     P.createAllTables(DB)
     P.createAllTables(DB)                        # at every start: a second run changes nothing
-    cur.execute("SELECT table_name FROM information_schema.tables WHERE table_schema = %s AND table_name LIKE 'plc_alarm%%'",
+    check("0 CHANGES 475's plc_alarm_tags and old plc_alarms dropped; plc_alarm_points_siemens / _allenbradley and "
+          "plc_alarms made (twice: no error)",
+          tables() == ["plc_alarm_points_allenbradley", "plc_alarm_points_siemens", "plc_alarms"], str(tables()))
+    cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema = %s AND table_name = 'plc_alarms'",
                 (SCHEMA,))
-    cur2 = conn.cursor()
-    cur2.execute("SELECT column_name FROM information_schema.columns WHERE table_schema = %s AND table_name = 'plc_alarms'",
-                 (SCHEMA,))
-    check("0 tables plc_alarm_tags and plc_alarms made (twice: no error); plc_alarms has cleared_at",
-          sorted(r[0] for r in cur.fetchall()) == ["plc_alarm_tags", "plc_alarms"]
-          and {"alarm_id", "raised_at", "tag_name", "alarm_text", "cleared_at"} <= {r[0] for r in cur2.fetchall()})
+    check("0 plc_alarms: plc_point, fault_family, description, timestamp_alarm_initiated, timestamp_alarm_dismissed",
+          {"alarm_id", "plc_point", "fault_family", "description", "timestamp_alarm_initiated",
+           "timestamp_alarm_dismissed"} == {r[0] for r in cur.fetchall()})
+    added = P.seedAlarmPoints(DB)
+    S, A = P.getAlarmPoints(DB, "siemens"), P.getAlarmPoints(DB, "allenbradley")
+    check("0 seeded: Siemens 48 points (25 defined, 23 in reserve), Allen-Bradley 25", added == 73 and len(S) == 48
+          and sum(1 for p in S if p["description"]) == 25 and len(A) == 25, f"{added} {len(S)} {len(A)}")
+    s = {p["point"]: p for p in S}
+    check("0 DB600,X0.0 - X0.2 = RH Locking Cylinder (as answered), X1.5 - X1.7 = LH; 'Cylinder' spelt so",
+          all(s[f"DB600,X0.{b}"]["fault_family"] == "RH Locking Cylinder" for b in range(3))
+          and all(s[f"DB600,X1.{b}"]["fault_family"] == "LH Locking Cylinder" for b in (5, 6, 7))
+          and not any("Cyclinder" in p["description"] for p in S))
+    a = {p["point"]: p for p in A}
+    check("0 Allen-Bradley names PLC_PC_Alarm_<family>_<n>: Emergency_Pressed_1 / _2, Lubrication_Oil_3, "
+          "Pneumatic_Pressure_1",
+          a.get("PLC_PC_Alarm_Emergency_Pressed_2", {}).get("description", "").startswith("Emergency Pressed in Machine")
+          and "PLC_PC_Alarm_Emergency_Pressed_1" in a and a.get("PLC_PC_Alarm_Lubrication_Oil_3", {}).get(
+              "description", "").startswith("Lubrication Pump") and "PLC_PC_Alarm_Pneumatic_Pressure_1" in a,
+          str(sorted(a)[:6]))
+    P.updateAlarmPoint(DB, "DB600,X3.4", "Hydraulics", "Hydraulic oil hot (dry run)", "dryrun", "siemens")
+    check("0 seeding again adds nothing and keeps an edited description",
+          P.seedAlarmPoints(DB) == 0 and P.alarmPointsInfo(DB, "siemens")["DB600,X3.4"] == ("Hydraulics",
+                                                                                           "Hydraulic oil hot (dry run)"))
 
-    # ================================================================================================ A. tags
-    print("\n=== A. Tags ===", flush=True)
-    check("A1 add a tag", P.insertAlarmTag(DB, "Door_Open", "Guard door switch S1", "Guard door open", "dryrun"))
-    check("A2 the same tag in another case refused (unique ignoring case)",
-          not P.insertAlarmTag(DB, "DOOR_OPEN", "x", "y", "dryrun") and len(P.getAlarmTags(DB)) == 1)
-    check("A3 empty tag / tag over 100 / description over 255 characters refused",
-          not P.insertAlarmTag(DB, "  ", "s", "d") and not P.insertAlarmTag(DB, "T" * 101, "s", "d")
-          and not P.insertAlarmTag(DB, "Ok_Tag", "s", "d" * 256))
-    P.insertAlarmTag(DB, "Air_Low", "Pressure switch PS2", "Low air pressure", "dryrun")
-    check("A4 tags listed by name, case ignored", [t["tag_name"] for t in P.getAlarmTags(DB)] == ["Air_Low", "Door_Open"])
-    check("A5 update the sensor and description (by name, any case); updated_by kept",
-          P.updateAlarmTag(DB, "door_open", sensor="S1b", description="Front guard door open", updated_by="sup")
-          and P.getAlarmTag(DB, "Door_Open")["sensor"] == "S1b" and P.getAlarmTag(DB, "Door_Open")["updated_by"] == "sup")
-    check("A6 rename onto another tag refused; to a new name done",
-          not P.updateAlarmTag(DB, "Door_Open", new_tag_name="AIR_LOW")
-          and P.updateAlarmTag(DB, "Door_Open", new_tag_name="Guard_Door") and P.getAlarmTag(DB, "guard_door")
-          and not P.getAlarmTag(DB, "Door_Open"))
-    check("A7 update / delete of a tag not defined -> False",
-          not P.updateAlarmTag(DB, "Nope", sensor="x") and not P.deleteAlarmTag(DB, "Nope"))
-    check("A8 delete", P.deleteAlarmTag(DB, "GUARD_DOOR") and [t["tag_name"] for t in P.getAlarmTags(DB)] == ["Air_Low"])
+    # ================================================================================================ A. definitions
+    print("\n=== A. Alarm definitions ===", flush=True)
+    order = [p["point"] for p in P.getAlarmPoints(DB, "siemens")]
+    check("A1 Siemens points in DB, byte, bit order (DB600,X0.0 first, DB600,X5.7 last)",
+          order[0] == "DB600,X0.0" and order[8] == "DB600,X1.0" and order[-1] == "DB600,X5.7", str(order[:3]))
+    check("A2 update: family and description changed, updated_by kept",
+          P.updateAlarmPoint(DB, "DB600,X5.1", "Pneumatics", "Air pressure low (S102)", "dryrun", "siemens")
+          and [(p["fault_family"], p["description"], p["updated_by"]) for p in P.getAlarmPoints(DB, "siemens")
+               if p["point"] == "DB600,X5.1"] == [("Pneumatics", "Air pressure low (S102)", "dryrun")])
+    check("A3 an unknown point, or a description over 255 characters, refused",
+          not P.updateAlarmPoint(DB, "DB600,X9.0", "x", "y", "dryrun", "siemens")
+          and not P.updateAlarmPoint(DB, "DB600,X5.1", "x", "y" * 256, "dryrun", "siemens"))
+    text = P.alarmPointsCsvText(DB, "allenbradley")
+    rows = list(csv.reader(text.splitlines()))
+    check("A4 CSV download: header tag_name,fault_family,description and every point",
+          rows[0] == ["tag_name", "fault_family", "description"] and len(rows) == 26, str(rows[:2]))
+    check("A5 address form: 'DB600.X1.0' / ' db600 , x1.0' -> DB600,X1.0",
+          P.normaliseAlarmAddress("DB600.X1.0") == "DB600,X1.0" == P.normaliseAlarmAddress(" db600 , x1.0"))
+    P.updateAlarmPoint(DB, "DB600,X5.1", "Pneumatic Pressure", "Pneumatic Pressure Low (S102 - I 4.2)", "dryrun", "siemens")
 
-    # ================================================================================================ B. CSV
-    print("\n=== B. CSV upload / download ===", flush=True)
-    good = csvFile("good.csv", " Tag_Name , SENSOR,description\r\nAir_Low,Pressure switch PS2,Air pressure below 4 bar\r\n\r\n"
-                               "Oil_Hot,TT3,\"Hydraulic oil hot, check cooler\"\r\nEstop,PB1,Emergency stop pressed\r\n",
-                   "utf-8-sig")
-    rows, errors = P.readAlarmTagsCsv(good)
-    check("B1 good file (BOM, header in any case / spacing, a blank line, a quoted comma): 3 rows, no error",
-          len(rows) == 3 and not errors and rows[1]["description"] == "Hydraulic oil hot, check cooler", str((rows, errors)))
-    bad = {"header": "tag,sensor,description\nA,b,c\n", "fields": "tag_name,sensor,description\nA,b\nB,c,d\n",
-           "empty tag": "tag_name,sensor,description\n ,b,c\n", "too long": f"tag_name,sensor,description\nA,{'s' * 101},c\n",
-           "twice": "tag_name,sensor,description\nA,b,c\na,d,e\n", "empty": "", "only header": "tag_name,sensor,description\n"}
-    outcome = {k: P.readAlarmTagsCsv(csvFile(f"bad_{i}.csv", v)) for i, (k, v) in enumerate(bad.items())}
-    outcome["not utf-8"] = P.readAlarmTagsCsv(csvFile("latin.csv", "tag_name,sensor,description\nA,b,caf\xe9\n", "latin-1"))
-    check("B2 every bad file refused whole (rows empty, an error each): " + ", ".join(outcome),
-          all(r == [] and e for r, e in outcome.values()), str({k: e for k, (r, e) in outcome.items()}))
-    check("B3 the errors name the line", "line 2" in outcome["fields"][1][0] and "line 3" in outcome["twice"][1][0],
-          str(outcome["fields"][1] + outcome["twice"][1]))
-    P.insertAlarmTag(DB, "Old_Tag", "X", "Not in the file", "dryrun")
-    plan = P.compareAlarmTags(DB, rows)
-    check("B4 the plan: 2 new, 1 changed, 0 unchanged, 1 missing",
-          (sorted(plan["new"]), plan["changed"], plan["unchanged"], plan["missing"])
-          == (["Estop", "Oil_Hot"], ["Air_Low"], [], ["Old_Tag"]), str(plan))
-    check("B5 load without removing: 2 added, 1 updated, Old_Tag kept",
-          P.loadAlarmTags(DB, rows, "dryrun") == (2, 1, 0) and P.getAlarmTag(DB, "Old_Tag")
-          and P.getAlarmTag(DB, "Air_Low")["description"] == "Air pressure below 4 bar")
-    check("B6 load again: nothing new or changed", P.compareAlarmTags(DB, rows)["unchanged"] == ["Air_Low", "Oil_Hot", "Estop"])
-    before = P.getAlarmTags(DB)
-    broken = rows + [{"tag_name": "New_One", "sensor": "s", "description": "d"},
-                     {"tag_name": "Too_Long", "sensor": "s" * 300, "description": "d"}]   # past the check: the DB refuses it
-    try:
-        P.loadAlarmTags(DB, broken, "dryrun", remove_missing=True); failedLoud = False
-    except ValueError:
-        failedLoud = True
-    check("B7 a load the database refuses part-way raises and changes nothing (New_One not added, Old_Tag kept)",
-          failedLoud and P.getAlarmTags(DB) == before)
-    check("B8 load removing the missing: Old_Tag removed", P.loadAlarmTags(DB, rows, "dryrun", remove_missing=True) == (0, 0, 1)
-          and not P.getAlarmTag(DB, "Old_Tag"))
-    text = P.alarmTagsCsvText(DB)
-    back, e = P.readAlarmTagsCsv(csvFile("download.csv", text, "utf-8-sig"))
-    check("B9 the download reads back as the same tags (the upload's format)",
-          not e and sorted((r["tag_name"], r["sensor"], r["description"]) for r in back)
-          == sorted((t["tag_name"], t["sensor"], t["description"]) for t in P.getAlarmTags(DB)), text)
+    # ================================================================================================ B. recorder
+    print("\n=== B. The frontend's alarm recorder ===", flush=True)
+    rec = P.AlarmRecorder(DB, "siemens")
+    t0 = NOW - dt.timedelta(minutes=30)
+    shown = rec.raised(["DB600,X1.0", "DB600,X2.4"], t0)
+    cur.execute(f"SELECT plc_point, fault_family, description, timestamp_alarm_initiated FROM {SCHEMA}.plc_alarms ORDER BY plc_point")
+    got = cur.fetchall()
+    check("B1 raised: one row per point, its family / description, at the IOServer's time; returned for the notice",
+          [r[0] for r in got] == ["DB600,X1.0", "DB600,X2.4"] and got[0][1] == "Emergency Pressed"
+          and got[1][2].startswith("Lubrication Oil Level Low") and all(r[3] == t0 for r in got)
+          and [x[0] for x in shown] == ["DB600,X1.0", "DB600,X2.4"], str(got))
+    rec.raised(["DB600,X1.0", "DB600,X2.4"], t0 + dt.timedelta(seconds=40))
+    check("B2 the same points again (an IOServer restart while raised): no second row",
+          P.countAlarms(DB) == 2 and rec.openPoints() == {"DB600,X1.0", "DB600,X2.4"})
+    t1 = t0 + dt.timedelta(minutes=4)
+    check("B3 dismissed: both open rows at the IOServer's time", rec.dismissed(t1) == 2 and not rec.openPoints())
+    rec._conn.close()                             # a lost connection
+    rec.raised([], t1 + dt.timedelta(minutes=1))
+    check("B4 no point True: one row for the bare alarm (point ''); a closed connection reopened",
+          rec.openPoints() == {""} and P.countAlarms(DB) == 3)
+    check("B5 dismissed now (no time given)", rec.dismissed() == 1)
+    rec.close()
+    check("B6 close, then used again: reconnects", rec.openPoints() == set())
 
-    # ================================================================================================ C. alarms
-    print("\n=== C. Alarms ===", flush=True)
-    now = dt.datetime.now().replace(microsecond=0)
-    today = now.date()
-    plan = [("Air_Low", 0, 1), ("Estop", 0, 3), ("Air_Low", 2, 0), ("Oil_Hot", 10, 0), ("Air_Low", 31, 0),
-            ("Gone_Tag", 5, 0), ("Estop", 400, 0), ("Air_Low", 500, 0)]
-    ids = {}
-    for tag, days, minutes in plan:
-        ids[(tag, days)] = P.insertAlarm(DB, tag, f"{tag} text", now - dt.timedelta(days=days, minutes=minutes))
-    check("C1 insert returns ids", all(isinstance(i, int) for i in ids.values()))
-    allRows = P.getAlarms(DB, limit=None)
-    check("C2 newest first; sensor from the tags ('' for a tag no longer defined)",
-          [a["raised_at"] for a in allRows] == sorted([a["raised_at"] for a in allRows], reverse=True)
-          and allRows[0]["tag_name"] == "Air_Low" and allRows[0]["sensor"] == "Pressure switch PS2"
-          and next(a for a in allRows if a["tag_name"] == "Gone_Tag")["sensor"] == "")
-    check("C3 tags filter, case ignored", {a["tag_name"] for a in P.getAlarms(DB, tags=["air_low", "OIL_HOT"], limit=None)}
-          == {"Air_Low", "Oil_Hot"} and P.countAlarms(DB, tags=["AIR_LOW"]) == 4)
-    last30 = P.getAlarms(DB, start=today - dt.timedelta(days=30), end=today, limit=None)
-    check("C4 dates are whole days: today's alarms in (end = today), the 31-day-old one out",
-          len(last30) == 5 and P.countAlarms(DB, start=today - dt.timedelta(days=30), end=today) == 5, str(len(last30)))
-    check("C5 limit: the latest N", [a["alarm_id"] for a in P.getAlarms(DB, limit=2)] == [a["alarm_id"] for a in allRows[:2]])
-    older = P.insertAlarm(DB, "Air_Low", "open older", now - dt.timedelta(hours=5))
-    check("C6 clear: the latest open alarm of the tag only", P.clearAlarm(DB, "Air_Low") == 1
-          and P.getAlarms(DB, tags=["Air_Low"], limit=1)[0]["cleared_at"] is not None
-          and next(a for a in P.getAlarms(DB, limit=None) if a["alarm_id"] == older)["cleared_at"] is None)
-    check("C7 clear with no open alarm of the tag -> 0", P.clearAlarm(DB, "No_Such_Tag") == 0)
-    check("C8 update one alarm's text; an unknown id -> False",
-          P.updateAlarm(DB, older, alarm_text="edited") and not P.updateAlarm(DB, 99999999, alarm_text="x")
-          and next(a for a in P.getAlarms(DB, limit=None) if a["alarm_id"] == older)["alarm_text"] == "edited")
-    check("C9 delete by id", P.deleteAlarms(DB, alarm_ids=[older]) == 1 and P.deleteAlarms(DB) == 0)
-    f = P.getAlarmFrequency(DB, today - dt.timedelta(days=30), today)
-    check("C10 frequency, most first then tag: Air_Low 2, Estop 1, Gone_Tag 1, Oil_Hot 1",
-          f == [("Air_Low", "Pressure switch PS2", 2), ("Estop", "PB1", 1), ("Gone_Tag", "", 1), ("Oil_Hot", "TT3", 1)], str(f))
-    f = P.getAlarmFrequency(DB, today - dt.timedelta(days=30), today, descending=False)
-    check("C11 fewest first", [n for _, _, n in f] == [1, 1, 1, 2], str(f))
-    P.insertAlarmTag(DB, "Quiet_Tag", "Q1", "Never raised", "dryrun")
-    f = P.getAlarmFrequency(DB, today - dt.timedelta(days=30), today, include_zero=True)
-    check("C12 tags with no alarms included on request (0 last when most first)", f[-1] == ("Quiet_Tag", "Q1", 0), str(f))
-    f = P.getAlarmFrequency(DB, today - dt.timedelta(days=30), today, tags=["estop", "quiet_tag"], include_zero=True)
-    check("C13 frequency for chosen tags only", f == [("Estop", "PB1", 1), ("Quiet_Tag", "Q1", 0)], str(f))
-    f = P.getAlarmFrequency(DB, today - dt.timedelta(days=365 * 2), today)
-    check("C14 over two years: Air_Low 4 (with the 500-day one), Estop 2", dict((t, n) for t, _, n in f).get("Air_Low") == 4
-          and dict((t, n) for t, _, n in f).get("Estop") == 2, str(f))
-    total = P.countAlarms(DB)
-    check("C15 older than a year: 2 counted and deleted, the rest kept",
-          P.countAlarmsOlderThanOneYear(DB) == 2 and P.deleteAlarmsOlderThanOneYear(DB) == 2
-          and P.countAlarms(DB) == total - 2 and P.countAlarmsOlderThanOneYear(DB) == 0)
+    # ================================================================================================ C. queries
+    print("\n=== C. Queries and statistics ===", flush=True)
+    cur.execute(f"DELETE FROM {SCHEMA}.plc_alarms")
+    def put(point, family, desc, start, minutes):
+        cur.execute(f"INSERT INTO {SCHEMA}.plc_alarms (plc_point, fault_family, description, timestamp_alarm_initiated, "
+                    f"timestamp_alarm_dismissed) VALUES (%s, %s, %s, %s, %s)",
+                    (point, family, desc, start, None if minutes is None else start + dt.timedelta(minutes=minutes)))
+    put("DB600,X1.0", "Emergency Pressed", "E-stop PB station", NOW - dt.timedelta(days=1), 2)
+    put("DB600,X1.0", "Emergency Pressed", "E-stop PB station", NOW - dt.timedelta(days=2), 4)
+    put("DB600,X1.0", "Emergency Pressed", "E-stop PB station", NOW - dt.timedelta(days=3), 9)
+    put("DB600,X1.1", "Emergency Pressed", "E-stop machine", NOW - dt.timedelta(days=4), 6)
+    put("DB600,X2.4", "Lubrication Oil", "Oil level low", NOW - dt.timedelta(days=5), 30)
+    put("DB600,X2.4", "Lubrication Oil", "Oil level low", NOW - dt.timedelta(hours=1), None)
+    put("DB600,X5.1", "Pneumatic Pressure", "Air low", NOW - dt.timedelta(days=400), 1)
+    al = P.getAlarms(DB, start=NOW - dt.timedelta(days=30), end=NOW + dt.timedelta(days=1))
+    check("C1 newest first; minutes to dismiss; None while open; the 400-day-old one outside 30 days",
+          len(al) == 6 and al[0]["timestamp_alarm_dismissed"] is None and al[0]["minutes_to_dismiss"] is None
+          and abs(al[1]["minutes_to_dismiss"] - 2) < 1e-6, str([(x["plc_point"], x["minutes_to_dismiss"]) for x in al]))
+    check("C2 family filter and count", P.countAlarms(DB, families=["Emergency Pressed"]) == 4
+          and len(P.getAlarms(DB, families=["Lubrication Oil"])) == 2)
+    st = P.getAlarmStatistics(DB, NOW - dt.timedelta(days=30), NOW + dt.timedelta(days=1), group_by="description")
+    d = {x["label"]: x for x in st}
+    check("C3 per alarm: counts most first; mean 5.0 / median 4.0 min for 'E-stop PB station' (2, 4, 9)",
+          [x["label"] for x in st][0] == "E-stop PB station" and d["E-stop PB station"]["count"] == 3
+          and abs(d["E-stop PB station"]["mean_minutes"] - 5.0) < 1e-6
+          and abs(d["E-stop PB station"]["median_minutes"] - 4.0) < 1e-6, str(st))
+    check("C4 an open alarm counted but left out of the minutes ('Oil level low': 2 alarms, 1 dismissed, 30 min)",
+          d["Oil level low"]["count"] == 2 and d["Oil level low"]["dismissed"] == 1
+          and abs(d["Oil level low"]["median_minutes"] - 30) < 1e-6)
+    sf = P.getAlarmStatistics(DB, NOW - dt.timedelta(days=30), NOW + dt.timedelta(days=1), group_by="family",
+                              descending=False)
+    f = {x["label"]: x for x in sf}
+    check("C5 per family, fewest first: Emergency Pressed 4 alarms, median 5.0 min (2, 4, 6, 9)",
+          sf[-1]["label"] == "Emergency Pressed" and f["Emergency Pressed"]["count"] == 4
+          and abs(f["Emergency Pressed"]["median_minutes"] - 5.0) < 1e-6, str(sf))
+    check("C6 families listed from the definitions and the alarms",
+          {"Emergency Pressed", "Lubrication Oil", "Pneumatic Pressure", "Hydraulics"} <= set(P.alarmFamilies(DB, "siemens")))
+    check("C7 alarms older than a year: 1 counted, 1 deleted, the rest kept",
+          P.countAlarmsOlderThanOneYear(DB) == 1 and P.deleteAlarmsOlderThanOneYear(DB) == 1 and P.countAlarms(DB) == 6)
 
     # ================================================================================================ D. windows
     print("\n=== D. Alarms windows (offscreen) ===", flush=True)
-    from PySide6.QtCore import QDate
-    from PySide6.QtWidgets import QApplication
-    app = QApplication.instance() or QApplication(sys.argv)
+    from frontend.CosThetaMonitorDimensions import getAppInstance
+    app = getAppInstance()
     import frontend.PlcAlarmsFE as FE
-    answers = {"ask": [], "password": None, "open": None, "save": None}
-    told = []
-    FE.ask = lambda parent, title, text, checkbox=None: answers["ask"].pop(0)
-    FE.inform = lambda parent, title, text, error=False: told.append((title, text, error))
-    FE.openFileName = lambda parent: answers["open"]
-    FE.saveFileName = lambda parent, suggested: answers["save"]
+    answers = {"password": None, "ask": True, "save": None}
     FE.askPassword = lambda parent, text: answers["password"]
-    dbName = lambda: DB
-
-    w = FE.AlarmTagsWindow(user="sup1", dbName=dbName)
-    check("D1 Define Tags lists the tags", w.table.rowCount() == len(P.getAlarmTags(DB)) == 4)
-    w.tagEdit.setText("Servo_Fault"); w.sensorEdit.setText("SD1"); w.descEdit.setText("Servo drive fault")
-    check("D2 Add -> stored with updated_by, selected", w.add() and P.getAlarmTag(DB, "Servo_Fault")["updated_by"] == "sup1"
-          and w._selectedTag()["tag_name"] == "Servo_Fault")
-    w.tagEdit.setText("servo_fault")
-    check("D3 Add of a tag already defined (other case) refused with a message", not w.add() and told and told[-1][2])
-    def row(name):
-        return [t["tag_name"].lower() for t in w.tags].index(name.lower())
-    w.table.clearSelection(); w.table.selectRow(row("Servo_Fault"))       # the form shows the stored tag again
-    w.descEdit.setText("Servo drive SD1 fault")
-    check("D4 Update selected (the form shows the stored spelling)", w.tagEdit.text() == "Servo_Fault" and w.update_()
-          and P.getAlarmTag(DB, "Servo_Fault")["description"] == "Servo drive SD1 fault"
-          and P.getAlarmTag(DB, "Servo_Fault")["tag_name"] == "Servo_Fault")
-    answers["ask"] = [(False, False)]
-    check("D5 Delete selected, answered No -> kept", not w.delete() and P.getAlarmTag(DB, "Servo_Fault"))
-    w.table.clearSelection(); w.table.selectRow(row("Servo_Fault"))
-    answers["ask"] = [(True, False)]
-    check("D6 Delete selected, answered Yes -> gone", w.delete() and not P.getAlarmTag(DB, "Servo_Fault"))
-    told.clear()
-    check("D7 Upload a bad file -> refused with the errors, nothing changed",
-          w.upload(csvFile("bad_window.csv", "tag_name,sensor\nA,b\n")) is None and told and told[-1][2])
-    answers["ask"] = [(True, True)]          # load, and remove the tags not in the file
-    up = csvFile("window.csv", "tag_name,sensor,description\nAir_Low,PS2,Low air\nLight_Curtain,LC1,Light curtain broken\n")
-    check("D8 Upload, Yes with 'remove the tags not in the file' -> 1 added, 1 updated, 3 removed; table reloaded",
-          w.upload(up) == (1, 1, 3) and w.table.rowCount() == 2)
-    answers["save"] = str(TMP / "saved.csv")
-    check("D9 Download writes the defined tags", w.download() and "Light_Curtain,LC1" in open(answers["save"], encoding="utf-8-sig").read())
-    w.close()
-
-    # alarms for the view: two tags over the last few days, one 200 days ago, one 2 years ago
-    for tag, days in (("Air_Low", 1), ("Air_Low", 3), ("Light_Curtain", 2), ("Light_Curtain", 200), ("Air_Low", 800)):
-        P.insertAlarm(DB, tag, f"{tag} raised", now - dt.timedelta(days=days))
-    v = FE.AlarmsViewWindow(user="op1", role="Operator", dbName=dbName)
-    check("D10 View Alarms opens on the last 30 days, newest first",
-          v.rangeCombo.currentText() == "Last 30 days" and v.fromDate.date() == QDate.currentDate().addDays(-30)
-          and [a["raised_at"] for a in v.alarms] == sorted([a["raised_at"] for a in v.alarms], reverse=True)
-          and v.table.rowCount() == len(v.alarms) == P.countAlarms(DB, start=today - dt.timedelta(days=30), end=today))
-    v.setSelectedTags(["light_curtain"]); v.refresh()
-    check("D11 one tag ticked -> only its alarms", {a["tag_name"] for a in v.alarms} == {"Light_Curtain"} and len(v.alarms) == 1)
-    v._untickAll()
-    v.rangeCombo.setCurrentIndex([n for n, _ in FE.RANGES].index("Last 6 months")); v.refresh()
-    check("D12 Last 6 months: from = 6 months back (the 200-day alarm out)",
-          v.fromDate.date() == QDate.currentDate().addMonths(-6) and not any(
-              a["raised_at"] < now - dt.timedelta(days=190) for a in v.alarms))
-    v.rangeCombo.setCurrentIndex([n for n, _ in FE.RANGES].index("Last year")); v.refresh()
-    check("D13 Last year includes the 200-day alarm, not the 800-day one",
-          any(abs((a["raised_at"] - (now - dt.timedelta(days=200))).total_seconds()) < 5 for a in v.alarms)
-          and not any(a["raised_at"] < now - dt.timedelta(days=370) for a in v.alarms))
-    v.fromDate.setDate(QDate.currentDate().addDays(-3))
-    check("D14 a date typed -> 'Between dates'", v.rangeCombo.currentText() == "Between dates")
-    v.toDate.setDate(QDate.currentDate().addDays(-1)); v.refresh()
-    d3, d1 = today - dt.timedelta(days=3), today - dt.timedelta(days=1)
-    expect = [a["alarm_id"] for a in P.getAlarms(DB, start=d3, end=d1, limit=None)]
-    check("D15 between two dates (3 and 1 days back, whole days): the database's alarms of those days, the D ones in",
-          [a["alarm_id"] for a in v.alarms] == expect and len(expect) >= 3
-          and all(d3 <= a["raised_at"].date() <= d1 for a in v.alarms), str([(a['tag_name'], a['raised_at']) for a in v.alarms]))
-    v.fromDate.setDate(QDate.currentDate().addDays(-1)); v.toDate.setDate(QDate.currentDate().addDays(-3)); v.refresh()
-    check("D16 dates the wrong way round are swapped", [a["alarm_id"] for a in v.alarms] == expect)
-    v.rangeCombo.setCurrentIndex([n for n, _ in FE.RANGES].index("Last 30 days")); v.refresh()
+    FE.ask = lambda parent, title, text, checkbox=None: (answers["ask"], False)
+    told = []
+    FE.inform = lambda parent, title, text, error=False: told.append((text, error))
+    FE.saveFileName = lambda parent, suggested: answers["save"]
+    w = FE.AlarmDefinitionsWindow(user="dryrun-ui", dbName=lambda: DB, vendor="siemens")
+    check("D1 Alarm Definitions (Siemens): 48 rows, first column 'Address'",
+          w.table.rowCount() == 48 and w.table.horizontalHeaderItem(0).text() == "Address")
+    wab = FE.AlarmDefinitionsWindow(user="dryrun-ui", dbName=lambda: DB, vendor="allenbradley")
+    check("D2 Alarm Definitions (Allen-Bradley): 25 rows, first column 'Tag'",
+          wab.table.rowCount() == 25 and wab.table.horizontalHeaderItem(0).text() == "Tag")
+    w.selectPoint("DB600,X3.5"); app.processEvents()
+    w.familyEdit.setText("Hydraulics"); w.descEdit.setText("")
+    check("D3 family without a description refused (both or neither)", not w.update_() and told and told[-1][1])
+    w.descEdit.setText("Hydraulic pressure low (dry run)")
+    check("D4 the selected point updated, by the window's user",
+          w.update_() and P.alarmPointsInfo(DB, "siemens")["DB600,X3.5"] == ("Hydraulics", "Hydraulic pressure low (dry run)")
+          and w.selectedPoint()["updated_by"] == "dryrun-ui")
+    answers["save"] = str(TMP / "points.csv")
+    check("D5 download", w.download() and (TMP / "points.csv").read_text(encoding="utf-8-sig").startswith("address,"))
+    v = FE.AlarmsViewWindow(user="dryrun-ui", role="Operator", dbName=lambda: DB, vendor="siemens")
+    app.processEvents()
+    check("D6 View Alarms: the 6 alarms of the last 30 days, newest first, the open one shown 'open'",
+          v.table.rowCount() == 6 and v.table.item(0, 1).text() == "open" and v.table.item(0, 3).text() == "DB600,X2.4",
+          f"{v.table.rowCount()} {v.table.item(0, 1).text() if v.table.rowCount() else ''}")
+    v.setSelectedFamilies(["Lubrication Oil"]); v.refresh()
+    check("D7 family filter: 2 rows", v.table.rowCount() == 2)
+    v.setSelectedFamilies([]); v.groupCombo.setCurrentIndex(1); v.refresh()
     chart = v.chartView.chart()
-    cats = chart.axes()[0].categories() if chart.series() else []
-    check("D17 frequency: table most first; chart bars = rows, the first row on top",
-          [n for _, _, n in v.frequency] == sorted([n for _, _, n in v.frequency], reverse=True)
-          and len(cats) == len(v.frequency) and cats[-1].startswith(v.frequency[0][0]), str((v.frequency, cats)))
-    v.orderCombo.setCurrentIndex(1)
-    check("D18 fewest first", [n for _, _, n in v.frequency] == sorted(n for _, _, n in v.frequency))
-    P.insertAlarmTag(DB, "Never_Tag", "N1", "Never raised", "dryrun"); v.loadTags(); v.refreshFrequency()
-    n0 = len(v.frequency); v.zeroBox.setChecked(True)
-    check("D19 tags with no alarms shown on request", len(v.frequency) > n0 and v.frequency[0][2] == 0, str(v.frequency))
+    axes = {ax.alignment(): ax for ax in chart.axes()}
+    from PySide6.QtCore import Qt
+    check("D8 statistics per family: two bar series, counts on the left axis, minutes on the right; the table's rows",
+          len(chart.series()) == 2 and Qt.AlignLeft in axes and Qt.AlignRight in axes
+          and axes[Qt.AlignRight].titleText() == "Minutes to dismiss" and v.statsTable.rowCount() == 2
+          and v.statsTable.horizontalHeaderItem(0).text() == "Fault family",
+          f"{len(chart.series())} {[a.alignment() for a in chart.axes()]} {v.statsTable.rowCount()}")
+    sets = [s.label() for series in chart.series() for s in series.barSets()]
+    check("D9 the bars: Alarms, Mean and Median minutes (blank places keep them side by side)",
+          {"Alarms", "Mean minutes to dismiss", "Median minutes to dismiss"} <= set(sets), str(sets))
+    v.rangeCombo.setCurrentIndex(2)
+    check("D10 quick range 'Last 60 days' sets the dates", v.fromDate.date() == FE.rangeDates(("days", 60))[0])
     answers["save"] = str(TMP / "alarms.csv")
-    with_rows = v.export() and list(csv.reader(open(answers["save"], encoding="utf-8-sig")))
-    check("D20 export: a header and one line per listed alarm", with_rows and len(with_rows) == len(v.alarms) + 1
-          and with_rows[0][0] == "raised_at")
-    told.clear()
-    check("D21 Operator: delete button disabled, deleteOld refused", not v.deleteOldButton.isEnabled() and v.deleteOld() == 0
-          and P.countAlarmsOlderThanOneYear(DB) == 1)
-    v.close()
-    s = FE.AlarmsViewWindow(user="sup1", role="Supervisor", dbName=dbName)
-    from Configuration import CosThetaConfigurator
+    check("D11 export", v.export() and len(list(csv.reader((TMP / "alarms.csv").read_text(encoding="utf-8-sig").splitlines()))) == 7)
+    check("D12 Operator: delete-old button disabled; refused", not v.deleteOldButton.isEnabled() and v.deleteOld() == 0)
+    put("DB600,X0.3", "Tightening Unit", "Prox stuck", NOW - dt.timedelta(days=500), 3)
+    va = FE.AlarmsViewWindow(user="dryrun-ui", role="Administrator", dbName=lambda: DB, vendor="siemens")
     answers["password"] = "wrong"
-    check("D22 Supervisor: button enabled; wrong password -> nothing deleted",
-          s.deleteOldButton.isEnabled() and s.deleteOld() == 0 and P.countAlarmsOlderThanOneYear(DB) == 1)
+    check("D13 Administrator, wrong password: nothing deleted", va.deleteOld() == 0 and P.countAlarmsOlderThanOneYear(DB) == 1)
+    from Configuration import CosThetaConfigurator
     answers["password"] = CosThetaConfigurator.getInstance().getMachineSettingsPassword()
-    answers["ask"] = [(False, False)]
-    check("D23 right password, answered No -> nothing deleted", s.deleteOld() == 0 and P.countAlarmsOlderThanOneYear(DB) == 1)
-    kept = P.countAlarms(DB) - 1
-    answers["ask"] = [(True, False)]
-    check("D24 right password, Yes -> only the alarm older than a year deleted",
-          s.deleteOld() == 1 and P.countAlarmsOlderThanOneYear(DB) == 0 and P.countAlarms(DB) == kept)
-    answers["password"] = None
-    check("D25 nothing older than a year -> told so, no password asked", s.deleteOld() == 0)
-    s.close()
+    check("D14 right password and yes: the old alarm deleted, the rest kept",
+          va.deleteOld() == 1 and P.countAlarms(DB) == 6)
+    check("D15 countAxis: counts in whole steps, minutes in fractions",
+          FE.countAxis(7) == (1, 7) and FE.countAxis(23) == (5, 25) and FE.countAxis(0.35, integer=False) == (0.05, 0.35),
+          f"{FE.countAxis(7)} {FE.countAxis(23)} {FE.countAxis(0.35, integer=False)}")
+    for x in (w, wab, v, va):
+        x.close()
 
-    # ================================================================================================ E. notice
-    print("\n=== E. The latest PLC alarm flashing on the main screen ===", flush=True)
-    import redis, time
-    from utils import RedisUtils as RU
-    r = redis.Redis("localhost", 6379)
-    for name in RU.FRONTEND_NOTICE_ORDER:
-        r.delete(f"{RU.FRONTEND_NOTICE_PREFIX}{name}")
-    RU.setFrontendNotice(r, "abort", "Cycle aborted: dry run", 30)
-    RU.setFrontendNotice(r, "settings", "Machine settings not updated: previous settings used", 30)
-    check("E1 an alarm shown: 'PLC alarm: <text> (<tag>)', second after an abort, before the other notices",
-          RU.showPlcAlarmOnFrontend(r, "Air_Low", "Low air pressure", 5)
-          and RU.readFrontendNotices(r) == ["Cycle aborted: dry run", "PLC alarm: Low air pressure (Air_Low)",
-                                           "Machine settings not updated: previous settings used"], str(RU.readFrontendNotices(r)))
-    RU.showPlcAlarmOnFrontend(r, "Door_Open", "Guard door open (front)", 1)
-    check("E2 a newer alarm replaces it (the latest raised is the one shown)",
-          RU.readFrontendNotices(r)[1] == "PLC alarm: Guard door open (front) (Door_Open)")
-    time.sleep(1.3)
-    check("E3 not renewed -> gone after its expiry", not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
-    RU.showPlcAlarmOnFrontend(r, "Air_Low", "Low air pressure", 30); RU.clearPlcAlarmOnFrontend(r)
-    check("E4 cleared -> gone, the other notices kept", RU.readFrontendNotices(r) == ["Cycle aborted: dry run",
-          "Machine settings not updated: previous settings used"], str(RU.readFrontendNotices(r)))
+    # ================================================================================================ E. messages, worker
+    print("\n=== E. IOServer -> frontend messages and the frontend's alarm worker ===", flush=True)
+    from redis import Redis
+    import utils.RedisUtils as RU
+    r = Redis("localhost", 6379)
+    r.delete(RU.PLC_ALARM_STREAM, RU.PLC_ALARM_ACTIVE_KEY)
+    RU.clearPlcAlarmOnFrontend(r)
+    at = (NOW - dt.timedelta(minutes=2)).isoformat()
+    RU.sendPlcAlarmFromIOServerToFEServer(r, "raised", at, ["DB600,X1.1", "DB600,X5.1"])
+    check("E1 raised: on the stream and in io:plcAlarm",
+          RU.readActivePlcAlarm(r) == {"event": "raised", "at": at, "points": ["DB600,X1.1", "DB600,X5.1"]})
+    import frontend.AshokLeylandFrontEnd as AFE
+    AFE.PlcAlarmWorker.ROTATE_SECS = 0.2
+    cur.execute(f"DELETE FROM {SCHEMA}.plc_alarms")
+    rec2 = P.AlarmRecorder(DB, "siemens")
+    rec2.raised(["DB600,X0.0"], NOW - dt.timedelta(hours=3))           # left open by an earlier run
+    worker = AFE.PlcAlarmWorker(); worker.recorder = P.AlarmRecorder(DB, "siemens")
+    worker.check()
+    notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
+    check("E2 the worker starts with an alarm raised: its 2 points recorded (with the stream's copy not twice), the "
+          "first shown 'PLC alarm 1/2: ...'",
+          P.countAlarms(DB) == 3 and worker.recorder.openPoints() == {"DB600,X0.0", "DB600,X1.1", "DB600,X5.1"}
+          and notices == ["PLC alarm 1/2: Emergency Pressed in Machine (S2 - I 0.0 and I 0.2)"], str(notices))
+    time.sleep(0.25); worker.check()
+    notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
+    check("E3 shown one after the other: 'PLC alarm 2/2: ...'",
+          notices == ["PLC alarm 2/2: Pneumatic Pressure Low (S102 - I 4.2)"], str(notices))
+    atd = NOW.isoformat()
+    RU.sendPlcAlarmFromIOServerToFEServer(r, "dismissed", atd)
+    worker.check()
+    cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.plc_alarms WHERE timestamp_alarm_dismissed = %s", (NOW,))
+    check("E4 dismissed: every open alarm at the IOServer's time, the key gone, the notice cleared",
+          cur.fetchone()[0] == 3 and RU.readActivePlcAlarm(r) is None
+          and not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
+    rec2.raised(["DB600,X3.1"], NOW)                                  # left open; none raised now
+    w2 = AFE.PlcAlarmWorker(); w2.recorder = P.AlarmRecorder(DB, "siemens")
+    w2.check()
+    check("E5 a worker starting with none raised dismisses alarms left open", not w2.recorder.openPoints())
+    RU.sendPlcAlarmFromIOServerToFEServer(r, "raised", NOW.isoformat(), ["DB600,X2.1"])
+    w2.check()
+    check("E6 one alarm: 'PLC alarm: Light Curtain Interrupted (B204 - I 2.7)'",
+          [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")] == ["PLC alarm: Light Curtain Interrupted (B204 - I 2.7)"])
+    w2.closeDown()
+    check("E7 the frontend closing: the open alarm dismissed, the notice cleared",
+          not P.AlarmRecorder(DB).openPoints() and not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
+    r.delete(RU.PLC_ALARM_STREAM, RU.PLC_ALARM_ACTIVE_KEY)
     import frontend.FrontendI18n as I18N
     from frontend.FrontendNotices import translateNotice
     I18N.setLanguage("kn", save=False)
-    shown = translateNotice("PLC alarm: Guard door open (front) (Door_Open)")
+    one, many = translateNotice("PLC alarm: Air low (S102)"), translateNotice("PLC alarm 2/3: Air low (S102)")
     I18N.setLanguage("en", save=False)
-    check("E5 in Kannada: the prefix translated, the alarm's text (with its own brackets) and tag as given",
-          shown.endswith(": Guard door open (front) (Door_Open)") and not shown.startswith("PLC alarm"), shown)
-    for name in RU.FRONTEND_NOTICE_ORDER:
-        r.delete(f"{RU.FRONTEND_NOTICE_PREFIX}{name}")
+    check("E8 in Kannada: the prefix translated, the description as given (both forms)",
+          one.endswith(": Air low (S102)") and not one.startswith("PLC alarm")
+          and many.endswith(" 2/3: Air low (S102)") and not many.startswith("PLC alarm"), f"{one} | {many}")
 finally:
     conn.close()
     admin.cursor().execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")

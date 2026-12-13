@@ -564,18 +564,22 @@ On the plant PC with the new exe:
 4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written; NULL while
    the PLC has no addresses.
 
-## Step 38 - PLC alarms: Alarms menu (CHANGES 475)
+## Step 38 - PLC alarms (CHANGES 483; the CHANGES 475 tag tables replaced)
 
-On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 63/63 (58 until CHANGES 476).
+On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 47/47; scenario Q of the fault scenarios
+(`$env:COSTHETA_DRYRUN_SCENARIOS="Q"`) - 5/5.
 
-On the plant PC with the new exe (the tables are made at start-up):
-1. Alarms -> Define Tags as an Operator: disabled; as an Administrator / Supervisor: the machine settings password,
-   then the window. Add, update, delete a tag; a duplicate (any case) refused.
-2. Upload a CSV (`tag_name,sensor,description`, saved from Excel as "CSV UTF-8"): the summary (new / changed / unchanged /
-   not in the file), the box to remove the tags not in the file; a file with a bad line refused whole, the line named.
-   Download CSV opens in Excel.
-3. Alarms -> View Alarms (any role): empty until the IOServer writes alarms (to follow). The quick ranges set the dates;
-   the Frequency tab draws the bars. "Delete alarms older than 1 year" disabled for an Operator.
+On the plant PC with the new exe (the tables are made and the points seeded at start-up):
+1. Alarms -> Alarm Definitions as an Operator: disabled; as an Administrator / Supervisor: the machine settings
+   password, then 48 rows DB600,X0.0 - X5.7 (25 alarms, 23 empty = reserve). Change the description of one, reopen: kept.
+2. Raise an alarm on the machine (e.g. press an emergency button): within about 1 s the notice area right of the QR code
+   flashes "PLC alarm: Emergency Pressed in ..."; with two alarms, "PLC alarm 1/2: ..." and "2/2: ..." in turn every 3 s.
+   IOServer log "PLC alarm raised: DB600,X1.0 ..."; frontend log "PLC alarm raised: ...".
+3. Dismiss it on the HMI: the notice goes; "PLC alarm dismissed" in both logs. Alarms -> View Alarms: the row with both
+   times and the minutes; Statistics: per alarm / per fault family, the counts and the mean / median minutes.
+4. Close the frontend while an alarm is raised: View Alarms after the restart shows it dismissed at the closing time; if
+   the alarm is still raised, it is shown and recorded again.
+5. TIA: `DB101,X274.0` and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).
 
 ## Step 39 - Bypass grid, PLC alarm notice, longer OK beep (CHANGES 476)
 

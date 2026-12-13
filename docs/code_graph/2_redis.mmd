@@ -20,6 +20,7 @@ flowchart LR
   IO -->|"camera2fe.q · NOT OK when camera down / timeout"| FE
   IO -->|"io2frontend.q · state, torque, events"| FE
   IO -->|"io2festate.q · every state change (state sync)"| FE
+  IO -->|"io2fealarm.q · PLC alarm raised (points) / dismissed; key io:plcAlarm (CHANGES 483)"| FE
   IO -->|"emergency.q · emergency abort"| FE
   FE -->|"fe2io.q · password-protected abort request"| IO
   FE -->|"fe2db.q · cycle record (FIFO, acked; remarks)"| DB

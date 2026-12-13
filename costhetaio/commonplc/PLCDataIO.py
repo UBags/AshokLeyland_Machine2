@@ -125,6 +125,17 @@ class PLCDataIO(ABC):
         on the first that cannot be read."""
         return {tag: self.read(tag) for tag in tags}
 
+    def readPoints(self, points: Iterable[str]) -> Dict[str, Optional[bool]]:
+        """CHANGES 483: the PLC alarm points as bools, {point: True / False, None if it could not be read}. A point is
+        a tag name here (Allen-Bradley, mock); SiemensPLCDataIO reads addresses (DB600,X1.0) in one request."""
+        out = {}
+        for p in points:
+            try:
+                out[p] = bool(self.read(p))
+            except Exception:
+                out[p] = None
+        return out
+
     # ------------------------------------------------------------------------------------------ tag checks
     @classmethod
     def checkTagConfiguration(cls, tagNames: Dict[str, str]) -> None:

@@ -263,6 +263,9 @@ def _setup_siemens():
         """TAGS[tag]: the tag's value in PLC memory, by name (reading / writing as the PLC)."""
         def __getitem__(self, tag): return MEM.get(tagmap[tag][0])
         def __setitem__(self, tag, value): MEM.set(tagmap[tag][0], value)
+        def setAddress(self, address, value):
+            """CHANGES 483: an address that is no tag of the yaml (the PLC alarm points, DB600,X1.0 ...)."""
+            MEM.set(address, value)
         def raw(self, tag):
             """The tag's bytes in PLC memory exactly as the CPU holds them (size from the address type)."""
             db, letter, byte, bit = PB.parse_address(tagmap[tag][0])

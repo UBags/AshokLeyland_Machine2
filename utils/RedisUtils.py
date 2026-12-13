@@ -130,6 +130,12 @@ FRONTEND_NOTICE_PREFIX : str = "feNotice:"             # IOServer -> frontend: m
 IO_STATE_STREAM : str = "io2festate.q"
 IO_STATE_KEY : str = "io:state"
 IO_STATE_STREAM_MAXLEN : int = CosThetaConfigurator.getTuning("redis.io.state.stream.maxlen", 500, minimum=10)
+# IOServer -> frontend: PLC alarms (CHANGES 483). When the PLC's alarm bit rises, the IOServer reads the alarm points and
+# sends {event: raised, at, points: [the points found True]}; when it falls, {event: dismissed, at}. One producer (the
+# IOServer's alarm thread), one consumer (the frontend, which records them and shows them). The key holds the alarm
+# raised now (the same message; deleted when dismissed) for a frontend that starts while an alarm is raised.
+PLC_ALARM_STREAM : str = "io2fealarm.q"
+PLC_ALARM_ACTIVE_KEY : str = "io:plcAlarm"
 # Split pin and washer check on / off (CHANGES 307): Machine Settings -> frontend writes the key ("on" / "off") and
 # sends a message on the stream (frontend -> camera server); the camera server reads the key at every split pin check
 # (a missing key or a failed read = on) and logs the messages. The frontend writes "on" at every start.
@@ -1122,10 +1128,12 @@ def setActiveCameraRequest(redisConnection: redis.client.Redis, requestId: Optio
 # One Redis key per notice (FRONTEND_NOTICE_PREFIX + name), with an expiry; the frontend shows the ones present, in
 # FRONTEND_NOTICE_ORDER. Redis is the inter-process link here, as for every other IOServer -> frontend message.
 # "qrcode": the QR code server, a scanned code that is not valid (CHANGES 110)
-# "plcalarm" (CHANGES 476): the latest PLC alarm raised, next after an abort (showPlcAlarmOnFrontend)
+# "plcalarm" (CHANGES 476): the PLC alarm raised, next after an abort (showPlcAlarmOnFrontend; since CHANGES 483 set by the
+# frontend itself, several alarms shown one after the other)
 FRONTEND_NOTICE_ORDER = ("abort", "plcalarm", "heartbeat", "db", "camera", "qrcode", "check", "settings")
 PLC_ALARM_NOTICE : str = "plcalarm"
-PLC_ALARM_NOTICE_FORMAT : str = "PLC alarm: {text} ({tag})"
+PLC_ALARM_NOTICE_FORMAT : str = "PLC alarm: {text}"
+PLC_ALARM_NOTICE_FORMAT_MANY : str = "PLC alarm {n}/{count}: {text}"
 
 
 def setFrontendNotice(redisConnection: redis.client.Redis, name: str, text: str, ttlSecs: float = 3600) -> bool:
@@ -1144,19 +1152,19 @@ def clearFrontendNotice(redisConnection: redis.client.Redis, name: str) -> None:
         noteSuppressed()
 
 
-def showPlcAlarmOnFrontend(redisConnection: redis.client.Redis, tag: str, text: str, ttlSecs: float) -> bool:
-    """CHANGES 476: the PLC alarm to flash in the frontend's notice area (to the right of the QR code, red / white): one
-    notice, so a newer alarm replaces the one shown - the latest raised is shown. Written by the IOServer's alarm thread
-    when an alarm is raised and again (its expiry renewed) while it stays active; when it clears, that thread shows the
-    latest alarm still active, or clears the notice (clearPlcAlarmOnFrontend). The expiry takes it off the screen if
-    the IOServer stops renewing it. False if Redis did not take it."""
-    return setFrontendNotice(redisConnection, PLC_ALARM_NOTICE,
-                             PLC_ALARM_NOTICE_FORMAT.format(text=str(text or "").strip() or str(tag), tag=str(tag)),
-                             ttlSecs)
+def showPlcAlarmOnFrontend(redisConnection: redis.client.Redis, text: str, ttlSecs: float, n: int = 1,
+                           count: int = 1) -> bool:
+    """The PLC alarm to flash in the frontend's notice area (to the right of the QR code, red / white): "PLC alarm:
+    <text>", or "PLC alarm <n>/<count>: <text>" when several are raised (CHANGES 483: the frontend shows them one after
+    the other, renewing the expiry; CHANGES 476: one notice). False if Redis did not take it."""
+    text = str(text or "").strip() or "?"
+    shown = (PLC_ALARM_NOTICE_FORMAT_MANY.format(n=int(n), count=int(count), text=text) if count > 1
+             else PLC_ALARM_NOTICE_FORMAT.format(text=text))
+    return setFrontendNotice(redisConnection, PLC_ALARM_NOTICE, shown, ttlSecs)
 
 
 def clearPlcAlarmOnFrontend(redisConnection: redis.client.Redis) -> None:
-    """CHANGES 476: no PLC alarm active - the notice goes off the screen."""
+    """No PLC alarm raised (CHANGES 476 / 483) - the notice goes off the screen."""
     clearFrontendNotice(redisConnection, PLC_ALARM_NOTICE)
 
 
@@ -2952,6 +2960,62 @@ def acknowledgeRecordInDatabaseServer(redisConnection: redis.client.Redis, messa
 
 # ********************************** COMMUNICATION OUTWARD FROM DB SERVER *************************
 
+def sendPlcAlarmFromIOServerToFEServer(redisConnection: redis.client.Redis, event: str, at: str,
+                                       points: Optional[list] = None) -> bool:
+    """IOServer (CHANGES 483): the PLC alarm bit rose ('raised', with the points found True) or fell ('dismissed') at
+    `at` (ISO time). Also sets / deletes PLC_ALARM_ACTIVE_KEY. Never raises; False when Redis did not take it."""
+    try:
+        message = {"event": str(event), "at": str(at), "points": list(points or [])}
+        text = json.dumps(message)
+        redisConnection.xadd(PLC_ALARM_STREAM, {"alarm": text}, maxlen=500, approximate=True)
+        if event == "raised":
+            redisConnection.set(PLC_ALARM_ACTIVE_KEY, text)
+        else:
+            redisConnection.delete(PLC_ALARM_ACTIVE_KEY)
+        return True
+    except Exception:
+        noteSuppressed()
+        return False
+
+
+def clearActivePlcAlarm(redisConnection: redis.client.Redis) -> None:
+    """IOServer (CHANGES 483): no alarm raised at its start - a key left by an earlier run goes."""
+    try:
+        redisConnection.delete(PLC_ALARM_ACTIVE_KEY)
+    except Exception:
+        noteSuppressed()
+
+
+def readPlcAlarmsInFEServerFromIOServer(redisConnection: redis.client.Redis, maxCount: int = 100) -> Optional[list]:
+    """Frontend (CHANGES 483): the alarm messages waiting on PLC_ALARM_STREAM, oldest first, deleted once read (one
+    consumer). None if Redis could not be read; a message that cannot be decoded is skipped."""
+    try:
+        entries = redisConnection.xrange(PLC_ALARM_STREAM, "-", "+", count=maxCount)
+        if not entries:
+            return []
+        redisConnection.xdel(PLC_ALARM_STREAM, *[entryId for entryId, _ in entries])
+    except Exception:
+        return None
+    messages = []
+    for _, fields in entries:
+        try:
+            raw = fields.get(b"alarm", fields.get("alarm"))
+            messages.append(json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw))
+        except Exception:
+            noteSuppressed()
+    return messages
+
+
+def readActivePlcAlarm(redisConnection: redis.client.Redis) -> Optional[dict]:
+    """Frontend (CHANGES 483): the alarm raised now ({event: raised, at, points}), None if none or unreadable."""
+    try:
+        raw = redisConnection.get(PLC_ALARM_ACTIVE_KEY)
+        return json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw) if raw else None
+    except Exception:
+        noteSuppressed()
+        return None
+
+
 def sendHeartbeatFromDBServerToHeartbeatServer(redisConnection : redis.client.Redis, status : ConnectionStatusType, aProducer : str = "DBServer"):
     return sendData(redisConnection=redisConnection, data={connectionStatusKeyString: status}, queueName=db2hbq, aProducer=f"{aProducer}")
 
@@ -2962,7 +3026,8 @@ def applicationQueues() -> list:
     as the senders and readers use them); the logging streams are not included (getLoggingQueues())."""
     return [io2feq, io2cameraq, io2qrcodeq, io2qrcodeabortq, io2hbq, qrcode2ioq, qrcode2feq, qrcode2hbq, qrcode2cameraq,
             fe2ioq, fe2dbq, fe2hbq, camera2ioq, camera2feq, camera2hbq, db2hbq, hb2feq, hb2ioq,
-            alarmq, oksoundq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM, visiontestrequestq, visiontestresultq]
+            alarmq, oksoundq, emergencyq, stopQ, stoppedResponseQ, IO_STATE_STREAM, visiontestrequestq, visiontestresultq,
+            PLC_ALARM_STREAM]
 
 
 def getLoggingQueues() -> list:

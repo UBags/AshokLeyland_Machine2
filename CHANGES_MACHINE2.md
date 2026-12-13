@@ -11567,3 +11567,60 @@ configured defaults); `DryRun_IOServer_Fault_Scenarios.py` scenario P: Siemens 9
 the new ranges, labels); `DryRun_Frontend_Languages.py` 100 / 100; `DryRun_Tuning_Keys.py` 307 / 307; `DryRun_PLCDataIO.py`
 47 / 47. Not run: the full fault scenarios (only P changed), the Machine 1 copies of the DB / FE runs (same edits), the plant
 PLC.
+
+## 483. PLC alarms as the PLC raises them (2026-12-13)
+
+**Asked (Uddi 2026-12-13 17:56, answers 18:08):** how the 1515 raises alarms: one bool `DB101.X274.0` (here
+`PLC_PC_Alarm_Raised`) goes True when an alarm is raised and False when it is dismissed; 48 bools in DB600 say which (25
+with a description and fault family, 23 kept in reserve). An IOServer thread reads the bit every 500 ms; on the rise it
+reads the 48 points and sends the ones True to the frontend, which writes them to the database (with the time raised)
+and shows them - several one after the other; on the fall it tells the frontend, which writes the time dismissed. The
+points, families and descriptions in the database, an editor for family and description; the statistics with the
+mean / median time to dismiss beside the frequency. Answers: tables per vendor (Allen-Bradley the same pattern -
+`PLC_PC_Alarm_Raised` and `PLC_PC_Alarm_<family with underscores>_1/2/3...`); DB600.X0.0 - X0.2 are the RH locking
+cylinder, "Cylinder" spelt so; the chart per alarm or per family, selectable; open alarms dismissed when the frontend
+closes, the frontend keeping its own database connection for it (not through the DB server). Earlier assumptions of
+CHANGES 475 / 476 dropped (tag table with sensor, CSV upload, add / delete of tags, the IOServer writing the alarms, the
+"(tag)" in the notice).
+
+**Changed:**
+- Database (`persistence/Persistence.py`): CHANGES 475's `plc_alarm_tags` dropped, its `plc_alarms` (with `tag_name`;
+  never written) dropped and remade: `plc_alarm_points_siemens` (address unique) / `plc_alarm_points_allenbradley`
+  (tag_name unique) with fault_family, description, updated_by / on; `plc_alarms` (plc_point, fault_family, description,
+  timestamp_alarm_initiated, timestamp_alarm_dismissed). Seeds at every set-up (`seedAlarmPoints`, ON CONFLICT DO NOTHING:
+  edits kept): Siemens 48 (addresses as `DB600,X1.0`), Allen-Bradley 25. Functions: `getAlarmPoints`, `updateAlarmPoint`,
+  `alarmPointsCsvText`, `alarmPointsInfo`, `AlarmRecorder` (frontend's connection: raised / dismissed / openPoints /
+  close), `getAlarms`, `countAlarms`, `getAlarmStatistics` (count, dismissed, mean, median minutes), `alarmFamilies`,
+  `deleteAlarms`, the one-year pair. CHANGES 475's tag / alarm functions removed - their tables are gone.
+- PLC layer: `PLCDataIO.readPoints` (tag reads), `SiemensPLCDataIO.readPoints` -> `plc_backend.read_addresses` (the bits
+  read as their bytes in one request and masked - no INVALID_DATA_SIZE; 48 bits = 6 bytes). `IOServerProperties.yaml`:
+  `PLC_PC_Alarm_Raised` = `DB101,X274.0`; `plc.pc.alarm.raised.tagname` (all properties files); MockPLC knows the tag.
+- IOServer: `launchAlarmMonitoringThread` - own PLC connection, every `plc.alarm.poll.sec` (0.5): rise (or True at its
+  start) -> points from the database, read from the PLC, `io2fealarm.q` {raised, time, points True} + key `io:plcAlarm`;
+  fall -> {dismissed}; staying put -> nothing; idle while the tag is not available; reconnect every
+  `plc.alarm.reconnect.sec` (5); logged / audited; in the WorkerWatch. `PLC_PC_AlarmRaised` an optional tag.
+- Redis (`utils/RedisUtils.py`): `sendPlcAlarmFromIOServerToFEServer`, `readPlcAlarmsInFEServerFromIOServer`,
+  `readActivePlcAlarm`, `clearActivePlcAlarm`; the notice "PLC alarm: <description>" / "PLC alarm n/N: <description>"
+  (`showPlcAlarmOnFrontend` - its tag argument gone); the stream in `applicationQueues`.
+- Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500) records through `AlarmRecorder`, shows the
+  alarms in turn (`frontend.plc.alarm.rotate.sec` 3), clears the notice when dismissed; at start takes up `io:plcAlarm`,
+  or dismisses rows left open; `closeDownPlcAlarms` on both close paths and after the event loop. Alarms menu: "Alarm
+  Definitions" (was Define Tags) and View Alarms. `frontend/PlcAlarmsFE.py` rewritten: `AlarmDefinitionsWindow` (per
+  vendor: Address / Tag column; family and description of the selected point, both or neither; CSV download) and
+  `AlarmsViewWindow` (families filter, quick ranges, list with "open" and minutes, Statistics tab per alarm / per family:
+  counts on the left axis beside mean / median minutes on the right - two bar series with blank places so the three bars
+  stand side by side - and the table; export; delete older than a year). Six new texts translated (kn / ta / hi drafts).
+- Docs: HLD (tables, queue, key), LLD, PLC spec (`PLC_PC_Alarm_Raised`), plant step 38 rewritten, CODE_GRAPH (2_redis,
+  4_ioserver, module graph and their SVGs), CLAUDE.md, READMEs.
+
+**MI dashboard:** `endpoints/AshokLeyland_MI_Light.py` has no alarm part, so nothing there changed; the alarm statistics
+are in View Alarms. Say if they should go into the MI dashboard too.
+
+**Dry runs (sandbox):** `DryRun_PLC_Alarms.py` 47 / 47 both folders (rewritten); `DryRun_IOServer_Fault_Scenarios.py` scenario
+Q 5 / 5 Siemens and Allen-Bradley (new: the thread on the simulated PLC - rise, staying, fall, one point); the full fault
+scenarios Siemens 226 / 227, Allen-Bradley 232 / 233 - the one failure scenario C's bookkeeping (the new tag not classified;
+the PLC's bit, never written by the PC - added), then C 67 / 67 and 66 / 66; `DryRun_FEServer_Cycles.py` 196 / 196,
+`DryRun_Frontend_Languages.py` 100 / 100, `DryRun_DBServer_And_Persistence.py` 77 / 77, `DryRun_Tuning_Keys.py` 323 / 323,
+`DryRun_PLCDataIO.py` 47 / 47, `DryRun_Endpoints.py` 98 / 98, `DryRun_Heartbeat_And_Startup.py` 29 / 29,
+`DryRun_All_Servers_Integrated_Cycle.py` completes (alarm thread started, points seeded) - Machine 2 copies.
+Statistics window rendered and looked at (labels outside the bars, both axes). Not run: the real PLC / HMI.

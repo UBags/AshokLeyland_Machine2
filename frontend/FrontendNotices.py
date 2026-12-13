@@ -35,8 +35,9 @@ _PATTERNS: List[Tuple["re.Pattern", str, Tuple[str, ...]]] = [
     (re.compile(r"^PLC restarted while the connection was lost \((?P<why>.+)\)$", re.S),
      N_("PLC restarted while the connection was lost ({why})"), ()),
     (re.compile(r"^check failed \((?P<error>.+)\)$", re.S), N_("check failed ({error})"), ()),
-    # CHANGES 476: a PLC alarm - the prefix translated, the alarm's own text and tag as the PLC tag table has them
-    (re.compile(r"^PLC alarm: (?P<text>.+) \((?P<tag>[^()]+)\)$", re.S), N_("PLC alarm: {text} ({tag})"), ()),
+    # CHANGES 476 / 483: a PLC alarm - the prefix translated, the alarm's description as the alarm definitions have it
+    (re.compile(r"^PLC alarm (?P<n>\d+)/(?P<count>\d+): (?P<text>.+)$", re.S), N_("PLC alarm {n}/{count}: {text}"), ()),
+    (re.compile(r"^PLC alarm: (?P<text>.+)$", re.S), N_("PLC alarm: {text}"), ()),
     (re.compile(r"^bearing-ring guard: no answer in (?P<secs>[\d.]+) s after the check$"),
      N_("bearing-ring guard: no answer in {secs} s after the check"), ()),
     (re.compile(r"^bearing-ring guard: ring finder failed \((?P<error>.+)\)$", re.S),

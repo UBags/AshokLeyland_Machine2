@@ -152,6 +152,7 @@ flowchart LR
   IO -->|"camera2fe.q · NOT OK when camera down / timeout"| FE
   IO -->|"io2frontend.q · state, torque, events"| FE
   IO -->|"io2festate.q · every state change (state sync)"| FE
+  IO -->|"io2fealarm.q · PLC alarm raised (points) / dismissed; key io:plcAlarm (CHANGES 483)"| FE
   IO -->|"emergency.q · emergency abort"| FE
   FE -->|"fe2io.q · password-protected abort request"| IO
   FE -->|"fe2db.q · cycle record (FIFO, acked; remarks)"| DB
@@ -295,6 +296,7 @@ flowchart TB
     DL["Continuous Do Loop<br/>WRITE states: wait camera2io.q / qrcode2io.q → OK, Done"]
     CK["Connection Keep Alive<br/>reconnect · PLC-restart detection"]
     EM["Emergency Monitoring<br/>PLC_PC_EmergencyAbort → abortCycle"]
+    AL["PLC Alarm Monitoring (CHANGES 483, own PLC connection)<br/>PLC_PC_Alarm_Raised every 0.5 s; rise → alarm points<br/>→ io2fealarm.q raised / dismissed, io:plcAlarm"]
     TG["PC Connection Status Toggle<br/>PC_PLC_ConnectionStatus square wave"]
     HBT["IO Heartbeat → io2hb.q"]
     CHB["Combined Heartbeat Update ← hb2io.q<br/>_applyServerStatuses (server-down rules)"]
@@ -322,6 +324,7 @@ flowchart TB
   S & AB --> PLC["PLC"]
   IOS -->|"settings per model"| PG[("machine_settings")]
   IOS --> K["cycleSettings:&lt;QR&gt;, io:state, io2festate.q"]
+  AL -->|"alarm points per vendor"| PGA[("plc_alarm_points_siemens / _allenbradley")]
 ```
 
 SVG: [`4_ioserver.svg`](4_ioserver.svg)
@@ -466,18 +469,18 @@ flowchart LR
     costhetaio_allenbradley_AllenBradleyPLCDataIO["AllenBradleyPLCDataIO<br/><small>106 lines</small>"]
   end
   subgraph pkg_costhetaio_commonplc["costhetaio.commonplc"]
-    costhetaio_commonplc_MockPLC["MockPLC<br/><small>291 lines</small>"]
+    costhetaio_commonplc_MockPLC["MockPLC<br/><small>292 lines</small>"]
     costhetaio_commonplc_MockPLCDataIO["MockPLCDataIO<br/><small>42 lines</small>"]
-    costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>141 lines</small>"]
+    costhetaio_commonplc_PLCDataIO["PLCDataIO<br/><small>152 lines</small>"]
     costhetaio_commonplc_PLCDataIOFactory["PLCDataIOFactory<br/><small>44 lines</small>"]
-    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3389 lines</small>"]
+    costhetaio_commonplc_PLCIOServer["PLCIOServer<br/><small>3492 lines</small>"]
   end
   subgraph pkg_costhetaio_qrcodescanner["costhetaio.qrcodescanner"]
     costhetaio_qrcodescanner_QRCodeScanningServer["QRCodeScanningServer<br/><small>711 lines</small>"]
   end
   subgraph pkg_costhetaio_siemens["costhetaio.siemens"]
-    costhetaio_siemens_SiemensPLCDataIO["SiemensPLCDataIO<br/><small>73 lines</small>"]
-    costhetaio_siemens_plc_backend["plc_backend<br/><small>275 lines</small>"]
+    costhetaio_siemens_SiemensPLCDataIO["SiemensPLCDataIO<br/><small>99 lines</small>"]
+    costhetaio_siemens_plc_backend["plc_backend<br/><small>300 lines</small>"]
   end
   subgraph pkg_endpoints["endpoints"]
     endpoints_AshokLeylandWebService["AshokLeylandWebService<br/><small>385 lines</small>"]
@@ -486,14 +489,14 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2791 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2935 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>146 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
-    frontend_FrontendNotices["FrontendNotices<br/><small>75 lines</small>"]
-    frontend_PlcAlarmsFE["PlcAlarmsFE<br/><small>495 lines</small>"]
+    frontend_FrontendNotices["FrontendNotices<br/><small>76 lines</small>"]
+    frontend_PlcAlarmsFE["PlcAlarmsFE<br/><small>488 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
-    frontend_SimplePopups["SimplePopups<br/><small>2223 lines</small>"]
+    frontend_SimplePopups["SimplePopups<br/><small>2235 lines</small>"]
     frontend_TestImagesFE["TestImagesFE<br/><small>398 lines</small>"]
   end
   subgraph pkg_frontend_frontendutils["frontend.frontendutils"]
@@ -520,7 +523,7 @@ flowchart LR
   end
   subgraph pkg_persistence["persistence"]
     persistence_DBServer["DBServer<br/><small>731 lines</small>"]
-    persistence_Persistence["Persistence<br/><small>3629 lines</small>"]
+    persistence_Persistence["Persistence<br/><small>3797 lines</small>"]
     persistence_PostgresBackupUtility["PostgresBackupUtility<br/><small>1351 lines</small>"]
   end
   subgraph pkg_utils["utils"]

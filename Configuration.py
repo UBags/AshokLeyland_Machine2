@@ -3308,6 +3308,15 @@ class CosThetaConfigurator():
         PLC has no such tag: nothing is written."""
         return str(CosThetaConfigurator.getValue(cls.PC_PLC_CYCLE_ABORTED_KEY, default="") or "").strip()
 
+    PLC_PC_ALARM_RAISED_KEY = "plc.pc.alarm.raised.tagname"
+
+    @classmethod
+    def getPlcPcAlarmRaisedTagName(cls) -> str:
+        """CHANGES 483: the PLC's alarm bit - True while an alarm is raised, False once dismissed (plc.pc.alarm.raised.
+        tagname; Siemens: its address in IOServerProperties.yaml, DB101,X274.0). Optional: empty, no address or not on
+        the PLC -> the IOServer's alarm thread stays idle."""
+        return str(CosThetaConfigurator.getValue(cls.PLC_PC_ALARM_RAISED_KEY, default="PLC_PC_Alarm_Raised") or "").strip()
+
     @classmethod
     def getVisionCheckTimeout(cls) -> float:
         """Seconds a vision check may take (vision.<vendor>.check.timeout.sec, 12); after that the check is NOT OK.

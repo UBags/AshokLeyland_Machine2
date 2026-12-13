@@ -777,15 +777,30 @@ orders `CW.CCW`, so the PLC is given the same values as before.
 | | `cleared_at` | when it cleared; NULL if not known |
 
 Indexes: `idx_plc_alarms_raised_at` (raised_at DESC), `idx_plc_alarms_tag_raised` (tag_name, raised_at DESC).
-Functions (`persistence/Persistence.py`, each takes the database name): `getAlarmTags`, `getAlarmTag`, `insertAlarmTag`,
-`updateAlarmTag` (sensor / description / new name), `deleteAlarmTag`, `readAlarmTagsCsv` (header
-`tag_name,sensor,description`; the whole file checked, any error -> no rows), `compareAlarmTags` (new / changed /
-unchanged / missing), `loadAlarmTags` (one transaction; `remove_missing`), `alarmTagsCsvText`; `insertAlarm`,
-`clearAlarm` (the tag's latest open alarm), `getAlarms` (newest first; tags, dates as whole days, `ALARMS_LIST_LIMIT`
-2000), `countAlarms`, `updateAlarm`, `deleteAlarms` (ids / before), `countAlarmsOlderThanOneYear`,
-`deleteAlarmsOlderThanOneYear`, `getAlarmFrequency` (per tag, descending / ascending, `include_zero`).
-Frontend: `frontend/PlcAlarmsFE.py` - `AlarmTagsWindow` (Define Tags) and `AlarmsViewWindow` (View Alarms; quick
-ranges: the last 30 / 60 / 90 days, 6 months, 1 year, or between two dates), non-modal windows, English only.
+PLC alarms (CHANGES 483, replacing CHANGES 475's tag tables): `plc_alarm_points_siemens` (point_id, address unique,
+fault_family, description, updated_by, updated_on) / `plc_alarm_points_allenbradley` (the same with tag_name);
+`plc_alarms` (alarm_id, plc_point, fault_family, description, timestamp_alarm_initiated NOT NULL,
+timestamp_alarm_dismissed NULL; indexes on the start time and the open rows). Seeds `ALARM_POINTS_SEED_SIEMENS` (48:
+25 alarms, 23 in reserve - an empty description) and `ALARM_POINTS_SEED_ALLENBRADLEY` (25, `PLC_PC_Alarm_<family with
+underscores>_<n>`), added at every set-up if missing (`seedAlarmPoints`, ON CONFLICT DO NOTHING - edits kept).
+Functions: `getAlarmPoints` (Siemens in DB, byte, bit order), `updateAlarmPoint` (family / description only),
+`alarmPointsCsvText`, `alarmPointsInfo`, `normaliseAlarmAddress`, `alarmVendor`; `AlarmRecorder` (the frontend's own
+connection, reopened once when lost: `raised(points, at)` - one row per point not already open, an empty list = one
+row for the bare alarm; `dismissed(at)` - every open row; `openPoints`; `close`); `getAlarms` (newest first, families,
+dates, `ALARMS_LIST_LIMIT` 2000, minutes to dismiss), `countAlarms`, `getAlarmStatistics` (per description / family:
+count, dismissed, mean and median minutes - `PERCENTILE_CONT(0.5)` - over the dismissed ones), `alarmFamilies`,
+`deleteAlarms`, `countAlarmsOlderThanOneYear`, `deleteAlarmsOlderThanOneYear`.
+IOServer: `launchAlarmMonitoringThread` - its own PLCDataIO ("alarms"), `PLC_PC_AlarmRaised` every `plc.alarm.poll.sec`
+(0.5); rise (or True at the thread's start) -> `getAlarmPoints` for the vendor, `PLCDataIO.readPoints` (Siemens: the
+bytes holding the bits, one request, masked - `plc_backend.read_addresses`; Allen-Bradley / mock: tag reads) ->
+`sendPlcAlarmFromIOServerToFEServer(raised, time, points True)` (stream `io2fealarm.q`, key `io:plcAlarm`); fall ->
+`dismissed`; idle while the tag has no address / is not on the controller; reconnect every `plc.alarm.reconnect.sec`;
+in the IOServer's WorkerWatch. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
+through `AlarmRecorder`, shows the alarms in the notice area one after the other (`frontend.plc.alarm.rotate.sec` 3;
+"PLC alarm n/N: description"), clears it when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
+open; `closeDownPlcAlarms` (both close paths and after the event loop) dismisses the open ones. Windows:
+`frontend/PlcAlarmsFE.py` - `AlarmDefinitionsWindow` and `AlarmsViewWindow` (quick ranges: the last 30 / 60 / 90 days,
+6 months, 1 year, or between two dates; Statistics tab per alarm / per family), non-modal, English only.
 
 ### `users` and `roles`
 

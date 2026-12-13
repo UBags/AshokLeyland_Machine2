@@ -255,6 +255,31 @@ class PyS7PLCBackend:
             return self._read_one(tags[0])
         return [self._read_one(t) for t in tags]
 
+    def read_addresses(self, addresses: List[str]) -> list:
+        """CHANGES 483: raw addresses not in the tag map (the PLC alarm points, DB600,X1.0 ...), read in one request;
+        their values in the same order (bits as bool). Raises ValueError for a bad address."""
+        for a in addresses:
+            parse_address(a)
+        if not addresses:
+            return []
+        # bits are read as their bytes (one item per byte, all in one request) and masked: no INVALID_DATA_SIZE as a
+        # bit read can give (safe_read_one), and 48 alarm bits in 6 bytes cost one short request
+        items = []
+        for a in addresses:
+            item = _byte_addr_for_bit(a)[0] if parse_address(a)[1] == "X" else a
+            if item not in items:
+                items.append(item)
+        with self._lock:
+            values = dict(zip(items, self._client.read(items)))
+        out = []
+        for a in addresses:
+            if parse_address(a)[1] == "X":
+                byte_addr, bit = _byte_addr_for_bit(a)
+                out.append(extract_bit_from_byte(int(values[byte_addr]), bit))
+            else:
+                out.append(values[a])
+        return out
+
     def write(self, tag: str, value: Any) -> _TagValue:
         address, typ = self._resolve(tag)
         if typ == "bool":

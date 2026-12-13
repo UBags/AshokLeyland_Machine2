@@ -14,10 +14,10 @@ checkTagConfiguration() runs before the IOServer starts: every tag the IOServer 
 IOServerProperties.yaml, and no two addresses may clash.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
 from costhetaio.commonplc.PLCDataIO import PLCDataIO
-from costhetaio.siemens.plc_backend import PyS7PLCBackend, load_tag_map, DEFAULT_PROPERTIES_PATH
+from costhetaio.siemens.plc_backend import PyS7PLCBackend, load_tag_map, DEFAULT_PROPERTIES_PATH, parse_address
 
 PROPERTIES_PATH: str = DEFAULT_PROPERTIES_PATH
 
@@ -46,6 +46,32 @@ class SiemensPLCDataIO(PLCDataIO):
 
     def _write(self, tag: str, value: Any) -> None:
         self._backend.write(tag, value)
+
+    def readPoints(self, points: Iterable[str]) -> Dict[str, Optional[bool]]:
+        """CHANGES 483: alarm points given by address (DB600,X1.0; DB600.X1.0 taken too), all in one request
+        (plc_backend.read_addresses). {point as given: bool}; a point that is not a bit address -> None; the whole read
+        failing -> every point None."""
+        points = list(points)
+        out: Dict[str, Optional[bool]] = {p: None for p in points}
+        good = {}
+        for p in points:
+            address = "".join(str(p or "").split()).upper()
+            if address.startswith("DB") and "," not in address and ".X" in address:
+                address = address.replace(".X", ",X", 1)
+            try:
+                if parse_address(address)[1] == "X":
+                    good[p] = address
+            except ValueError:
+                pass
+        if not good:
+            return out
+        try:
+            values = self._backend.read_addresses(list(good.values()))
+            for (p, _), v in zip(good.items(), values):
+                out[p] = bool(v)
+        except Exception:
+            pass
+        return out
 
     # ------------------------------------------------------------------------------------------ tag checks
     @classmethod

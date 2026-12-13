@@ -307,16 +307,18 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   address yet - skipped, logged once; Allen-Bradley: skipped if the controller lacks them, else written in
   `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
   (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
-- **PLC alarms (CHANGES 475, Uddi 2026-12-13):** tables `plc_alarm_tags` (tag unique ignoring case, sensor,
-  description) and `plc_alarms` (raised_at, tag, alarm_text, cleared_at nullable); no Siemens addresses in the
-  database (properties / YAML, Uddi). Frontend menu Alarms (`frontend/PlcAlarmsFE.py`, English-only windows): Define
-  Tags (Administrator / Supervisor + machine settings password; add / update / delete, CSV upload adds and updates,
-  removes the tags not in the file only if ticked; download) and View Alarms (any role; newest first, tags / dates /
-  quick ranges, frequency bars most or fewest first; Administrator / Supervisor may delete alarms older than a year,
-  password again). The IOServer's alarm thread (raise / clear from the PLC) waits for the PLC programmer's answer on
-  how the 1515 raises its alarms. Dry run `DryRun_PLC_Alarms.py`. CHANGES 476: the latest PLC alarm flashes in the
-  main screen's notice area as `feNotice:plcalarm` ("PLC alarm: <text> (<tag>)", second after an abort) -
-  `RedisUtils.showPlcAlarmOnFrontend` (expiry renewed while active) / `clearPlcAlarmOnFrontend`, for that thread.
+- **PLC alarms (CHANGES 483, Uddi 2026-12-13; replaces CHANGES 475's design):** the PLC raises one alarm bit
+  `PLC_PC_Alarm_Raised` (Siemens DB101,X274.0; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
+  IOServer `launchAlarmMonitoringThread` (own PLC connection, `plc.alarm.poll.sec` 0.5): rise -> the vendor's points from
+  the database, read in one request (Siemens: as bytes, masked), `io2fealarm.q` {raised, time, points True} + key
+  `io:plcAlarm`; fall -> {dismissed}. Tables `plc_alarm_points_siemens` (address; 48 seeded DB600,X0.0 - X5.7, 25 alarms /
+  23 reserve, X0.0 - X0.2 = RH locking cylinder) / `plc_alarm_points_allenbradley` (tag `PLC_PC_Alarm_<family>_<n>`, 25),
+  family + description editable (Alarms -> Alarm Definitions, Administrator / Supervisor + machine settings password);
+  `plc_alarms` (plc_point, fault_family, description, timestamp_alarm_initiated / _dismissed). Frontend `PlcAlarmWorker`
+  records through `AlarmRecorder` (its own DB connection, not the DB server), shows "PLC alarm n/N: ..." in turn
+  (`frontend.plc.alarm.rotate.sec` 3), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
+  alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
+  scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets
   10 tiles in 2 rows of 5 (`CosThetaResultsContainer._placeTiles`): the 4 skipped tiles hidden (still set "Bypassed"
   inside, so the record is unchanged). Since CHANGES 480 (Uddi 2026-12-13) the 10-tile grid is the default screen (start,
@@ -415,7 +417,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
 | 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
 | 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
-| 38 PLC alarms (CHANGES 475): Alarms menu - Define Tags refused for an Operator / wrong password; add / update / delete; a CSV uploaded and downloaded; View Alarms with the quick ranges and the frequency chart; alarms older than a year deletable by an Administrator / Supervisor only | Not reported yet |
+| 38 PLC alarms (CHANGES 483): Alarm Definitions (48 Siemens points) refused for an Operator / wrong password, a description edited; an alarm raised on the machine flashes within ~1 s ("PLC alarm n/N" in turn), dismissed on the HMI -> gone; View Alarms list and statistics (counts, mean / median minutes); open alarms dismissed when the frontend closes | Not reported yet |
 | 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause, PLC alarm notice once the IOServer part exists (CHANGES 476) | Not reported yet |
 | 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |

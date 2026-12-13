@@ -14,7 +14,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:447 frontend/AshokLeylandFrontEnd.py:971
+#: frontend/AshokLeylandFrontEnd.py:447 frontend/AshokLeylandFrontEnd.py:973
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr "{mode} मोड में"
@@ -23,7 +23,7 @@ msgstr "{mode} मोड में"
 msgid "Mode"
 msgstr "मोड"
 
-#: frontend/AshokLeylandFrontEnd.py:461 frontend/AshokLeylandFrontEnd.py:972
+#: frontend/AshokLeylandFrontEnd.py:461 frontend/AshokLeylandFrontEnd.py:974
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr "{mode} - नकल, हब और डिस्क असेंबली"
@@ -64,7 +64,7 @@ msgstr "QR कोड स्कैनर नहीं जुड़ा"
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr "उपकरणों की कनेक्शन स्थिति"
 
-#: frontend/AshokLeylandFrontEnd.py:598 frontend/AshokLeylandFrontEnd.py:974
+#: frontend/AshokLeylandFrontEnd.py:598 frontend/AshokLeylandFrontEnd.py:976
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr "कॉसथीटा टेक्नोलॉजीज़ और अशोक लेलैंड द्वारा निर्मित"
 
@@ -149,7 +149,7 @@ msgstr "सक्रिय / निष्क्रिय"
 msgid "Report"
 msgstr "रिपोर्ट"
 
-#: frontend/AshokLeylandFrontEnd.py:833 frontend/AshokLeylandFrontEnd.py:941
+#: frontend/AshokLeylandFrontEnd.py:833 frontend/AshokLeylandFrontEnd.py:943
 msgid "Information"
 msgstr "जानकारी"
 
@@ -178,27 +178,27 @@ msgstr "प्रीसेट 2 पर ले जाएँ"
 msgid "Move to Preset 3"
 msgstr "प्रीसेट 3 पर ले जाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:869
-msgid "Define Tags"
-msgstr "टैग परिभाषित करें"
+#: frontend/AshokLeylandFrontEnd.py:870
+msgid "Alarm Definitions"
+msgstr "अलार्म परिभाषाएँ"
 
-#: frontend/AshokLeylandFrontEnd.py:871
+#: frontend/AshokLeylandFrontEnd.py:872
 msgid "View Alarms"
 msgstr "अलार्म देखें"
 
-#: frontend/AshokLeylandFrontEnd.py:873
+#: frontend/AshokLeylandFrontEnd.py:874
 msgid "Alarms"
 msgstr "अलार्म"
 
-#: frontend/AshokLeylandFrontEnd.py:902
+#: frontend/AshokLeylandFrontEnd.py:903
 msgid "Close Application"
 msgstr "एप्लिकेशन बंद करें"
 
-#: frontend/AshokLeylandFrontEnd.py:902
+#: frontend/AshokLeylandFrontEnd.py:903
 msgid "Are you sure you want to exit the application ?"
 msgstr "क्या आप वाकई एप्लिकेशन से बाहर निकलना चाहते हैं ?"
 
-#: frontend/AshokLeylandFrontEnd.py:942
+#: frontend/AshokLeylandFrontEnd.py:944
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -214,11 +214,11 @@ msgstr ""
 "यह एप्लिकेशन फ्रंट एक्सल के नकल, हब और डिस्क की असेंबली की जाँच और रिकॉर्डिंग करता है: हर कंपोनेंट की हर विज़न जाँच, "
 "टॉर्क और प्रेस, उसके QR कोड के साथ।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:952
+#: frontend/AshokLeylandFrontEnd.py:954
 msgid "Help about using the menu"
 msgstr "मेनू के उपयोग में सहायता"
 
-#: frontend/AshokLeylandFrontEnd.py:953
+#: frontend/AshokLeylandFrontEnd.py:955
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -234,7 +234,7 @@ msgstr ""
 "या रद्द नहीं होती, तब तक किसी अन्य मेनू आइटम पर क्लिक करने पर \n"
 "सिस्टम कोई कार्रवाई नहीं करेगा।\n"
 
-#: frontend/AshokLeylandFrontEnd.py:1280
+#: frontend/AshokLeylandFrontEnd.py:1303
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -245,7 +245,7 @@ msgstr ""
 "\n"
 "उपयोगकर्ता: {user}; वर्तमान कंपोनेंट का प्रोसेसिंग समय: {processing}    ; आज उत्पादित कंपोनेंट - {todayCount}"
 
-#: frontend/AshokLeylandFrontEnd.py:1387
+#: frontend/AshokLeylandFrontEnd.py:1410
 msgid ""
 "Test each Vision Check.\n"
 "Enter the password:"
@@ -253,23 +253,23 @@ msgstr ""
 "प्रत्येक विज़न जाँच का परीक्षण करें।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1391
+#: frontend/AshokLeylandFrontEnd.py:1414
 msgid "Wrong password - the vision test is not opened"
 msgstr "गलत पासवर्ड - विज़न परीक्षण नहीं खोला गया"
 
-#: frontend/AshokLeylandFrontEnd.py:1402
+#: frontend/AshokLeylandFrontEnd.py:1425
 msgid "The vision test could not be opened"
 msgstr "विज़न परीक्षण नहीं खोला जा सका"
 
-#: frontend/AshokLeylandFrontEnd.py:1426
+#: frontend/AshokLeylandFrontEnd.py:1449
 msgid "The alarms window could not be opened"
 msgstr "अलार्म विंडो नहीं खुल सकी"
 
-#: frontend/AshokLeylandFrontEnd.py:1438
+#: frontend/AshokLeylandFrontEnd.py:1461
 msgid "The camera can be moved only while the machine waits for a QR code"
 msgstr "कैमरा केवल तभी हिलाया जा सकता है जब मशीन QR कोड की प्रतीक्षा कर रही हो"
 
-#: frontend/AshokLeylandFrontEnd.py:1446
+#: frontend/AshokLeylandFrontEnd.py:1469
 #, python-brace-format
 msgid ""
 "Move the camera to preset {preset}.\n"
@@ -278,47 +278,47 @@ msgstr ""
 "कैमरा प्रीसेट {preset} पर ले जाएँ।\n"
 "मशीन सेटिंग्स पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1450
+#: frontend/AshokLeylandFrontEnd.py:1473
 msgid "Wrong password - the camera is not moved"
 msgstr "गलत पासवर्ड - कैमरा नहीं हिलाया गया"
 
-#: frontend/AshokLeylandFrontEnd.py:1481
+#: frontend/AshokLeylandFrontEnd.py:1504
 #, python-brace-format
 msgid "The camera is moving to preset {preset}."
 msgstr "कैमरा प्रीसेट {preset} पर जा रहा है।"
 
-#: frontend/AshokLeylandFrontEnd.py:1483
+#: frontend/AshokLeylandFrontEnd.py:1506
 #, python-brace-format
 msgid "It goes back to preset {home} when the next QR code is read."
 msgstr "अगला QR कोड पढ़े जाने पर यह प्रीसेट {home} पर लौट जाएगा।"
 
-#: frontend/AshokLeylandFrontEnd.py:1486
+#: frontend/AshokLeylandFrontEnd.py:1509
 #, python-brace-format
 msgid "The camera could not be moved: {reason}"
 msgstr "कैमरा नहीं हिलाया जा सका: {reason}"
 
-#: frontend/AshokLeylandFrontEnd.py:1489
+#: frontend/AshokLeylandFrontEnd.py:1512
 #, python-brace-format
 msgid "The camera could not be sent back to preset {home}: {reason}"
 msgstr "कैमरा प्रीसेट {home} पर वापस नहीं भेजा जा सका: {reason}"
 
-#: frontend/AshokLeylandFrontEnd.py:1503
-msgid "Only an Administrator or a Supervisor can define the alarm tags"
-msgstr "केवल प्रशासक या पर्यवेक्षक ही अलार्म टैग परिभाषित कर सकते हैं"
+#: frontend/AshokLeylandFrontEnd.py:1527
+msgid "Only an Administrator or a Supervisor can change the alarm definitions"
+msgstr "केवल प्रशासक या पर्यवेक्षक ही अलार्म परिभाषाएँ बदल सकते हैं"
 
-#: frontend/AshokLeylandFrontEnd.py:1507
+#: frontend/AshokLeylandFrontEnd.py:1532
 msgid ""
-"Define the alarm tags.\n"
+"Alarm definitions.\n"
 "Enter the machine settings password:"
 msgstr ""
-"अलार्म टैग परिभाषित करें।\n"
+"अलार्म परिभाषाएँ।\n"
 "मशीन सेटिंग्स पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1511
-msgid "Wrong password - the alarm tags are not opened"
-msgstr "गलत पासवर्ड - अलार्म टैग नहीं खोले गए"
+#: frontend/AshokLeylandFrontEnd.py:1536
+msgid "Wrong password - the alarm definitions are not opened"
+msgstr "गलत पासवर्ड - अलार्म परिभाषाएँ नहीं खोली गईं"
 
-#: frontend/AshokLeylandFrontEnd.py:1545
+#: frontend/AshokLeylandFrontEnd.py:1571
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
@@ -326,31 +326,31 @@ msgstr ""
 "फ्रंटएंड रद्द (केवल यह स्क्रीन)।\n"
 "पासवर्ड दर्ज करें:"
 
-#: frontend/AshokLeylandFrontEnd.py:1550 frontend/FrontendNotices.py:58
+#: frontend/AshokLeylandFrontEnd.py:1576 frontend/FrontendNotices.py:59
 msgid "Wrong password - nothing aborted"
 msgstr "गलत पासवर्ड - कुछ भी रद्द नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:1583 frontend/AshokLeylandFrontEnd.py:1587
+#: frontend/AshokLeylandFrontEnd.py:1609 frontend/AshokLeylandFrontEnd.py:1613
 msgid "QR CODE : "
 msgstr "QR कोड : "
 
-#: frontend/AshokLeylandFrontEnd.py:1937 frontend/AshokLeylandFrontEnd.py:1961 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1963 frontend/AshokLeylandFrontEnd.py:1987 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr "पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2703
+#: frontend/AshokLeylandFrontEnd.py:2846
 msgid "Large Image Display"
 msgstr "बड़ी छवि प्रदर्शन"
 
-#: frontend/AshokLeylandFrontEnd.py:2751
+#: frontend/AshokLeylandFrontEnd.py:2894
 msgid "Component Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण"
 
-#: frontend/AshokLeylandFrontEnd.py:2757
+#: frontend/AshokLeylandFrontEnd.py:2900
 msgid "Component Not Successfully Done"
 msgstr "कंपोनेंट सफलतापूर्वक पूर्ण नहीं हुआ"
 
-#: frontend/AshokLeylandFrontEnd.py:2763
+#: frontend/AshokLeylandFrontEnd.py:2906
 msgid "Component Processing Aborted"
 msgstr "कंपोनेंट प्रोसेसिंग रद्द हुई"
 
@@ -455,108 +455,113 @@ msgstr "जाँच विफल ({error})"
 
 #: frontend/FrontendNotices.py:39
 #, python-brace-format
-msgid "PLC alarm: {text} ({tag})"
-msgstr "PLC अलार्म: {text} ({tag})"
+msgid "PLC alarm {n}/{count}: {text}"
+msgstr "PLC अलार्म {n}/{count}: {text}"
 
-#: frontend/FrontendNotices.py:41
+#: frontend/FrontendNotices.py:40
+#, python-brace-format
+msgid "PLC alarm: {text}"
+msgstr "PLC अलार्म: {text}"
+
+#: frontend/FrontendNotices.py:42
 #, python-brace-format
 msgid "bearing-ring guard: no answer in {secs} s after the check"
 msgstr "बेयरिंग-रिंग गार्ड: जाँच के बाद {secs} सेकंड में कोई उत्तर नहीं"
 
-#: frontend/FrontendNotices.py:43
+#: frontend/FrontendNotices.py:44
 #, python-brace-format
 msgid "bearing-ring guard: ring finder failed ({error})"
 msgstr "बेयरिंग-रिंग गार्ड: रिंग खोज विफल ({error})"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:49
 msgid "camera server down"
 msgstr "कैमरा सर्वर बंद है"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:49
 msgid "camera not connected"
 msgstr "कैमरा नहीं जुड़ा"
 
-#: frontend/FrontendNotices.py:48
+#: frontend/FrontendNotices.py:49
 msgid "no picture from the camera"
 msgstr "कैमरे से कोई चित्र नहीं"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:50
 msgid "vision check worker starting"
 msgstr "विज़न जाँच वर्कर शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:49
+#: frontend/FrontendNotices.py:50
 msgid "vision dependencies missing"
 msgstr "विज़न जाँच की आवश्यक चीज़ें नहीं हैं"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:51
 msgid "vision check worker stopped; restarting"
 msgstr "विज़न जाँच वर्कर रुका; दोबारा शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:50
+#: frontend/FrontendNotices.py:51
 msgid "vision check worker stopped during the check; restarting"
 msgstr "जाँच के दौरान विज़न जाँच वर्कर रुका; दोबारा शुरू हो रहा है"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:52
 msgid "heartbeat server down"
 msgstr "हार्टबीट सर्वर बंद है"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:52
 msgid "frontend down"
 msgstr "फ्रंटएंड बंद है"
 
-#: frontend/FrontendNotices.py:51
+#: frontend/FrontendNotices.py:52
 msgid "manual abort (Ctrl+Alt+Z) in the frontend"
 msgstr "फ्रंटएंड में मैनुअल रद्द (Ctrl+Alt+Z)"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "no reason given"
 msgstr "कोई कारण नहीं दिया"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "first"
 msgstr "पहला"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "second"
 msgstr "दूसरा"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "third"
 msgstr "तीसरा"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "first, second"
 msgstr "पहला, दूसरा"
 
-#: frontend/FrontendNotices.py:52
+#: frontend/FrontendNotices.py:53
 msgid "second, third"
 msgstr "दूसरा, तीसरा"
 
-#: frontend/FrontendNotices.py:53
+#: frontend/FrontendNotices.py:54
 msgid "first, second, third"
 msgstr "पहला, दूसरा, तीसरा"
 
-#: frontend/FrontendNotices.py:55
+#: frontend/FrontendNotices.py:56
 msgid "Machine settings not updated: previous settings used"
 msgstr "मशीन सेटिंग्स अपडेट नहीं हुईं: पिछली सेटिंग्स उपयोग की गईं"
 
-#: frontend/FrontendNotices.py:56
+#: frontend/FrontendNotices.py:57
 msgid "Heartbeat server down: cycle aborted; next cycle on hold"
 msgstr "हार्टबीट सर्वर बंद: साइकिल रद्द; अगली साइकिल रोकी गई"
 
-#: frontend/FrontendNotices.py:57
+#: frontend/FrontendNotices.py:58
 msgid "Database down: continue till end of cycle"
 msgstr "डेटाबेस बंद: साइकिल के अंत तक जारी रखें"
 
-#: frontend/FrontendNotices.py:57
+#: frontend/FrontendNotices.py:58
 msgid "Database down: next cycle on hold"
 msgstr "डेटाबेस बंद: अगली साइकिल रोकी गई"
 
-#: frontend/FrontendNotices.py:58
+#: frontend/FrontendNotices.py:59
 msgid "QR Code not valid"
 msgstr "QR कोड मान्य नहीं"
 
-#: frontend/FrontendNotices.py:58
+#: frontend/FrontendNotices.py:59
 msgid "Redis is not storing data: restart the PC"
 msgstr "Redis डेटा संग्रहीत नहीं कर रहा: PC दोबारा शुरू करें"
 

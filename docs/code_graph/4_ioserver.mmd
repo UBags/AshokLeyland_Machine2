@@ -5,6 +5,7 @@ flowchart TB
     DL["Continuous Do Loop<br/>WRITE states: wait camera2io.q / qrcode2io.q → OK, Done"]
     CK["Connection Keep Alive<br/>reconnect · PLC-restart detection"]
     EM["Emergency Monitoring<br/>PLC_PC_EmergencyAbort → abortCycle"]
+    AL["PLC Alarm Monitoring (CHANGES 483, own PLC connection)<br/>PLC_PC_Alarm_Raised every 0.5 s; rise → alarm points<br/>→ io2fealarm.q raised / dismissed, io:plcAlarm"]
     TG["PC Connection Status Toggle<br/>PC_PLC_ConnectionStatus square wave"]
     HBT["IO Heartbeat → io2hb.q"]
     CHB["Combined Heartbeat Update ← hb2io.q<br/>_applyServerStatuses (server-down rules)"]
@@ -32,3 +33,4 @@ flowchart TB
   S & AB --> PLC["PLC"]
   IOS -->|"settings per model"| PG[("machine_settings")]
   IOS --> K["cycleSettings:&lt;QR&gt;, io:state, io2festate.q"]
+  AL -->|"alarm points per vendor"| PGA[("plc_alarm_points_siemens / _allenbradley")]

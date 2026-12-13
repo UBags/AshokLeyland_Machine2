@@ -67,6 +67,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `camera2io.q`, `camera2fe.q` | Camera → IO / FE | Result (and images, to FE), with request id; to FE also `skipped` when the split pin check was switched off (CHANGES 307) |
 | `io2frontend.q` | IO → FE | State, move-to state, torque values, results |
 | `io2festate.q` | IO → FE | Every IOServer state change (state sync, `docs/state_sync.md`): the frontend compares it with its own state and logs differences (`STATE-SYNC ...`) |
+| `io2fealarm.q` | IO → FE | PLC alarms (CHANGES 483): `raised` with the alarm points found True, `dismissed`; the frontend records and shows them |
 | `fe2io.q` | FE → IO | Frontend abort request (password-protected Ctrl+Alt+Z): the IOServer aborts only if it can set `PC_PLC_CycleAborted`; `Abort` (test tools): abort at once |
 | `fe2db.q` | FE → DB | Completed component record (with `remarks`: "Split pin and washer check OFF (not run)" when it was skipped, CHANGES 307) |
 | `fe2camera.splitpin.q` | FE → camera | The split pin and washer check switched ON / OFF in Machine Settings, and by whom (CHANGES 307; capped at 100); the camera server logs them at its next split pin check |
@@ -88,6 +89,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `log:cycleContext` | IO → loggers | Cycle context in log lines (6 h expiry) |
 | `camera:activeRequest` | IO → camera, FE | The one picture request that is current |
 | `io:state` | IO → FE | The IOServer's latest state snapshot (state sync; read by a frontend that starts mid-cycle) |
+| `io:plcAlarm` | IO → FE | The PLC alarm raised now (the last `raised` message; deleted when dismissed) for a frontend that starts while it is raised (CHANGES 483) |
 | `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`); the latest PLC alarm, "PLC alarm: <text> (<tag>)" (`feNotice:plcalarm`, CHANGES 476: shown second after an abort; for the IOServer's alarm thread - `showPlcAlarmOnFrontend` / `clearPlcAlarmOnFrontend`) |
 | `ioserver:started` | IO | Lets a restarted IOServer know it is a restart |
 | `camera:splitPinCheck` | FE → camera | `on` / `off`: the split pin and washer check (Machine Settings; the frontend writes `off` at every start since CHANGES 370 - `frontend.splitpin.check.on.at.start`). The camera server reads it at every split pin check; missing or unreadable = on (CHANGES 307) |
@@ -217,12 +219,16 @@ No values or words are written on the pictures sent to the frontend (outlines on
     Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
     the changeover torque (Nm), written in state 2 to optional tags - skipped until the PLC has them - and stored with
     each component's record (`setting_*`, so in the CSV export and the web service).
-  - `plc_alarm_tags` (CHANGES 475): the PLC tags that raise alarms - tag (unique, case ignored), sensor, description;
-    frontend Alarms -> Define Tags (Administrator / Supervisor, machine settings password; CSV upload / download).
-  - `plc_alarms` (CHANGES 475): one row per alarm raised - time, tag, text (the description when raised), cleared time
-    (NULL if not known); written by the IOServer (to follow, once the PLC programmer says how the alarms are raised);
-    frontend Alarms -> View Alarms (any role; frequency per tag; alarms older than a year deletable by Administrator /
-    Supervisor). No Siemens addresses in the database: those go into the properties / IOServerProperties.yaml.
+  - PLC alarms (CHANGES 483; CHANGES 475's `plc_alarm_tags` dropped): the PLC raises one alarm bit
+    (`PLC_PC_Alarm_Raised`, Siemens DB101,X274.0) and sets the alarm points that say which. `plc_alarm_points_siemens`
+    (address, e.g. DB600,X1.0; 48 points, 25 defined) / `plc_alarm_points_allenbradley` (tag name
+    `PLC_PC_Alarm_<family>_<n>`; 25): fault family and description, seeded at set-up, editable in Alarms -> Alarm
+    Definitions (Administrator / Supervisor, machine settings password). `plc_alarms`: one row per point found True
+    when the bit rose - point, family, description, `timestamp_alarm_initiated`, `timestamp_alarm_dismissed`; written by
+    the frontend (its own database connection) from the IOServer's alarm thread's messages (`io2fealarm.q`), open ones
+    dismissed when the frontend closes. Alarms -> View Alarms (any role): the list, and per alarm or per fault family
+    the frequency (left axis) beside the mean / median minutes to dismiss (right axis); alarms older than a year
+    deletable by Administrator / Supervisor.
   - `users` and `roles`.
 - **Images** are stored in day folders under the images root. The DB server creates the folder each day.
 - **Logs** go under `logs/` (rotated daily and by size), with each process's levels set by `log.file.level.<server>` / `log.console.level.<server>` in the properties file (applied by `logutils/LogSettings.py`). The PLC audit trail is written whatever the level.

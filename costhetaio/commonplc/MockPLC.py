@@ -152,6 +152,7 @@ class MockPLC:
 
             # System tags
             config.getPlcPcEmergencyAbortTagName(): False,
+            config.getPlcPcAlarmRaisedTagName(): False,          # CHANGES 483: the PLC alarm bit
             config.getPlcPcWatchTagName(): 1234,  # Watch tag value expected by IOServer
             config.getPcPlcConnectionStatusTagName(): False,
         }

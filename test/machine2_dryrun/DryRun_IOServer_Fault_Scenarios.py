@@ -371,6 +371,7 @@ def run_scenarios():
         RESET_TAGS["PLC_PC_Station2RotationDuringTighteningDone"] = "bool"
     NOT_RESET_ON_ABORT = {"PC_PLC_CycleAborted",        # set True after a PC-side abort, False at the next QR code
                           "PC_PLC_Skip_Second_Tightening",   # written True / False in every state 2
+                          "PLC_PC_AlarmRaised",              # the PLC's alarm bit, only read (CHANGES 483)
                           "PLC_PC_WatchTag", "PC_PLC_ConnectionStatusTag", "PC_PLC_LH_RH_Selection", "PC_PLC_ModelSelection",
                           "PC_PLC_TighteningTorque1Setpoint", "PC_PLC_TighteningTorque2Setpoint",
                           "PC_PLC_RotationRPM1", "PC_PLC_RotationRPM2",
@@ -1657,6 +1658,53 @@ def run_state_sync():
     run_steps(first="HUB")
     check("O5 the cycle completes as usual", wrapped(), f"trace {TRACE}")
 
+def run_plc_alarms():
+    """Q (CHANGES 483). The IOServer's PLC alarm thread on the simulated PLC: the alarm bit rising -> the alarm points
+    read and the ones True sent to the frontend (io2fealarm.q, io:plcAlarm); staying raised -> nothing more; falling ->
+    dismissed. Points from the database (Siemens addresses / Allen-Bradley tag names)."""
+    print("\n=== Q. PLC alarms: the IOServer's alarm thread ===", flush=True)
+    import persistence.Persistence as P
+    db = P.getDatabaseName()
+    P.createAllTables(db); P.seedAlarmPoints(db)
+    if VENDOR == "siemens":
+        points = ["DB600,X1.0", "DB600,X2.4"]
+        def setPoint(p, v): TAGS.setAddress(p, v)
+    else:
+        points = ["PLC_PC_Alarm_Emergency_Pressed_1", "PLC_PC_Alarm_Lubrication_Oil_1"]
+        def setPoint(p, v):
+            with LOCK: TAGS[p] = v
+    raisedTag = IOServer.PLC_PC_AlarmRaised
+    check("Q0 the alarm bit is an optional tag; the thread runs (PLC alarm monitoring in the workers)",
+          "PLC_PC_AlarmRaised" in IOServer.OPTIONAL_TAG_ATTRS and io.alarmMonitoringThread.is_alive(), raisedTag)
+    r.delete(PLC_ALARM_STREAM, PLC_ALARM_ACTIVE_KEY)
+    try:
+        for p in points: setPoint(p, True)
+        with LOCK: TAGS[raisedTag] = True
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q1 the bit rises: 'raised' sent with exactly the points that are True; io:plcAlarm set",
+              ok_ and got[0]["event"] == "raised" and got[0]["points"] == points
+              and (readActivePlcAlarm(r) or {}).get("points") == points, str(got))
+        time.sleep(1.5)
+        check("Q2 the bit stays True: nothing more sent", not readPlcAlarmsInFEServerFromIOServer(r))
+        with LOCK: TAGS[raisedTag] = False
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q3 the bit falls: 'dismissed' sent, io:plcAlarm gone",
+              ok_ and got[0]["event"] == "dismissed" and readActivePlcAlarm(r) is None, str(got))
+        setPoint(points[0], False)
+        with LOCK: TAGS[raisedTag] = True
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q4 raised again with one point True: only that one sent", ok_ and got[0]["points"] == points[1:], str(got))
+        with LOCK: TAGS[raisedTag] = False
+        wait_for(lambda: readActivePlcAlarm(r) is None, 5)
+    finally:
+        for p in points: setPoint(p, False)
+        with LOCK: TAGS[raisedTag] = False
+        time.sleep(1.0)
+        r.delete(PLC_ALARM_STREAM, PLC_ALARM_ACTIVE_KEY)
+
 def _wanted(*letters):
     return not _ONLY or bool(_ONLY & set(letters))
 
@@ -1673,6 +1721,7 @@ try:
     if _wanted("N"): run_bypass()
     if _wanted("O"): run_state_sync()
     if _wanted("P"): run_station2_speeds()
+    if _wanted("Q"): run_plc_alarms()
 except AssertionError as e:
     check(f"scenario aborted: {e}", False)
 
