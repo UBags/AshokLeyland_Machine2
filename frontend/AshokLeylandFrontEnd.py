@@ -1587,7 +1587,8 @@ class AshokLeylandFrontEnd(QMainWindow):
     def _setBypassTiles(self, bypassed: bool, why: str) -> None:
         """CHANGES 411: the 4 tiles "Bypassed" or back to waiting, only when that changes what they show (display only -
         the cycle jumps on the IOServer's moveToState)."""
-        if bypassed == AshokLeylandFrontEnd.bypassTilesShown:
+        # CHANGES 480: the default screen is already the 10 tiles, so the layout counts as well as the 4 tiles' text
+        if bypassed == AshokLeylandFrontEnd.bypassTilesShown and self.resultsContainer.isCompact() == bypassed:
             return
         if bypassed:
             self.resultsContainer.setPressAndTightening2Bypassed()
@@ -1611,7 +1612,11 @@ class AshokLeylandFrontEnd(QMainWindow):
         AshokLeylandFrontEnd.bypassDecidedByIOServer = False
         qrCode = AshokLeylandFrontEnd.currentQRCode
         try:
-            if not qrCode or CosThetaConfigurator.getInstance().getCycleSettingsSource() != "database":
+            if not qrCode:
+                return
+            if CosThetaConfigurator.getInstance().getCycleSettingsSource() != "database":
+                # CHANGES 480: the IOServer never bypasses then - the 14 tiles at once (the default screen is the 10)
+                self._setBypassTiles(False, "cycle settings not from the database: full run")
                 return
         except Exception:
             noteSuppressed()
@@ -1634,9 +1639,10 @@ class AshokLeylandFrontEnd(QMainWindow):
     def _applyBypassFromDatabase(self, qrCode: str, bypass: bool):
         """CHANGES 411: GUI thread. Shown only if the component is still this QR code's and nothing later (the IOServer's
         cycle settings, its Torque 1 answer) has decided already."""
-        if not bypass or qrCode != AshokLeylandFrontEnd.currentQRCode or AshokLeylandFrontEnd.bypassDecidedByIOServer:
+        if qrCode != AshokLeylandFrontEnd.currentQRCode or AshokLeylandFrontEnd.bypassDecidedByIOServer:
             return
-        self._setBypassTiles(True, "machine settings (database)")
+        # CHANGES 480: not bypassed -> the 14 tiles at once (the default screen is the 10)
+        self._setBypassTiles(bool(bypass), "machine settings (database)" + ("" if bypass else ": full run"))
 
     def _showBypassedStepsIfSet(self):
         """The bypass the IOServer wrote to the PLC in state 2 (cycleSettings:<QR>, published before QR Done). Since

@@ -94,9 +94,10 @@ class CosThetaResultsContainer(QFrame):
         self.gridLayout = grid_layout
 
         # Machine 2 tile order follows the 28-state sequence: 2 rows of 7; with the bypass of the component press and
-        # second tightening, the 10 tiles left in 2 rows of 5 (CHANGES 476, _placeTiles)
+        # second tightening, the 10 tiles left in 2 rows of 5 (CHANGES 476, _placeTiles); since CHANGES 480 the 10 tiles
+        # are the default screen, the 14 shown once the component's model is known to run the full cycle
         self.compactTiles = None
-        self._placeTiles(compact=False)
+        self._placeTiles(compact=True)
 
         # ********************************** DEFINE VERTICAL SPACE OF EACH ROW *********************************
 
@@ -118,7 +119,7 @@ class CosThetaResultsContainer(QFrame):
         component press and second tightening) the 10 other tiles in 2 rows of 5, the 4 skipped tiles hidden, the
         instruction across the row's width. Only when that changes what is shown. The tiles keep their states (the 4
         hidden ones "Bypassed"), so nothing else changes; the fonts fitted for the narrower 7-column tiles fit the wider
-        ones too."""
+        ones too (since CHANGES 480 always fitted in the 7-column grid, calculateAndSetIdealFontsForTitlesAndResults)."""
         compact = bool(compact)
         if self.compactTiles is compact:
             return
@@ -175,6 +176,26 @@ class CosThetaResultsContainer(QFrame):
         result labels: the largest at which every result text (Result Awaited, OK, Not OK, Bypassed) fits. Each text
         is measured (CHANGES 156): in Kannada, Tamil and Hindi the number of characters does not follow the drawn
         width, so the text with the most characters is not always the widest."""
+        # CHANGES 480: fitted in the 14-tile grid (its 7 columns give the narrower tiles), also while the default 10-tile
+        # grid is shown, so that the sizes fit both
+        return self._inFullGrid(self._fitTitlesAndResults)
+
+    def _inFullGrid(self, measure):
+        """CHANGES 480: measure() run with the 14-tile grid laid out (the 7-column tiles are the narrower, so a size that
+        fits them fits the 10-tile grid's too); the 10-tile grid back, if shown, before anything is drawn (no event
+        processed in between)."""
+        compact = bool(self.compactTiles)
+        if compact:
+            self._placeTiles(compact=False)
+            self.gridLayout.activate()
+        try:
+            return measure()
+        finally:
+            if compact:
+                self._placeTiles(compact=True)
+                self.gridLayout.activate()
+
+    def _fitTitlesAndResults(self):
         tiles = self.outcomeContainers()
         # each tile's own title (tr(t.title)): the split pin tile's " (OFF)" (CHANGES 307) is fitted on its own below
         titleSize = adjustedPointSize(min(largestFittingPointSize(t.title_label, tr(t.title)) for t in tiles))
@@ -213,7 +234,7 @@ class CosThetaResultsContainer(QFrame):
         t = self.splitpin_and_washer_check_container
         size = getattr(self, "titlePointSize", None)
         if size:
-            own = adjustedPointSize(largestFittingPointSize(t.title_label, t.title_label.text()))
+            own = adjustedPointSize(self._inFullGrid(lambda: largestFittingPointSize(t.title_label, t.title_label.text())))
             t.setTitlePointSize(min(size, own))
 
     def setKnuckleCheckData(self, value, result):
@@ -426,7 +447,7 @@ class CosThetaResultsContainer(QFrame):
     # ****************************************
 
     def setInitialDefaultDisplay(self):
-        self._placeTiles(compact=False)             # CHANGES 476: every tile back, 2 rows of 7
+        self._placeTiles(compact=True)              # CHANGES 480: the default screen is the 10 tiles (the 4 waiting, hidden)
         self.setKnuckleCheckDefault()
         self.setHubAndBottomBearingCheckDefault()
         self.setTopBearingCheckDefault()
@@ -445,7 +466,7 @@ class CosThetaResultsContainer(QFrame):
 
     def setInProcessDefaultDisplay(self):
         # print(f"setInProcessDefaultDisplay() called")
-        self._placeTiles(compact=False)             # CHANGES 476: every tile back, 2 rows of 7
+        self._placeTiles(compact=True)              # CHANGES 480: the default screen is the 10 tiles (the 4 waiting, hidden)
         self.setKnuckleCheckDefault()
         self.setHubAndBottomBearingCheckDefault()
         self.setTopBearingCheckDefault()

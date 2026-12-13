@@ -11460,3 +11460,26 @@ versions of 478 are in commit 9b02aa6; `*_previous_wording.wav` kept. No code ch
 read-aloud service; Azure Speech gives the same voice under a licence.
 
 **Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sounds heard (no audio here).
+
+## 480. The 10-tile grid is the default screen (2026-12-13)
+
+**Asked (Uddi 2026-12-13 11:16):** the default screen is the 10-tile one (component press and second tightening bypassed).
+
+**Changed:**
+- `frontend/newwidgets/CosThetaResultsContainer.py`: the grid starts with the 10 tiles in 2 rows of 5, and
+  `setInitialDefaultDisplay` / `setInProcessDefaultDisplay` (the clear after every cycle) go back to it; the 4 hidden tiles
+  are left waiting ("Result Awaited"), not "Bypassed". `setPressAndTightening2Default` (a full run) still shows the 14.
+- The tile fonts (titles, results, hints, the split pin title with " (OFF)") were fitted to the tiles as drawn: in the
+  wider 10-tile grid they came out larger (Kannada titles 22 pt vs 18) and would have overflowed the 14-tile grid. Now
+  always measured with the 14-tile grid laid out (`_inFullGrid`: grid switched, `activate()`, measured, switched back
+  before any event is processed), so one size fits both grids (rendered: English 15 / 19 pt, both grids looked at).
+- `frontend/AshokLeylandFrontEnd.py`: `_setBypassTiles` skips only when both the 4 tiles' text and the grid already
+  match; `_applyBypassFromDatabase` now also applies "not bypassed" -> the 14 as soon as the model's machine_settings are
+  read at the QR code; with `cycle.settings.source` not database (the IOServer never bypasses) the 14 at once. The
+  IOServer's cycle settings (knuckle OK) and Torque 1 answer still correct it. A QR code with no known model / side
+  stays at 10 (the IOServer ends that cycle NOT OK).
+
+**Dry runs (sandbox, both folders):** `DryRun_FEServer_Cycles.py` 187 / 187 (F12 + 2: the default 10 before a QR code with
+the 4 hidden and waiting; after the full run the clear back to 10); `DryRun_Frontend_Languages.py` 100 / 100 (L6 titles
+measured in the 14-tile grid; L7 on a full-run grid - first run 96 / 100 showed the font sizes fitted to the wider
+tiles, the cause of the fix above). Not run: the plant screen.

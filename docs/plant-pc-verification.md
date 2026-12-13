@@ -580,6 +580,9 @@ On the plant PC with the new exe (the tables are made at start-up):
 1. A component of a model with "Bypass Component Press and Second Tightening": 10 tiles in 2 rows of 5 from the QR code
    on, the pictures and results in them as usual; the next component of a model without it: 14 tiles in 2 rows of 7.
    If the IOServer runs the full cycle after all (bypass tag not on the PLC), the grid goes back to 14 at the knuckle OK.
+   Since CHANGES 480 the 10-tile grid is the default screen (start, waiting for a QR code, after every cycle): a model
+   with the bypass stays at 10; a model without it goes to 14 as soon as its QR code is in ("Bypass tiles cleared for
+   <QR>: machine settings (database): full run" in the frontend log); the tile fonts are the same in both grids.
 2. The OK beep (`wavs\ok_sound.wav`; since CHANGES 477 the 1.62 s 990 Hz beep, its 0.29 s lead-in silence giving a
    sleeping audio device time to wake): heard clearly after every passed check at the station, also after a long pause.
 3. The PLC alarm notice shows only once the IOServer's alarm thread is built (after the PLC programmer's answer).

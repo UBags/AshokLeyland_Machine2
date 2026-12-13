@@ -313,7 +313,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   `RedisUtils.showPlcAlarmOnFrontend` (expiry renewed while active) / `clearPlcAlarmOnFrontend`, for that thread.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets
   10 tiles in 2 rows of 5 (`CosThetaResultsContainer._placeTiles`): the 4 skipped tiles hidden (still set "Bypassed"
-  inside, so the record is unchanged); back to 14 in 2 rows of 7 wherever the tiles go back to waiting.
+  inside, so the record is unchanged). Since CHANGES 480 (Uddi 2026-12-13) the 10-tile grid is the default screen (start,
+  waiting for a QR code, after every cycle); a model not bypassed gets the 14 in 2 rows of 7 as soon as its QR code is in
+  (machine_settings; at once if `cycle.settings.source` is not database), the IOServer's decision correcting it later;
+  tile fonts always fitted in the 14-tile grid (`_inFullGrid`), so they fit both.
 - **OK beep (CHANGES 477, Uddi 2026-12-13):** `wavs/ok_sound.wav` = Uddi's `emircanalp-beep-125033.mp3` as 16-bit PCM WAV
   (44.1 kHz stereo, 1.62 s: 0.29 s silence, a steady 990 Hz tone ~0.95 s, 0.38 s silence; peak -4.2 dB). Kept for going
   back: `ok_sound_790ms_lengthened.wav` (CHANGES 476: the scanner beep lengthened, `test/sounds/extend_ok_sound.py`) and

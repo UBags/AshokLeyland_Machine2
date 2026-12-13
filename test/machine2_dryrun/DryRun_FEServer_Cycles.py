@@ -705,6 +705,9 @@ def driver():
         _origGetMachineSettings = _feBypass.getMachineSettings
         _feBypass.getMachineSettings = lambda db, model_name=None: {"bypass_press_and_tightening2": model_name == "DOST"}
         publishCycleSettingsForQRCode(r, QR1, {"rotation_rpm": 30.0, "bypass_press_and_tightening2": True})  # IOServer, state 2
+        check("F12 (CHANGES 480) default screen before a QR code: the 10 tiles in 2 rows of 5, the 4 skipped hidden and waiting",
+              wait_for(lambda: fe.resultsContainer.isCompact(), 8) and all(t.isHidden() for t in skippedTiles)
+              and all(t.getResult() == "Result Awaited" for t in skippedTiles), [t.getResult() for t in skippedTiles])
         scan(QR1, "DOST - LHS - 2.0T : 11770 : 09.03.2025")
         check("F12 (CHANGES 411) the 4 skipped tiles show 'Bypassed' as soon as the QR code is in (before the knuckle result)",
               wait_for(lambda: all(t.getResult() == BYPASSED_TEXT for t in skippedTiles), 4)
@@ -763,7 +766,7 @@ def driver():
               wait_for(lambda: all(t.getResult() == "Result Awaited" for t in skippedTiles), 4),
               [t.getResult() for t in skippedTiles])
         time.sleep(0.5)
-        check("F12 (CHANGES 476) next component not bypassed: all 14 tiles back in 2 rows of 7",
+        check("F12 (CHANGES 476, 480) next component not bypassed (machine_settings): all 14 tiles in 2 rows of 7",
               not _rc.isCompact() and not any(t.isHidden() for t in _rc.tilesInOrder())
               and _gridOf() == [(r_, c_) for r_ in (0, 1) for c_ in range(7)], str(_gridOf()))
         check("F12 (CHANGES 411) ... and they stay so (DOSTPLUS not bypassed in machine_settings), the hints back",
@@ -779,6 +782,9 @@ def driver():
             rec = got if got[0] else None
         check("F12 ... full run, record not marked bypassed, all 14 steps OK",
               rec is not None and rec[-1] is False and all(rec[i] == ok for i in RESULT_IDX), str(rec[-3:]) if rec else None)
+        check("F12 (CHANGES 480) after the full run the tiles clear back to the default 10 tiles",
+              wait_for(lambda: state() == MS.READ_QR_CODE and _rc.isCompact() and all(t.isHidden() for t in skippedTiles), 15),
+              (state(), _rc.isCompact()))
 
         # Machine Settings dialog (2026-11-17): the password to open it; at Save the password again with the changes
         # listed - entering it is the confirmation; no Yes / No anywhere

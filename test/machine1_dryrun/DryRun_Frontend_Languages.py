@@ -239,7 +239,8 @@ def fontChecks(code):
     # each tile's own title, as production fits them (tr(t.title)): the split pin tile's " (OFF)" - shown at every start
     # since CHANGES 370 - is fitted on its own (CHANGES 307), so it must not set the size of the others
     from frontend.FrontendI18n import tr as _tr
-    titleFit = min(largestFittingPointSize(t.title_label, _tr(t.title)) for t in tiles)
+    # CHANGES 480: measured in the 14-tile grid (the default screen is the 10-tile one; production fits in the 14)
+    titleFit = fe.resultsContainer._inFullGrid(lambda: min(largestFittingPointSize(t.title_label, _tr(t.title)) for t in tiles))
     check(f"L6 {code}: tile titles at fit {titleFit} + adjustment {adjustment}",
           tiles[0].title_label.font().pointSize() == max(4, titleFit + adjustment),
           str(tiles[0].title_label.font().pointSize()))
@@ -310,6 +311,8 @@ for code in ("kn", "ta", "hi"):
                            "Component Processing Aborted") if not cat.get(t)]
     check(f"L7 {code}: the result box texts translated", not missing, str(missing))
 # "Done" (component press, cap press) fits its display in every language; a number keeps the designed 36 pt
+# CHANGES 480: a full-run component (the 14 tiles; the default screen is the 10, without the component press tile)
+fe.resultsContainer.setPressAndTightening2Default(); pump(0.3)
 pressTiles = [fe.resultsContainer.component_press_check_container, fe.resultsContainer.cap_press_result_container]
 for code in ("en", "kn", "ta", "hi"):
     selector.setCurrentIndex(selector.findData(code)); pump(0.6)
