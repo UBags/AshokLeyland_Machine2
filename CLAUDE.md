@@ -318,6 +318,9 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (44.1 kHz stereo, 1.62 s: 0.29 s silence, a steady 990 Hz tone ~0.95 s, 0.38 s silence; peak -4.2 dB). Kept for going
   back: `ok_sound_790ms_lengthened.wav` (CHANGES 476: the scanner beep lengthened, `test/sounds/extend_ok_sound.py`) and
   `ok_sound_636ms_original.wav` (CHANGES 409).
+- **Voice files (CHANGES 478, Uddi 2026-12-13):** `System is ready.wav`, `Choose Test or Production.wav`, `System disconnected.wav`
+  re-voiced (Kokoro af_heart, 24 kHz mono) with Uddi's longer wording; the old ones kept as `*_previous_wording.wav`.
+  `System disconnected.wav` is not played by any code (the disconnection sound is `Siren.wav`).
 - IOServer reset rule: at start, cycle end and every abort one routine resets every per-cycle tag (not the settings)
   with retries and read-back, then arms `PLC_PC_CheckQRCode`. After a lost PLC connection: the last PLC_PC tag the
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->

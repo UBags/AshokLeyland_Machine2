@@ -11424,3 +11424,25 @@ copies `wavs\` whole. No code changed. The OK sound thread plays each sound to i
 while it plays give one sound after it (`HeartbeatAndAlarmServer`, unchanged since CHANGES 409).
 
 **Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sound heard (no audio here).
+
+## 478. New wording of three voice files (2026-12-13)
+
+**Asked (Uddi 2026-12-13 08:07):** same file names, new words:
+- `wavs/System is ready.wav`: "Hello ! Your system is ready. You can start the assembly work now." (3.78 s; was 1.35 s)
+- `wavs/Choose Test or Production.wav`: "Hello ! Depending on what your plan is, make a choice between Test or Production."
+  (4.72 s; was 1.53 s)
+- `wavs/System disconnected.wav`: "A key component is not working. Please check if the connecting wires are proper."
+  (4.79 s; was 1.46 s)
+
+**Made** as CHANGES 410 (`docs/sandbox-setup.md`): Kokoro TTS (kokoro-onnx, voice af_heart, speed 0.95), silence
+trimmed, peak 0.51, 24 kHz mono 16-bit PCM - the format and voice of the old files. The old files kept as
+`wavs/<name>_previous_wording.wav`; `runNuitka.bat` copies `wavs\` whole. No code changed.
+
+**Noted, not changed:** `System disconnected.wav` is not played by any code - the heartbeat server's disconnection
+sound is `Siren.wav` (`HeartbeatAndAlarmServer.disconnectedSoundFile`). "System is ready" is played without waiting in the
+heartbeat server's process, so a siren or OK sound started there during its 3.8 s cuts it (winsound plays one sound per
+process, CHANGES 409); at start no check runs, so this should not arise. "Choose Test or Production" plays in
+MainProgram while the mode dialog is up; choosing before it ends does not stop it.
+
+**Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sounds heard (no audio here) - Uddi to check the
+pronunciation.
