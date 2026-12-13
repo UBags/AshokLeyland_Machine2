@@ -11652,6 +11652,9 @@ docs were not in places. Fixed:
   `<model>.splitpinandwasher.hub.offset` values, washer / nut radii. The hub-hole paragraph named the thin annulus of
   `sam_slow` and said the offsets were still to be measured; now the wide annulus 116 - 253 of the default `sam` and the
   centre from the picture (CHANGES 182).
+- **HLD §5a** hub holes: the thin annulus of CHANGES 164 replaced by the wide annulus of the default `sam` (CHANGES 169)
+  and the centre from the picture (CHANGES 182); §3 P6 names the vision test password too (found while refreshing the
+  Project copies).
 - **docs/README.md:** `sandbox-setup.md` and `vision_key_renames_213.md` listed; `machine2-sequence.md` /
   `architecture.md` marked as snapshots pointing to the current documents; `machine2-sequence.md`'s header names the
   state-2 writes added since (bypass, the five speeds).

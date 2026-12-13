@@ -48,7 +48,7 @@ The PLC decides machine motion and torque OK or NOT OK. The PC decides vision OK
 | P3 | QR code server | `costhetaio/qrcodescanner/QRCodeScanningServer.py` | Reads the scanner when the IOServer asks. Validates the code (and checks for a duplicate in the database). Sends it to the IOServer, frontend and camera |
 | P4 | IOServer | `costhetaio/commonplc/PLCIOServer.py` | Owns the machine state machine (28 states) and all PLC reads and writes. Writes the settings. Applies the server-down rules |
 | P5 | DB server | `persistence/DBServer.py` | Writes one row per component. Creates the day folders for images |
-| P6 | Frontend | `frontend/AshokLeylandFrontEnd.py` (PySide6) | Operator screen with 15 steps, settings, reports, abort. Passwords (abort, machine settings, bypass) from the properties file |
+| P6 | Frontend | `frontend/AshokLeylandFrontEnd.py` (PySide6) | Operator screen with 15 steps, settings, reports, abort. Passwords (abort, machine settings, bypass, vision test) from the properties file |
 | P7 | Heartbeat and alarm server | `monitorAllConnections/HeartbeatAndAlarmServer.py` | Collects heartbeats. Sends the per-server status to the IOServer and frontend. Sounds the siren. Checks Redis every minute |
 
 All processes are Python `multiprocessing.Process` children of MainProgram. They share nothing in memory. **Redis is used only for communication between processes**; data used inside one process stays in memory variables.
@@ -151,8 +151,11 @@ runs in the vision check worker process (`camera/VisionCheckWorker.py`) within `
 
 **Hub holes in the cap, bung and split pin pictures (CHANGES 164, `camera/FindHubHoles.py`).** The three checks above
 that place their target from the hub's 4 / 5 holes in their own picture find those holes by YOLO + MobileSAM with
-`checkHub()`'s steps (unchanged), in a thin annulus (130 - 166 / 172 px) round this cycle's hub-check centre, where the
-holes lie and the bolts do not; the dark-blob finder of CHANGES 152 stays as `vision.hubholes.method=morphology`.
+`checkHub()`'s steps (unchanged): since CHANGES 169 (`vision.hubholes.method=sam`) in a wide annulus (116 - 253 px)
+holding holes and bolts, the holes = the candidate set with a hole-circle radius 135 - 165 and the smallest total mask
+area; since CHANGES 182 the annulus is centred from the picture itself (`hubholes.centre.source=picture`), the cycle's
+hub-check centre only when that finds no set. The thin-annulus finder of CHANGES 164 - 166 (130 - 166 / 172 px) stays as
+`sam_slow`, the dark-blob finder of CHANGES 152 as `morphology`.
 
 **Frame (Machine 2, `camera/VisionFrame.py`).** From the two pins the knuckle check works out the camera's shift,
 rotation and zoom against the reference position (13 Nov 2026), and places every later check's centre (hub, top
