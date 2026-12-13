@@ -176,6 +176,8 @@ def setDatabaseName(mode: str, createDB: bool = True) -> str:
         createAllTables(db_name=getDatabaseName())
         ensureIndexesExist(db_name=getDatabaseName(), verbose=reportMajorDatabaseActions)
         insertDefaultMachineSettings(db_name=getDatabaseName())
+        correctSpeedSettingsToRanges(db_name=getDatabaseName())       # CHANGES 482: ranges from the properties file
+        setSpeedSettingRangeConstraints(db_name=getDatabaseName())    # CHANGES 482: CHECKs follow those ranges
         insertRole(role_name=allowed_roles[0], db_name=getDatabaseName())
         insertRole(role_name=allowed_roles[1], db_name=getDatabaseName())
         insertRole(role_name=allowed_roles[2], db_name=getDatabaseName())
@@ -634,12 +636,14 @@ CREATE TABLE IF NOT EXISTS al_hub_and_disc_assembly_schema.machine_settings
     model_name character varying(50) COLLATE pg_catalog."default",
     bypass_press_and_tightening2 boolean NOT NULL DEFAULT false,
     -- 2026-12-12 (CHANGES 474): Station 2 first tightening - nut runner speed (rpm) fast, then slow once the torque
-    -- passes the changeover torque (Nm, below tightening torque setpoint 1); hub rotation speed (rpm) before / after
-    initial_tightening_speed real NOT NULL CHECK (initial_tightening_speed BETWEEN 20 AND 35),
-    final_tightening_speed real NOT NULL CHECK (final_tightening_speed BETWEEN 5 AND 20),
-    initial_hub_rotation_speed real NOT NULL CHECK (initial_hub_rotation_speed BETWEEN 30 AND 120),
-    final_hub_rotation_speed real NOT NULL CHECK (final_hub_rotation_speed BETWEEN 30 AND 120),
-    torque_for_speed_changeover real NOT NULL CHECK (torque_for_speed_changeover BETWEEN 1 AND 5),
+    -- passes the changeover torque (Nm, below tightening torque setpoint 1); hub rotation speed (rpm) before / after.
+    -- Since CHANGES 482 their ranges are in the properties file: the range CHECKs are added at every start from it
+    -- (setSpeedSettingRangeConstraints, NOT VALID - the history rows keep their values)
+    initial_tightening_speed real NOT NULL,
+    final_tightening_speed real NOT NULL,
+    initial_hub_rotation_speed real NOT NULL,
+    final_hub_rotation_speed real NOT NULL,
+    torque_for_speed_changeover real NOT NULL,
     updated_by character varying(100) COLLATE pg_catalog."default" NOT NULL DEFAULT 'system',
     updated_on_date timestamp without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT machine_settings_pkey PRIMARY KEY (setting_id)
@@ -683,30 +687,25 @@ ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT mach
 -- 2026-12-12 (CHANGES 474): Station 2 first tightening speeds and changeover torque, per model. Rows from before
 -- get the defaults (initial / final tightening 30 / 20 rpm, hub rotation 60 / 60 rpm, changeover 3 Nm).
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS initial_tightening_speed real;
-UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_tightening_speed = 30 WHERE initial_tightening_speed IS NULL;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_tightening_speed = @DEFAULT_initial_tightening_speed@ WHERE initial_tightening_speed IS NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN initial_tightening_speed SET NOT NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_initial_tightening_speed_check;
-ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_initial_tightening_speed_check CHECK (initial_tightening_speed BETWEEN 20 AND 35);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS final_tightening_speed real;
-UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_tightening_speed = 20 WHERE final_tightening_speed IS NULL;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_tightening_speed = @DEFAULT_final_tightening_speed@ WHERE final_tightening_speed IS NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN final_tightening_speed SET NOT NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_final_tightening_speed_check;
-ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_final_tightening_speed_check CHECK (final_tightening_speed BETWEEN 5 AND 20);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS initial_hub_rotation_speed real;
-UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_hub_rotation_speed = 60 WHERE initial_hub_rotation_speed IS NULL;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET initial_hub_rotation_speed = @DEFAULT_initial_hub_rotation_speed@ WHERE initial_hub_rotation_speed IS NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN initial_hub_rotation_speed SET NOT NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_initial_hub_rotation_speed_check;
-ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_initial_hub_rotation_speed_check CHECK (initial_hub_rotation_speed BETWEEN 30 AND 120);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS final_hub_rotation_speed real;
-UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_hub_rotation_speed = 60 WHERE final_hub_rotation_speed IS NULL;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET final_hub_rotation_speed = @DEFAULT_final_hub_rotation_speed@ WHERE final_hub_rotation_speed IS NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN final_hub_rotation_speed SET NOT NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_final_hub_rotation_speed_check;
-ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_final_hub_rotation_speed_check CHECK (final_hub_rotation_speed BETWEEN 30 AND 120);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD COLUMN IF NOT EXISTS torque_for_speed_changeover real;
-UPDATE al_hub_and_disc_assembly_schema.machine_settings SET torque_for_speed_changeover = 3 WHERE torque_for_speed_changeover IS NULL;
+UPDATE al_hub_and_disc_assembly_schema.machine_settings SET torque_for_speed_changeover = @DEFAULT_torque_for_speed_changeover@ WHERE torque_for_speed_changeover IS NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ALTER COLUMN torque_for_speed_changeover SET NOT NULL;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_torque_for_speed_changeover_check;
-ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_torque_for_speed_changeover_check CHECK (torque_for_speed_changeover BETWEEN 1 AND 5);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_tightening_speeds_check;
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_tightening_speeds_check CHECK (final_tightening_speed < initial_tightening_speed);
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF EXISTS machine_settings_changeover_torque_check;
@@ -754,7 +753,11 @@ def createAllTables(db_name: str) -> None:
                                        database=db_name)
         aConnection.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
         aCursor = aConnection.cursor()
-        createAllTablesStatement = sql.SQL(create_tables_string)
+        # CHANGES 482: rows from before the Station 2 speed settings get their configured defaults (properties file)
+        text = create_tables_string
+        for key in MACHINE_SETTINGS_SPEED_KEYS:
+            text = text.replace(f"@DEFAULT_{key}@", repr(float(DEFAULT_MACHINE_SETTINGS[key])))
+        createAllTablesStatement = sql.SQL(text)
         aCursor.execute(createAllTablesStatement)
         aConnection.commit()
         aCursor.close()
@@ -2930,13 +2933,43 @@ MACHINE_SETTINGS_LIMITS = {
     "tightening_torque2_setpoint": (0.0, 20.0, False, False, 2),
     "no_of_rotations_round1": (1.0, 4.0, True, True, 0),
     "no_of_rotations_round2": (1.0, 4.0, True, True, 0),
-    # Station 2 first tightening (CHANGES 474, Uddi 2026-12-12): rpm, and the changeover torque in Nm
-    "initial_tightening_speed": (20.0, 35.0, True, True, 0),
-    "final_tightening_speed": (5.0, 20.0, True, True, 0),
-    "initial_hub_rotation_speed": (30.0, 120.0, True, True, 0),
-    "final_hub_rotation_speed": (30.0, 120.0, True, True, 0),
-    "torque_for_speed_changeover": (1.0, 5.0, True, True, 2),
 }
+# Station 2 first tightening (CHANGES 474, Uddi 2026-12-12): rpm, and the changeover torque in Nm. Since CHANGES 482
+# (Uddi 2026-12-13) each one's range and default are keys of the properties file (machine.settings.<setting>.min / .max
+# / .default, block TUNING VALUES; up to 2 decimals); the code values below equal the delivered properties values. A
+# range or default that does not make sense (min >= max, default outside) is reported and these code values used.
+SPEED_SETTING_RANGES_CODE = {
+    # key: (minimum, maximum, default)
+    "initial_tightening_speed": (15.0, 30.0, 30.0),
+    "final_tightening_speed": (0.1, 1.5, 1.0),
+    "initial_hub_rotation_speed": (30.0, 120.0, 60.0),
+    "final_hub_rotation_speed": (30.0, 120.0, 60.0),
+    "torque_for_speed_changeover": (0.1, 2.0, 1.5),
+}
+
+
+def _speedSettingRanges() -> dict:
+    ranges = {}
+    for key, (lo0, hi0, d0) in SPEED_SETTING_RANGES_CODE.items():
+        base = "machine.settings." + key.replace("_", ".")
+        lo = CosThetaConfigurator.getTuning(base + ".min", lo0)
+        hi = CosThetaConfigurator.getTuning(base + ".max", hi0)
+        d = CosThetaConfigurator.getTuning(base + ".default", d0)
+        try:
+            lo, hi, d = round(float(lo), 2), round(float(hi), 2), round(float(d), 2)
+            if not (lo < hi and lo <= d <= hi):
+                raise ValueError(f"min {lo:g}, max {hi:g}, default {d:g}")
+        except (TypeError, ValueError) as e:
+            CosThetaConfigurator.reportConfigurationProblem(
+                base, f"{base}.min / .max / .default do not make sense ({e}); {lo0:g} / {hi0:g} / {d0:g} used")
+            lo, hi, d = lo0, hi0, d0
+        ranges[key] = (lo, hi, d)
+    return ranges
+
+
+SPEED_SETTING_RANGES = _speedSettingRanges()
+for _key, (_lo, _hi, _default) in SPEED_SETTING_RANGES.items():
+    MACHINE_SETTINGS_LIMITS[_key] = (_lo, _hi, True, True, 2)
 # Rules between two settings (CHANGES 474): (key, must be below this key) - also CHECK constraints in the table
 MACHINE_SETTINGS_BELOW = (("final_tightening_speed", "initial_tightening_speed"),
                           ("torque_for_speed_changeover", "tightening_torque1_setpoint"))
@@ -2960,9 +2993,8 @@ MACHINE_SETTINGS_FLAGS = ("bypass_press_and_tightening2",)
 DEFAULT_MACHINE_SETTINGS_FLAGS = {"bypass_press_and_tightening2": False}
 DEFAULT_MACHINE_SETTINGS = {"rotation_rpm": 30.0, "tightening_torque1_setpoint": 15.0,
                             "tightening_torque2_setpoint": 19.0, "no_of_rotations_round1": 1.0,
-                            "no_of_rotations_round2": 1.0, "initial_tightening_speed": 30.0,
-                            "final_tightening_speed": 20.0, "initial_hub_rotation_speed": 60.0,
-                            "final_hub_rotation_speed": 60.0, "torque_for_speed_changeover": 3.0,
+                            "no_of_rotations_round2": 1.0,
+                            **{k: d for k, (lo, hi, d) in SPEED_SETTING_RANGES.items()},   # CHANGES 482: properties
                             **DEFAULT_MACHINE_SETTINGS_CHOICES}
 
 
@@ -2984,8 +3016,9 @@ def rotationCountsForSide(settings: dict, side: str) -> tuple:
 
 
 def validateMachineSettings(settings: dict) -> List[str]:
-    """Returns a list of problems (empty = valid). Rotation RPM, the rotation counts and the Station 2 speeds must be
-    whole numbers; the counts must be 1 to 4; the torque setpoints and the changeover torque at most 2 decimals; the
+    """Returns a list of problems (empty = valid). Rotation RPM and the rotation counts must be whole numbers; the counts
+    must be 1 to 4; the torque setpoints and the Station 2 speeds / changeover torque at most 2 decimals (the speeds'
+    ranges from the properties file since CHANGES 482); the
     orders CW.CCW or CCW.CW; the final tightening speed below the initial one and the changeover torque below
     tightening torque setpoint 1 (MACHINE_SETTINGS_BELOW, CHANGES 474)."""
     problems = []
@@ -3088,6 +3121,92 @@ def insertDefaultMachineSettings(db_name: str) -> bool:
             except Exception:
                 noteSuppressed()
         return False
+
+
+def setSpeedSettingRangeConstraints(db_name: str) -> bool:
+    """CHANGES 482: the speed settings' CHECK constraints follow the ranges of the properties file - at every start
+    each one is dropped and added again with the configured min / max (on the value rounded to 2 decimals, as the
+    column is REAL), NOT VALID: new rows are checked, the history rows saved under earlier ranges are left alone.
+    Called from setDatabaseName() after correctSpeedSettingsToRanges()."""
+    global schema_name
+    aConnection = None
+    try:
+        aConnection = _settingsConnection(db_name)
+        aCursor = aConnection.cursor()
+        for key in MACHINE_SETTINGS_SPEED_KEYS:
+            lo, hi, _ = SPEED_SETTING_RANGES[key]
+            name = f"machine_settings_{key}_check"
+            aCursor.execute(f"ALTER TABLE {schema_name}.machine_settings DROP CONSTRAINT IF EXISTS {name};")
+            aCursor.execute(f"ALTER TABLE {schema_name}.machine_settings ADD CONSTRAINT {name} "
+                            f"CHECK (round({key}::numeric, 2) BETWEEN {lo!r} AND {hi!r}) NOT VALID;")
+        aCursor.close()
+        aConnection.close()
+        return True
+    except Exception as error:
+        printBoldRed(f"Error setting the speed settings' range constraints: {error}")
+        if aConnection is not None:
+            try:
+                aConnection.close()
+            except Exception:
+                noteSuppressed()
+        return False
+
+
+def correctSpeedSettingsToRanges(db_name: str) -> int:
+    """CHANGES 482: the Station 2 speed settings' ranges are in the properties file, so a model's settings in force may
+    lie outside them (rows saved under earlier ranges, or ranges changed since). For every model whose latest row has a
+    speed setting outside its range, or a speed rule broken (final tightening speed below the initial one, changeover
+    torque below tightening torque setpoint 1), a new row is added: the same settings with those speed settings at their
+    configured defaults, by "system (...)" - the history stays as it was. Called from setDatabaseName() after
+    insertDefaultMachineSettings(); returns the number of rows added (-1 on error)."""
+    global schema_name
+    added = 0
+    try:
+        for model in settingsModelNames() or [None]:
+            current = getMachineSettings(db_name, model_name=model)
+            if not current:
+                continue
+            values = {k: current[k] for k in MACHINE_SETTINGS_KEYS + MACHINE_SETTINGS_CHOICE_KEYS}
+            changed = []
+            for key in MACHINE_SETTINGS_SPEED_KEYS:
+                lo, hi, default = SPEED_SETTING_RANGES[key]
+                if not (lo <= values[key] <= hi) or round(values[key], 2) != values[key]:
+                    changed.append(f"{key} {values[key]:g} -> {default:g}")
+                    values[key] = default
+            for key, above in MACHINE_SETTINGS_BELOW:
+                if values[key] >= values[above]:
+                    for k in (key, above):
+                        if k in MACHINE_SETTINGS_SPEED_KEYS and values[k] != DEFAULT_MACHINE_SETTINGS[k]:
+                            changed.append(f"{k} {values[k]:g} -> {DEFAULT_MACHINE_SETTINGS[k]:g}")
+                            values[k] = DEFAULT_MACHINE_SETTINGS[k]
+            if not changed:
+                continue
+            problems = validateMachineSettings(values)
+            if problems:
+                printBoldRed(f"Machine settings for {model or 'all models'} outside the configured ranges and not "
+                             f"correctable ({'; '.join(problems)}) - change them in Machine Settings")
+                continue
+            flags = {k: bool(current.get(k, False)) for k in MACHINE_SETTINGS_FLAGS}
+            source = "system (speed settings outside the configured ranges set to their defaults)"
+            aConnection = _settingsConnection(db_name)
+            try:
+                aCursor = aConnection.cursor()
+                aCursor.execute(f"""INSERT INTO {schema_name}.machine_settings
+                                        ({_SETTINGS_INSERT_COLUMNS})
+                                    VALUES ({_SETTINGS_INSERT_PLACEHOLDERS});""",
+                                tuple(values[k] for k in MACHINE_SETTINGS_KEYS)
+                                + tuple(values[k] for k in MACHINE_SETTINGS_CHOICE_KEYS)
+                                + tuple(flags[k] for k in MACHINE_SETTINGS_FLAGS) + (model, source))
+                aCursor.close()
+            finally:
+                aConnection.close()
+            added += 1
+            printBoldRed(f"Machine settings for {model or 'all models'} in {schema_name}: {', '.join(changed)} "
+                         f"(outside the ranges of the properties file)")
+        return added
+    except Exception as error:
+        printBoldRed(f"Error correcting the speed settings to their ranges: {error}")
+        return -1
 
 
 # the columns in the order _settingsRowToDict reads them (from the key lists, so a new setting is in every query)

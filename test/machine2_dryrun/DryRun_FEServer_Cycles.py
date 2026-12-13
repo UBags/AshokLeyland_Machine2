@@ -484,28 +484,35 @@ def driver():
                        tightening_torque2_setpoint="19.99", no_of_rotations_round1="2", no_of_rotations_round2="1",
                        rotation_order_lhs="CW.CCW", rotation_order_rhs="CCW.CW",
                        # Station 2 speeds / changeover torque (CHANGES 474)
-                       initial_tightening_speed="33", final_tightening_speed="15", initial_hub_rotation_speed="100",
-                       final_hub_rotation_speed="40", torque_for_speed_changeover="4.25"))
+                       initial_tightening_speed="28.5", final_tightening_speed="1.25", initial_hub_rotation_speed="100",
+                       final_hub_rotation_speed="40.5", torque_for_speed_changeover="1.75"))
         check("F6 valid entries accepted (numbers as floats, the orders as given)", errors == [] and good == dict(
               rotation_rpm=32.0, tightening_torque1_setpoint=18.5, tightening_torque2_setpoint=19.99,
               no_of_rotations_round1=2.0, no_of_rotations_round2=1.0, rotation_order_lhs="CW.CCW",
-              rotation_order_rhs="CCW.CW", initial_tightening_speed=33.0, final_tightening_speed=15.0,
-              initial_hub_rotation_speed=100.0, final_hub_rotation_speed=40.0, torque_for_speed_changeover=4.25),
+              rotation_order_rhs="CCW.CW", initial_tightening_speed=28.5, final_tightening_speed=1.25,
+              initial_hub_rotation_speed=100.0, final_hub_rotation_speed=40.5, torque_for_speed_changeover=1.75),
               str((good, errors)))
         _, errors = SP.parseMachineSettingsInputs(dict(rotation_rpm="30.5", tightening_torque1_setpoint="20",
                     tightening_torque2_setpoint="1.234", no_of_rotations_round1="5", no_of_rotations_round2="x",
                     rotation_order_lhs="CW", rotation_order_rhs="",
-                    initial_tightening_speed="36", final_tightening_speed="12.5", initial_hub_rotation_speed="29",
-                    final_hub_rotation_speed="abc", torque_for_speed_changeover="5.5"))
+                    initial_tightening_speed="31", final_tightening_speed="1.234", initial_hub_rotation_speed="29",
+                    final_hub_rotation_speed="abc", torque_for_speed_changeover="2.5"))
         check("F6 invalid entries: one message per field (RPM not whole, torque 20, 3 decimals, count 5 (1 - 4 allowed), "
-              "not a number, two orders not CW.CCW / CCW.CW; initial tightening 36, final 12.5 not whole, hub 29, hub "
-              "not a number, changeover 5.5)", len(errors) == 12, str(errors))
-        _base = {k: (f"{v:.2f}" if k.startswith("tightening_torque") or k == "torque_for_speed_changeover" else
-                     v if isinstance(v, str) else str(int(v))) for k, v in P.DEFAULT_MACHINE_SETTINGS.items()}
-        _, errors = SP.parseMachineSettingsInputs(dict(_base, initial_tightening_speed="20", final_tightening_speed="20",
-                                                       tightening_torque1_setpoint="4.00", torque_for_speed_changeover="4.50"))
+              "not a number, two orders not CW.CCW / CCW.CW; initial tightening 31, final 1.234 (3 decimals), hub 29, hub "
+              "not a number, changeover 2.5 - ranges of CHANGES 482)", len(errors) == 12, str(errors))
+        _base = {k: (v if isinstance(v, str) else str(int(v)) if k in ("rotation_rpm", "no_of_rotations_round1",
+                     "no_of_rotations_round2") else f"{v:.2f}") for k, v in P.DEFAULT_MACHINE_SETTINGS.items()}
+        _, errors = SP.parseMachineSettingsInputs(dict(_base, initial_tightening_speed="15", final_tightening_speed="15",
+                                                       tightening_torque1_setpoint="1.00", torque_for_speed_changeover="1.50"))
         check("F6 the two rules (CHANGES 474): final tightening speed not below the initial, changeover torque not below "
-              "Torque 1 -> one message each", len(errors) == 2 and all("must be below" in e for e in errors), str(errors))
+              "Torque 1 -> one message each (final 15 also outside its range of CHANGES 482)",
+              sum("must be below" in e for e in errors) == 2 and len(errors) == 3, str(errors))
+        _lbl = {k: SP.fieldLabel(k, l) for k, l, _ in SP.MACHINE_SETTINGS_FIELDS}
+        check("F6 (CHANGES 482) the speed labels show the ranges of the properties file",
+              _lbl["initial_tightening_speed"] == "Initial Tightening Speed, rpm (15 - 30)"
+              and _lbl["final_tightening_speed"] == "Final Tightening Speed, rpm (0.1 - 1.5, < initial)"
+              and _lbl["torque_for_speed_changeover"] == "Speed Changeover Torque, Nm (0.1 - 2, < Torque 1)"
+              and _lbl["final_hub_rotation_speed"] == "Final Hub Rotation Speed, rpm (30 - 120)", str(_lbl))
         _cur = dict(P.DEFAULT_MACHINE_SETTINGS)
         _lines = SP.machineSettingsChanges(dict(_cur, rotation_order_rhs="CCW.CW", no_of_rotations_round2=3.0), _cur)
         check("F6 the changes listed at Save include a changed order and round", len(_lines) == 2

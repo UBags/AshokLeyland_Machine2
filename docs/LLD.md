@@ -754,10 +754,11 @@ orders `CW.CCW`, so the PLC is given the same values as before.
 | `rotation_order_lhs`, `rotation_order_rhs` | `CW.CCW` or `CCW.CW`: the order of the rounds for an LHS / RHS component (CHANGES §234) |
 | `no_of_rotation1_ccw`, `no_of_rotation1_cw` | 1 to 4 or NULL: rows from before CHANGES §234 only (kept, no longer written) |
 | `bypass_press_and_tightening2` | boolean, default false: skip the bung check, component press, bung removal and second tightening |
-| `initial_tightening_speed` | 20–35 rpm, whole numbers in the frontend (default 30; CHANGES §474) |
-| `final_tightening_speed` | 5–20 rpm, below `initial_tightening_speed` (default 20) |
+| `initial_tightening_speed` | 15–30 rpm (default 30; CHANGES §474, ranges / defaults since §482 from `machine.settings.<setting>.min / .max / .default` in the properties file, 2 decimals) |
+| `final_tightening_speed` | 0.1–1.5 rpm, below `initial_tightening_speed` (default 1.0) |
 | `initial_hub_rotation_speed`, `final_hub_rotation_speed` | 30–120 rpm (default 60 / 60) |
-| `torque_for_speed_changeover` | 1–5 Nm, 2 decimals, below `tightening_torque1_setpoint` (default 3) |
+| `torque_for_speed_changeover` | 0.1–2.0 Nm, below `tightening_torque1_setpoint` (default 1.5) |
+| (CHANGES §482) | at every start: a model whose settings in force lie outside those ranges gets a new row with the offending speed settings at their defaults (`correctSpeedSettingsToRanges`, by "system (...)"); the five range CHECKs are dropped and added again from the properties, `round(col::numeric, 2) BETWEEN min AND max`, NOT VALID (history rows untouched; `setSpeedSettingRangeConstraints`) |
 | `model_name` | the model (NULL: the one set for all models used before 2026-11-08) |
 | `updated_by`, `updated_on_date` | — |
 

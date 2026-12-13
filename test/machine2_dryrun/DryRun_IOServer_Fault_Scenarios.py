@@ -1474,10 +1474,11 @@ def run_station2_speeds():
     print("\n=== P. Station 2 tightening / hub rotation speeds and changeover torque (optional tags) ===", flush=True)
     QR_OK = IOServer.PC_PLC_QRCodeCheckOK
     keys = [k for a, k in IOServer.SPEED_SETTING_ATTRS]
-    DOSTV = dict(initial_tightening_speed=32, final_tightening_speed=12, initial_hub_rotation_speed=90,
-                 final_hub_rotation_speed=45, torque_for_speed_changeover=2.75)
-    PLUSV = dict(initial_tightening_speed=25, final_tightening_speed=8, initial_hub_rotation_speed=40,
-                 final_hub_rotation_speed=110, torque_for_speed_changeover=4.5)
+    # within the ranges of the properties file (CHANGES 482)
+    DOSTV = dict(initial_tightening_speed=28.5, final_tightening_speed=1.25, initial_hub_rotation_speed=90,
+                 final_hub_rotation_speed=45.5, torque_for_speed_changeover=1.75)
+    PLUSV = dict(initial_tightening_speed=22, final_tightening_speed=0.5, initial_hub_rotation_speed=40,
+                 final_hub_rotation_speed=110, torque_for_speed_changeover=0.75)   # exact as a REAL (0.8 reads 0.800000012)
     check("P0 the 5 tags named in the properties, optional (not needed for the IOServer to start)",
           list(SPEED_TAGS) == ["PC_PLC_Initial_Tightening_Speed", "PC_PLC_Final_Tightening_Speed",
                                "PC_PLC_Initial_Hub_Rotation_Speed", "PC_PLC_Final_Hub_Rotation_Speed",
@@ -1485,7 +1486,14 @@ def run_station2_speeds():
           and not (set(SPEED_TAGS) & set(IOServer.requiredTagNames().values())), str(SPEED_TAGS))
     use_machine_settings("Test", model_name="DOST", **DOSTV)
     use_machine_settings("Test", model_name="DOSTPLUS", **PLUSV)
-    ADDR = {t: f"DB101,R{260 + 4 * i}" for i, t in enumerate(SPEED_TAGS)}      # free REALs in the simulated DB101
+    # Siemens: the addresses of IOServerProperties.yaml (CHANGES 482: DB101,R192 / R254 / R262 / R266 / R270)
+    if VENDOR == "allenbradley":
+        ADDR = {t: f"DB101,R{260 + 4 * i}" for i, t in enumerate(SPEED_TAGS)}
+    else:
+        ADDR = {t: io.dataIOForWrites._backend._tagmap[t][0] for t in SPEED_TAGS}
+        check("P0 Siemens: the 5 tags have the addresses given on 2026-12-13 (CHANGES 482)",
+              [ADDR[t] for t in SPEED_TAGS] == ["DB101,R192", "DB101,R254", "DB101,R266", "DB101,R270", "DB101,R262"],
+              str(ADDR))
     name = {a: t for t, a in ADDR.items()}
 
     def speedWrites(since):
@@ -1518,15 +1526,14 @@ def run_station2_speeds():
                     if on: dio._backend._tagmap[t] = (a, "float", "w")
                     else: dio._backend._tagmap.pop(t, None)
     try:
-        # P1: the PLC does not have them (Siemens today: no address) -> skipped; QR OK; the cycle completes
+        # P1: the PLC does not have them (Siemens: no address; Allen-Bradley: not in the controller) -> skipped
         withTags(False)
         mark = cycle(QR_DOST_LHS)
         check("P1 PLC without the tags: none written, QR code OK, the cycle completes; the record: the values last "
               "written, None if never (Siemens)",
               not speedWrites(mark) and (QR_OK, True) in WRITES[mark:] and wrapped()
-              and published(QR_DOST_LHS) == {k: io._lastWrittenSettings.get(k) for k in keys}
-              and (VENDOR == "allenbradley" or published(QR_DOST_LHS) == {k: None for k in keys}),
-              f"{speedWrites(mark)} {published(QR_DOST_LHS)}")
+              and published(QR_DOST_LHS) == {k: io._lastWrittenSettings.get(k) for k in keys},
+              f"{speedWrites(mark)} {published(QR_DOST_LHS)}")  # (Siemens: None only before any write)
         # P2: the PLC has them -> the DOST values written (read back) in state 2, before QRCodeCheckOK = True
         withTags(True)
         mark = cycle(QR_DOST_LHS)
@@ -1560,7 +1567,7 @@ def run_station2_speeds():
               published(QR_DOST_LHS)["initial_tightening_speed"] == float(PLUSV["initial_tightening_speed"]),
               str(published(QR_DOST_LHS)))
     finally:
-        withTags(VENDOR == "allenbradley")          # as at start: the AB simulator has every tag, Siemens no address
+        withTags(True)                              # as at start: both PLCs have the 5 tags (Siemens since CHANGES 482)
         use_machine_settings("Test", model_name="DOST")
         use_machine_settings("Test", model_name="DOSTPLUS")
 

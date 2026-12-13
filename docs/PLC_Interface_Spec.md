@@ -48,11 +48,11 @@ Out of scope: the vision algorithms, the database, and the frontend. See `HLD.md
 | `PC_PLC_RotationRPM` | DB101,LR96 | lreal | 20–40 | Rotation speed |
 | `PC_PLC_NoOfRotation1CW` | DB101,LR120 | lreal | 1 to 4 | Clockwise rotations |
 | `PC_PLC_NoOfRotation1CCW` | DB101,LR144 | lreal | 1 to 4 | Counter-clockwise rotations |
-| `PC_PLC_Initial_Tightening_Speed` | **none yet** (optional) | float | 20–35 rpm | Station 2 first tightening: nut runner speed until the torque reaches the changeover torque |
-| `PC_PLC_Final_Tightening_Speed` | **none yet** (optional) | float | 5–20 rpm, below the initial speed | Nut runner speed after the changeover torque |
-| `PC_PLC_Initial_Hub_Rotation_Speed` | **none yet** (optional) | float | 30–120 rpm | Hub rotation speed during the first tightening, before the changeover torque |
-| `PC_PLC_Final_Hub_Rotation_Speed` | **none yet** (optional) | float | 30–120 rpm | Hub rotation speed after the changeover torque |
-| `PC_PLC_Torque_Value_For_Speed_Changeover` | **none yet** (optional) | float | 1–5 Nm, below Torque 1 setpoint | Torque at which both speeds change over |
+| `PC_PLC_Initial_Tightening_Speed` | DB101,R192 (CHANGES §482) | float | 15–30 rpm (default 30) | Station 2 first tightening: nut runner speed until the torque reaches the changeover torque |
+| `PC_PLC_Final_Tightening_Speed` | DB101,R254 | float | 0.1–1.5 rpm (default 1.0), below the initial speed | Nut runner speed after the changeover torque |
+| `PC_PLC_Initial_Hub_Rotation_Speed` | DB101,R266 | float | 30–120 rpm (default 60) | Hub rotation speed during the first tightening, before the changeover torque |
+| `PC_PLC_Final_Hub_Rotation_Speed` | DB101,R270 | float | 30–120 rpm (default 60) | Hub rotation speed after the changeover torque |
+| `PC_PLC_Torque_Value_For_Speed_Changeover` | DB101,R262 | float | 0.1–2.0 Nm (default 1.5), below Torque 1 setpoint | Torque at which both speeds change over |
 
 The two rotation counts come from the model's rounds 1 and 2 and the order set for the component's side
 (`rotation_order_lhs` / `_rhs`, CHANGES §234): `CW.CCW` -> CW = round 1, CCW = round 2; `CCW.CW` -> CCW = round 1,

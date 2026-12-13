@@ -1810,18 +1810,30 @@ MACHINE_SETTINGS_ROLES = ("administrator", "supervisor")
 MACHINE_SETTINGS_FIELDS = (
     # key, label, input kind
     ("rotation_rpm", N_("Rotation RPM (20 - 40)"), "int"),
-    ("tightening_torque1_setpoint", N_("Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"), "torque"),
-    ("tightening_torque2_setpoint", N_("Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"), "torque"),
+    ("tightening_torque1_setpoint", N_("Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"), "decimal"),
+    ("tightening_torque2_setpoint", N_("Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"), "decimal"),
     ("no_of_rotations_round1", N_("No. of Rotations in 1st Round (1 - 4)"), "count"),
     ("no_of_rotations_round2", N_("No. of Rotations in 2nd Round (1 - 4)"), "count"),
     # Station 2 first tightening (CHANGES 474): nut runner fast, then slow past the changeover torque; hub rotation speed
-    # before / after. Limits from persistence's MACHINE_SETTINGS_LIMITS / MACHINE_SETTINGS_BELOW.
-    ("initial_tightening_speed", N_("Initial Tightening Speed, rpm (20 - 35)"), "int"),
-    ("final_tightening_speed", N_("Final Tightening Speed, rpm (5 - 20, < initial)"), "int"),
-    ("initial_hub_rotation_speed", N_("Initial Hub Rotation Speed, rpm (30 - 120)"), "int"),
-    ("final_hub_rotation_speed", N_("Final Hub Rotation Speed, rpm (30 - 120)"), "int"),
-    ("torque_for_speed_changeover", N_("Speed Changeover Torque, Nm (1.00 - 5.00, < Torque 1)"), "torque"),
+    # before / after. Limits from persistence's MACHINE_SETTINGS_LIMITS / MACHINE_SETTINGS_BELOW; since CHANGES 482 the
+    # ranges come from the properties file ({range} in the label is filled from them, fieldLabel) and every one takes up
+    # to 2 decimals.
+    ("initial_tightening_speed", N_("Initial Tightening Speed, rpm ({range})"), "decimal"),
+    ("final_tightening_speed", N_("Final Tightening Speed, rpm ({range}, < initial)"), "decimal"),
+    ("initial_hub_rotation_speed", N_("Initial Hub Rotation Speed, rpm ({range})"), "decimal"),
+    ("final_hub_rotation_speed", N_("Final Hub Rotation Speed, rpm ({range})"), "decimal"),
+    ("torque_for_speed_changeover", N_("Speed Changeover Torque, Nm ({range}, < Torque 1)"), "decimal"),
 )
+
+
+def fieldLabel(key: str, label: str) -> str:
+    """A Machine Settings label in the frontend's language, its {range} filled from MACHINE_SETTINGS_LIMITS (CHANGES 482:
+    the speed settings' ranges are in the properties file)."""
+    text = tr(label)
+    if "{range}" in text and key in MACHINE_SETTINGS_LIMITS:
+        lo, hi = MACHINE_SETTINGS_LIMITS[key][:2]
+        text = text.replace("{range}", f"{lo:g} - {hi:g}")
+    return text
 # per-model choices (drop-downs; CHANGES 234): key, label. Values: ROTATION_ORDERS (CW.CCW / CCW.CW), shown as stored.
 # The side's order picks which round the PLC is given as clockwise and which as counter-clockwise.
 MACHINE_SETTINGS_CHOICE_FIELDS = (
@@ -1853,8 +1865,8 @@ def machineSettingsChanges(settings: dict, current: dict) -> list:
     for key, label, kind in MACHINE_SETTINGS_FIELDS:
         old, new = current.get(key), settings.get(key)
         if old is None or abs(float(old) - float(new)) > 1e-9:
-            fmt = (lambda v: f"{float(v):.2f}") if kind == "torque" else (lambda v: str(int(round(float(v)))))
-            lines.append(f"{tr(label).split(' (')[0]}: {fmt(old) if old is not None else '-'} -> {fmt(new)}")
+            fmt = (lambda v: f"{float(v):.2f}") if kind == "decimal" else (lambda v: str(int(round(float(v)))))
+            lines.append(f"{fieldLabel(key, label).split(' (')[0]}: {fmt(old) if old is not None else '-'} -> {fmt(new)}")
     for key, label in MACHINE_SETTINGS_CHOICE_FIELDS:
         old, new = current.get(key), settings.get(key)
         if old != new:
@@ -2000,7 +2012,7 @@ def parseMachineSettingsInputs(values: dict):
     labels = {key: label for key, label, _ in MACHINE_SETTINGS_FIELDS}
     for key, label, kind in MACHINE_SETTINGS_FIELDS:
         text = str(values.get(key, "")).strip()
-        name = tr(label).split(" (")[0].split(",")[0]       # shown in the frontend's language
+        name = fieldLabel(key, label).split(" (")[0].split(",")[0]       # shown in the frontend's language
         try:
             if kind in ("int", "count"):
                 if not text.lstrip("+").isdigit():
@@ -2014,7 +2026,7 @@ def parseMachineSettingsInputs(values: dict):
                     continue
                 settings[key] = round(float(text), 2)
         except ValueError:
-            errors.append((trf("{name}: '{text}' is not a valid whole number", name=name, text=text) if kind != 'torque' else trf("{name}: '{text}' is not a valid number", name=name, text=text)))
+            errors.append((trf("{name}: '{text}' is not a valid whole number", name=name, text=text) if kind != 'decimal' else trf("{name}: '{text}' is not a valid number", name=name, text=text)))
     for key, label in MACHINE_SETTINGS_CHOICE_FIELDS:
         labels[key] = label
         text = str(values.get(key, "")).strip().upper()
@@ -2026,8 +2038,8 @@ def parseMachineSettingsInputs(values: dict):
     for problem in validateMachineSettings(settings):
         key = problem.split(":")[0]
         if key in settings:                       # unparsable entries are already reported
-            errors.append(machineSettingsProblemText(problem, tr(labels.get(key, key)).split(" (")[0].split(",")[0],
-                                                     {k: tr(l).split(" (")[0].split(",")[0] for k, l in labels.items()}))
+            errors.append(machineSettingsProblemText(problem, fieldLabel(key, labels.get(key, key)).split(" (")[0].split(",")[0],
+                                                     {k: fieldLabel(k, l).split(" (")[0].split(",")[0] for k, l in labels.items()}))
     return settings, errors
 
 
@@ -2086,7 +2098,7 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
 
         def shown(key, kind):
             v = float(current.get(key, DEFAULT_MACHINE_SETTINGS[key]))
-            return f"{v:.2f}" if kind == "torque" else str(int(round(v)))
+            return f"{v:.2f}" if kind == "decimal" else str(int(round(v)))
 
         def shownChoice(key):
             return str(current.get(key) or DEFAULT_MACHINE_SETTINGS[key])
@@ -2111,7 +2123,7 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                                  size=(8, 1), font=16, k=key)
             else:
                 field = sg.Input(shown(key, kind), size=(10, 1), font=16, k=key)
-            rows.append([sg.Text(tr(label), size=(50, 1), font=16), field])
+            rows.append([sg.Text(fieldLabel(key, label), size=(50, 1), font=16), field])
         for key, label in MACHINE_SETTINGS_CHOICE_FIELDS:
             rows.append([sg.Text(tr(label), size=(50, 1), font=16),
                          sg.Combo(list(MACHINE_SETTINGS_CHOICES[key]), default_value=shownChoice(key), readonly=True,

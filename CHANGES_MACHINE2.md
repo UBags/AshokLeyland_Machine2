@@ -11528,3 +11528,42 @@ EQUIVALENT; `DryRun_Tuning_Keys.py` 307 / 307; `DryRun_Camera_Preset.py` 27 / 27
 `DryRun_PLC_Alarms.py` 63 / 63; `DryRun_PLCDataIO.py` 47 / 47; `DryRun_Endpoints.py` 98 / 98;
 `DryRun_Heartbeat_And_Startup.py` 29 / 29; `DryRun_Models_Check.py` 23 / 23; `DryRun_IOServer_Fault_Scenarios.py` Siemens 221 / 221, Allen-Bradley 228 / 228 (IOServer unchanged). Not run: a real camera (presets),
 model-based checks needing the YOLO weights.
+
+## 482. Station 2 speed settings: Siemens addresses, ranges and defaults in the properties file (2026-12-13)
+
+**Asked (Uddi 2026-12-13 16:36):** addresses, ranges and new defaults of the five Station 2 settings (CHANGES 474), the ranges
+and defaults configured in the properties file:
+
+| Tag | Address | Range | Default |
+|---|---|---|---|
+| `PC_PLC_Initial_Tightening_Speed` | DB101,R192 | 15 - 30 rpm | 30 |
+| `PC_PLC_Final_Tightening_Speed` | DB101,R254 | 0.1 - 1.5 rpm | 1.0 |
+| `PC_PLC_Torque_Value_For_Speed_Changeover` | DB101,R262 | 0.1 - 2.0 Nm | 1.5 |
+| `PC_PLC_Initial_Hub_Rotation_Speed` | DB101,R266 | 30 - 120 rpm | 60 |
+| `PC_PLC_Final_Hub_Rotation_Speed` | DB101,R270 | 30 - 120 rpm | 60 |
+
+**Changed:**
+- `costhetaio/siemens/IOServerProperties.yaml`: the five addresses (were commented placeholders); `load_tag_map` accepts
+  them (no overlap). The tags stay optional (Allen-Bradley unchanged).
+- Properties (live, Machine1, Machine2 and the three example files): 15 keys `machine.settings.<setting>.min / .max /
+  .default`. `persistence/Persistence.py`: `SPEED_SETTING_RANGES` read through `getTuning` (code values = the properties
+  values; min >= max or a default outside the range -> reported, code values used) -> `MACHINE_SETTINGS_LIMITS` (2
+  decimals for all five; before: whole rpm) and `DEFAULT_MACHINE_SETTINGS`.
+- Database: the range CHECKs could not stay fixed numbers in the table definition. At every start
+  (`setDatabaseName(createDB=True)`): `correctSpeedSettingsToRanges` - a model whose settings in force lie outside the
+  ranges or break a rule gets a new row with those settings at their defaults, by "system (speed settings outside the
+  configured ranges set to their defaults)" (the history rows stay; on the plant the first start turns 20 rpm / 3 Nm into
+  1.0 / 1.5 for both models); then `setSpeedSettingRangeConstraints` drops and re-adds the five CHECKs from the
+  properties - `round(col::numeric, 2) BETWEEN min AND max` (REAL 0.7 is 0.69999999), NOT VALID (history rows not
+  checked). The NULL fill of the CHANGES 474 migration uses the configured defaults.
+- Frontend (Machine Settings): the five fields take up to 2 decimals (input boxes; the initial tightening speed was a
+  whole-number spin); the labels show the configured ranges (`fieldLabel`, `{range}` in the five msgids; kn / ta / hi
+  carried over from the old translations).
+
+**Dry runs (sandbox):** `DryRun_DBServer_And_Persistence.py` 77 / 77 (Machine 2; section 9 on the new ranges, + 6 checks: ranges
+from the properties, the corrective row, none the second time, CHECKs from the properties, clean-up; 9b old rows get the
+configured defaults); `DryRun_IOServer_Fault_Scenarios.py` scenario P: Siemens 9 / 9 (P0 + the real addresses), Allen-Bradley
+8 / 8 (a test value of 0.8 Nm read back from the REAL as 0.800000012 - 0.75 used); `DryRun_FEServer_Cycles.py` 196 / 196 (F6 on
+the new ranges, labels); `DryRun_Frontend_Languages.py` 100 / 100; `DryRun_Tuning_Keys.py` 307 / 307; `DryRun_PLCDataIO.py`
+47 / 47. Not run: the full fault scenarios (only P changed), the Machine 1 copies of the DB / FE runs (same edits), the plant
+PLC.

@@ -311,10 +311,18 @@ first = cur.fetchone()
 _d = P.DEFAULT_MACHINE_SETTINGS
 check(f"9 first settings row: the defaults ({_d['rotation_rpm']:g}, {_d['tightening_torque1_setpoint']:g}, {_d['tightening_torque2_setpoint']:g}, "
       f"rounds {_d['no_of_rotations_round1']:g} / {_d['no_of_rotations_round2']:g}, {_d['rotation_order_lhs']} / {_d['rotation_order_rhs']}, "
-      f"Station 2 speeds 30 / 20, 60 / 60 rpm, changeover 3 Nm, "
-      f"'system (default)'); a database created before 2026-11-01 has the earlier default 19 / 19 Nm: drop and recreate it",
-      first == tuple(float(_d[k]) for k in P.MACHINE_SETTINGS_KEYS)
+      f"'system (default)'; the Station 2 speeds not compared - their defaults are in the properties file since CHANGES 482 "
+      f"and a first row keeps the defaults of its day); a database created before 2026-11-01 has the earlier default 19 / 19 Nm: drop and recreate it",
+      tuple(v for k, v in zip(P.MACHINE_SETTINGS_KEYS + P.MACHINE_SETTINGS_CHOICE_KEYS, first) if k not in P.MACHINE_SETTINGS_SPEED_KEYS)
+      + first[-1:] == tuple(float(_d[k]) for k in P.MACHINE_SETTINGS_KEYS if k not in P.MACHINE_SETTINGS_SPEED_KEYS)
       + tuple(_d[k] for k in P.MACHINE_SETTINGS_CHOICE_KEYS) + ("system (default)",), str(first))
+_rng = P.SPEED_SETTING_RANGES
+check("9 (CHANGES 482) speed ranges / defaults from the properties file: initial tightening 15 - 30 (30), final 0.1 - 1.5 "
+      "(1.0), changeover 0.1 - 2.0 (1.5), hub rotation 30 - 120 (60 / 60)",
+      _rng == {"initial_tightening_speed": (15.0, 30.0, 30.0), "final_tightening_speed": (0.1, 1.5, 1.0),
+               "initial_hub_rotation_speed": (30.0, 120.0, 60.0), "final_hub_rotation_speed": (30.0, 120.0, 60.0),
+               "torque_for_speed_changeover": (0.1, 2.0, 1.5)}
+      and all(_d[k] == _rng[k][2] for k in _rng), str(_rng))
 before = P.getMachineSettings(DB)
 check(f"9 getMachineSettings returns the {len(P.MACHINE_SETTINGS_KEYS)} numeric settings as floats and the 2 orders",
       set(P.MACHINE_SETTINGS_KEYS) <= set(before) and all(isinstance(before[k], float) for k in P.MACHINE_SETTINGS_KEYS)
@@ -323,13 +331,13 @@ BAD = [dict(rotation_rpm=19), dict(rotation_rpm=41), dict(rotation_rpm=30.5),
        dict(tightening_torque1_setpoint=0), dict(tightening_torque1_setpoint=20), dict(tightening_torque2_setpoint=12.345),
        dict(no_of_rotations_round1=0), dict(no_of_rotations_round1=5), dict(no_of_rotations_round2=1.5),
        dict(rotation_order_lhs="CW"), dict(rotation_order_rhs="CW.CW"), dict(rotation_order_rhs=None),
-       # Station 2 speeds and changeover torque (CHANGES 474): ranges, whole rpm, 2 decimals, the two rules, missing
-       dict(initial_tightening_speed=19), dict(initial_tightening_speed=36), dict(initial_tightening_speed=30.5),
-       dict(final_tightening_speed=4), dict(final_tightening_speed=21),
-       dict(initial_tightening_speed=20, final_tightening_speed=20),
-       dict(initial_hub_rotation_speed=29), dict(initial_hub_rotation_speed=121), dict(final_hub_rotation_speed=29),
-       dict(final_hub_rotation_speed=120.5), dict(torque_for_speed_changeover=0.99), dict(torque_for_speed_changeover=5.01),
-       dict(torque_for_speed_changeover=2.345), dict(tightening_torque1_setpoint=4, torque_for_speed_changeover=4.5),
+       # Station 2 speeds and changeover torque (CHANGES 474; ranges of CHANGES 482): ranges, 2 decimals, the rules, missing
+       dict(initial_tightening_speed=14.99), dict(initial_tightening_speed=30.01), dict(initial_tightening_speed=20.555),
+       dict(final_tightening_speed=0.09), dict(final_tightening_speed=1.51),
+       dict(initial_tightening_speed=15, final_tightening_speed=15),
+       dict(initial_hub_rotation_speed=29.99), dict(initial_hub_rotation_speed=120.01), dict(final_hub_rotation_speed=29),
+       dict(final_hub_rotation_speed=100.125), dict(torque_for_speed_changeover=0.09), dict(torque_for_speed_changeover=2.01),
+       dict(torque_for_speed_changeover=1.234), dict(tightening_torque1_setpoint=1, torque_for_speed_changeover=1.5),
        dict(torque_for_speed_changeover=None)]
 rejected = []
 for change in BAD:
@@ -342,9 +350,9 @@ db_rejects = []
 _cols = P.MACHINE_SETTINGS_KEYS + P.MACHINE_SETTINGS_CHOICE_KEYS
 for change in (dict(rotation_rpm=45), dict(tightening_torque1_setpoint=20), dict(no_of_rotations_round2=5),
                dict(rotation_order_lhs="CW.CW"), dict(rotation_order_rhs=None),
-               dict(initial_tightening_speed=36), dict(final_tightening_speed=21), dict(final_hub_rotation_speed=121),
-               dict(torque_for_speed_changeover=6), dict(initial_tightening_speed=20, final_tightening_speed=20),
-               dict(tightening_torque1_setpoint=4, torque_for_speed_changeover=4.5), dict(initial_hub_rotation_speed=None)):
+               dict(initial_tightening_speed=31), dict(final_tightening_speed=1.6), dict(final_hub_rotation_speed=121),
+               dict(torque_for_speed_changeover=2.1), dict(initial_tightening_speed=15, final_tightening_speed=15),
+               dict(tightening_torque1_setpoint=1, torque_for_speed_changeover=1.5), dict(initial_hub_rotation_speed=None)):
     vals = dict(P.DEFAULT_MACHINE_SETTINGS); vals.update(change)
     try:
         cur.execute(f"insert into {SCHEMA}.machine_settings ({', '.join(_cols)}, updated_by) "
@@ -352,13 +360,14 @@ for change in (dict(rotation_rpm=45), dict(tightening_torque1_setpoint=20), dict
         db_rejects.append(False)
     except (psycopg2.errors.CheckViolation, psycopg2.errors.NotNullViolation):
         db_rejects.append(True)
-check("9 database constraints reject RPM 45, torque 20, round count 5, order CW.CW, no order; initial tightening 36, "
-      "final 21, final hub 121, changeover 6, final = initial, changeover 4.5 >= torque 1 of 4, no hub speed",
+check("9 database constraints reject RPM 45, torque 20, round count 5, order CW.CW, no order; initial tightening 31, "
+      "final 1.6, final hub 121, changeover 2.1 (CHECKs from the properties' ranges, CHANGES 482), final = initial, "
+      "changeover 1.5 >= torque 1 of 1, no hub speed",
       all(db_rejects), str(db_rejects))
 NEW = dict(rotation_rpm=25.0, tightening_torque1_setpoint=15.25, tightening_torque2_setpoint=16.5,
            no_of_rotations_round1=2.0, no_of_rotations_round2=2.0, rotation_order_lhs="CW.CCW", rotation_order_rhs="CCW.CW",
-           initial_tightening_speed=28.0, final_tightening_speed=10.0, initial_hub_rotation_speed=75.0,
-           final_hub_rotation_speed=100.0, torque_for_speed_changeover=2.5)
+           initial_tightening_speed=25.5, final_tightening_speed=0.75, initial_hub_rotation_speed=75.0,
+           final_hub_rotation_speed=100.25, torque_for_speed_changeover=1.25)
 check("9 valid change saved", P.insertNewMachineSettings(DB, updated_by="dryrun-db", **NEW))
 now = P.getMachineSettings(DB)
 check("9 the change is the settings in force, with updated_by", {k: now[k] for k in NEW} == NEW and now["updated_by"] == "dryrun-db", str(now))
@@ -369,8 +378,8 @@ check("9 a change saved without a model applies to every model",
       all({k: perModel[mdl][k] for k in NEW} == NEW and perModel[mdl]["model_name"] == mdl for mdl in MODELS), str(perModel))
 DOST_ONLY = dict(rotation_rpm=35.0, tightening_torque1_setpoint=12.5, tightening_torque2_setpoint=18.0,
                  no_of_rotations_round1=3.0, no_of_rotations_round2=4.0, rotation_order_lhs="CCW.CW",
-                 rotation_order_rhs="CW.CCW", initial_tightening_speed=35.0, final_tightening_speed=5.0,
-                 initial_hub_rotation_speed=120.0, final_hub_rotation_speed=30.0, torque_for_speed_changeover=4.75)
+                 rotation_order_rhs="CW.CCW", initial_tightening_speed=30.0, final_tightening_speed=1.5,
+                 initial_hub_rotation_speed=120.0, final_hub_rotation_speed=30.0, torque_for_speed_changeover=2.0)
 check("9 per model: DOST saved with rounds 3 / 4 (1 - 4 allowed), LHS CCW.CW, RHS CW.CCW",
       P.insertNewMachineSettings(DB, updated_by="dryrun-db", model_name="DOST", **DOST_ONLY))
 d, dp = P.getMachineSettings(DB, model_name="DOST"), P.getMachineSettings(DB, model_name="DOSTPLUS")
@@ -389,6 +398,33 @@ check("9 bypass switch saved for DOST only",
 assert P.insertNewMachineSettings(DB, updated_by="dryrun-db", model_name="DOST", **DOST_ONLY)   # off again
 cur.execute(f"delete from {SCHEMA}.machine_settings where updated_by = 'dryrun-db'")
 check("9 clean-up: settings in force back to what they were", P.getMachineSettings(DB)["setting_id"] == before["setting_id"])
+# CHANGES 482: a model whose settings in force lie outside the configured ranges gets a corrective row at start
+cur.execute(f"select max(setting_id) from {SCHEMA}.machine_settings"); _mark = cur.fetchone()[0]
+cur.execute(f"alter table {SCHEMA}.machine_settings drop constraint if exists machine_settings_final_tightening_speed_check")
+cur.execute(f"alter table {SCHEMA}.machine_settings drop constraint if exists machine_settings_torque_for_speed_changeover_check")
+_old = dict(P.getMachineSettings(DB, model_name="DOSTPLUS"))
+_vals = {k: _old[k] for k in _cols}; _vals.update(final_tightening_speed=20.0, torque_for_speed_changeover=3.0)
+cur.execute(f"insert into {SCHEMA}.machine_settings ({', '.join(_cols)}, model_name, updated_by) "
+            f"values ({', '.join(['%s'] * len(_cols))}, 'DOSTPLUS', 'dryrun-db')", tuple(_vals[k] for k in _cols))
+_added = P.correctSpeedSettingsToRanges(DB)
+_fixed = P.getMachineSettings(DB, model_name="DOSTPLUS")
+check("9 (CHANGES 482) settings in force outside the ranges (final 20 rpm, changeover 3 Nm, saved under CHANGES 474's "
+      "ranges): one new row for that model, those two at their defaults (1.0 / 1.5), the rest kept, by 'system (...)'",
+      _added == 1 and _fixed["final_tightening_speed"] == 1.0 and _fixed["torque_for_speed_changeover"] == 1.5
+      and all(_fixed[k] == _vals[k] for k in _cols if k not in ("final_tightening_speed", "torque_for_speed_changeover"))
+      and str(_fixed["updated_by"]).startswith("system (speed settings outside"), f"{_added} {_fixed}")
+check("9 (CHANGES 482) nothing to correct the second time", P.correctSpeedSettingsToRanges(DB) == 0)
+check("9 (CHANGES 482) range CHECKs added again from the properties (NOT VALID: the out-of-range history row stays)",
+      P.setSpeedSettingRangeConstraints(DB))
+cur.execute(f"select conname, pg_get_constraintdef(oid), convalidated from pg_constraint where conname like 'machine_settings_%speed%check' "
+            f"or conname = 'machine_settings_torque_for_speed_changeover_check' order by conname")
+_cons = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+check("9 (CHANGES 482) the five range CHECKs carry the configured min / max on the value rounded to 2 decimals",
+      all(f"machine_settings_{k}_check" in _cons and f"{P.SPEED_SETTING_RANGES[k][0]}" in _cons[f"machine_settings_{k}_check"][0]
+          and f"{P.SPEED_SETTING_RANGES[k][1]}" in _cons[f"machine_settings_{k}_check"][0] for k in P.MACHINE_SETTINGS_SPEED_KEYS),
+      str(_cons))
+cur.execute(f"delete from {SCHEMA}.machine_settings where setting_id > %s", (_mark,))
+check("9 (CHANGES 482) clean-up of the correction test", P.getMachineSettings(DB, model_name="DOSTPLUS")["setting_id"] == _old["setting_id"])
 cur.execute(f"select count(*) from {SCHEMA}.machine_settings where model_name is null")
 legacy = cur.fetchone()[0]
 check("9 every model has settings after the clean-up (copied / defaults when the database is set up)",
@@ -445,7 +481,7 @@ try:
           == {"DOST": (1.0, 2.0, "CW.CCW", "CW.CCW"), "DOSTPLUS": (4.0, 3.0, "CW.CCW", "CW.CCW")}, str(_mig))
     check("9b the PLC is given the same CW / CCW counts as before, on both sides",
           _plc == {"DOST": {"LHS": (1.0, 2.0), "RHS": (1.0, 2.0)}, "DOSTPLUS": {"LHS": (4.0, 3.0), "RHS": (4.0, 3.0)}}, str(_plc))
-    check("9b old rows get the Station 2 defaults (CHANGES 474): 30 / 20, 60 / 60 rpm, 3 Nm",
+    check("9b old rows get the Station 2 defaults (CHANGES 474; since CHANGES 482 those of the properties file)",
           all({k: _mig[m][k] for k in P.MACHINE_SETTINGS_SPEED_KEYS}
               == {k: P.DEFAULT_MACHINE_SETTINGS[k] for k in P.MACHINE_SETTINGS_SPEED_KEYS} for m in _mig), str(_mig))
     check("9b a new row can be saved without the old CW / CCW counts",

@@ -293,11 +293,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   `checkHub()`** (`CheckHubAndBottomBearing.checkHubAndBottomBearing`, `HubAndBearingSegmenter`): it works (Uddi,
   2026-11-19); FindHubHoles uses its methods on its own per-thread object. Dry runs: `--holes morphology` runs the old
   finder with its own offsets where the YOLO weights are missing (the sandbox).
-- **Station 2 first tightening speeds (CHANGES 474, Uddi 2026-12-12):** five REAL settings per model in `machine_settings`
-  (`initial_tightening_speed` 20 - 35 rpm, default 30; `final_tightening_speed` 5 - 20, below the initial, default 20;
-  `initial_hub_rotation_speed` / `final_hub_rotation_speed` 30 - 120, default 60 / 60; `torque_for_speed_changeover`
-  1 - 5 Nm, below Torque 1 setpoint, default 3; for the first tightening only; rotation RPM stays the Station 3 free
-  rotation's), checked in persistence, the frontend dialog and by CHECK constraints; written in state 2 to the optional
+- **Station 2 first tightening speeds (CHANGES 474, Uddi 2026-12-12; ranges / addresses CHANGES 482, 2026-12-13):** five
+  REAL settings per model in `machine_settings` - ranges and defaults in the properties file
+  (`machine.settings.<setting>.min / .max / .default`, 2 decimals): `initial_tightening_speed` 15 - 30 rpm (30),
+  `final_tightening_speed` 0.1 - 1.5 (1.0, below the initial), `torque_for_speed_changeover` 0.1 - 2.0 Nm (1.5, below
+  Torque 1 setpoint), `initial_hub_rotation_speed` / `final_hub_rotation_speed` 30 - 120 (60 / 60); for the first
+  tightening only; rotation RPM stays the Station 3 free rotation's. Siemens addresses DB101,R192 / R254 / R262 / R266 /
+  R270. At every start a model whose settings in force lie outside the ranges gets a corrective row (defaults) and the
+  range CHECKs are re-made from the properties (NOT VALID). Checked in persistence, the frontend dialog (labels show the
+  ranges) and by CHECK constraints; written in state 2 to the optional
   tags `PC_PLC_Initial_Tightening_Speed`, `PC_PLC_Final_Tightening_Speed`, `PC_PLC_Initial_Hub_Rotation_Speed`,
   `PC_PLC_Final_Hub_Rotation_Speed`, `PC_PLC_Torque_Value_For_Speed_Changeover` (`pc.plc.*.tagname`; Siemens: no
   address yet - skipped, logged once; Allen-Bradley: skipped if the controller lacks them, else written in

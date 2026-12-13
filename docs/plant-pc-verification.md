@@ -550,9 +550,11 @@ On the laptop (PowerShell, from the repo): `python test\machine2_dryrun\DryRun_I
 and `python test\machine2_dryrun\DryRun_DBServer_And_Persistence.py` (section 9) - every check PASS.
 
 On the plant PC with the new exe:
-1. At start the log has "Optional tag PC_PLC_Initial_Tightening_Speed: no address in costhetaio/siemens/IOServerProperties.yaml;
-   it is not written" (and the other four) - until the PLC programmer gives the addresses. Cycles run as before.
-2. Machine Settings (DOST, then DOSTPLUS): the five fields show 30 / 20 / 60 / 60 / 3.00; out-of-range values, a final
+1. Since CHANGES 482 the five have addresses (DB101,R192 / R254 / R262 / R266 / R270): no "Optional tag ... not
+   written" line for them. At the first start with this exe the log has "Machine settings for DOST / DOSTPLUS ...:
+   final_tightening_speed 20 -> 1, torque_for_speed_changeover 3 -> 1.5 (outside the ranges of the properties file)".
+2. Machine Settings (DOST, then DOSTPLUS): the five fields show 30.00 / 1.00 / 60.00 / 60.00 / 1.50 with the ranges
+   15 - 30, 0.1 - 1.5, 30 - 120, 30 - 120, 0.1 - 2 in their labels; out-of-range values, a final
    tightening speed not below the initial one, a changeover torque not below Torque 1 are refused with a message; a valid
    change is saved and shown again on reopening.
 3. Once the five addresses are in `IOServerProperties.yaml` (with the type declared in the PLC: R = Real, LR = LReal; no
