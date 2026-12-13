@@ -74,7 +74,10 @@ from frontend.SimplePopups import (
     changePasswordForSelf, createAccount, changePassword, changeRole, activateUser, inactivateUser,
     createProductionReportByModelName, createProductionReportByModelNameAndDateLimits,
     createProductionReportOfTodayByModelName, createProductionReportByDateLimits, createProductionReportOfToday,
-    getConfirmation, getJustPassword, showErrorMessage, updateMachineSettingsDialog, canChangeMachineSettings)
+    getConfirmation, getJustPassword, showErrorMessage, showMessage, updateMachineSettingsDialog, canChangeMachineSettings)
+# CHANGES 481: Machine Settings -> Position Camera (standard library + Configuration only, no camera stack)
+from camera.CameraPreset import gotoPreset as gotoCameraPreset, CYCLE_START_PRESET as CAMERA_CYCLE_PRESET
+POSITION_CAMERA_PRESETS = (1, 2, 3)
 from frontend.frontendutils.CosThetaLabelUtils import largestFittingPointSize, fittingPointSize, applyFont, \
     styleSheetWithFont
 from frontend.frontendutils.FrontEndLogger import (
@@ -131,6 +134,13 @@ class AshokLeylandFrontEnd(QMainWindow):
     # CHANGES 411: the database's bypass for a QR code, read in a thread (a PostgreSQL that does not answer would hold
     # the screen up to connect_timeout) and handed to the GUI thread: (qrCode, bypass)
     gotBypassFromDatabase = Signal(str, bool)
+    # CHANGES 481: Machine Settings -> Position Camera; the camera's answer to a preset request, sent from a thread to
+    # the GUI thread: (preset, accepted, log line, asked from the menu)
+    cameraPresetDone = Signal(int, bool, str, bool)
+    # True while the camera stands at a preset other than the cycle's (camera.cycle.start.preset) because of Position
+    # Camera: it is sent back there when the next QR code is read
+    cameraOffCyclePreset: bool = False
+    _cameraPresetLock = threading.Lock()
     logSource : str = getFullyQualifiedName(__file__)
     windowTitle = CosThetaConfigurator.getInstance().getWindowTitle()
 
@@ -839,6 +849,18 @@ class AshokLeylandFrontEnd(QMainWindow):
         vision_test_act.triggered.connect(self.openVisionTest)
         machine_settings_menu.addSeparator()
         machine_settings_menu.addAction(vision_test_act)
+        # CHANGES 481: Position Camera -> Move to Preset 1 / 2 / 3 (machine settings password; only while waiting for a QR
+        # code; a camera left off the cycle's preset is sent back to it when the next QR code is read)
+        machine_settings_menu.addSeparator()
+        self.positionCameraMenu = bind(machine_settings_menu.addMenu('Position Camera'), 'Position Camera', 'setTitle',
+                                       fmt=' {} ')
+        self.positionCameraActions = []
+        for preset, text in zip(POSITION_CAMERA_PRESETS, (N_('Move to Preset 1'), N_('Move to Preset 2'),
+                                                          N_('Move to Preset 3'))):
+            act = bind(QAction(text, self), text, fmt=' {} ')
+            act.triggered.connect(lambda checked=False, p=preset: self.positionCamera(p))
+            self.positionCameraMenu.addAction(act)
+            self.positionCameraActions.append(act)
         if not canChangeMachineSettings(self.role):
             machine_settings_act.setDisabled(True)
 
@@ -1154,6 +1176,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         # when the GUI thread has not run this timer for heartbeat.work.loop.max.silence.sec (utils/WorkerHealth.py)
         AshokLeylandFrontEnd.lastGuiTickAt = time.monotonic()
         self.gotBypassFromDatabase.connect(self._applyBypassFromDatabase)      # CHANGES 411
+        self.cameraPresetDone.connect(self._onCameraPresetDone)                 # CHANGES 481
         self._guiTickTimer = QTimer(self)
         self._guiTickTimer.timeout.connect(self._guiTick)
         self._guiTickTimer.start(1000)
@@ -1402,6 +1425,78 @@ class AshokLeylandFrontEnd(QMainWindow):
             printRed(f"Could not open the alarms window: {e}")
             self._runDialog(showErrorMessage, tr("The alarms window could not be opened"), auto_close_duration=3)
 
+    # ------------------------------------------------------------------------------------------- CHANGES 481
+    def positionCamera(self, preset: int) -> None:
+        """Machine Settings -> Position Camera -> Move to Preset <preset> (Uddi 2026-12-13): only while the machine waits
+        for a QR code (a camera moved during a cycle would spoil its pictures), after the machine settings password; the
+        camera is asked in a thread (camera/CameraPreset.gotoPreset, up to camera.preset.timeout.sec), the answer shown
+        by _onCameraPresetDone."""
+        preset = int(preset)
+
+        def blocked() -> bool:
+            if self.getCurrentState() != MachineState.READ_QR_CODE:
+                self._runDialog(showErrorMessage, tr("The camera can be moved only while the machine waits for a QR code"),
+                                auto_close_duration=4)
+                return True
+            return False
+
+        if blocked():
+            return
+        entered = self._runDialog(getJustPassword, textToShow=trf(
+            "Move the camera to preset {preset}.\nEnter the machine settings password:", preset=preset))
+        if not entered:
+            return
+        if entered != CosThetaConfigurator.getInstance().getMachineSettingsPassword():
+            self._runDialog(showErrorMessage, tr("Wrong password - the camera is not moved"), auto_close_duration=3)
+            return
+        if blocked():                         # a component may have arrived while the password was typed
+            return
+        logBoth('logInfo', AshokLeylandFrontEnd.logSource, f"Position Camera: preset {preset} asked by {self.username}")
+        self._sendCameraPreset(preset, fromMenu=True)
+
+    def _sendCameraPreset(self, preset: int, fromMenu: bool) -> None:
+        """The camera asked to go to the preset in a thread of its own; one request at a time, in the order asked."""
+        def run():
+            with AshokLeylandFrontEnd._cameraPresetLock:
+                try:
+                    ok, line = gotoCameraPreset(preset)
+                except Exception as e:                      # gotoPreset never raises; kept safe all the same
+                    ok, line = False, f"Camera preset {preset}: {e}"
+            try:
+                self.cameraPresetDone.emit(int(preset), bool(ok), str(line), bool(fromMenu))
+            except RuntimeError:
+                pass                                        # the window is gone
+        threading.Thread(target=run, name=f"Camera preset {preset}", daemon=True).start()
+
+    @Slot(int, bool, str, bool)
+    def _onCameraPresetDone(self, preset: int, ok: bool, line: str, fromMenu: bool) -> None:
+        if ok:
+            AshokLeylandFrontEnd.cameraOffCyclePreset = (preset != CAMERA_CYCLE_PRESET)
+        what = "Position Camera" if fromMenu else "Camera back to the cycle's preset at the QR code"
+        logBoth('logInfo' if ok else 'logWarning', AshokLeylandFrontEnd.logSource,
+                f"{what}: {line}" + (f" - sent back to preset {CAMERA_CYCLE_PRESET} at the next QR code"
+                                     if ok and AshokLeylandFrontEnd.cameraOffCyclePreset else ""))
+        if fromMenu:
+            if ok:
+                self._runDialog(showMessage, trf("The camera is moving to preset {preset}.", preset=preset)
+                                + ("" if preset == CAMERA_CYCLE_PRESET else "\n" + trf(
+                                    "It goes back to preset {home} when the next QR code is read.", home=CAMERA_CYCLE_PRESET)),
+                                auto_close_duration=4)
+            else:
+                self._runDialog(showErrorMessage, trf("The camera could not be moved: {reason}", reason=line),
+                                auto_close_duration=6)
+        elif not ok:
+            self._runDialog(showErrorMessage, trf("The camera could not be sent back to preset {home}: {reason}",
+                                                  home=CAMERA_CYCLE_PRESET, reason=line), auto_close_duration=6)
+
+    def _cameraBackToCyclePresetIfMoved(self) -> None:
+        """At the QR code: a camera that Position Camera left at another preset goes back to the cycle's preset before
+        the component's pictures (the IOServer sends it there only at a cycle's end / abort)."""
+        if AshokLeylandFrontEnd.cameraOffCyclePreset:
+            logBoth('logInfo', AshokLeylandFrontEnd.logSource,
+                    f"QR code read with the camera off the cycle's preset - sending it to preset {CAMERA_CYCLE_PRESET}")
+            self._sendCameraPreset(CAMERA_CYCLE_PRESET, fromMenu=False)
+
     def openAlarmTags(self):
         """CHANGES 475: Alarms -> Define Tags - Administrator / Supervisor, after the machine settings password."""
         if not canChangeMachineSettings(self.role):
@@ -1504,6 +1599,7 @@ class AshokLeylandFrontEnd(QMainWindow):
         self.hideLargeImageWindow()
         self.setQRCodeContainerDisplay(displayString=displayString)
         self._showBypassedStepsFromDatabase()          # CHANGES 411: "Bypassed" as soon as the QR code is in
+        self._cameraBackToCyclePresetIfMoved()          # CHANGES 481: after Position Camera, the camera back to preset 1
         self.setCurrentState(MachineState.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE)
         self.requestPictureAndResult()
         self.resultsContainer.setInstruction(self.machineState.getCurrentInstruction())

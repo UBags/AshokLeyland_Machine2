@@ -106,6 +106,10 @@ CHANGES 354): whenever the machine goes to READ_QR_CODE for a new component (`re
 a cycle, every abort, a PLC restart; not the redo of an incomplete reset), the camera is sent to preset
 `camera.cycle.start.preset` (1), `PUT /ISAPI/PTZCtrl/channels/<camera.ptz.channel>/presets/<n>/goto`, in a thread of its
 own - the IOServer never waits for it; one request at a time (one arriving during a send is sent once more after it).
+Since CHANGES 481 the frontend's **Position Camera** (Machine Settings -> Position Camera -> Move to Preset 1 / 2 / 3)
+uses the same `gotoPreset`: only while the frontend waits for a QR code, after `machine.settings.password`, in a thread
+(the answer shown and logged); a camera so left at preset 2 or 3 is sent back to `camera.cycle.start.preset` by the
+frontend when the next QR code is read (the IOServer's own request comes only at a cycle's end / abort).
 Answer awaited `camera.preset.timeout.sec` (5 s); the outcome logged ("Camera preset 1: accepted by ..." / "refused" /
 "no answer"). Off with `camera.cycle.start.preset.on=False`; not sent with the mock PLC (dry runs).
 

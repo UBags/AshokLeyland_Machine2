@@ -120,8 +120,10 @@ SVG: [`1_runtime.svg`](1_runtime.svg)
   one exception is the frontend's camera reboot from Machine Settings (`utils/CameraReboot.py`, ISAPI
   `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177), and the
   IOServer's preset request each time the machine goes to READ_QR_CODE for a new component (`camera/CameraPreset.py`,
-  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354); only the QR server talks to the
-  scanner.
+  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354), and the frontend's Position
+  Camera (Machine Settings, presets 1 - 3, the same `camera/CameraPreset.gotoPreset`; only while waiting for a QR code;
+  a camera so left off preset 1 is sent back to it when the next QR code is read; CHANGES 481); only the QR server talks
+  to the scanner.
 - The DB is touched by several processes (diagram), but **cycle records are written only by the DB server**, from
   `fe2db.q`.
 
@@ -484,11 +486,11 @@ flowchart LR
     endpoints_ShowScreen["ShowScreen<br/><small>156 lines</small>"]
   end
   subgraph pkg_frontend["frontend"]
-    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2689 lines</small>"]
+    frontend_AshokLeylandFrontEnd["AshokLeylandFrontEnd<br/><small>2791 lines</small>"]
     frontend_CosThetaMonitorDimensions["CosThetaMonitorDimensions<br/><small>428 lines</small>"]
     frontend_CosThetaStylesheets["CosThetaStylesheets<br/><small>146 lines</small>"]
     frontend_FrontendI18n["FrontendI18n<br/><small>288 lines</small>"]
-    frontend_FrontendNotices["FrontendNotices<br/><small>73 lines</small>"]
+    frontend_FrontendNotices["FrontendNotices<br/><small>75 lines</small>"]
     frontend_PlcAlarmsFE["PlcAlarmsFE<br/><small>495 lines</small>"]
     frontend_QtMessages["QtMessages<br/><small>106 lines</small>"]
     frontend_SimplePopups["SimplePopups<br/><small>2223 lines</small>"]
@@ -501,7 +503,7 @@ flowchart LR
   end
   subgraph pkg_frontend_newwidgets["frontend.newwidgets"]
     frontend_newwidgets_CosThetaOutcomeContainer["CosThetaOutcomeContainer<br/><small>462 lines</small>"]
-    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>447 lines</small>"]
+    frontend_newwidgets_CosThetaResultsContainer["CosThetaResultsContainer<br/><small>487 lines</small>"]
     frontend_newwidgets_CosThetaSimpleMessageContainer["CosThetaSimpleMessageContainer<br/><small>124 lines</small>"]
     frontend_newwidgets_ToggleMessageContainer["ToggleMessageContainer<br/><small>121 lines</small>"]
   end
@@ -656,6 +658,7 @@ flowchart LR
   endpoints_AshokLeylandWebService --> endpoints_EndpointsDB
   endpoints_AshokLeyland_MI_Light --> endpoints_EndpointsDB
   endpoints_EndpointsDB --> persistence_Persistence
+  frontend_AshokLeylandFrontEnd --> camera_CameraPreset
   frontend_AshokLeylandFrontEnd --> frontend_CosThetaMonitorDimensions
   frontend_AshokLeylandFrontEnd --> frontend_CosThetaStylesheets
   frontend_AshokLeylandFrontEnd --> frontend_FrontendI18n

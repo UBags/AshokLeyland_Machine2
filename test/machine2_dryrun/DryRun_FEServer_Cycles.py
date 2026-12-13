@@ -511,6 +511,52 @@ def driver():
         check("F6 the changes listed at Save include a changed order and round", len(_lines) == 2
               and any("RHS" in x and "CW.CCW -> CCW.CW" in x for x in _lines) and any("2nd Round" in x for x in _lines),
               str(_lines))
+        # ---------------- F6b (CHANGES 481) ----------------
+        print("\n=== F6b. Machine Settings -> Position Camera -> Move to Preset 1 / 2 / 3 ===", flush=True)
+        import frontend.AshokLeylandFrontEnd as FEM
+        _pcTitles = [(m.menu().title().strip(), [a.text().strip() for a in m.menu().actions()])
+                     for top in fe.menuBar().actions() if top.menu() and "Machine Settings" in top.menu().title()
+                     for m in top.menu().actions() if m.menu()]
+        check("F6b Machine Settings has the submenu Position Camera with Move to Preset 1, 2, 3",
+              _pcTitles == [("Position Camera", ["Move to Preset 1", "Move to Preset 2", "Move to Preset 3"])], str(_pcTitles))
+        _calls, _msgs, _errs, _pw = [], [], [], {"value": "wrong"}
+        _answer = {"ok": True}
+        _saved = (FEM.gotoCameraPreset, FEM.getJustPassword, FEM.showErrorMessage, FEM.showMessage)
+        FEM.gotoCameraPreset = lambda preset: (_calls.append(preset) or (_answer["ok"], f"Camera preset {preset}: test"))
+        FEM.getJustPassword = lambda *a, **k: _pw["value"]
+        FEM.showErrorMessage = lambda msg, *a, **k: _errs.append(msg)
+        FEM.showMessage = lambda msg, *a, **k: _msgs.append(msg)
+        _realState = fe.getCurrentState
+        try:
+            FEM.AshokLeylandFrontEnd.cameraOffCyclePreset = False
+            fe.getCurrentState = lambda: MS.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE
+            fe.positionCamera(2)
+            check("F6b during a cycle: refused with a message, the camera not asked, no password asked",
+                  _calls == [] and _errs and "waits for a QR code" in _errs[-1], str((_calls, _errs)))
+            fe.getCurrentState = _realState
+            _errs.clear(); fe.positionCamera(2)
+            check("F6b wrong password: refused, the camera not asked",
+                  _calls == [] and _errs and "Wrong password" in _errs[-1], str((_calls, _errs)))
+            from Configuration import CosThetaConfigurator as _CC6b
+            _pw["value"] = _CC6b.getInstance().getMachineSettingsPassword()
+            _errs.clear(); fe.positionCamera(2)
+            check("F6b right password while waiting for a QR code: preset 2 asked (in a thread), the move shown, the camera "
+                  "marked to go back to preset 1 at the next QR code",
+                  wait_for(lambda: _calls == [2] and FEM.AshokLeylandFrontEnd.cameraOffCyclePreset and _msgs, 5)
+                  and "preset 2" in _msgs[-1] and "preset 1" in _msgs[-1], str((_calls, _msgs)))
+            _answer["ok"] = False; _msgs.clear(); fe.positionCamera(3)
+            check("F6b the camera refuses preset 3: the error shown, still marked as off preset 1 (it is still at 2)",
+                  wait_for(lambda: _calls == [2, 3] and _errs, 5) and "could not be moved" in _errs[-1]
+                  and FEM.AshokLeylandFrontEnd.cameraOffCyclePreset, str((_calls, _errs)))
+            _answer["ok"] = True; fe.positionCamera(1)
+            check("F6b preset 1 from the menu: asked, no longer marked (nothing to do at the next QR code)",
+                  wait_for(lambda: _calls == [2, 3, 1] and not FEM.AshokLeylandFrontEnd.cameraOffCyclePreset, 5), str(_calls))
+            fe._cameraBackToCyclePresetIfMoved(); time.sleep(0.5)
+            check("F6b at a QR code with the camera on preset 1: no request", _calls == [2, 3, 1], str(_calls))
+        finally:
+            fe.getCurrentState = _realState
+            FEM.gotoCameraPreset, FEM.getJustPassword, FEM.showErrorMessage, FEM.showMessage = _saved
+            FEM.AshokLeylandFrontEnd.cameraOffCyclePreset = False
         # ---------------- F7 ----------------
         print("\n=== F7. GUI thread never blocked by Redis reads ===", flush=True)
         GUI_GAPS["max"] = 0.0; GUI_GAPS["last"] = time.monotonic()
@@ -708,7 +754,15 @@ def driver():
         check("F12 (CHANGES 480) default screen before a QR code: the 10 tiles in 2 rows of 5, the 4 skipped hidden and waiting",
               wait_for(lambda: fe.resultsContainer.isCompact(), 8) and all(t.isHidden() for t in skippedTiles)
               and all(t.getResult() == "Result Awaited" for t in skippedTiles), [t.getResult() for t in skippedTiles])
+        # CHANGES 481: the camera left at preset 2 by Position Camera -> sent back to preset 1 when the QR code is read
+        import frontend.AshokLeylandFrontEnd as FEM
+        _presetCalls = []; _savedGoto = FEM.gotoCameraPreset
+        FEM.gotoCameraPreset = lambda preset: (_presetCalls.append(preset) or (True, f"Camera preset {preset}: test"))
+        FEM.AshokLeylandFrontEnd.cameraOffCyclePreset = True
         scan(QR1, "DOST - LHS - 2.0T : 11770 : 09.03.2025")
+        check("F12 (CHANGES 481) QR code read with the camera off preset 1 (Position Camera): sent to preset 1, mark cleared",
+              wait_for(lambda: _presetCalls == [1] and not FEM.AshokLeylandFrontEnd.cameraOffCyclePreset, 5), str(_presetCalls))
+        FEM.gotoCameraPreset = _savedGoto
         check("F12 (CHANGES 411) the 4 skipped tiles show 'Bypassed' as soon as the QR code is in (before the knuckle result)",
               wait_for(lambda: all(t.getResult() == BYPASSED_TEXT for t in skippedTiles), 4)
               and state() == MS.READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE, [t.getResult() for t in skippedTiles])

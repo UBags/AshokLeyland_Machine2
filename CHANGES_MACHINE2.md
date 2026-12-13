@@ -11483,3 +11483,48 @@ read-aloud service; Azure Speech gives the same voice under a licence.
 the 4 hidden and waiting; after the full run the clear back to 10); `DryRun_Frontend_Languages.py` 100 / 100 (L6 titles
 measured in the 14-tile grid; L7 on a full-run grid - first run 96 / 100 showed the font sizes fitted to the wider
 tiles, the cause of the fix above). Not run: the plant screen.
+
+## 481. Review of the recent work; Machine Settings -> Position Camera (2026-12-13)
+
+**Asked (Uddi 2026-12-13 12:30):** go through the codebase for issues: (1) the new functions in the four languages, (2) the
+stand-alone vision test (Test each Vision Check) not compromised by the recent changes, (3) Machine Settings -> Position
+Camera -> Move to Preset 1 / 2 / 3. His answers (13:03): moves only while waiting for a QR code, a camera moved off preset
+1 sent back to it at the next QR code; the machine settings password.
+
+**(1) Languages - found nothing missing.** `update_frontend_catalogues.py` extracted 286 texts, none untranslated in
+kn / ta / hi (only source line numbers changed); none of the translations equal to the English. The texts of CHANGES 474 -
+480 checked one by one: the five Station 2 fields and the "must be below" message (Machine Settings), the Alarms menu,
+Define Tags / View Alarms, their refusals and password prompts, the PLC alarm notice ("PLC alarm: {text} ({tag})"), the
+bypass texts. By design English only (as the vision test window, CHANGES 416): the two alarm windows themselves
+(Define Tags, View Alarms, `frontend/PlcAlarmsFE.py`). The 11 texts of Position Camera added and translated here (drafts,
+like the rest, for a native speaker's review). `DryRun_Frontend_Languages.py` 100 / 100 both folders.
+
+**(2) Vision test - found nothing broken.** `camera/TestImagesCameraServer.py` runs production's worker (`_workerMain`:
+the same GPU cap, model sets and split pin warm-up, CHANGES 459 / 471) and the camera server's picture path; the vision
+state comes back through `applyStateChanges`, so the hub-check centre that the split pin (CHANGES 459), cap (362) and
+combined bung checks (461 - 465) use is set exactly as in a cycle; the split pin test needs the hub test OK (MANDATORY), the
+bung tests name the hub centre's fallback. CHANGES 466's renamed bung methods are called inside the worker, not by the test
+server. `DryRun_Vision_Test.py` 60 / 60 both folders. Known, not changed: the test's worker is a second process with its own
+three model sets and its own 0.9 GPU cap beside production's worker; fine on the plant's 16 GB card (v5 ran three sets in one
+process on the 4 GB laptop), but on the 4 GB laptop the test window and a running production worker together may run out
+of GPU memory. pyflakes on every live production module: no undefined names.
+
+**(3) Position Camera.** `frontend/AshokLeylandFrontEnd.py`: Machine Settings -> Position Camera (submenu) -> Move to Preset
+1 / 2 / 3. `positionCamera`: refused unless the state is READ_QR_CODE (before and after the password: a component may
+arrive meanwhile), `machine.settings.password`, then `camera/CameraPreset.gotoPreset(n)` in a thread (one request at a time;
+up to `camera.preset.timeout.sec`), the answer to the GUI thread by the `cameraPresetDone` signal - shown and logged.
+Accepted at a preset other than `camera.cycle.start.preset` -> `cameraOffCyclePreset`; when the next QR code is read
+(`updateQRCodeDisplay`) the frontend sends the camera to `camera.cycle.start.preset` (`_cameraBackToCyclePresetIfMoved`),
+since the IOServer sends it there only at a cycle's end / abort; a failure is shown for 6 s. Not kept across a frontend
+restart. Any role (the password is the gate). Known: the camera's move takes about 1 - 2 s, the knuckle picture follows the
+QR code - to be watched at the plant (step 40).
+
+**Docs:** HLD §4.4, LLD (Machine Settings), CODE_GRAPH (text, module graph and its SVG: frontend -> camera.CameraPreset),
+plant verification step 40, CLAUDE.md, both READMEs.
+
+**Dry runs (sandbox, both folders unless said):** `DryRun_FEServer_Cycles.py` 195 / 195 (F6b + 7, F12 + 1);
+`DryRun_Frontend_Languages.py` 100 / 100; `DryRun_Vision_Test.py` 60 / 60; `Verify_Vision_Config_Equivalence.py` ALL
+EQUIVALENT; `DryRun_Tuning_Keys.py` 307 / 307; `DryRun_Camera_Preset.py` 27 / 27; `DryRun_Camera_Reboot.py` PASS;
+`DryRun_PLC_Alarms.py` 63 / 63; `DryRun_PLCDataIO.py` 47 / 47; `DryRun_Endpoints.py` 98 / 98;
+`DryRun_Heartbeat_And_Startup.py` 29 / 29; `DryRun_Models_Check.py` 23 / 23; `DryRun_IOServer_Fault_Scenarios.py` Siemens 221 / 221, Allen-Bradley 228 / 228 (IOServer unchanged). Not run: a real camera (presets),
+model-based checks needing the YOLO weights.

@@ -14,175 +14,191 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
 
-#: frontend/AshokLeylandFrontEnd.py:437 frontend/AshokLeylandFrontEnd.py:949
+#: frontend/AshokLeylandFrontEnd.py:447 frontend/AshokLeylandFrontEnd.py:971
 #, python-brace-format
 msgid "IN {mode} MODE"
 msgstr "{mode} பயன்முறையில்"
 
-#: frontend/AshokLeylandFrontEnd.py:445
+#: frontend/AshokLeylandFrontEnd.py:455
 msgid "Mode"
 msgstr "பயன்முறை"
 
-#: frontend/AshokLeylandFrontEnd.py:451 frontend/AshokLeylandFrontEnd.py:950
+#: frontend/AshokLeylandFrontEnd.py:461 frontend/AshokLeylandFrontEnd.py:972
 #, python-brace-format
 msgid "{mode} - Knuckle, Hub, and Disc Assembly"
 msgstr "{mode} - நக்கிள், ஹப் மற்றும் டிஸ்க் பொருத்துதல்"
 
-#: frontend/AshokLeylandFrontEnd.py:512
+#: frontend/AshokLeylandFrontEnd.py:522
 msgid "Camera connected"
 msgstr "கேமரா இணைக்கப்பட்டது"
 
-#: frontend/AshokLeylandFrontEnd.py:513
+#: frontend/AshokLeylandFrontEnd.py:523
 msgid "Camera not connected"
 msgstr "கேமரா இணைக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:519
+#: frontend/AshokLeylandFrontEnd.py:529
 msgid "I/O Module connected"
 msgstr "I/O மாட்யூல் இணைக்கப்பட்டது"
 
-#: frontend/AshokLeylandFrontEnd.py:520
+#: frontend/AshokLeylandFrontEnd.py:530
 msgid "I/O Module not connected"
 msgstr "I/O மாட்யூல் இணைக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:527
+#: frontend/AshokLeylandFrontEnd.py:537
 msgid "Database connected"
 msgstr "தரவுத்தளம் இணைக்கப்பட்டது"
 
-#: frontend/AshokLeylandFrontEnd.py:528
+#: frontend/AshokLeylandFrontEnd.py:538
 msgid "Database not connected"
 msgstr "தரவுத்தளம் இணைக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:535
+#: frontend/AshokLeylandFrontEnd.py:545
 msgid "QRCode Scanner connected"
 msgstr "QR குறியீடு ஸ்கேனர் இணைக்கப்பட்டது"
 
-#: frontend/AshokLeylandFrontEnd.py:536
+#: frontend/AshokLeylandFrontEnd.py:546
 msgid "QRCode Scanner not connected"
 msgstr "QR குறியீடு ஸ்கேனர் இணைக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:544
+#: frontend/AshokLeylandFrontEnd.py:554
 msgid "CONNECTION STATUS OF DEVICES"
 msgstr "சாதனங்களின் இணைப்பு நிலை"
 
-#: frontend/AshokLeylandFrontEnd.py:588 frontend/AshokLeylandFrontEnd.py:952
+#: frontend/AshokLeylandFrontEnd.py:598 frontend/AshokLeylandFrontEnd.py:974
 msgid "Created by CosTheta Technologies and Ashok Leyland"
 msgstr "காஸ்தீட்டா டெக்னாலஜீஸ் மற்றும் அசோக் லேலண்ட் உருவாக்கியது"
 
-#: frontend/AshokLeylandFrontEnd.py:634
+#: frontend/AshokLeylandFrontEnd.py:644
 msgid "DATE / RUNNING DURATION PANEL"
 msgstr "தேதி / இயங்கும் நேரம் பலகம்"
 
-#: frontend/AshokLeylandFrontEnd.py:728
+#: frontend/AshokLeylandFrontEnd.py:738
 msgid "Change Own Password"
 msgstr "சொந்த கடவுச்சொல்லை மாற்று"
 
-#: frontend/AshokLeylandFrontEnd.py:732 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
+#: frontend/AshokLeylandFrontEnd.py:742 frontend/SimplePopups.py:1445 frontend/SimplePopups.py:1527
 #: frontend/SimplePopups.py:1608 frontend/SimplePopups.py:1677 frontend/SimplePopups.py:1740
 msgid "Exit"
 msgstr "வெளியேறு"
 
-#: frontend/AshokLeylandFrontEnd.py:736
+#: frontend/AshokLeylandFrontEnd.py:746
 msgid "Add New User"
 msgstr "புதிய பயனரைச் சேர்"
 
-#: frontend/AshokLeylandFrontEnd.py:740
+#: frontend/AshokLeylandFrontEnd.py:750
 msgid "Manage Other Users Passwords"
 msgstr "பிற பயனர்களின் கடவுச்சொற்களை நிர்வகி"
 
-#: frontend/AshokLeylandFrontEnd.py:744
+#: frontend/AshokLeylandFrontEnd.py:754
 msgid "Change User Role"
 msgstr "பயனர் பங்கை மாற்று"
 
-#: frontend/AshokLeylandFrontEnd.py:748
+#: frontend/AshokLeylandFrontEnd.py:758
 msgid "Activate an Inactive User"
 msgstr "செயலற்ற பயனரைச் செயல்படுத்து"
 
-#: frontend/AshokLeylandFrontEnd.py:752 frontend/SimplePopups.py:1172
+#: frontend/AshokLeylandFrontEnd.py:762 frontend/SimplePopups.py:1172
 msgid "Inactivate User"
 msgstr "பயனரைச் செயலிழக்கச் செய்"
 
-#: frontend/AshokLeylandFrontEnd.py:756
+#: frontend/AshokLeylandFrontEnd.py:766
 msgid "Create Production Report By Model Name"
 msgstr "மாடல் பெயர்படி உற்பத்தி அறிக்கை உருவாக்கு"
 
-#: frontend/AshokLeylandFrontEnd.py:760
+#: frontend/AshokLeylandFrontEnd.py:770
 msgid "Create Production Report By Model Name For a Period"
 msgstr "ஒரு காலத்திற்கு மாடல் பெயர்படி உற்பத்தி அறிக்கை உருவாக்கு"
 
-#: frontend/AshokLeylandFrontEnd.py:764
+#: frontend/AshokLeylandFrontEnd.py:774
 msgid "Create Production Report By Model Name For Today"
 msgstr "இன்றைக்கு மாடல் பெயர்படி உற்பத்தி அறிக்கை உருவாக்கு"
 
-#: frontend/AshokLeylandFrontEnd.py:768
+#: frontend/AshokLeylandFrontEnd.py:778
 msgid "Create Production Report for a Period for all Models"
 msgstr "அனைத்து மாடல்களுக்கும் ஒரு காலத்திற்கான உற்பத்தி அறிக்கை உருவாக்கு"
 
-#: frontend/AshokLeylandFrontEnd.py:772
+#: frontend/AshokLeylandFrontEnd.py:782
 msgid "Create Full Production Report for Today for all Models"
 msgstr "அனைத்து மாடல்களுக்கும் இன்றைய முழு உற்பத்தி அறிக்கை உருவாக்கு"
 
-#: frontend/AshokLeylandFrontEnd.py:776
+#: frontend/AshokLeylandFrontEnd.py:786
 msgid "About"
 msgstr "பற்றி"
 
-#: frontend/AshokLeylandFrontEnd.py:780
+#: frontend/AshokLeylandFrontEnd.py:790
 msgid "Help"
 msgstr "உதவி"
 
-#: frontend/AshokLeylandFrontEnd.py:785
+#: frontend/AshokLeylandFrontEnd.py:795
 msgid "(Z)Manual Abort"
 msgstr "(Z)கைமுறை ரத்து"
 
-#: frontend/AshokLeylandFrontEnd.py:795
+#: frontend/AshokLeylandFrontEnd.py:805
 msgid "Actions"
 msgstr "செயல்கள்"
 
-#: frontend/AshokLeylandFrontEnd.py:802
+#: frontend/AshokLeylandFrontEnd.py:812
 msgid "Administration"
 msgstr "நிர்வாகம்"
 
-#: frontend/AshokLeylandFrontEnd.py:808
+#: frontend/AshokLeylandFrontEnd.py:818
 msgid "Activate / Inactivate"
 msgstr "செயல்படுத்து / செயலிழக்கச் செய்"
 
-#: frontend/AshokLeylandFrontEnd.py:813
+#: frontend/AshokLeylandFrontEnd.py:823
 msgid "Report"
 msgstr "அறிக்கை"
 
-#: frontend/AshokLeylandFrontEnd.py:823 frontend/AshokLeylandFrontEnd.py:919
+#: frontend/AshokLeylandFrontEnd.py:833 frontend/AshokLeylandFrontEnd.py:941
 msgid "Information"
 msgstr "தகவல்"
 
-#: frontend/AshokLeylandFrontEnd.py:829 frontend/AshokLeylandFrontEnd.py:834 frontend/SimplePopups.py:2121
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2121
 #: frontend/SimplePopups.py:2134
 msgid "Machine Settings"
 msgstr "இயந்திர அமைப்புகள்"
 
-#: frontend/AshokLeylandFrontEnd.py:838
+#: frontend/AshokLeylandFrontEnd.py:848
 msgid "Test each Vision Check"
 msgstr "ஒவ்வொரு பார்வை சோதனையையும் சோதிக்கவும்"
 
-#: frontend/AshokLeylandFrontEnd.py:847
+#: frontend/AshokLeylandFrontEnd.py:855
+msgid "Position Camera"
+msgstr "கேமரா நிலை"
+
+#: frontend/AshokLeylandFrontEnd.py:858
+msgid "Move to Preset 1"
+msgstr "ப்ரீசெட் 1-க்கு நகர்த்து"
+
+#: frontend/AshokLeylandFrontEnd.py:858
+msgid "Move to Preset 2"
+msgstr "ப்ரீசெட் 2-க்கு நகர்த்து"
+
+#: frontend/AshokLeylandFrontEnd.py:859
+msgid "Move to Preset 3"
+msgstr "ப்ரீசெட் 3-க்கு நகர்த்து"
+
+#: frontend/AshokLeylandFrontEnd.py:869
 msgid "Define Tags"
 msgstr "டேக்குகளை வரையறு"
 
-#: frontend/AshokLeylandFrontEnd.py:849
+#: frontend/AshokLeylandFrontEnd.py:871
 msgid "View Alarms"
 msgstr "அலாரங்களைப் பார்"
 
-#: frontend/AshokLeylandFrontEnd.py:851
+#: frontend/AshokLeylandFrontEnd.py:873
 msgid "Alarms"
 msgstr "அலாரங்கள்"
 
-#: frontend/AshokLeylandFrontEnd.py:880
+#: frontend/AshokLeylandFrontEnd.py:902
 msgid "Close Application"
 msgstr "பயன்பாட்டை மூடு"
 
-#: frontend/AshokLeylandFrontEnd.py:880
+#: frontend/AshokLeylandFrontEnd.py:902
 msgid "Are you sure you want to exit the application ?"
 msgstr "பயன்பாட்டிலிருந்து வெளியேற உறுதியா ?"
 
-#: frontend/AshokLeylandFrontEnd.py:920
+#: frontend/AshokLeylandFrontEnd.py:942
 msgid ""
 "Software Version: v 1.0\n"
 "\n"
@@ -199,11 +215,11 @@ msgstr ""
 "இந்தப் பயன்பாடு முன் அச்சின் நக்கிள், ஹப் மற்றும் டிஸ்க் பொருத்துதலை ஆய்வு செய்து பதிவு செய்கிறது: ஒவ்வொரு பாகத்தின் "
 "ஒவ்வொரு காட்சி ஆய்வு, டார்க் மற்றும் பிரஸ், அதன் QR குறியீட்டுடன்.\n"
 
-#: frontend/AshokLeylandFrontEnd.py:930
+#: frontend/AshokLeylandFrontEnd.py:952
 msgid "Help about using the menu"
 msgstr "மெனுவைப் பயன்படுத்துவது பற்றிய உதவி"
 
-#: frontend/AshokLeylandFrontEnd.py:931
+#: frontend/AshokLeylandFrontEnd.py:953
 msgid ""
 "When any of the menu choices are being used, \n"
 "the remaining menu items will be clickable.\n"
@@ -219,7 +235,7 @@ msgstr ""
 "அல்லது ரத்து செய்யப்படும் வரை, வேறு எந்த மெனு உருப்படியின் கிளிக்கிற்கும் \n"
 "அமைப்பு பதிலளிக்காது.\n"
 
-#: frontend/AshokLeylandFrontEnd.py:1257
+#: frontend/AshokLeylandFrontEnd.py:1280
 #, python-brace-format
 msgid ""
 "Today is {today}. Started: {started}; Running time: {running}    ; Components produced : This week - {week}; This "
@@ -230,7 +246,7 @@ msgstr ""
 "மாதம் - {month}\n"
 "பயனர்: {user}; தற்போதைய பாகத்தின் செயலாக்க நேரம்: {processing}    ; இன்று உற்பத்தியான பாகங்கள் - {todayCount}"
 
-#: frontend/AshokLeylandFrontEnd.py:1364
+#: frontend/AshokLeylandFrontEnd.py:1387
 msgid ""
 "Test each Vision Check.\n"
 "Enter the password:"
@@ -238,23 +254,60 @@ msgstr ""
 "ஒவ்வொரு பார்வை சோதனையையும் சோதிக்கவும்.\n"
 "கடவுச்சொல்லை உள்ளிடவும்:"
 
-#: frontend/AshokLeylandFrontEnd.py:1368
+#: frontend/AshokLeylandFrontEnd.py:1391
 msgid "Wrong password - the vision test is not opened"
 msgstr "தவறான கடவுச்சொல் - பார்வை சோதனை திறக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:1379
+#: frontend/AshokLeylandFrontEnd.py:1402
 msgid "The vision test could not be opened"
 msgstr "பார்வை சோதனையைத் திறக்க முடியவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:1403
+#: frontend/AshokLeylandFrontEnd.py:1426
 msgid "The alarms window could not be opened"
 msgstr "அலாரம் சாளரத்தைத் திறக்க முடியவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:1408
+#: frontend/AshokLeylandFrontEnd.py:1438
+msgid "The camera can be moved only while the machine waits for a QR code"
+msgstr "இயந்திரம் QR குறியீட்டுக்காகக் காத்திருக்கும்போது மட்டுமே கேமராவை நகர்த்த முடியும்"
+
+#: frontend/AshokLeylandFrontEnd.py:1446
+#, python-brace-format
+msgid ""
+"Move the camera to preset {preset}.\n"
+"Enter the machine settings password:"
+msgstr ""
+"கேமராவை ப்ரீசெட் {preset}-க்கு நகர்த்து.\n"
+"இயந்திர அமைப்புகள் கடவுச்சொல்லை உள்ளிடவும்:"
+
+#: frontend/AshokLeylandFrontEnd.py:1450
+msgid "Wrong password - the camera is not moved"
+msgstr "தவறான கடவுச்சொல் - கேமரா நகர்த்தப்படவில்லை"
+
+#: frontend/AshokLeylandFrontEnd.py:1481
+#, python-brace-format
+msgid "The camera is moving to preset {preset}."
+msgstr "கேமரா ப்ரீசெட் {preset}-க்கு நகர்கிறது."
+
+#: frontend/AshokLeylandFrontEnd.py:1483
+#, python-brace-format
+msgid "It goes back to preset {home} when the next QR code is read."
+msgstr "அடுத்த QR குறியீடு படிக்கப்படும்போது அது ப்ரீசெட் {home}-க்குத் திரும்பும்."
+
+#: frontend/AshokLeylandFrontEnd.py:1486
+#, python-brace-format
+msgid "The camera could not be moved: {reason}"
+msgstr "கேமராவை நகர்த்த முடியவில்லை: {reason}"
+
+#: frontend/AshokLeylandFrontEnd.py:1489
+#, python-brace-format
+msgid "The camera could not be sent back to preset {home}: {reason}"
+msgstr "கேமராவை ப்ரீசெட் {home}-க்குத் திருப்ப முடியவில்லை: {reason}"
+
+#: frontend/AshokLeylandFrontEnd.py:1503
 msgid "Only an Administrator or a Supervisor can define the alarm tags"
 msgstr "நிர்வாகி அல்லது மேற்பார்வையாளர் மட்டுமே அலாரம் டேக்குகளை வரையறுக்க முடியும்"
 
-#: frontend/AshokLeylandFrontEnd.py:1412
+#: frontend/AshokLeylandFrontEnd.py:1507
 msgid ""
 "Define the alarm tags.\n"
 "Enter the machine settings password:"
@@ -262,11 +315,11 @@ msgstr ""
 "அலாரம் டேக்குகளை வரையறு.\n"
 "இயந்திர அமைப்புகள் கடவுச்சொல்லை உள்ளிடவும்:"
 
-#: frontend/AshokLeylandFrontEnd.py:1416
+#: frontend/AshokLeylandFrontEnd.py:1511
 msgid "Wrong password - the alarm tags are not opened"
 msgstr "தவறான கடவுச்சொல் - அலாரம் டேக்குகள் திறக்கப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:1450
+#: frontend/AshokLeylandFrontEnd.py:1545
 msgid ""
 "Frontend abort (this screen only).\n"
 "Enter the password:"
@@ -274,31 +327,31 @@ msgstr ""
 "முன்பக்க ரத்து (இந்தத் திரை மட்டும்).\n"
 "கடவுச்சொல்லை உள்ளிடவும்:"
 
-#: frontend/AshokLeylandFrontEnd.py:1455 frontend/FrontendNotices.py:58
+#: frontend/AshokLeylandFrontEnd.py:1550 frontend/FrontendNotices.py:58
 msgid "Wrong password - nothing aborted"
 msgstr "தவறான கடவுச்சொல் - எதுவும் ரத்து செய்யப்படவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:1488 frontend/AshokLeylandFrontEnd.py:1492
+#: frontend/AshokLeylandFrontEnd.py:1583 frontend/AshokLeylandFrontEnd.py:1587
 msgid "QR CODE : "
 msgstr "QR குறியீடு : "
 
-#: frontend/AshokLeylandFrontEnd.py:1835 frontend/AshokLeylandFrontEnd.py:1859 frontend/FrontendI18n.py:266
+#: frontend/AshokLeylandFrontEnd.py:1937 frontend/AshokLeylandFrontEnd.py:1961 frontend/FrontendI18n.py:266
 msgid "Done"
 msgstr "முடிந்தது"
 
-#: frontend/AshokLeylandFrontEnd.py:2601
+#: frontend/AshokLeylandFrontEnd.py:2703
 msgid "Large Image Display"
 msgstr "பெரிய படக் காட்சி"
 
-#: frontend/AshokLeylandFrontEnd.py:2649
+#: frontend/AshokLeylandFrontEnd.py:2751
 msgid "Component Successfully Done"
 msgstr "காம்போனென்ட் வெற்றிகரமாக முடிந்தது"
 
-#: frontend/AshokLeylandFrontEnd.py:2655
+#: frontend/AshokLeylandFrontEnd.py:2757
 msgid "Component Not Successfully Done"
 msgstr "காம்போனென்ட் வெற்றிகரமாக முடியவில்லை"
 
-#: frontend/AshokLeylandFrontEnd.py:2661
+#: frontend/AshokLeylandFrontEnd.py:2763
 msgid "Component Processing Aborted"
 msgstr "காம்போனென்ட் செயலாக்கம் ரத்து செய்யப்பட்டது"
 
@@ -1348,11 +1401,11 @@ msgstr ""
 "சுழற்சி\n"
 "டார்க்"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
+#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
 msgid "Rotation Done"
 msgstr "சுழற்சி முடிந்தது"
 
-#: frontend/newwidgets/CosThetaResultsContainer.py:256 frontend/newwidgets/CosThetaResultsContainer.py:302
+#: frontend/newwidgets/CosThetaResultsContainer.py:277 frontend/newwidgets/CosThetaResultsContainer.py:323
 msgid "Rotation Not Done"
 msgstr "சுழற்சி செய்யப்படவில்லை"
 

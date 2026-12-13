@@ -586,3 +586,15 @@ On the plant PC with the new exe (the tables are made at start-up):
 2. The OK beep (`wavs\ok_sound.wav`; since CHANGES 477 the 1.62 s 990 Hz beep, its 0.29 s lead-in silence giving a
    sleeping audio device time to wake): heard clearly after every passed check at the station, also after a long pause.
 3. The PLC alarm notice shows only once the IOServer's alarm thread is built (after the PLC programmer's answer).
+
+## Step 40 - Position Camera (CHANGES 481)
+
+1. Machine Settings -> Position Camera -> Move to Preset 2 while the screen waits for a QR code: the password
+   (`machine.settings.password`), then the camera moves to preset 2; the message says it goes back to preset 1 at the next
+   QR code; frontend log "Position Camera: preset 2 asked by <user>" and "Position Camera: Camera preset 2: accepted by ...".
+2. The same during a cycle: refused ("only while the machine waits for a QR code"), nothing moves; a wrong password:
+   refused, nothing moves.
+3. Scan the next QR code: the camera goes back to preset 1 before the knuckle picture (log "QR code read with the camera
+   off the cycle's preset - sending it to preset 1" and "Camera back to the cycle's preset at the QR code: ... accepted").
+   Watch that the knuckle picture is taken at preset 1 (the camera's move takes about a second or two).
+4. Move to Preset 1 from the menu: no move at the next QR code. Camera switched off: an error message, nothing held up.

@@ -118,13 +118,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - `cycle.settings.source=database` on both machines: state-2 settings come from `machine_settings` (per model).
 - Camera reboot (CHANGES 177): Machine Settings -> Reboot Camera (only at READ_QR_CODE; `machine.settings.password` again
   as the final confirmation) -> `utils/CameraReboot.py`, ISAPI `PUT /ISAPI/System/reboot`, digest auth with the camera
-  uid / pwd. The only frontend-to-camera call; the camera server just reconnects.
+  uid / pwd. With Position Camera (below) the frontend's only camera calls; the camera server just reconnects.
 - Camera preset (CHANGES 354): every time the machine goes to READ_QR_CODE for a new component (`resetForNextCycle`:
   IOServer start, cycle end, every abort, PLC restart; not the redo of an incomplete reset) the IOServer sends the camera
   to preset `camera.cycle.start.preset` (1) - `camera/CameraPreset.py`, ISAPI `PUT /ISAPI/PTZCtrl/channels/1/presets/1/goto`,
   digest auth, standard library, its own thread (never waited for; `camera.preset.timeout.sec` 5); off with
   `camera.cycle.start.preset.on=False`, not with the mock PLC. CLI on the laptop: `python camera/CameraPreset.py
-  [--preset N | --list]`.
+  [--preset N | --list]`. Position Camera (CHANGES 481, Uddi 2026-12-13): Machine Settings -> Position Camera -> Move to
+  Preset 1 / 2 / 3 - only at READ_QR_CODE, `machine.settings.password`, `gotoPreset` in a thread; a camera left at 2 / 3
+  goes back to preset 1 when the next QR code is read (frontend, `_cameraBackToCyclePresetIfMoved`).
 - Cap check step 0 (CHANGES 358): `vision.cap.centre.source=holes` on Machine 2 (`fixed` = `cap.center`, code default /
   Machine 1) - the hub's holes are found first in the cap picture (once for the camera server's 3 pictures) and every
   circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset
@@ -411,6 +413,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
 | 38 PLC alarms (CHANGES 475): Alarms menu - Define Tags refused for an Operator / wrong password; add / update / delete; a CSV uploaded and downloaded; View Alarms with the quick ranges and the frequency chart; alarms older than a year deletable by an Administrator / Supervisor only | Not reported yet |
 | 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause, PLC alarm notice once the IOServer part exists (CHANGES 476) | Not reported yet |
+| 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

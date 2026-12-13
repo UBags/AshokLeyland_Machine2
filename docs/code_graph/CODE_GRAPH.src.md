@@ -60,8 +60,10 @@ Largest live files: `HubAndBearingSegmenter` 3,734 · `PLCIOServer` 3,323 · `He
   one exception is the frontend's camera reboot from Machine Settings (`utils/CameraReboot.py`, ISAPI
   `PUT /System/reboot`, only between components; the camera server then reconnects by itself; CHANGES 177), and the
   IOServer's preset request each time the machine goes to READ_QR_CODE for a new component (`camera/CameraPreset.py`,
-  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354); only the QR server talks to the
-  scanner.
+  ISAPI `PUT /PTZCtrl/channels/1/presets/1/goto`, in a thread of its own; CHANGES 354), and the frontend's Position
+  Camera (Machine Settings, presets 1 - 3, the same `camera/CameraPreset.gotoPreset`; only while waiting for a QR code;
+  a camera so left off preset 1 is sent back to it when the next QR code is read; CHANGES 481); only the QR server talks
+  to the scanner.
 - The DB is touched by several processes (diagram), but **cycle records are written only by the DB server**, from
   `fe2db.q`.
 
