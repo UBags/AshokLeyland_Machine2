@@ -11446,3 +11446,17 @@ MainProgram while the mode dialog is up; choosing before it ends does not stop i
 
 **Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sounds heard (no audio here) - Uddi to check the
 pronunciation.
+
+## 479. The three voice files in an Indian male voice (2026-12-13)
+
+**Asked (Uddi 2026-12-13 08:13 - 08:25):** an Indian male voice for CHANGES 478's three files. Kokoro's two Hindi male
+voices (hm_omega / hm_psi) did not sound Indian (Uddi); Microsoft's en-IN voices could not be reached from the sandbox,
+so Uddi made the three MP3s on the laptop with `edge-tts` (en-IN-PrabhatNeural) and uploaded them.
+
+**Changed:** `wavs/System is ready.wav` (6.00 s), `wavs/Choose Test or Production.wav` (6.34 s), `wavs/System disconnected.wav`
+(5.90 s) = his MP3s (24 kHz mono, 6.8 - 7.3 s) decoded, leading / trailing silence trimmed to 0.03 / 0.08 s, peak 0.51
+(the level of the other voice files), 24 kHz mono 16-bit PCM. Same names, wording as CHANGES 478; the Kokoro female
+versions of 478 are in commit 9b02aa6; `*_previous_wording.wav` kept. No code changed. Note: edge-tts uses the Edge
+read-aloud service; Azure Speech gives the same voice under a licence.
+
+**Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sounds heard (no audio here).
