@@ -11624,3 +11624,40 @@ the PLC's bit, never written by the PC - added), then C 67 / 67 and 66 / 66; `Dr
 `DryRun_PLCDataIO.py` 47 / 47, `DryRun_Endpoints.py` 98 / 98, `DryRun_Heartbeat_And_Startup.py` 29 / 29,
 `DryRun_All_Servers_Integrated_Cycle.py` completes (alarm thread started, points seeded) - Machine 2 copies.
 Statistics window rendered and looked at (labels outside the bars, both axes). Not run: the real PLC / HMI.
+
+## 484. Docs checked against the code; example properties file rebuilt, and checked from now on (2026-12-13)
+
+Uddi asked (22:40) for a check of every function the markdowns describe; the code and the dry runs were in order, the
+docs were not in places. Fixed:
+
+- **`ApplicationConfiguration.example.properties`** had fallen ~280 keys behind the live file (camera preset, vision
+  test queues and password, `oksound.queue`, the split pin start switch, the bung annulus / breach / face-prompt, cap
+  face / annulus and knuckle arm keys); the Machine1 / Machine2 examples were complete. Rebuilt as the Machine2 example
+  (the live file equals Machine2). Root cause: nothing compared the examples with their files. `DryRun_Tuning_Keys.py`
+  (both folders) T8: each `*.example.properties` equals its properties file line for line apart from the passwords,
+  which must be `CHANGE_ME` (six: abort, machine settings, bypass, vision test; the two camera passwords). CLAUDE.md §4
+  said three frontend passwords - four since CHANGES 416.
+- **Station 2 speeds addressed (CHANGES 482):** CLAUDE.md §5 and plant step 37, HLD §(machine_settings), PLC spec §3.2
+  and plant-pc-verification step 37 still said the five tags had no address. `PC_PLC_Skip_Second_Tightening` was still
+  "none yet" in the PLC spec's bypass table (DB500,X48.0 since 2026-11-17, CHANGES 121).
+- **PLC alarms (CHANGES 483):** HLD's `feNotice:plcalarm` row had CHANGES 476's text with the tag; LLD still held the
+  CHANGES 475 `plc_alarm_tags` / old `plc_alarms` table and indexes (removed; the section is now "PLC alarm tables");
+  LLD names the tag `PLC_PC_Alarm_Raised` (attribute `PLC_PC_AlarmRaised`); CLAUDE.md step 39 and plant step 39 said the
+  alarm notice waited for the IOServer part.
+- **Counts:** CODE_GRAPH / CLAUDE.md 106 live modules of 490 (489 before; recounted with `graph.py` on a clean checkout:
+  106 reachable, 384 not); docs/README.md said 90; CLAUDE.md §8 dated 2026-12-13; sandbox-setup.md FE cycles 196 (185),
+  tuning keys 326 (287).
+- **vision_positions_machine2.md:** the split pin paragraph described the method before v5 (old key
+  `vision.dost.splitpin.hub.offset`, blue legs); now v5's disc r 250 round the hub-check centre, the
+  `<model>.splitpinandwasher.hub.offset` values, washer / nut radii. The hub-hole paragraph named the thin annulus of
+  `sam_slow` and said the offsets were still to be measured; now the wide annulus 116 - 253 of the default `sam` and the
+  centre from the picture (CHANGES 182).
+- **docs/README.md:** `sandbox-setup.md` and `vision_key_renames_213.md` listed; `machine2-sequence.md` /
+  `architecture.md` marked as snapshots pointing to the current documents; `machine2-sequence.md`'s header names the
+  state-2 writes added since (bypass, the five speeds).
+
+Not changed: `architecture.md` (a dated baseline review), `ApplicationConfiguration - Production - 29-01-2026.example.properties`
+(the Machine 1 production snapshot of CHANGES 32, kept on purpose).
+
+Run: `DryRun_Tuning_Keys.py` both folders 326/326 (with the old example file T8 fails for it: 2893 vs 2552 lines); the full dry-run
+sweep of the check (17 scripts x 2 folders) all passed before the edits; FE cycles 196/196 and languages 100/100 re-run after (Machine 2).

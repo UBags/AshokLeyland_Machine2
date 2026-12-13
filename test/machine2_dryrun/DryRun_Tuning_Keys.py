@@ -9,6 +9,8 @@ For every getTuning("<key>", <default>, ...) in the production code (test/ and a
   T3 getTuning returns that value with the default's type, on this machine's vendor;
   T4 no key is used twice with different defaults.
 A missing or unreadable key falls back to the code's default (T5, checked with a key that does not exist).
+T8 (CHANGES 484): each *.example.properties file equals its properties file line for line, apart from the
+   passwords, which are CHANGE_ME there.
 
 Run from the project root:
     python test/machine2_dryrun/DryRun_Tuning_Keys.py
@@ -179,6 +181,24 @@ check("T7 language.<english|kannada|tamil|hindi>.fontsize.adjustment in all thre
       "= the code defaults", inFiles and adjustments == {"en": 0, "kn": -2, "ta": 0, "hi": -2}
       and adjustments == DEFAULT_FONT_SIZE_ADJUSTMENTS and all(v == {adjustments[c]} for c, v in fileValues.items()),
       f"{adjustments} files {fileValues}")
+
+# T8 (CHANGES 484): the example files are their properties files with the passwords CHANGE_ME
+for name in PROPERTIES:
+    example = name.replace(".properties", ".example.properties")
+    live = (ROOT / name).read_text(encoding="utf-8").splitlines()
+    ex = (ROOT / example).read_text(encoding="utf-8").splitlines()
+    diffs = [] if len(live) == len(ex) else [f"{len(live)} vs {len(ex)} lines"]
+    changeMe = []
+    for n, (a, b) in enumerate(zip(live, ex), 1):
+        if a == b:
+            continue
+        if b.split("=", 1)[-1].strip() == "CHANGE_ME" and a.split("=", 1)[0] == b.split("=", 1)[0]:
+            changeMe.append(a.split("=", 1)[0].strip())
+        else:
+            diffs.append(f"line {n}: {a[:60]!r} / {b[:60]!r}")
+    check(f"T8 {example} = {name} apart from {len(changeMe)} CHANGE_ME passwords",
+          not diffs and len(changeMe) > 0 and all("password" in k or k.endswith(".pwd") for k in changeMe),
+          f"{diffs[:3]} {changeMe}")
 
 passed = sum(1 for _, ok in results if ok)
 failed = [name for name, ok in results if not ok]

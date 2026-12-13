@@ -557,12 +557,10 @@ On the plant PC with the new exe:
    15 - 30, 0.1 - 1.5, 30 - 120, 30 - 120, 0.1 - 2 in their labels; out-of-range values, a final
    tightening speed not below the initial one, a changeover torque not below Torque 1 are refused with a message; a valid
    change is saved and shown again on reopening.
-3. Once the five addresses are in `IOServerProperties.yaml` (with the type declared in the PLC: R = Real, LR = LReal; no
-   rebuild - the file is next to the exe): the "Wrote cycle settings to PLC for ..." line lists the five tags with the
+3. The five addresses are in `IOServerProperties.yaml` (Real in the PLC; the file is next to the exe): the "Wrote cycle settings to PLC for ..." line lists the five tags with the
    model's values; the PLC (TIA watch table) holds them before QRCodeCheckOK; the nut runner and hub change speed at the
    changeover torque in the first tightening.
-4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written; NULL while
-   the PLC has no addresses.
+4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written.
 
 ## Step 38 - PLC alarms (CHANGES 483; the CHANGES 475 tag tables replaced)
 
@@ -591,7 +589,7 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    <QR>: machine settings (database): full run" in the frontend log); the tile fonts are the same in both grids.
 2. The OK beep (`wavs\ok_sound.wav`; since CHANGES 477 the 1.62 s 990 Hz beep, its 0.29 s lead-in silence giving a
    sleeping audio device time to wake): heard clearly after every passed check at the station, also after a long pause.
-3. The PLC alarm notice shows only once the IOServer's alarm thread is built (after the PLC programmer's answer).
+3. The PLC alarm notice: built in CHANGES 483 - checked in step 38.
 
 ## Step 40 - Position Camera (CHANGES 481)
 

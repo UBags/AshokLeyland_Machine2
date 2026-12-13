@@ -1,4 +1,4 @@
-> **Snapshot of 2026-10-30, kept for reference.** The state table still holds. Parts of the state-2 section were later changed: the settings now come from the `machine_settings` table, there is no model write, and the rotation counts are written. See `PLC_Interface_Spec.md` §3.2 and `../CHANGES_MACHINE2.md` §17–24.
+> **Snapshot of 2026-10-30, kept for reference.** The state table still holds. Parts of the state-2 section were later changed: the settings now come from the `machine_settings` table (per model), there is no model write, the rotation counts are written, and since CHANGES §121 / §474 / §482 also the bypass switch (`PC_PLC_Skip_Second_Tightening`) and the five Station 2 first tightening speeds / changeover torque (DB101,R192 / R254 / R262 / R266 / R270). `PLC_Interface_Spec.md` §3.2 is the current list; history in `../CHANGES_MACHINE2.md` §17–24, §121, §474, §482.
 
 # Machine 2 (Siemens S7-1515): state sequence vs Machine 1 (AB Micro 850)
 
@@ -15,7 +15,7 @@ Every M1 state from 14 to 29 moves down by one. Machine 2 therefore has 28 state
 | M2 | State | M1 | Operator / machine action |
 |---|---|---|---|
 | 1 | READ_QR_CODE | 1 | Place the knuckle and scan its QR code. The PC reads the code. |
-| 2 | WRITE_QR_CODE | 2 | The PC writes side (LHS/RHS), model number, rotation counts and RPM to the PLC. |
+| 2 | WRITE_QR_CODE | 2 | The PC writes side (LHS/RHS), model number, rotation counts and RPM to the PLC (today's list: `PLC_Interface_Spec.md` §3.2). |
 | 3 | READ_TAKE_PICTURE_FOR_CHECKING_KNUCKLE | 3 | Press both buttons (2HB) for the knuckle check. The PLC locks the knuckle if it is OK. |
 | 4 | WRITE_RESULT_OF_CHECKING_KNUCKLE | 4 | |
 | 5 | READ_TAKE_PICTURE_FOR_CHECKING_HUB_AND_BOTTOM_BEARING | 5 | Place the hub, with the bottom bearing already assembled. Press 2HB for the hub check. |

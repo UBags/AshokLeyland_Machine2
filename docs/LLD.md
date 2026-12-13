@@ -762,21 +762,8 @@ orders `CW.CCW`, so the PLC is given the same values as before.
 | `model_name` | the model (NULL: the one set for all models used before 2026-11-08) |
 | `updated_by`, `updated_on_date` | — |
 
-### `plc_alarm_tags` and `plc_alarms` (CHANGES 475)
+### PLC alarm tables (CHANGES 483)
 
-| Table | Column | Meaning |
-|---|---|---|
-| `plc_alarm_tags` | `tag_id` | identity, primary key |
-| | `tag_name` | varchar 100, not blank; unique ignoring case (`uq_plc_alarm_tags_name` on `lower(tag_name)`) |
-| | `sensor`, `description` | varchar 100 / 255 |
-| | `updated_by`, `updated_on` | who changed the row last, when |
-| `plc_alarms` | `alarm_id` | bigint identity, primary key |
-| | `raised_at` | when the alarm was raised (default now) |
-| | `tag_name` | the tag (no foreign key: history kept when a definition is deleted or renamed) |
-| | `alarm_text` | varchar 255: the tag's description when raised |
-| | `cleared_at` | when it cleared; NULL if not known |
-
-Indexes: `idx_plc_alarms_raised_at` (raised_at DESC), `idx_plc_alarms_tag_raised` (tag_name, raised_at DESC).
 PLC alarms (CHANGES 483, replacing CHANGES 475's tag tables): `plc_alarm_points_siemens` (point_id, address unique,
 fault_family, description, updated_by, updated_on) / `plc_alarm_points_allenbradley` (the same with tag_name);
 `plc_alarms` (alarm_id, plc_point, fault_family, description, timestamp_alarm_initiated NOT NULL,
@@ -790,7 +777,7 @@ row for the bare alarm; `dismissed(at)` - every open row; `openPoints`; `close`)
 dates, `ALARMS_LIST_LIMIT` 2000, minutes to dismiss), `countAlarms`, `getAlarmStatistics` (per description / family:
 count, dismissed, mean and median minutes - `PERCENTILE_CONT(0.5)` - over the dismissed ones), `alarmFamilies`,
 `deleteAlarms`, `countAlarmsOlderThanOneYear`, `deleteAlarmsOlderThanOneYear`.
-IOServer: `launchAlarmMonitoringThread` - its own PLCDataIO ("alarms"), `PLC_PC_AlarmRaised` every `plc.alarm.poll.sec`
+IOServer: `launchAlarmMonitoringThread` - its own PLCDataIO ("alarms"), the tag `PLC_PC_Alarm_Raised` (attribute `PLC_PC_AlarmRaised`) every `plc.alarm.poll.sec`
 (0.5); rise (or True at the thread's start) -> `getAlarmPoints` for the vendor, `PLCDataIO.readPoints` (Siemens: the
 bytes holding the bits, one request, masked - `plc_backend.read_addresses`; Allen-Bradley / mock: tag reads) ->
 `sendPlcAlarmFromIOServerToFEServer(raised, time, points True)` (stream `io2fealarm.q`, key `io:plcAlarm`); fall ->
@@ -923,7 +910,7 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `DryRun_Bung_Hub_Holes.py` | Bung seated position from the hub's holes in the bung picture (CHANGES §153): the 60 bung pictures of 13 Nov with stored hole-pattern centres; good SEATED, bad NOT SEATED, holes hidden NOT SEATED, picture moved, source fixed |
 | `DryRun_Bung_Rotation` | Seated bung pictures turned about the seated centre in 15° steps: OK as their own model and NOT OK as the other at every angle (`--no-yolo`: the point grid alone) |
 | `Study_Knuckle_Segmentation.py`, `Study_Boss_Grid_Masks.py`, `Diag_Cap_Seating.py`, `PlantPC_Vision_Timing.py` | Study and diagnostic tools (not tests) |
-| `DryRun_Tuning_Keys.py` | The tuning keys read through `getTuning` (CHANGES 154): in all three properties files, value = code default, typed like the default; a missing key gives the default; missing / wrong-type / below-minimum values logged once, valid ones not, the language font adjustments (CHANGES 157) |
+| `DryRun_Tuning_Keys.py` | The tuning keys read through `getTuning` (CHANGES 154): in all three properties files, value = code default, typed like the default; a missing key gives the default; missing / wrong-type / below-minimum values logged once, valid ones not, the language font adjustments (CHANGES 157); each `*.example.properties` = its properties file apart from the `CHANGE_ME` passwords (CHANGES 484) |
 | `DryRun_Frontend_Languages.py` | The frontend's languages (CHANGES 156): catalogues complete with the same placeholders, .mo = .po; `tr` / `trf` / `bind` / the language file; notices; the real frontend in each language (tiles, results English inside, instruction, notice, menus, titles fit at 1920 x 1050); `--screenshots DIR` |
 | `Verify_Vision_Config_Equivalence` | AST equality of vision code before and after refactors (`KnuckleLocator.py` and `VisionFrame.py` in its manifest since CHANGES §105, reference f3aa0ed) |
 

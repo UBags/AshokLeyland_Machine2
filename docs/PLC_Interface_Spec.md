@@ -62,9 +62,10 @@ CW = round 2. Example: LHS, `CW.CCW`, round 1 = 1, round 2 = 2 -> CW 1, CCW 2. T
 The settings come from the latest `machine_settings` row of the QR code's model (settings are kept per model).
 
 **Station 2 first tightening speeds (CHANGES §474, 2026-12-12).** The five speed / changeover tags are optional, like
-`PC_PLC_CycleAborted`: until the PLC has them (Siemens: an address in `IOServerProperties.yaml`, with the type declared
-in the PLC - R = Real, LR = LReal; Allen-Bradley: REAL tags in the controller), they are not written (logged once) and
-the IOServer starts and runs without them. Once present, they are written and read back with the other settings; a
+`PC_PLC_CycleAborted`. On Siemens they have addresses since CHANGES §482 (DB101,R192 / R254 / R262 / R266 / R270 in
+`IOServerProperties.yaml`, Real in the PLC), so they are written and read back with the other settings every cycle. On
+Allen-Bradley (REAL tags in the controller) a tag the controller lacks is not written (logged once) and the IOServer
+runs without it. Where present, a
 failed write is logged and shown, and the cycle goes ahead with what the PLC holds (as for the other settings, not
 the side). They apply to the first tightening only.
 
@@ -76,7 +77,7 @@ the side). They apply to the first tightening only.
 
 | Tag | Siemens address | Type | Meaning |
 |---|---|---|---|
-| `PC_PLC_Skip_Second_Tightening` | **none yet** (PLC programmer to assign) | bool | True = this component skips the bung check, component press, bung removal check and second tightening (states 13–19); False = full cycle |
+| `PC_PLC_Skip_Second_Tightening` | DB500,X48.0 (given 2026-11-17, CHANGES §121) | bool | True = this component skips the bung check, component press, bung removal check and second tightening (states 13–19); False = full cycle |
 
 - Written in state 2, after the side and with the other settings, then read back; before QR OK / Done. Written every
   cycle (True or False), so the PLC never keeps the previous component's value.
@@ -85,8 +86,8 @@ the side). They apply to the first tightening only.
 - **The PLC branches on it:** with True, after the first tightening torque value (state 12) the next PLC request is
   `CheckSplitPinAndWasher` (state 20); it must not raise CheckNoCapBung, ComponentPressDone, CheckNoBung or the second
   Station2TorqueValueSet.
-- Until the PLC has the tag (Siemens: no address in IOServerProperties.yaml; Allen-Bradley: not in the controller's tag
-  list), the PC writes nothing and runs the full cycle, whatever the setting (logged, shown on the frontend).
+- If the PLC lacks the tag (Siemens: no address in IOServerProperties.yaml - it has one since 2026-11-17; Allen-Bradley:
+  not in the controller's tag list), the PC writes nothing and runs the full cycle, whatever the setting (logged, shown on the frontend).
 - Once the tag exists: if it cannot be written (3 attempts, read back), the QR code is answered NOT OK.
 
 ### 3.3 Check handshakes (trigger / OK / Done)

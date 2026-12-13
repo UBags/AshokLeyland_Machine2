@@ -6,7 +6,7 @@ Working notes for Claude (and anyone else) on this repository. Read this first; 
 > **MUST READ before changing any code: [`docs/code_graph/CODE_GRAPH.md`](docs/code_graph/CODE_GRAPH.md).**
 > Graphs of the live code: runtime topology, every Redis stream / key with its writer and reader, the camera server
 > and the dependencies between vision checks, the IOServer threads and PLC layer, the 28-state cycle, and the import
-> graph of the 106 live modules (of 489; the rest are dry runs, archive and old versions). Check which processes and
+> graph of the 106 live modules (of 490; the rest are dry runs, archive and old versions). Check which processes and
 > checks a change touches there first. Keep it in step: when a process, queue, key, thread, check or state changes,
 > update the matching `.mmd` in `docs/code_graph/`, run `python3 docs/code_graph/tools/build_doc.py` (and regenerate
 > `6_modules.mmd` and the SVGs, see its §7).
@@ -64,8 +64,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   keys apply live. `ApplicationConfiguration.Machine1.properties` / `.Machine2.properties` are the build copies
   (`runNuitka.bat <vendor>` copies one in). **Keep the three in step**: Machine1 and Machine2 differ only in
   `plc.vendor`; the live file equals Machine2. Since CHANGES 339 / 340 all three are in git (with the real passwords);
-  the `*.example.properties` files are the same with `CHANGE_ME` for the three frontend and two camera passwords -
-  change both sets together.
+  the `*.example.properties` files are the same with `CHANGE_ME` for the four frontend and two camera passwords -
+  change both sets together (`DryRun_Tuning_Keys` T8 checks it, CHANGES 484).
 - **Vision key names (CHANGES 213, Uddi 2026-11-27 - zero ambiguity, one name per value):** machine first, then the model
   where the value belongs to one model: `vision.<vendor>.<check>...` (both models use it) or
   `vision.<vendor>.<dost|dostplus>.<check>...` (`vendor` = `siemens` / `allenbradley`). The silver cap is DOST's, the
@@ -303,9 +303,9 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   range CHECKs are re-made from the properties (NOT VALID). Checked in persistence, the frontend dialog (labels show the
   ranges) and by CHECK constraints; written in state 2 to the optional
   tags `PC_PLC_Initial_Tightening_Speed`, `PC_PLC_Final_Tightening_Speed`, `PC_PLC_Initial_Hub_Rotation_Speed`,
-  `PC_PLC_Final_Hub_Rotation_Speed`, `PC_PLC_Torque_Value_For_Speed_Changeover` (`pc.plc.*.tagname`; Siemens: no
-  address yet - skipped, logged once; Allen-Bradley: skipped if the controller lacks them, else written in
-  `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
+  `PC_PLC_Final_Hub_Rotation_Speed`, `PC_PLC_Torque_Value_For_Speed_Changeover` (`pc.plc.*.tagname`; Siemens: the
+  addresses above in `IOServerProperties.yaml`, written and read back with the other settings; Allen-Bradley: skipped,
+  logged once, if the controller lacks them, else written in `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
   (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
 - **PLC alarms (CHANGES 483, Uddi 2026-12-13; replaces CHANGES 475's design):** the PLC raises one alarm bit
   `PLC_PC_Alarm_Raised` (Siemens DB101,X274.0; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
@@ -416,15 +416,15 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 34 Split pin check v5 (CHANGES 459): worker log "PyTorch capped at 90% of the GPU's ... (..., at least 0.8 GB left free)" (CHANGES 471), "3 model sets", "split pin model sets warmed up in ... s"; per check the `CheckSplitPinAndWasher (v5) time:` line - times against 1.5 s / 2 s, parallel vs sequential (`vision.siemens.splitpinandwasher.v5.parallel`); verdicts on good / bad split pins as v5's window on the laptop; no out-of-memory line; the vision test's split pin refused before the hub test | Not reported yet |
 | 35 Gamma batches (CHANGES 460): laptop `DryRun_Gamma_Batches.py` all SAME (and `--masks`); plant cap / bung / split pin verdicts as before, check times against 1.5 s / 2 s and the shift before, no out-of-memory line; `hubholes.gammas.parallel` / `bung.gammas.parallel` False for part of a shift to compare | Not reported yet |
 | 36 Bung check combined (CHANGES 461 - 465; component press since 465 - the window's Press box): laptop `DryRun_Bung_Check_Combined_UI.py` on the labelled DOST / DOSTPLUS folders - verdicts against the labels and the old check, times (gamma 2 alone first on / off; the `Breach times` lines); plant cap-press bung verdicts and times of a shift; `bung.check.method=old` goes back | Not reported yet |
-| 37 Station 2 speeds / changeover torque (CHANGES 474): "Optional tag ... not written" lines until the addresses exist, Machine Settings fields and refusals, the five values written once addressed, the record's `setting_*` columns | Not reported yet |
+| 37 Station 2 speeds / changeover torque (CHANGES 474): no "Optional tag ... not written" line for the five (addressed since CHANGES 482), the corrective-row line at the first start, Machine Settings fields with their ranges and refusals, the five values in the PLC before QRCodeCheckOK, the record's `setting_*` columns | Not reported yet |
 | 38 PLC alarms (CHANGES 483): Alarm Definitions (48 Siemens points) refused for an Operator / wrong password, a description edited; an alarm raised on the machine flashes within ~1 s ("PLC alarm n/N" in turn), dismissed on the HMI -> gone; View Alarms list and statistics (counts, mean / median minutes); open alarms dismissed when the frontend closes | Not reported yet |
-| 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause, PLC alarm notice once the IOServer part exists (CHANGES 476) | Not reported yet |
+| 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause (CHANGES 476; the PLC alarm notice is step 38) | Not reported yet |
 | 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
 
-## 8. Open items (as of 2026-11-27)
+## 8. Open items (as of 2026-12-13)
 
 - **One source of truth for the cycle state** (`docs/state_sync.md`): **Plan A built** (CHANGES 108, 2026-11-15) -
   the IOServer publishes every state change (`io2festate.q`, `io:state`), the frontend compares it with its own state

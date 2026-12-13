@@ -295,7 +295,7 @@ done
 
 | Script | Expected |
 |---|---|
-| `DryRun_FEServer_Cycles.py` | RESULT 185/185 (both folders; 183 before CHANGES 476, 182 before 475, 181 before 474) |
+| `DryRun_FEServer_Cycles.py` | RESULT 196/196 (both folders; 185 before CHANGES 480 / 481, 183 before 476, 182 before 475, 181 before 474) |
 | `DryRun_Frontend_Languages.py` | RESULT 100/100 (both folders) |
 | `DryRun_Qt_Messages.py` | 16/16 passed |
 | `DryRun_SplitPin_Switch.py` | 42 passed, 0 skipped, RESULT: PASS (W4 needs ultralytics importable; without it 32 passed + W4 skipped) |
@@ -314,8 +314,9 @@ The same for Uddi's laptop is PowerShell - see section 11.
 - `test/machine{1,2}_dryrun/Verify_Vision_Config_Equivalence.py` -> `RESULT: ALL EQUIVALENT` on both. Needs the full
   history (section 1.5). Run after any change to a vision file or a vision key; the reference-commit procedure is in
   CLAUDE.md §5.
-- `DryRun_Tuning_Keys.py` (both) -> 287/287 (every `getTuning` key in the three properties files, value = code default). A
-  new tuning key goes into the six properties files (live, Machine1, Machine2 and the three `*.example`).
+- `DryRun_Tuning_Keys.py` (both) -> 326/326 (every `getTuning` key in the three properties files, value = code default; since
+  CHANGES 484 T8: each `*.example` file equals its properties file apart from the `CHANGE_ME` passwords). A new key of any
+  kind goes into the six properties files (live, Machine1, Machine2 and the three `*.example`).
 - `DryRun_IOServer_Fault_Scenarios.py`, `DryRun_Vision_Check_Timeout.py` (Machine 1 copies with
   `COSTHETA_PLC_VENDOR=allenbradley`).
 - `DryRun_Knuckle_Frame.py --quick` -> RESULT: PASS (MobileSAM on the CPU, >10 min).
@@ -465,6 +466,6 @@ redis-server --daemonize yes --save ""; service postgresql start
 sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
 # 6. smoke test
 python3.12 test/machine2_dryrun/Verify_Vision_Config_Equivalence.py | tail -1     # RESULT: ALL EQUIVALENT
-python3.12 test/machine2_dryrun/DryRun_Tuning_Keys.py | tail -1                   # RESULT 287/287 checks passed
-xvfb-run -a -s "-screen 0 1920x1080x24" python3.12 test/machine2_dryrun/DryRun_FEServer_Cycles.py | grep '^RESULT'   # 185/185
+python3.12 test/machine2_dryrun/DryRun_Tuning_Keys.py | tail -1                   # RESULT 326/326 checks passed
+xvfb-run -a -s "-screen 0 1920x1080x24" python3.12 test/machine2_dryrun/DryRun_FEServer_Cycles.py | grep '^RESULT'   # 196/196
 ```

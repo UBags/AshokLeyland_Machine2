@@ -90,7 +90,7 @@ Each queue has one producer and one consumer, except `alarm.q` (camera server an
 | `camera:activeRequest` | IO → camera, FE | The one picture request that is current |
 | `io:state` | IO → FE | The IOServer's latest state snapshot (state sync; read by a frontend that starts mid-cycle) |
 | `io:plcAlarm` | IO → FE | The PLC alarm raised now (the last `raised` message; deleted when dismissed) for a frontend that starts while it is raised (CHANGES 483) |
-| `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`); the latest PLC alarm, "PLC alarm: <text> (<tag>)" (`feNotice:plcalarm`, CHANGES 476: shown second after an abort; for the IOServer's alarm thread - `showPlcAlarmOnFrontend` / `clearPlcAlarmOnFrontend`) |
+| `feNotice:<name>` | IO, camera, QR → FE | Top-right notices such as "Continue till end of cycle"; "QR Code not valid" (QR code server, `feNotice:qrcode`); the latest PLC alarm, "PLC alarm: <description>", or "PLC alarm <n>/<N>: <description>" in turn every `frontend.plc.alarm.rotate.sec` (3) s when several are raised (`feNotice:plcalarm`, shown second after an abort; set by the frontend's `PlcAlarmWorker` from `io2fealarm.q` - `showPlcAlarmOnFrontend` / `clearPlcAlarmOnFrontend`; CHANGES 476, 483) |
 | `ioserver:started` | IO | Lets a restarted IOServer know it is a restart |
 | `camera:splitPinCheck` | FE → camera | `on` / `off`: the split pin and washer check (Machine Settings; the frontend writes `off` at every start since CHANGES 370 - `frontend.splitpin.check.on.at.start`). The camera server reads it at every split pin check; missing or unreadable = on (CHANGES 307) |
 | `redis.healthcheck.q` | Heartbeat server, MainProgram | Write and read-back check. Not used by anything else |
@@ -217,7 +217,8 @@ No values or words are written on the pictures sent to the frontend (outlines on
     "Bypass Component Press and Second Tightening" (skips states 13–19; needs `PC_PLC_Skip_Second_Tightening` on the
     PLC, else full run).
     Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
-    the changeover torque (Nm), written in state 2 to optional tags - skipped until the PLC has them - and stored with
+    the changeover torque (Nm), written in state 2 to optional tags (Siemens DB101,R192 / R254 / R262 / R266 / R270 since CHANGES 482; a tag the
+    PLC lacks is skipped, logged once) and stored with
     each component's record (`setting_*`, so in the CSV export and the web service).
   - PLC alarms (CHANGES 483; CHANGES 475's `plc_alarm_tags` dropped): the PLC raises one alarm bit
     (`PLC_PC_Alarm_Raised`, Siemens DB101,X274.0) and sets the alarm points that say which. `plc_alarm_points_siemens`

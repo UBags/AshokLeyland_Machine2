@@ -65,16 +65,25 @@ is not known whether that was their spindles (side) or the hub's own seating.
 | DOSTPLUS bung on the hub centre (since CHANGES 220, `vision.siemens.dostplus.bung.method=hubcentre`) | the hub-hole circle H in the bung picture itself (no fixed centre) | - | segmented disc = hub-hole circle; holes within r 135 of H; hole-pattern centre inside the egg round H, half-axes east-west 27 / north 33 / south 11 px (`dostplus.bung.hubcentre.region`; good bungs seen 9.5 - 21.9 px north of H); face inside / outside the reference oval 227 x 225 on H | replaces the DOSTPLUS seated position and `bung.outer.disc.center` for DOSTPLUS |
 | Cap (state 23) `cap.center` | (644, 340) | (-1, +6) | circles r 109 (DOST) / 76 (DOSTPLUS) / 25 (brightness) | seating: point prompt here; silver outline within 20 px of it; silver hub circle: prompt ring r 95 + box ±125 round it in the hub picture (CHANGES 129); cap mask: disc r 160 round it (CHANGES 143) |
 
-Hub holes in the cap, bung and split pin pictures (CHANGES 164, `camera/FindHubHoles.py`): YOLO + MobileSAM in the annulus
-`hubholes.sam.annulus.inner` 130 - `.outer.dost` 166 / `.dostplus` 172 px round this cycle's hub-check centre; holes
+Hub holes in the cap, bung and split pin pictures (CHANGES 164, 169, `camera/FindHubHoles.py`): YOLO + MobileSAM in the
+wide annulus `hubholes.annulus.inner` 116 - `.outer` 253 px (method `sam`, the default; the thin annulus
+`hubholes.sam.annulus.inner` 130 - `.outer` 166 DOST / 172 DOSTPLUS belongs to `sam_slow`); holes
 on a circle of r 147 - 151 (hole radius about 10 DOST / 14.5 DOSTPLUS px), stud tops on r 182 - 196 (inner edge 169 / 183).
-Their centres (the holes' outlines) differ from the dark-blob centres by a few px per model: the offsets below (measured
-with the dark blobs) are to be replaced by the values `DryRun_Hub_Holes_SAM.py` prints on the laptop (CHANGES 164).
+Their centres (the holes' outlines) differ from the dark-blob centres by a few px per model; the offsets in the
+properties are the SAM ones since CHANGES 165 / 170 (laptop runs of `DryRun_Hub_Holes_SAM.py`, 19 / 20 Nov). Since
+CHANGES 182 the centre the annulus is drawn round comes from the picture itself (`hubholes.centre.source=picture`),
+the hub-check centre only when that finds no set.
 
-The split pin + washer check (state 20, `camera/CheckSplitPinAndWasher.py`, CHANGES 162, 163): since CHANGES 163 the
-washer is looked for round the hub's hole circle centre in the same picture + `vision.dost.splitpin.hub.offset` (0.9, -3.6 for the SAM centres since CHANGES 165; 1.8, 1.6 with the dark blobs)
-(DOSTPLUS not measured: the same); `splitpin.centre` (644, 345) only with `centre.source=fixed`; washer looked for within 100 px (tip radius 44 - 56 px; the 19 OK pictures of 19 Nov: 49.2 - 51.4, centres
-(643 - 649, 339 - 346)), blue legs within 120 px of the washer centre. Not placed by the knuckle frame.
+The split pin + washer check (state 20, `camera/CheckSplitPinAndWasher.py`; method v5 since CHANGES 459,
+`vision.siemens.splitpinandwasher.method=v5`, `camera/SplitPinV5.py`): MobileSAM + YOLO see the disc r 250
+(`vision.siemens.splitpinandwasher.v5.disc.r`) round this cycle's hub-check centre (`ImageProcessor.hubCentre`; none ->
+NOT OK). The hub holes are taken from the gamma-2.0 masks; the washer is looked for round the hole circle's centre +
+`vision.siemens.<dost|dostplus>.splitpinandwasher.hub.offset` (DOST 1.3, -3.6; DOSTPLUS 1.9, 2.1) - holes not found ->
+the hub-check centre + that offset - within `v5.washer.centre.tol` (20 px), radius `<model>.splitpinandwasher.washer.radius`
+(DOST 46.0 / DOSTPLUS 44.6) +- `v5.washer.r.tol` (8), nut radius 28 / 30. The masks round the washer are looked at in
+the disc r 80 (`v5.unique.disc.r`) round the washer centre; the legs (unpainted) in the ring from the washer's outer
+profile out to r 60. `splitpin.centre` (644, 345) is used only by the v2 method with `centre.source=fixed`. Not placed by
+the knuckle frame.
 
 ## Measured feature positions behind these settings (13 Nov pictures)
 
