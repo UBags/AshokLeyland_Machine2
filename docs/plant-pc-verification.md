@@ -457,7 +457,8 @@ On the laptop: `python test\machine2_dryrun\DryRun_Knuckle_Arm_UI.py` on `test\m
 
 On the plant PC after the new exe: `D:\AshokLeyland\MainProgram.dist\wavs\ok_sound.wav` present (the build checks `wavs\`);
 every vision check passed gives the short scanner beep (about 0.15 s heard, 0.64 s file - since CHANGES 476 about 0.3 s
-heard, 0.79 s file; the old file kept as `ok_sound_636ms_original.wav`), a skipped split pin check none;
+heard, 0.79 s file; since CHANGES 477 a steady 990 Hz tone of about 1 s, 1.62 s file; the earlier files kept as
+`ok_sound_790ms_lengthened.wav` / `ok_sound_636ms_original.wav`), a skipped split pin check none;
 no "OK sound file missing" line in the log. `camera.ok.sound=False` in the properties -> no OK sound.
 
 ## Step 31 - "System is ready" and "Choose Test or Production" (CHANGES 410)
@@ -579,6 +580,6 @@ On the plant PC with the new exe (the tables are made at start-up):
 1. A component of a model with "Bypass Component Press and Second Tightening": 10 tiles in 2 rows of 5 from the QR code
    on, the pictures and results in them as usual; the next component of a model without it: 14 tiles in 2 rows of 7.
    If the IOServer runs the full cycle after all (bypass tag not on the PLC), the grid goes back to 14 at the knuckle OK.
-2. The OK beep (`wavs\ok_sound.wav`, 0.79 s): heard clearly after every passed check at the station, also after a long
-   pause. If its start is still lost after a pause, report it - a short silence before the beep is the next step.
+2. The OK beep (`wavs\ok_sound.wav`; since CHANGES 477 the 1.62 s 990 Hz beep, its 0.29 s lead-in silence giving a
+   sleeping audio device time to wake): heard clearly after every passed check at the station, also after a long pause.
 3. The PLC alarm notice shows only once the IOServer's alarm thread is built (after the PLC programmer's answer).

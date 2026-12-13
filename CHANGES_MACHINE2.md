@@ -11409,3 +11409,18 @@ CLAUDE.md, both READMEs.
 notice shown second after an abort, replaced by a newer alarm, gone after its expiry, cleared, the Kannada prefix);
 `DryRun_Frontend_Languages.py` 100 / 100; `DryRun_Heartbeat_And_Startup.py` 29 / 29 (the OK sound file); `DryRun_Models_Check.py`
 23 / 23. The two grids rendered and looked at. Not run: the sound heard (no audio here), the notice from a real PLC alarm.
+
+## 477. The OK sound is Uddi's beep (2026-12-13)
+
+**Asked (Uddi 2026-12-13 07:57):** make the uploaded `emircanalp-beep-125033.mp3` the OK sound, named as the OK sound.
+
+**The file:** MP3, 44.1 kHz stereo, 1.62 s - 0.29 s silence, a steady 990 Hz tone at constant level for ~0.95 s
+(0.29 - 1.24 s, rms ~13,900 every 50 ms), 0.38 s silence; peak -4.2 dB (20,152). The lead-in silence suits the audio
+device that may be asleep (CHANGES 476's note). **Changed:** `wavs/ok_sound.wav` (the name `HeartbeatAndAlarmServer.okSoundFile`
+plays through `winsound`, which needs WAV) = the MP3 decoded to 16-bit PCM, 44.1 kHz stereo, nothing else changed
+(identical to the decoded MP3, sample for sample); 286 KB. The previous files kept for going back:
+`wavs/ok_sound_790ms_lengthened.wav` (CHANGES 476) and `wavs/ok_sound_636ms_original.wav` (CHANGES 409); `runNuitka.bat`
+copies `wavs\` whole. No code changed. The OK sound thread plays each sound to its end (1.62 s now); OKs that arrive
+while it plays give one sound after it (`HeartbeatAndAlarmServer`, unchanged since CHANGES 409).
+
+**Run (sandbox):** `DryRun_Heartbeat_And_Startup.py` 29 / 29. Not run: the sound heard (no audio here).

@@ -314,9 +314,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets
   10 tiles in 2 rows of 5 (`CosThetaResultsContainer._placeTiles`): the 4 skipped tiles hidden (still set "Bypassed"
   inside, so the record is unchanged); back to 14 in 2 rows of 7 wherever the tiles go back to waiting.
-- **OK beep (CHANGES 476):** `wavs/ok_sound.wav` is the scanner beep with its loud part lengthened ~75 -> ~225 ms (0.79 s
-  file; `test/sounds/extend_ok_sound.py`, a whole number of the 2,670 Hz tone's periods repeated, 1 ms crossfades); the
-  0.64 s original kept as `wavs/ok_sound_636ms_original.wav`.
+- **OK beep (CHANGES 477, Uddi 2026-12-13):** `wavs/ok_sound.wav` = Uddi's `emircanalp-beep-125033.mp3` as 16-bit PCM WAV
+  (44.1 kHz stereo, 1.62 s: 0.29 s silence, a steady 990 Hz tone ~0.95 s, 0.38 s silence; peak -4.2 dB). Kept for going
+  back: `ok_sound_790ms_lengthened.wav` (CHANGES 476: the scanner beep lengthened, `test/sounds/extend_ok_sound.py`) and
+  `ok_sound_636ms_original.wav` (CHANGES 409).
 - IOServer reset rule: at start, cycle end and every abort one routine resets every per-cycle tag (not the settings)
   with retries and read-back, then arms `PLC_PC_CheckQRCode`. After a lost PLC connection: the last PLC_PC tag the
   PLC raised still True means carry on; otherwise (fallback: the side tag no longer as written) the PLC restarted ->
