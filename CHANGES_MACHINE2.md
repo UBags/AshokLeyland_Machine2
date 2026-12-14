@@ -11697,3 +11697,27 @@ main-screen text, notices, fonts fitted - titles 17 pt, Kannada 14), `DryRun_FES
 `DryRun_Tuning_Keys.py` 326/326 (T7 with Telugu, one adjustment per language), `DryRun_Qt_Messages.py` 16/16 (Telugu
 laid out in Courier), `DryRun_Camera_Reboot.py` PASS (its texts translated in te too); the catalogue tool: te 298 texts,
 0 without a translation.
+
+## 486. Machine settings defaults: bypass on, RHS order CCW.CW; "Free Rotation Torque :" in the round labels (2026-12-14)
+
+Uddi asked (07:03) for three changes.
+
+- **(a) Bypass on by default:** `DEFAULT_MACHINE_SETTINGS_FLAGS["bypass_press_and_tightening2"]` True (was False) - the
+  value `insertDefaultMachineSettings` gives a model without settings (also when it copies the old all-models row), and
+  what the Machine Settings dialog shows for such a model (its checkbox and Reset fell back to a hard-coded False; now
+  the default). The table columns' `DEFAULT false` unchanged: they only filled rows of databases older than the switch.
+- **(b) Labels:** "No. of Rotations in 1st / 2nd Round (1 - 4)" -> "Free Rotation Torque : No. of Rotations in 1st /
+  2nd Round (1 - 4)" (the dialog's existing punctuation kept; only the prefix added). The four catalogues: the
+  language's "Free Rotation Torque" + " : " + its earlier round text. The dialog's label column was 50 characters, which
+  cut the 61-character label: now as wide as its longest label in the language shown, at least 50 (`LABEL_CHARS`).
+- **(c) RHS order CCW.CW by default:** `DEFAULT_MACHINE_SETTINGS_CHOICES["rotation_order_rhs"]` (LHS stays CW.CCW).
+
+Only models without a settings row get these defaults; a model that has a row keeps it (set (a) / (c) in Machine
+Settings, or drop the database - CHANGES 485's answer: it is rebuilt at the next start with these defaults).
+
+Run: a scratch database built by `createAllTables` + `insertDefaultMachineSettings` - DOST and DOSTPLUS rows `CW.CCW` /
+`CCW.CW` / bypass True / "system (default)"; `DryRun_DBServer_And_Persistence.py` 77/77 both folders (check 9 accepts a
+first row of either day's orders); `DryRun_FEServer_Cycles.py` 197/197 both folders (F6: the changes list from the RHS
+default, the new label; new check of the defaults); `DryRun_Frontend_Languages.py` 121/121, `DryRun_Endpoints.py`
+98/98, `DryRun_All_Servers_Integrated_Cycle.py` completes, `DryRun_IOServer_Fault_Scenarios.py` 227/227 (Machine 2);
+catalogue tool: 298 texts, 0 without a translation in each language.

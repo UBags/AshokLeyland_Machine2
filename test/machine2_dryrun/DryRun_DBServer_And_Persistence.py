@@ -312,10 +312,13 @@ _d = P.DEFAULT_MACHINE_SETTINGS
 check(f"9 first settings row: the defaults ({_d['rotation_rpm']:g}, {_d['tightening_torque1_setpoint']:g}, {_d['tightening_torque2_setpoint']:g}, "
       f"rounds {_d['no_of_rotations_round1']:g} / {_d['no_of_rotations_round2']:g}, {_d['rotation_order_lhs']} / {_d['rotation_order_rhs']}, "
       f"'system (default)'; the Station 2 speeds not compared - their defaults are in the properties file since CHANGES 482 "
-      f"and a first row keeps the defaults of its day); a database created before 2026-11-01 has the earlier default 19 / 19 Nm: drop and recreate it",
-      tuple(v for k, v in zip(P.MACHINE_SETTINGS_KEYS + P.MACHINE_SETTINGS_CHOICE_KEYS, first) if k not in P.MACHINE_SETTINGS_SPEED_KEYS)
+      f"and a first row keeps the defaults of its day, so the orders of a row made before CHANGES 486 (CW.CCW / CW.CCW) "
+      f"pass too); a database created before 2026-11-01 has the earlier default 19 / 19 Nm: drop and recreate it",
+      tuple(v for k, v in zip(P.MACHINE_SETTINGS_KEYS, first) if k not in P.MACHINE_SETTINGS_SPEED_KEYS)
       + first[-1:] == tuple(float(_d[k]) for k in P.MACHINE_SETTINGS_KEYS if k not in P.MACHINE_SETTINGS_SPEED_KEYS)
-      + tuple(_d[k] for k in P.MACHINE_SETTINGS_CHOICE_KEYS) + ("system (default)",), str(first))
+      + ("system (default)",)
+      and tuple(first[len(P.MACHINE_SETTINGS_KEYS):-1]) in (tuple(_d[k] for k in P.MACHINE_SETTINGS_CHOICE_KEYS),
+                                                           ("CW.CCW", "CW.CCW")), str(first))
 _rng = P.SPEED_SETTING_RANGES
 check("9 (CHANGES 482) speed ranges / defaults from the properties file: initial tightening 15 - 30 (30), final 0.1 - 1.5 "
       "(1.0), changeover 0.1 - 2.0 (1.5), hub rotation 30 - 120 (60 / 60)",

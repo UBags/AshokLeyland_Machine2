@@ -1812,8 +1812,8 @@ MACHINE_SETTINGS_FIELDS = (
     ("rotation_rpm", N_("Rotation RPM (20 - 40)"), "int"),
     ("tightening_torque1_setpoint", N_("Tightening Torque 1 Setpoint, Nm (0.01 - 19.99)"), "decimal"),
     ("tightening_torque2_setpoint", N_("Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"), "decimal"),
-    ("no_of_rotations_round1", N_("No. of Rotations in 1st Round (1 - 4)"), "count"),
-    ("no_of_rotations_round2", N_("No. of Rotations in 2nd Round (1 - 4)"), "count"),
+    ("no_of_rotations_round1", N_("Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)"), "count"),   # CHANGES 486
+    ("no_of_rotations_round2", N_("Free Rotation Torque : No. of Rotations in 2nd Round (1 - 4)"), "count"),
     # Station 2 first tightening (CHANGES 474): nut runner fast, then slow past the changeover torque; hub rotation speed
     # before / after. Limits from persistence's MACHINE_SETTINGS_LIMITS / MACHINE_SETTINGS_BELOW; since CHANGES 482 the
     # ranges come from the properties file ({range} in the label is filled from them, fieldLabel) and every one takes up
@@ -2095,6 +2095,10 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
             return False
         model = models[0]
         current = getMachineSettings(db_name, model_name=model) or dict(DEFAULT_MACHINE_SETTINGS)
+        # width of the label column in characters (50 until CHANGES 486): the longest label in this language, at least 50
+        # - "Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)" is 61 and a 50-character column cut it
+        LABEL_CHARS = max([50, len(tr("Model"))] + [len(fieldLabel(k, lb)) for k, lb, _ in MACHINE_SETTINGS_FIELDS]
+                          + [len(tr(lb)) for _, lb in MACHINE_SETTINGS_CHOICE_FIELDS])
 
         def shown(key, kind):
             v = float(current.get(key, DEFAULT_MACHINE_SETTINGS[key]))
@@ -2110,7 +2114,7 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                     if changed else trf("Default settings for {model}", model=model))
 
         sg.theme('DarkBlue15')
-        rows = [[sg.Text(tr("Model"), size=(50, 1), font=16),
+        rows = [[sg.Text(tr("Model"), size=(LABEL_CHARS, 1), font=16),
                  sg.Combo(models, default_value=model, readonly=True, size=(12, 1), font=16, enable_events=True,
                           k="model_name")]]
         for key, label, kind in MACHINE_SETTINGS_FIELDS:
@@ -2123,13 +2127,14 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                                  size=(8, 1), font=16, k=key)
             else:
                 field = sg.Input(shown(key, kind), size=(10, 1), font=16, k=key)
-            rows.append([sg.Text(fieldLabel(key, label), size=(50, 1), font=16), field])
+            rows.append([sg.Text(fieldLabel(key, label), size=(LABEL_CHARS, 1), font=16), field])
         for key, label in MACHINE_SETTINGS_CHOICE_FIELDS:
-            rows.append([sg.Text(tr(label), size=(50, 1), font=16),
+            rows.append([sg.Text(tr(label), size=(LABEL_CHARS, 1), font=16),
                          sg.Combo(list(MACHINE_SETTINGS_CHOICES[key]), default_value=shownChoice(key), readonly=True,
                                   size=(8, 1), font=16, k=key)])
         for key, label in MACHINE_SETTINGS_FLAG_FIELDS:
-            rows.append([sg.Checkbox(tr(label), default=bool(current.get(key, False)), font=16, k=key)])
+            rows.append([sg.Checkbox(tr(label), default=bool(current.get(key, DEFAULT_MACHINE_SETTINGS_FLAGS[key])),
+                                     font=16, k=key)])
         layout = ([[sg.Text(tr("Machine Settings"), font=("Helvetica", 16, "bold"))],
                    [sg.Text(infoText(), font=12, size=(70, 1), k="info")],
                    [sg.HorizontalSeparator()]] + rows +
@@ -2168,7 +2173,7 @@ def updateMachineSettingsDialog(currentUser: str, currentRole: str, modal: bool 
                 for key, _ in MACHINE_SETTINGS_CHOICE_FIELDS:
                     window[key].update(shownChoice(key))
                 for key, _ in MACHINE_SETTINGS_FLAG_FIELDS:
-                    window[key].update(bool(current.get(key, False)))
+                    window[key].update(bool(current.get(key, DEFAULT_MACHINE_SETTINGS_FLAGS[key])))
                 continue
             if event == "Save":
                 settings, errors = parseMachineSettingsInputs(values)

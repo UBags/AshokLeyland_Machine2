@@ -218,7 +218,7 @@ No values or words are written on the pictures sent to the frontend (outlines on
   - `hub_and_disc_assembly_data`: one row per component.
   - `machine_settings`: append-only, per model; a model's latest row is in force for it. It includes the switch
     "Bypass Component Press and Second Tightening" (skips states 13–19; needs `PC_PLC_Skip_Second_Tightening` on the
-    PLC, else full run).
+    PLC, else full run) - on, and the RHS rotation order `CCW.CW`, for a model without settings (CHANGES 486).
     Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
     the changeover torque (Nm), written in state 2 to optional tags (Siemens DB101,R192 / R254 / R262 / R266 / R270 since CHANGES 482; a tag the
     PLC lacks is skipped, logged once) and stored with

@@ -151,8 +151,8 @@ msgstr ""
 msgid "Information"
 msgstr ""
 
-#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2133
-#: frontend/SimplePopups.py:2146
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2138
+#: frontend/SimplePopups.py:2151
 msgid "Machine Settings"
 msgstr ""
 
@@ -541,7 +541,7 @@ msgstr ""
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
 #: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
-#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2142
 msgid "Cancel"
 msgstr ""
 
@@ -925,11 +925,11 @@ msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr ""
 
 #: frontend/SimplePopups.py:1815
-msgid "No. of Rotations in 1st Round (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)"
 msgstr ""
 
 #: frontend/SimplePopups.py:1816
-msgid "No. of Rotations in 2nd Round (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 2nd Round (1 - 4)"
 msgstr ""
 
 #: frontend/SimplePopups.py:1821
@@ -1110,60 +1110,60 @@ msgstr ""
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr ""
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2100 frontend/SimplePopups.py:2117
+msgid "Model"
+msgstr ""
+
+#: frontend/SimplePopups.py:2112
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr ""
 
-#: frontend/SimplePopups.py:2110
+#: frontend/SimplePopups.py:2114
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr ""
 
-#: frontend/SimplePopups.py:2113
-msgid "Model"
-msgstr ""
-
-#: frontend/SimplePopups.py:2136
+#: frontend/SimplePopups.py:2141
 msgid "New settings apply from the next component of the chosen model."
 msgstr ""
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Save"
 msgstr ""
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Reset"
 msgstr ""
 
-#: frontend/SimplePopups.py:2139
+#: frontend/SimplePopups.py:2144
 msgid "Reboot Camera"
 msgstr ""
 
-#: frontend/SimplePopups.py:2140
+#: frontend/SimplePopups.py:2145
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr ""
 
-#: frontend/SimplePopups.py:2142
+#: frontend/SimplePopups.py:2147
 msgid "Split Pin and Washer Check"
 msgstr ""
 
-#: frontend/SimplePopups.py:2144
+#: frontend/SimplePopups.py:2149
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr ""
 
-#: frontend/SimplePopups.py:2184
+#: frontend/SimplePopups.py:2189
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
 "They apply from the next {model} component."
 msgstr ""
 
-#: frontend/SimplePopups.py:2186
+#: frontend/SimplePopups.py:2191
 msgid "Could not save the machine settings"
 msgstr ""
 
-#: frontend/SimplePopups.py:2189
+#: frontend/SimplePopups.py:2194
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr ""

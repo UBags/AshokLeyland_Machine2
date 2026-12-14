@@ -750,6 +750,12 @@ Append-only, per model (index `idx_machine_settings_model`): the latest `setting
 in force for it. Rows without a model (before 2026-11-08) are copied to every model that has none when the database
 is set up; a model with no row falls back to the latest such row.
 
+Defaults of a model with no row at all (`insertDefaultMachineSettings`, also shown by the Machine Settings dialog for
+such a model): RPM 30, torque setpoints 15 / 19, rounds 1 / 1, the speeds from the properties file, orders LHS `CW.CCW`
+/ RHS `CCW.CW` and the bypass switch **on** (CHANGES 486, Uddi 2026-12-14; before: RHS `CW.CCW`, bypass off). A model
+that already has a row keeps it. The two round counts are labelled "Free Rotation Torque : No. of Rotations in 1st / 2nd
+Round (1 - 4)" in the dialog (CHANGES 486; the dialog's label column is as wide as its longest label, at least 50).
+
 State 2 gives the PLC the rotation counts by the component's side (`rotationCountsForSide`): order `CW.CCW` ->
 `PC_PLC_NoOfRotation1CW` = round 1, `PC_PLC_NoOfRotation1CCW` = round 2; `CCW.CW` -> CCW = round 1, CW = round 2.
 Rows from before CHANGES §234 were migrated at set-up with round 1 = the CW count, round 2 = the CCW count and both

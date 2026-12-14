@@ -3007,12 +3007,14 @@ ROTATION_ORDER_CCW_FIRST = "CCW.CW"
 ROTATION_ORDERS = (ROTATION_ORDER_CW_FIRST, ROTATION_ORDER_CCW_FIRST)
 MACHINE_SETTINGS_CHOICES = {"rotation_order_lhs": ROTATION_ORDERS, "rotation_order_rhs": ROTATION_ORDERS}
 MACHINE_SETTINGS_CHOICE_KEYS = tuple(MACHINE_SETTINGS_CHOICES)
+# Defaults for a model without settings (CHANGES 486, Uddi 2026-12-14: RHS CCW.CW; LHS CW.CCW as before)
 DEFAULT_MACHINE_SETTINGS_CHOICES = {"rotation_order_lhs": ROTATION_ORDER_CW_FIRST,
-                                    "rotation_order_rhs": ROTATION_ORDER_CW_FIRST}
+                                    "rotation_order_rhs": ROTATION_ORDER_CCW_FIRST}
 # On / off settings (per model, like the others; not range-checked). bypass_press_and_tightening2: skip the bung, the
 # component press, the bung removal and the second tightening (written to the PLC as PC_PLC_Skip_Second_Tightening).
 MACHINE_SETTINGS_FLAGS = ("bypass_press_and_tightening2",)
-DEFAULT_MACHINE_SETTINGS_FLAGS = {"bypass_press_and_tightening2": False}
+# Default for a model without settings: bypassed (CHANGES 486, Uddi 2026-12-14; False before)
+DEFAULT_MACHINE_SETTINGS_FLAGS = {"bypass_press_and_tightening2": True}
 DEFAULT_MACHINE_SETTINGS = {"rotation_rpm": 30.0, "tightening_torque1_setpoint": 15.0,
                             "tightening_torque2_setpoint": 19.0, "no_of_rotations_round1": 1.0,
                             "no_of_rotations_round2": 1.0,
@@ -3098,7 +3100,9 @@ _SETTINGS_INSERT_PLACEHOLDERS = ", ".join(["%s"] * (len(MACHINE_SETTINGS_KEYS) +
 def insertDefaultMachineSettings(db_name: str) -> bool:
     """Give every model (settingsModelNames) a settings row if it has none: a copy of the latest row without a model
     (the one set for all models used before 2026-11-08), else the defaults (RPM 30, torque setpoints 15.0 / 19.0,
-    rotations 1 / 1, both orders CW.CCW). Called from setDatabaseName()."""
+    rotations 1 / 1, orders LHS CW.CCW / RHS CCW.CW since CHANGES 486). Either way the bypass switch is its default
+    (DEFAULT_MACHINE_SETTINGS_FLAGS: on since CHANGES 486). A model that already has a row keeps it.
+    Called from setDatabaseName()."""
     global schema_name
     aConnection = None
     try:
@@ -3108,7 +3112,7 @@ def insertDefaultMachineSettings(db_name: str) -> bool:
                         f"FROM {schema_name}.machine_settings "
                         f"WHERE model_name IS NULL ORDER BY setting_id DESC LIMIT 1;")
         legacy = aCursor.fetchone()
-        flags = dict(DEFAULT_MACHINE_SETTINGS_FLAGS)          # a new model: no bypass
+        flags = dict(DEFAULT_MACHINE_SETTINGS_FLAGS)          # a new model: bypassed (CHANGES 486)
         if legacy is not None:
             values = dict(zip(MACHINE_SETTINGS_KEYS, (float(v) for v in legacy[:len(MACHINE_SETTINGS_KEYS)])))
             values.update(zip(MACHINE_SETTINGS_CHOICE_KEYS, legacy[len(MACHINE_SETTINGS_KEYS):]))

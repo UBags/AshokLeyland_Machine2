@@ -153,8 +153,8 @@ msgstr "रिपोर्ट"
 msgid "Information"
 msgstr "जानकारी"
 
-#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2133
-#: frontend/SimplePopups.py:2146
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2138
+#: frontend/SimplePopups.py:2151
 msgid "Machine Settings"
 msgstr "मशीन सेटिंग्स"
 
@@ -568,7 +568,7 @@ msgstr "Redis डेटा संग्रहीत नहीं कर रह�
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
 #: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
-#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2142
 msgid "Cancel"
 msgstr "रद्द करें"
 
@@ -969,12 +969,12 @@ msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr "टाइटनिंग टॉर्क 2 सेटपॉइंट, Nm (0.01 - 19.99)"
 
 #: frontend/SimplePopups.py:1815
-msgid "No. of Rotations in 1st Round (1 - 4)"
-msgstr "पहले राउंड में रोटेशन की संख्या (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)"
+msgstr "फ्री रोटेशन टॉर्क : पहले राउंड में रोटेशन की संख्या (1 - 4)"
 
 #: frontend/SimplePopups.py:1816
-msgid "No. of Rotations in 2nd Round (1 - 4)"
-msgstr "दूसरे राउंड में रोटेशन की संख्या (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 2nd Round (1 - 4)"
+msgstr "फ्री रोटेशन टॉर्क : दूसरे राउंड में रोटेशन की संख्या (1 - 4)"
 
 #: frontend/SimplePopups.py:1821
 #, python-brace-format
@@ -1174,49 +1174,49 @@ msgstr "केवल एडमिनिस्ट्रेटर या सुप
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "प्रॉपर्टीज़ फ़ाइल के qrcode.partmapping.N में कोई मॉडल नहीं मिला"
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2100 frontend/SimplePopups.py:2117
+msgid "Model"
+msgstr "मॉडल"
+
+#: frontend/SimplePopups.py:2112
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model} के लिए {since} से लागू ({user} द्वारा सेट)"
 
-#: frontend/SimplePopups.py:2110
+#: frontend/SimplePopups.py:2114
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model} के लिए डिफ़ॉल्ट सेटिंग्स"
 
-#: frontend/SimplePopups.py:2113
-msgid "Model"
-msgstr "मॉडल"
-
-#: frontend/SimplePopups.py:2136
+#: frontend/SimplePopups.py:2141
 msgid "New settings apply from the next component of the chosen model."
 msgstr "नई सेटिंग्स चुने गए मॉडल के अगले कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Save"
 msgstr "सहेजें"
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Reset"
 msgstr "रीसेट करें"
 
-#: frontend/SimplePopups.py:2139
+#: frontend/SimplePopups.py:2144
 msgid "Reboot Camera"
 msgstr "कैमरा रीबूट करें"
 
-#: frontend/SimplePopups.py:2140
+#: frontend/SimplePopups.py:2145
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "केवल कंपोनेंट्स के बीच; अंतिम पुष्टि के लिए पासवर्ड फिर से पूछा जाएगा।"
 
-#: frontend/SimplePopups.py:2142
+#: frontend/SimplePopups.py:2147
 msgid "Split Pin and Washer Check"
 msgstr "स्प्लिट पिन और वॉशर जाँच"
 
-#: frontend/SimplePopups.py:2144
+#: frontend/SimplePopups.py:2149
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr "हर मॉडल पर तुरंत लागू; हर शुरुआत पर फिर से बंद। पासवर्ड फिर से पूछा जाएगा।"
 
-#: frontend/SimplePopups.py:2184
+#: frontend/SimplePopups.py:2189
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1225,11 +1225,11 @@ msgstr ""
 "{model} के लिए मशीन सेटिंग्स सहेजी गईं।\n"
 "ये अगले {model} कंपोनेंट से लागू होंगी।"
 
-#: frontend/SimplePopups.py:2186
+#: frontend/SimplePopups.py:2191
 msgid "Could not save the machine settings"
 msgstr "मशीन सेटिंग्स सहेजी नहीं जा सकीं"
 
-#: frontend/SimplePopups.py:2189
+#: frontend/SimplePopups.py:2194
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "मशीन सेटिंग्स: {error}"

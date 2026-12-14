@@ -153,8 +153,8 @@ msgstr "அறிக்கை"
 msgid "Information"
 msgstr "தகவல்"
 
-#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2133
-#: frontend/SimplePopups.py:2146
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2138
+#: frontend/SimplePopups.py:2151
 msgid "Machine Settings"
 msgstr "இயந்திர அமைப்புகள்"
 
@@ -569,7 +569,7 @@ msgstr "Redis தரவைச் சேமிக்கவில்லை: PC-ஐ
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
 #: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
-#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2142
 msgid "Cancel"
 msgstr "ரத்து"
 
@@ -970,12 +970,12 @@ msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr "இறுக்கும் டார்க் 2 செட்பாயிண்ட், Nm (0.01 - 19.99)"
 
 #: frontend/SimplePopups.py:1815
-msgid "No. of Rotations in 1st Round (1 - 4)"
-msgstr "1வது சுற்றில் சுழற்சிகளின் எண்ணிக்கை (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)"
+msgstr "தடையற்ற சுழற்சி டார்க் : 1வது சுற்றில் சுழற்சிகளின் எண்ணிக்கை (1 - 4)"
 
 #: frontend/SimplePopups.py:1816
-msgid "No. of Rotations in 2nd Round (1 - 4)"
-msgstr "2வது சுற்றில் சுழற்சிகளின் எண்ணிக்கை (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 2nd Round (1 - 4)"
+msgstr "தடையற்ற சுழற்சி டார்க் : 2வது சுற்றில் சுழற்சிகளின் எண்ணிக்கை (1 - 4)"
 
 #: frontend/SimplePopups.py:1821
 #, python-brace-format
@@ -1177,49 +1177,49 @@ msgstr "நிர்வாகி அல்லது சூப்பர்வை�
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "properties கோப்பின் qrcode.partmapping.N-இல் மாடல்கள் இல்லை"
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2100 frontend/SimplePopups.py:2117
+msgid "Model"
+msgstr "மாடல்"
+
+#: frontend/SimplePopups.py:2112
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model}-க்கு {since} முதல் நடைமுறையில் ({user} அமைத்தது)"
 
-#: frontend/SimplePopups.py:2110
+#: frontend/SimplePopups.py:2114
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model}-க்கான இயல்புநிலை அமைப்புகள்"
 
-#: frontend/SimplePopups.py:2113
-msgid "Model"
-msgstr "மாடல்"
-
-#: frontend/SimplePopups.py:2136
+#: frontend/SimplePopups.py:2141
 msgid "New settings apply from the next component of the chosen model."
 msgstr "புதிய அமைப்புகள் தேர்ந்தெடுத்த மாடலின் அடுத்த பாகத்திலிருந்து பொருந்தும்."
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Save"
 msgstr "சேமி"
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Reset"
 msgstr "மீட்டமை"
 
-#: frontend/SimplePopups.py:2139
+#: frontend/SimplePopups.py:2144
 msgid "Reboot Camera"
 msgstr "கேமராவை மறுதொடக்கம் செய்"
 
-#: frontend/SimplePopups.py:2140
+#: frontend/SimplePopups.py:2145
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "பாகங்களுக்கு இடையில் மட்டும்; இறுதி உறுதிப்படுத்தலாக கடவுச்சொல் மீண்டும் கேட்கப்படும்."
 
-#: frontend/SimplePopups.py:2142
+#: frontend/SimplePopups.py:2147
 msgid "Split Pin and Washer Check"
 msgstr "ஸ்ப்ளிட் பின் மற்றும் வாஷர் சோதனை"
 
-#: frontend/SimplePopups.py:2144
+#: frontend/SimplePopups.py:2149
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr "எல்லா மாடல்களுக்கும் உடனே பொருந்தும்; ஒவ்வொரு தொடக்கத்திலும் மீண்டும் நிறுத்தம். கடவுச்சொல் மீண்டும் கேட்கப்படும்."
 
-#: frontend/SimplePopups.py:2184
+#: frontend/SimplePopups.py:2189
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1228,11 +1228,11 @@ msgstr ""
 "{model}-க்கான இயந்திர அமைப்புகள் சேமிக்கப்பட்டன.\n"
 "அவை அடுத்த {model} பாகத்திலிருந்து பொருந்தும்."
 
-#: frontend/SimplePopups.py:2186
+#: frontend/SimplePopups.py:2191
 msgid "Could not save the machine settings"
 msgstr "இயந்திர அமைப்புகளைச் சேமிக்க முடியவில்லை"
 
-#: frontend/SimplePopups.py:2189
+#: frontend/SimplePopups.py:2194
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "இயந்திர அமைப்புகள்: {error}"

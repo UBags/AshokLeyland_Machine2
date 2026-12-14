@@ -153,8 +153,8 @@ msgstr "నివేదిక"
 msgid "Information"
 msgstr "సమాచారం"
 
-#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2133
-#: frontend/SimplePopups.py:2146
+#: frontend/AshokLeylandFrontEnd.py:839 frontend/AshokLeylandFrontEnd.py:844 frontend/SimplePopups.py:2138
+#: frontend/SimplePopups.py:2151
 msgid "Machine Settings"
 msgstr "యంత్ర సెట్టింగ్‌లు"
 
@@ -570,7 +570,7 @@ msgstr "Redis డేటాను నిల్వ చేయడం లేదు: P
 #: frontend/SimplePopups.py:159 frontend/SimplePopups.py:209 frontend/SimplePopups.py:265 frontend/SimplePopups.py:515
 #: frontend/SimplePopups.py:604 frontend/SimplePopups.py:929 frontend/SimplePopups.py:1034 frontend/SimplePopups.py:1050
 #: frontend/SimplePopups.py:1153 frontend/SimplePopups.py:1165 frontend/SimplePopups.py:1233 frontend/SimplePopups.py:1360
-#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:1374 frontend/SimplePopups.py:2142
 msgid "Cancel"
 msgstr "రద్దు"
 
@@ -971,12 +971,12 @@ msgid "Tightening Torque 2 Setpoint, Nm (0.01 - 19.99)"
 msgstr "బిగించే టార్క్ 2 సెట్‌పాయింట్, Nm (0.01 - 19.99)"
 
 #: frontend/SimplePopups.py:1815
-msgid "No. of Rotations in 1st Round (1 - 4)"
-msgstr "1వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 1st Round (1 - 4)"
+msgstr "స్వేచ్ఛా భ్రమణ టార్క్ : 1వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
 
 #: frontend/SimplePopups.py:1816
-msgid "No. of Rotations in 2nd Round (1 - 4)"
-msgstr "2వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
+msgid "Free Rotation Torque : No. of Rotations in 2nd Round (1 - 4)"
+msgstr "స్వేచ్ఛా భ్రమణ టార్క్ : 2వ రౌండ్‌లో భ్రమణాల సంఖ్య (1 - 4)"
 
 #: frontend/SimplePopups.py:1821
 #, python-brace-format
@@ -1176,49 +1176,49 @@ msgstr "అడ్మినిస్ట్రేటర్ లేదా సూప�
 msgid "No models found in qrcode.partmapping.N of the properties file"
 msgstr "ప్రాపర్టీస్ ఫైల్‌లోని qrcode.partmapping.Nలో మోడళ్లు కనబడలేదు"
 
-#: frontend/SimplePopups.py:2108
+#: frontend/SimplePopups.py:2100 frontend/SimplePopups.py:2117
+msgid "Model"
+msgstr "మోడల్"
+
+#: frontend/SimplePopups.py:2112
 #, python-brace-format
 msgid "In force for {model} since {since} (set by {user})"
 msgstr "{model} కోసం {since} నుండి అమలులో ఉంది ({user} సెట్ చేశారు)"
 
-#: frontend/SimplePopups.py:2110
+#: frontend/SimplePopups.py:2114
 #, python-brace-format
 msgid "Default settings for {model}"
 msgstr "{model} కోసం డిఫాల్ట్ సెట్టింగ్‌లు"
 
-#: frontend/SimplePopups.py:2113
-msgid "Model"
-msgstr "మోడల్"
-
-#: frontend/SimplePopups.py:2136
+#: frontend/SimplePopups.py:2141
 msgid "New settings apply from the next component of the chosen model."
 msgstr "కొత్త సెట్టింగ్‌లు ఎంచుకున్న మోడల్ యొక్క తదుపరి కాంపోనెంట్ నుండి వర్తిస్తాయి."
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Save"
 msgstr "సేవ్ చేయండి"
 
-#: frontend/SimplePopups.py:2137
+#: frontend/SimplePopups.py:2142
 msgid "Reset"
 msgstr "రీసెట్"
 
-#: frontend/SimplePopups.py:2139
+#: frontend/SimplePopups.py:2144
 msgid "Reboot Camera"
 msgstr "కెమెరా రీబూట్"
 
-#: frontend/SimplePopups.py:2140
+#: frontend/SimplePopups.py:2145
 msgid "Only between components; the password is asked again as the final confirmation."
 msgstr "కాంపోనెంట్ల మధ్య మాత్రమే; చివరి నిర్ధారణగా పాస్‌వర్డ్ మళ్ళీ అడుగుతారు."
 
-#: frontend/SimplePopups.py:2142
+#: frontend/SimplePopups.py:2147
 msgid "Split Pin and Washer Check"
 msgstr "స్ప్లిట్ పిన్ మరియు వాషర్ తనిఖీ"
 
-#: frontend/SimplePopups.py:2144
+#: frontend/SimplePopups.py:2149
 msgid "Applies at once to every model; OFF again at every start. The password is asked again."
 msgstr "ప్రతి మోడల్‌కు వెంటనే వర్తిస్తుంది; ప్రతి ప్రారంభంలో మళ్ళీ ఆఫ్. పాస్‌వర్డ్ మళ్ళీ అడుగుతారు."
 
-#: frontend/SimplePopups.py:2184
+#: frontend/SimplePopups.py:2189
 #, python-brace-format
 msgid ""
 "Machine settings for {model} saved.\n"
@@ -1227,11 +1227,11 @@ msgstr ""
 "{model} కోసం యంత్ర సెట్టింగ్‌లు సేవ్ చేయబడ్డాయి.\n"
 "అవి తదుపరి {model} కాంపోనెంట్ నుండి వర్తిస్తాయి."
 
-#: frontend/SimplePopups.py:2186
+#: frontend/SimplePopups.py:2191
 msgid "Could not save the machine settings"
 msgstr "యంత్ర సెట్టింగ్‌లను సేవ్ చేయలేకపోయాం"
 
-#: frontend/SimplePopups.py:2189
+#: frontend/SimplePopups.py:2194
 #, python-brace-format
 msgid "Machine settings: {error}"
 msgstr "యంత్ర సెట్టింగ్‌లు: {error}"

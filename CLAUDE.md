@@ -118,6 +118,9 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   write to the C stderr - in the Nuitka exe its Indic-font warnings there ended the frontend (0xC0000409 in
   ucrtbase.dll; English never warns, PyCharm never crashed). A new PySide6 process must install the handler too.
 - `cycle.settings.source=database` on both machines: state-2 settings come from `machine_settings` (per model).
+  Defaults for a model without settings (CHANGES 486, Uddi 2026-12-14): bypass **on**, rotation order LHS `CW.CCW` / RHS
+  `CCW.CW` (`DEFAULT_MACHINE_SETTINGS_FLAGS` / `_CHOICES`); existing rows are kept. The round counts are labelled "Free
+  Rotation Torque : No. of Rotations in 1st / 2nd Round (1 - 4)".
 - Camera reboot (CHANGES 177): Machine Settings -> Reboot Camera (only at READ_QR_CODE; `machine.settings.password` again
   as the final confirmation) -> `utils/CameraReboot.py`, ISAPI `PUT /ISAPI/System/reboot`, digest auth with the camera
   uid / pwd. With Position Camera (below) the frontend's only camera calls; the camera server just reconnects.

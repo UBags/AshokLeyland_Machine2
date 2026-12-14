@@ -514,10 +514,17 @@ def driver():
               and _lbl["torque_for_speed_changeover"] == "Speed Changeover Torque, Nm (0.1 - 2, < Torque 1)"
               and _lbl["final_hub_rotation_speed"] == "Final Hub Rotation Speed, rpm (30 - 120)", str(_lbl))
         _cur = dict(P.DEFAULT_MACHINE_SETTINGS)
-        _lines = SP.machineSettingsChanges(dict(_cur, rotation_order_rhs="CCW.CW", no_of_rotations_round2=3.0), _cur)
-        check("F6 the changes listed at Save include a changed order and round", len(_lines) == 2
-              and any("RHS" in x and "CW.CCW -> CCW.CW" in x for x in _lines) and any("2nd Round" in x for x in _lines),
-              str(_lines))
+        _lines = SP.machineSettingsChanges(dict(_cur, rotation_order_rhs="CW.CCW", no_of_rotations_round2=3.0), _cur)
+        check("F6 the changes listed at Save include a changed order and round (CHANGES 486: from the RHS default "
+              "CCW.CW; the round's label 'Free Rotation Torque : ...')", len(_lines) == 2
+              and any("RHS" in x and "CCW.CW -> CW.CCW" in x for x in _lines)
+              and any(x.startswith("Free Rotation Torque : No. of Rotations in 2nd Round") for x in _lines), str(_lines))
+        check("F6 (CHANGES 486) defaults for a model without settings: bypassed, LHS CW.CCW, RHS CCW.CW",
+              P.DEFAULT_MACHINE_SETTINGS_FLAGS == {"bypass_press_and_tightening2": True}
+              and P.DEFAULT_MACHINE_SETTINGS["rotation_order_lhs"] == "CW.CCW"
+              and P.DEFAULT_MACHINE_SETTINGS["rotation_order_rhs"] == "CCW.CW",
+              f"{P.DEFAULT_MACHINE_SETTINGS_FLAGS} {P.DEFAULT_MACHINE_SETTINGS['rotation_order_lhs']} "
+              f"{P.DEFAULT_MACHINE_SETTINGS['rotation_order_rhs']}")
         # ---------------- F6b (CHANGES 481) ----------------
         print("\n=== F6b. Machine Settings -> Position Camera -> Move to Preset 1 / 2 / 3 ===", flush=True)
         import frontend.AshokLeylandFrontEnd as FEM
