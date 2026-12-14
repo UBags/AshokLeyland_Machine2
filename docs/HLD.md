@@ -220,7 +220,7 @@ No values or words are written on the pictures sent to the frontend (outlines on
     "Bypass Component Press and Second Tightening" (skips states 13–19; needs `PC_PLC_Skip_Second_Tightening` on the
     PLC, else full run) - on, and the RHS rotation order `CCW.CW`, for a model without settings (CHANGES 486).
     Since CHANGES 474 also the Station 2 first tightening speeds (initial / final nut runner and hub rotation, rpm) and
-    the changeover torque (Nm), written in state 2 to optional tags (Siemens DB101,R192 / R254 / R262 / R266 / R270 since CHANGES 482; a tag the
+    the changeover torque (Nm), written in state 2 to optional tags (Siemens DB101,LR192 / LR254 / R262 / R266 / R270 since CHANGES 482 / 487; a tag the
     PLC lacks is skipped, logged once) and stored with
     each component's record (`setting_*`, so in the CSV export and the web service).
   - PLC alarms (CHANGES 483; CHANGES 475's `plc_alarm_tags` dropped): the PLC raises one alarm bit

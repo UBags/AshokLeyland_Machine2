@@ -1487,13 +1487,14 @@ def run_station2_speeds():
           and not (set(SPEED_TAGS) & set(IOServer.requiredTagNames().values())), str(SPEED_TAGS))
     use_machine_settings("Test", model_name="DOST", **DOSTV)
     use_machine_settings("Test", model_name="DOSTPLUS", **PLUSV)
-    # Siemens: the addresses of IOServerProperties.yaml (CHANGES 482: DB101,R192 / R254 / R262 / R266 / R270)
+    # Siemens: the addresses of IOServerProperties.yaml (CHANGES 482: DB101,R192 / R254 / R262 / R266 / R270; CHANGES 487:
+    # the two tightening speeds are LREAL in the PLC - LR192 / LR254)
     if VENDOR == "allenbradley":
         ADDR = {t: f"DB101,R{260 + 4 * i}" for i, t in enumerate(SPEED_TAGS)}
     else:
         ADDR = {t: io.dataIOForWrites._backend._tagmap[t][0] for t in SPEED_TAGS}
         check("P0 Siemens: the 5 tags have the addresses given on 2026-12-13 (CHANGES 482)",
-              [ADDR[t] for t in SPEED_TAGS] == ["DB101,R192", "DB101,R254", "DB101,R266", "DB101,R270", "DB101,R262"],
+              [ADDR[t] for t in SPEED_TAGS] == ["DB101,LR192", "DB101,LR254", "DB101,R266", "DB101,R270", "DB101,R262"],
               str(ADDR))
     name = {a: t for t, a in ADDR.items()}
 

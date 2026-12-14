@@ -551,14 +551,16 @@ On the laptop (PowerShell, from the repo): `python test\machine2_dryrun\DryRun_I
 and `python test\machine2_dryrun\DryRun_DBServer_And_Persistence.py` (section 9) - every check PASS.
 
 On the plant PC with the new exe:
-1. Since CHANGES 482 the five have addresses (DB101,R192 / R254 / R262 / R266 / R270): no "Optional tag ... not
+1. Since CHANGES 482 the five have addresses (DB101,LR192 / LR254 since CHANGES 487 - LREAL in the PLC - / R262 / R266 /
+   R270); on the HMI the initial speed reads 30 (not 4 294 967 296), the final 1.0: no "Optional tag ... not
    written" line for them. At the first start with this exe the log has "Machine settings for DOST / DOSTPLUS ...:
    final_tightening_speed 20 -> 1, torque_for_speed_changeover 3 -> 1.5 (outside the ranges of the properties file)".
 2. Machine Settings (DOST, then DOSTPLUS): the five fields show 30.00 / 1.00 / 60.00 / 60.00 / 1.50 with the ranges
    15 - 30, 0.1 - 1.5, 30 - 120, 30 - 120, 0.1 - 2 in their labels; out-of-range values, a final
    tightening speed not below the initial one, a changeover torque not below Torque 1 are refused with a message; a valid
    change is saved and shown again on reopening.
-3. The five addresses are in `IOServerProperties.yaml` (Real in the PLC; the file is next to the exe): the "Wrote cycle settings to PLC for ..." line lists the five tags with the
+3. The five addresses are in `IOServerProperties.yaml` (the two tightening speeds LReal, the other three Real in the PLC; the file is
+   `MainProgram.dist\costhetaio\siemens\IOServerProperties.yaml`): the "Wrote cycle settings to PLC for ..." line lists the five tags with the
    model's values; the PLC (TIA watch table) holds them before QRCodeCheckOK; the nut runner and hub change speed at the
    changeover torque in the first tightening.
 4. The component's record (CSV export / web service): the five `setting_*` columns hold the values written.

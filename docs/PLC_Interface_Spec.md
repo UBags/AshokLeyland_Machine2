@@ -49,8 +49,8 @@ Out of scope: the vision algorithms, the database, and the frontend. See `HLD.md
 | `PC_PLC_RotationRPM` | DB101,LR96 | lreal | 20–40 | Rotation speed |
 | `PC_PLC_NoOfRotation1CW` | DB101,LR120 | lreal | 1 to 4 | Clockwise rotations |
 | `PC_PLC_NoOfRotation1CCW` | DB101,LR144 | lreal | 1 to 4 | Counter-clockwise rotations |
-| `PC_PLC_Initial_Tightening_Speed` | DB101,R192 (CHANGES §482) | float | 15–30 rpm (default 30) | Station 2 first tightening: nut runner speed until the torque reaches the changeover torque |
-| `PC_PLC_Final_Tightening_Speed` | DB101,R254 | float | 0.1–1.5 rpm (default 1.0), below the initial speed | Nut runner speed after the changeover torque |
+| `PC_PLC_Initial_Tightening_Speed` | DB101,LR192 (CHANGES §482, §487) | lreal | 15–30 rpm (default 30) | Station 2 first tightening: nut runner speed until the torque reaches the changeover torque |
+| `PC_PLC_Final_Tightening_Speed` | DB101,LR254 (§487) | lreal | 0.1–1.5 rpm (default 1.0), below the initial speed | Nut runner speed after the changeover torque |
 | `PC_PLC_Initial_Hub_Rotation_Speed` | DB101,R266 | float | 30–120 rpm (default 60) | Hub rotation speed during the first tightening, before the changeover torque |
 | `PC_PLC_Final_Hub_Rotation_Speed` | DB101,R270 | float | 30–120 rpm (default 60) | Hub rotation speed after the changeover torque |
 | `PC_PLC_Torque_Value_For_Speed_Changeover` | DB101,R262 | float | 0.1–2.0 Nm (default 1.5), below Torque 1 setpoint | Torque at which both speeds change over |
@@ -62,8 +62,8 @@ CW = round 2. Example: LHS, `CW.CCW`, round 1 = 1, round 2 = 2 -> CW 1, CCW 2. T
 The settings come from the latest `machine_settings` row of the QR code's model (settings are kept per model).
 
 **Station 2 first tightening speeds (CHANGES §474, 2026-12-12).** The five speed / changeover tags are optional, like
-`PC_PLC_CycleAborted`. On Siemens they have addresses since CHANGES §482 (DB101,R192 / R254 / R262 / R266 / R270 in
-`IOServerProperties.yaml`, Real in the PLC), so they are written and read back with the other settings every cycle. On
+`PC_PLC_CycleAborted`. On Siemens they have addresses since CHANGES §482 (DB101,LR192 / LR254 - LReal - / R262 / R266 / R270 in
+`IOServerProperties.yaml`; the two tightening speeds LReal, the other three Real in the PLC - CHANGES §487), so they are written and read back with the other settings every cycle. On
 Allen-Bradley (REAL tags in the controller) a tag the controller lacks is not written (logged once) and the IOServer
 runs without it. Where present, a
 failed write is logged and shown, and the cycle goes ahead with what the PLC holds (as for the other settings, not

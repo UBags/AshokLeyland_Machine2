@@ -303,8 +303,8 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (`machine.settings.<setting>.min / .max / .default`, 2 decimals): `initial_tightening_speed` 15 - 30 rpm (30),
   `final_tightening_speed` 0.1 - 1.5 (1.0, below the initial), `torque_for_speed_changeover` 0.1 - 2.0 Nm (1.5, below
   Torque 1 setpoint), `initial_hub_rotation_speed` / `final_hub_rotation_speed` 30 - 120 (60 / 60); for the first
-  tightening only; rotation RPM stays the Station 3 free rotation's. Siemens addresses DB101,R192 / R254 / R262 / R266 /
-  R270. At every start a model whose settings in force lie outside the ranges gets a corrective row (defaults) and the
+  tightening only; rotation RPM stays the Station 3 free rotation's. Siemens addresses DB101,LR192 / LR254 (LREAL in the PLC, CHANGES 487: a
+  REAL written there showed 30.0 as 4 294 967 296 on the HMI) / R262 / R266 / R270. At every start a model whose settings in force lie outside the ranges gets a corrective row (defaults) and the
   range CHECKs are re-made from the properties (NOT VALID). Checked in persistence, the frontend dialog (labels show the
   ranges) and by CHECK constraints; written in state 2 to the optional
   tags `PC_PLC_Initial_Tightening_Speed`, `PC_PLC_Final_Tightening_Speed`, `PC_PLC_Initial_Hub_Rotation_Speed`,

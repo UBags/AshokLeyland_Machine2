@@ -11721,3 +11721,17 @@ first row of either day's orders); `DryRun_FEServer_Cycles.py` 197/197 both fold
 default, the new label; new check of the defaults); `DryRun_Frontend_Languages.py` 121/121, `DryRun_Endpoints.py`
 98/98, `DryRun_All_Servers_Integrated_Cycle.py` completes, `DryRun_IOServer_Fault_Scenarios.py` 227/227 (Machine 2);
 catalogue tool: 298 texts, 0 without a translation in each language.
+
+## 487. Initial / final tightening speeds are LREAL in the PLC: DB101,LR192 / LR254 (2026-12-14)
+
+Uddi (10:30): the HMI showed the initial tightening speed 30.0 as a 10-digit number. Cause: the PLC declares the two
+tightening speeds as LReal (8 bytes; the gaps 192 -> 200 and 254 -> 262 are 8 bytes), the PC wrote a REAL (4 bytes):
+`41 F0 00 00` read as an LReal = 4 294 967 296 - the exact value on the HMI (10:34). The read-back could not see it (the
+same 4 bytes read back as a REAL = 30.0). `IOServerProperties.yaml`: `PC_PLC_Initial_Tightening_Speed` DB101,LR192,
+`PC_PLC_Final_Tightening_Speed` DB101,LR254 (pyS7: LREAL, 30.0 sent as `40 3E 00 00 00 00 00 00`); the changeover
+torque and the two hub speeds stay REAL (R262 / R266 / R270). No code change (`LR` was supported); the properties files
+hold no addresses - unchanged. Fault scenario P0 expects the new addresses. Docs: CLAUDE.md, HLD, PLC spec, plant
+document.
+
+Run: the tag map loads (types, no overlaps), `DryRun_PLCDataIO.py` 47/47, `DryRun_PLC_Alarms.py` 47/47; the fault
+scenarios not waited for (Uddi: issue without testing).

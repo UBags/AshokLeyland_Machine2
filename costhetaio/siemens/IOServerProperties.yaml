@@ -48,8 +48,8 @@ tags:
   PC_PLC_NoOfRotation1CW:                    { address: "DB101,LR120", type: float,  dir: w }   # 1 to 4 (LREAL)
   # Station 2 first tightening (CHANGES 474), REAL, from machine_settings; addresses given by Uddi 2026-12-13 (CHANGES 482).
   # Ranges / defaults: machine.settings.<setting>.min / .max / .default in the properties file.
-  PC_PLC_Initial_Tightening_Speed:           { address: "DB101,R192",  type: float,  dir: w }   # rpm
-  PC_PLC_Final_Tightening_Speed:             { address: "DB101,R254",  type: float,  dir: w }   # rpm, < initial
+  PC_PLC_Initial_Tightening_Speed:           { address: "DB101,LR192", type: float,  dir: w }   # rpm (LREAL in the PLC, CHANGES 487)
+  PC_PLC_Final_Tightening_Speed:             { address: "DB101,LR254", type: float,  dir: w }   # rpm, < initial (LREAL, CHANGES 487)
   PC_PLC_Torque_Value_For_Speed_Changeover:  { address: "DB101,R262",  type: float,  dir: w }   # Nm, < torque 1
   PC_PLC_Initial_Hub_Rotation_Speed:         { address: "DB101,R266",  type: float,  dir: w }   # rpm
   PC_PLC_Final_Hub_Rotation_Speed:           { address: "DB101,R270",  type: float,  dir: w }   # rpm
