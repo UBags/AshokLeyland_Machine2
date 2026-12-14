@@ -11742,3 +11742,9 @@ Uddi (11:20): `wavs/ok_sound.wav` now 1.00 s - 0.25 s silence, the first 0.50 s 
 attack kept; a 30 ms cosine fade at the end so it stops without a click), 0.25 s silence. 16-bit PCM, 44.1 kHz stereo,
 peak -4.2 dB as before. Measured: audible 0.50 s from 0.25 s. The 477 file (1.62 s, ~0.94 s heard) kept as
 `wavs/ok_sound_1620ms_mp3.wav`. No code change (the heartbeat server plays `wavs/ok_sound.wav`).
+
+## 489. OK beep shorter still: 0.4 s heard, 0.7 s file (2026-12-14)
+
+Uddi (11:53): `wavs/ok_sound.wav` now 0.70 s - 0.15 s silence, the first 0.40 s of CHANGES 477's 990 Hz tone (own
+attack, 30 ms cosine fade at the end), 0.15 s silence; 16-bit PCM, 44.1 kHz stereo, peak -4.2 dB. Measured: audible
+0.40 s from 0.15 s. CHANGES 488's file kept as `wavs/ok_sound_1000ms.wav`. No code change.
