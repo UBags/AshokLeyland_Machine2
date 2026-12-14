@@ -11759,3 +11759,19 @@ logged (WARNING `PLC alarm raised: <points>` / INFO `PLC alarm dismissed`, both 
 line now says how long the alarm was raised (`PLC alarm dismissed after 2.0 s`).
 
 Run: fault scenarios Q (Machine 2) 5/5 - the four lines seen; `DryRun_PLC_Alarms.py` 47/47.
+
+## 491. Tile pictures keep their aspect ratio (2026-12-14)
+
+Uddi: in the 10-tile grid (CHANGES 476 / 480) the pictures in some tiles looked squeezed or stretched. Cause:
+`CosThetaOutcomeContainer.setImage` (newwidgets) scaled every picture to the image label's size with
+`IgnoreAspectRatio` - in every grid; the 10-tile grid's wider tiles only made it visible. `setBackgroundAndResult`
+did the same.
+
+Now: the picture is kept as received (`_picturePixmap`) and fitted with `KeepAspectRatio` (`_fitPicture`), again when
+the tile resizes (a grid switch after a picture is shown); the area it does not fill is dark (`pictureImageStylesheet`,
+#1E1E1E, same border and padding as the empty tile). Hint, number, two-line and bypassed displays drop the kept picture.
+`setBackgroundAndResult` passes the picture through unscaled. Only the frontend; pictures, records and the DB unchanged.
+
+Run: offscreen tile 1280 x 720 picture in 390 x 206 / 240 x 206 / 390 x 124 areas -> 366 x 206 / 240 x 135 /
+220 x 124 (ratio 1.774 - 1.778), refitted after a resize, dropped by setDefault; `DryRun_FEServer_Cycles` 192/192,
+`DryRun_Frontend_Languages` 121/121 (Machine 2).

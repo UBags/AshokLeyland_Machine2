@@ -8,7 +8,7 @@ from multimethod import multimethod
 from frontend.CosThetaMonitorDimensions import getAppInstance, populateMonitorDimensions
 from frontend.CosThetaStylesheets import okLabelStylesheet, notokLabelStylesheet, noResultLabelStylesheet, \
     outcomeLabelStylesheet, titleLabelStylesheet, emptyImageStylesheet, numberDisplayStylesheet, \
-    bypassedLabelStylesheet, BYPASSED_TEXT, bypassedImageStylesheet
+    bypassedLabelStylesheet, BYPASSED_TEXT, bypassedImageStylesheet, pictureImageStylesheet
 from numpy import ndarray
 from typing import Union
 import frontend.frontendutils.CosThetaLabelUtils  # noqa: F401 - its stylesheets are the CosThetaStylesheets ones (imported above); kept for its import-time effects
@@ -68,6 +68,7 @@ class CosThetaOutcomeContainer(QFrame):
 
         self.image_label = QLabel(tr(imageHint))  # Image label
         self._showingHint = True              # the image label shows the hint (re-shown in a new language)
+        self._picturePixmap = None            # the picture as received, kept to fit it again when the tile resizes
         self._displayText = None              # the text in the number display (re-shown in a new language)
         self._twoLineArgs = None              # the last two-line display (its second line is a text)
         self.image_label.setContentsMargins(0,0,0,0)
@@ -240,14 +241,26 @@ class CosThetaOutcomeContainer(QFrame):
         self.update()
 
     def setImage(self, image : QImage | QPixmap | ndarray | str):
-        # printPlain("Before setPixmap() - 7")
-        pix = getPixmapImage(image)
+        # CHANGES 491: the picture keeps its aspect ratio (before: stretched to the label - in the 10-tile grid the
+        # tiles are wider than the picture); what it does not fill stays dark. Kept as received, fitted again on resize.
+        self._picturePixmap = getPixmapImage(image)
+        self.image_label.setStyleSheet(pictureImageStylesheet)
+        self._showingHint, self._twoLineArgs, self._displayText = False, None, None
+        self._fitPicture()
+        self.update()
+
+    def _fitPicture(self) -> None:
+        if self._picturePixmap is None or self._picturePixmap.isNull():
+            return
         area = self.image_label.contentsRect()          # inside the stylesheet's border and padding
-        pix = resize_pixmap(pix, max(1, area.width()), max(1, area.height()))
+        pix = resize_pixmap(self._picturePixmap, max(1, area.width()), max(1, area.height()), keepAspectRatio=True)
         self.image_label.setPixmap(pix)
         self.currentPixmap = pix
-        self._showingHint, self._twoLineArgs, self._displayText = False, None, None
-        self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._picturePixmap is not None:
+            self._fitPicture()
 
     def setImageAndResult(self, image : QImage | QPixmap | ndarray | str, result : str):
         self.setResult(result)
@@ -266,6 +279,7 @@ class CosThetaOutcomeContainer(QFrame):
         self.image_label.setTextFormat(Qt.TextFormat.PlainText)
         self.image_label.setText(tr(self.imageHint))
         self._showingHint, self._twoLineArgs, self._displayText = True, None, None
+        self._picturePixmap = None
         self.setResult(self.default_status)
         self.update()
 
@@ -275,6 +289,7 @@ class CosThetaOutcomeContainer(QFrame):
         self.image_label.clear()
         self.image_label.setStyleSheet(bypassedImageStylesheet)
         self._showingHint, self._twoLineArgs, self._displayText = False, None, None     # nothing re-shown on a new language
+        self._picturePixmap = None
         self.setResult(BYPASSED_TEXT)
         self.update()
 
@@ -338,6 +353,7 @@ class CosThetaOutcomeContainer(QFrame):
         self.image_label.setTextFormat(Qt.TextFormat.PlainText)
         self.image_label.setText(shown)
         self._showingHint, self._twoLineArgs, self._displayText = False, None, text
+        self._picturePixmap = None
 
     def setTwoLineTextAndResult(self, mainText: str | float | int, secondLine: str, result: str,
                                 secondLineColor: str = ""):
@@ -348,6 +364,7 @@ class CosThetaOutcomeContainer(QFrame):
         self.image_label.setFont(CosThetaOutcomeContainer.NUMBER_DISPLAY_FONT)
         self.image_label.setTextFormat(Qt.TextFormat.RichText)
         self._showingHint, self._twoLineArgs, self._displayText = False, (mainText, secondLine, secondLineColor), None
+        self._picturePixmap = None
         secondLine = tr(secondLine)             # e.g. "Rotation Done", in the chosen language
         mainSize = CosThetaOutcomeContainer.NUMBER_DISPLAY_FONT.pointSize()
         secondSize = self._secondLinePointSize(str(secondLine))
@@ -404,11 +421,8 @@ class CosThetaOutcomeContainer(QFrame):
         # else:
         #     backgroundcolor = QColor(206, 206, 206)
         if ndarrayimage is not None:
-            area = self.image_label.contentsRect()
-            width, height = max(1, area.width()), max(1, area.height())
             qPixmap = convertNDArrayToPixmap(ndarrayimage)
-            pixmap = qPixmap.scaled(width, height, aspectMode = Qt.AspectRatioMode.IgnoreAspectRatio, mode = Qt.TransformationMode.SmoothTransformation)
-            self.setImageAndResult(pixmap, result)
+            self.setImageAndResult(qPixmap, result)      # setImage fits it, keeping its aspect ratio (CHANGES 491)
 
     def getImageWidth(self):
         return self.image_label.width()

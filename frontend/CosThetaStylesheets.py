@@ -130,6 +130,11 @@ companyNameStylesheet = "border-style: outset; border-width: 3px; border-radius:
                          "stop: 0.10 #205210, stop: 0.35 #14330A, stop: 0.45 #091704, stop: 1.0 #020501); " \
                          "color: {}"
 
+# a picture in a tile (CHANGES 491): shown with its own aspect ratio; the rest of the area dark. Border and padding as
+# emptyImageStylesheet, so the picture area is the same; no min-width (CHANGES 161).
+pictureImageStylesheet = "border-style: outset; border-width: 1px; border-radius: 2px; " \
+                         "border-color: beige; padding: 2px; background: #1E1E1E"
+
 emptyImageStylesheet = "border-style: outset; border-width: 1px; border-radius: 2px; " \
                       "border-color: beige; font: bold; min-width: 10em; padding: 2px; " \
                       "background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 1, stop: 0 #6E6E6E, " \
