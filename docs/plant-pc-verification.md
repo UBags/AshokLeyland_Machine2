@@ -580,7 +580,7 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    times and the minutes; Statistics: per alarm / per fault family, the counts and the mean / median minutes.
 4. Close the frontend while an alarm is raised: View Alarms after the restart shows it dismissed at the closing time; if
    the alarm is still raised, it is shown and recorded again.
-5. TIA: `DB101,X274.0` and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).
+5. TIA: `M300.2` (CHANGES 492) and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).
 
 ## Step 39 - Bypass grid, PLC alarm notice, longer OK beep (CHANGES 476)
 

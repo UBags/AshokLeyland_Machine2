@@ -11775,3 +11775,23 @@ the tile resizes (a grid switch after a picture is shown); the area it does not 
 Run: offscreen tile 1280 x 720 picture in 390 x 206 / 240 x 206 / 390 x 124 areas -> 366 x 206 / 240 x 135 /
 220 x 124 (ratio 1.774 - 1.778), refitted after a resize, dropped by setDefault; `DryRun_FEServer_Cycles` 192/192,
 `DryRun_Frontend_Languages` 121/121 (Machine 2).
+
+## 492. PLC alarm bit at M300.2 (2026-12-14)
+
+The PLC side asked for the alarm bit `PLC_PC_Alarm_Raised` at **M300.2** (the CPU's bit memory) instead of
+`DB101,X274.0`. One bit the PLC sets while any alarm is raised fits bit memory as well as a data block; the IOServer
+only reads it (`dir: r`), and M is reached over PUT / GET like the DBs.
+
+Not a yaml-only change: `plc_backend.parse_address` took data-block addresses only, so `M300.2` in the yaml would
+have stopped the tag map loading (the IOServer would not start). Now:
+- `parse_address` takes `M<byte>.<bit>` (bit) and `MB<byte>` (its byte) as area 0 (`MERKER_DB`; `DB0` refused - no
+  data block is DB0); pyS7 maps both to its MERKER area.
+- `_byte_addr_for_bit('M300.2')` = `('MB300', 2)`: the masked byte read (`safe_read_one` fallback, `read_addresses`)
+  works for bit memory too; `safe_read_one` falls back for any bit address.
+- overlap messages name the area (`M` / `DB<n>`, `area_name`).
+- `IOServerProperties.yaml`: `PLC_PC_Alarm_Raised: M300.2`. The alarm points stay in DB600.
+- Comments / docs: Configuration, Persistence, the six properties files' comment, CLAUDE.md, HLD, PLC spec, plant doc.
+
+Run: `DryRun_PLCDataIO` 48/48 both folders (new P28: M300.2 / MB300 parsed, DB0 / M300.8 / M300 / MW300 refused,
+the tag at M300.2), `DryRun_PLC_Alarms` 47/47 both, fault scenarios Q 5/5 (thread line "address M300.2") and P 14/14
+(Machine 2).

@@ -56,7 +56,7 @@ tags:
 
   # PLC alarms (CHANGES 483): True while an alarm is raised, False once dismissed; the IOServer's alarm thread then reads
   # the alarm points (DB600,X..., listed in the database: Alarms -> Alarm Definitions)
-  PLC_PC_Alarm_Raised:                       { address: "DB101,X274.0", type: bool,  dir: r }
+  PLC_PC_Alarm_Raised:                       { address: "M300.2",       type: bool,  dir: r }   # bit memory (CHANGES 492; DB101,X274.0 before)
 
   # --- Step 3: knuckle ---------------------------------------------------------------------------------------------
   PLC_PC_CheckKnuckle:                       { address: "DB500,X3.3", type: bool,  dir: r }

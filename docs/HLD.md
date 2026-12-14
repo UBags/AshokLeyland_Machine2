@@ -224,7 +224,7 @@ No values or words are written on the pictures sent to the frontend (outlines on
     PLC lacks is skipped, logged once) and stored with
     each component's record (`setting_*`, so in the CSV export and the web service).
   - PLC alarms (CHANGES 483; CHANGES 475's `plc_alarm_tags` dropped): the PLC raises one alarm bit
-    (`PLC_PC_Alarm_Raised`, Siemens DB101,X274.0) and sets the alarm points that say which. `plc_alarm_points_siemens`
+    (`PLC_PC_Alarm_Raised`, Siemens M300.2 - bit memory, CHANGES 492) and sets the alarm points that say which. `plc_alarm_points_siemens`
     (address, e.g. DB600,X1.0; 48 points, 25 defined) / `plc_alarm_points_allenbradley` (tag name
     `PLC_PC_Alarm_<family>_<n>`; 25): fault family and description, seeded at set-up, editable in Alarms -> Alarm
     Definitions (Administrator / Supervisor, machine settings password). `plc_alarms`: one row per point found True

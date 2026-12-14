@@ -15,7 +15,7 @@ The pyS7 calls are the ones proven in test/s7_smoke_test.py (copied here, not im
   * client.read([address])[0] and client.write([address], [value]);
   * a bit read that fails with INVALID_DATA_SIZE is retried as a byte read plus bit mask (safe_read_one).
 Values are coerced to the address type before writing (bool for X, int for I/DI, float for R / LR, str for S / WS).
-Address forms: X = BOOL, B = BYTE, I = INT (16-bit), DI = DINT (32-bit), R = REAL (32-bit), LR = LREAL (64-bit),
+Address forms (in a data block, DB<n>,...; the CPU's bit memory as M<byte>.<bit> / MB<byte>, CHANGES 492): X = BOOL, B = BYTE, I = INT (16-bit), DI = DINT (32-bit), R = REAL (32-bit), LR = LREAL (64-bit),
 S<byte>.<n> = STRING[n] (n+2 bytes: max length, current length, n chars; latin-1), WS<byte>.<n> = WSTRING[n] (4+2n bytes:
 two 16-bit header words, n UTF-16 chars) - n is the length DECLARED in the PLC (pyS7's syntax), not a bit (CHANGES 473).
 A string reads as a Python str cut to its current length; pyS7 refuses a write longer than n or not latin-1 (STRING).
@@ -47,6 +47,15 @@ except Exception:
 DEFAULT_PROPERTIES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "IOServerProperties.yaml")
 
 _ADDRESS = re.compile(r"^DB(\d+),(X(\d+)\.([0-7])|I(\d+)|DI(\d+)|R(\d+)|B(\d+)|LR(\d+)|(WS|S)(\d+)\.(\d+))$")
+# CHANGES 492: the CPU's bit memory (merker) - M<byte>.<bit> (a bit) and MB<byte> (its byte, for the masked bit reads);
+# parse_address gives it data block number 0 (no data block is DB0)
+_MERKER = re.compile(r"^M(?:(\d+)\.([0-7])|B(\d+))$")
+MERKER_DB = 0
+
+
+def area_name(db: int) -> str:
+    """'DB101' / 'M' (the bit memory) - for messages."""
+    return "M" if db == MERKER_DB else f"DB{db}"
 _SIZES = {"X": 0, "B": 1, "I": 2, "DI": 4, "R": 4, "LR": 8}
 _TYPE_FOR_LETTER = {"X": "bool", "B": "int", "I": "int", "DI": "int", "R": "float", "LR": "float", "S": "str", "WS": "str"}
 _STRING_MAX = {"S": 254, "WS": 16382}               # longest STRING / WSTRING an S7-1500 declares
@@ -56,11 +65,19 @@ def parse_address(address: str) -> Tuple[int, str, int, int]:
     """'DB500,X2.5' -> (500, 'X', 2, 5); 'DB500,I16' -> (500, 'I', 16, 0); 'DB101,LR96' -> (101, 'LR', 96, 0);
     'DB600,S0.80' -> (600, 'S', 0, 80) and 'DB600,WS0.80' -> (600, 'WS', 0, 80): for a string the 4th value is its declared
     length (CHANGES 473). Raises ValueError otherwise."""
+    mm = _MERKER.match(address.strip())
+    if mm:                                              # CHANGES 492: M300.2 -> (0, 'X', 300, 2); MB300 -> (0, 'B', 300, 0)
+        if mm.group(1) is not None:
+            return MERKER_DB, "X", int(mm.group(1)), int(mm.group(2))
+        return MERKER_DB, "B", int(mm.group(3)), 0
     m = _ADDRESS.match(address.strip())
     if not m:
         raise ValueError(f"unsupported S7 address {address!r} "
-                         f"(use DB<n>,X<b>.<bit> / I<b> / DI<b> / R<b> / LR<b> / B<b> / S<b>.<len> / WS<b>.<len>)")
+                         f"(use DB<n>,X<b>.<bit> / I<b> / DI<b> / R<b> / LR<b> / B<b> / S<b>.<len> / WS<b>.<len>, "
+                         f"or M<b>.<bit> / MB<b>)")
     db = int(m.group(1))
+    if db == MERKER_DB:
+        raise ValueError(f"S7 address {address!r}: no data block DB0 (the bit memory is M<b>.<bit>)")
     if m.group(3) is not None:
         return db, "X", int(m.group(3)), int(m.group(4))
     if m.group(10) is not None:
@@ -119,7 +136,7 @@ def load_tag_map(path: str = DEFAULT_PROPERTIES_PATH) -> Tuple[Dict[str, Any], D
         for db2, b0, b1, m in spans:
             if m != n and db == db2 and a0 < b1 and b0 < a1:
                 pair = tuple(sorted((n, m)))
-                msg = f"{pair[0]} and {pair[1]} overlap in DB{db}"
+                msg = f"{pair[0]} and {pair[1]} overlap in {area_name(db)}"
                 if msg not in problems:
                     problems.append(msg)
     if problems:
@@ -139,10 +156,13 @@ class _TagValue:
 
 
 def _byte_addr_for_bit(bit_addr: str) -> Tuple[str, int]:
-    """'DB100,X3.5' -> ('DB100,B3', 5). (from s7_smoke_test.py)"""
+    """'DB100,X3.5' -> ('DB100,B3', 5); 'M300.2' -> ('MB300', 2) (CHANGES 492). (from s7_smoke_test.py)"""
+    mm = re.match(r"^M(\d+)\.([0-7])$", bit_addr.strip())
+    if mm:
+        return f"MB{int(mm.group(1))}", int(mm.group(2))
     m = re.match(r"^(DB\d+),X(\d+)\.([0-7])$", bit_addr.strip())
     if not m:
-        raise ValueError(f"not a DB bit address: {bit_addr}")
+        raise ValueError(f"not a bit address: {bit_addr}")
     return f"{m.group(1)},B{int(m.group(2))}", int(m.group(3))
 
 
@@ -151,7 +171,7 @@ def safe_read_one(client: Any, addr: str) -> Any:
     try:
         return client.read([addr])[0]
     except Exception as e:
-        if "INVALID_DATA_SIZE" in str(e) and ",X" in addr:
+        if "INVALID_DATA_SIZE" in str(e) and parse_address(addr)[1] == "X":
             byte_addr, bit = _byte_addr_for_bit(addr)
             byte_val = client.read([byte_addr])[0]
             return extract_bit_from_byte(int(byte_val), bit)

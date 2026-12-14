@@ -313,7 +313,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   logged once, if the controller lacks them, else written in `write_float`'s try / except); a failed write is logged and the cycle goes ahead; stored in the record as `setting_*`
   (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
 - **PLC alarms (CHANGES 483, Uddi 2026-12-13; replaces CHANGES 475's design):** the PLC raises one alarm bit
-  `PLC_PC_Alarm_Raised` (Siemens DB101,X274.0; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
+  `PLC_PC_Alarm_Raised` (Siemens M300.2 since CHANGES 492, DB101,X274.0 before; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
   IOServer `launchAlarmMonitoringThread` (own PLC connection, `plc.alarm.poll.sec` 0.5): rise -> the vendor's points from
   the database, read in one request (Siemens: as bytes, masked), `io2fealarm.q` {raised, time, points True} + key
   `io:plcAlarm`; fall -> {dismissed}. Tables `plc_alarm_points_siemens` (address; 48 seeded DB600,X0.0 - X5.7, 25 alarms /

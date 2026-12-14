@@ -237,6 +237,13 @@ check("P20 S7 string addresses refused: no length, length 0, STRING > 254, WSTRI
       all(raises(lambda a=a: PB.parse_address(a), ValueError)
           for a in ("DB600,S0", "DB600,S0.0", "DB600,S0.255", "DB600,WS0.16383")))
 
+# CHANGES 492: the CPU's bit memory - PLC_PC_Alarm_Raised at M300.2, read as its byte MB300 and masked
+check("P28 bit memory: M300.2 / MB300 parsed (area 0), its byte MB300; DB0, M300.8, M300, MW300 refused; the alarm tag at M300.2",
+      PB.parse_address("M300.2") == (0, "X", 300, 2) and PB.parse_address("MB300") == (0, "B", 300, 0)
+      and PB._byte_addr_for_bit("M300.2") == ("MB300", 2)
+      and all(raises(lambda a=a: PB.parse_address(a), ValueError) for a in ("DB0,X1.0", "M300.8", "M300", "MW300"))
+      and PB.load_tag_map()[1]["PLC_PC_Alarm_Raised"][0] == "M300.2")
+
 
 def tagMapFile(tags):
     f = tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8")

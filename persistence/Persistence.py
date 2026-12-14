@@ -713,7 +713,7 @@ ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings DROP CONSTRAINT IF 
 ALTER TABLE al_hub_and_disc_assembly_schema.machine_settings ADD CONSTRAINT machine_settings_changeover_torque_check CHECK (torque_for_speed_changeover < tightening_torque1_setpoint);
 
 -- 2026-12-13 (CHANGES 483, replacing CHANGES 475's plc_alarm_tags / plc_alarms - never written by the IOServer): PLC
--- alarms as the PLC raises them. One alarm bit (Siemens DB101,X274.0 / Allen-Bradley PLC_PC_Alarm_Raised) goes True when
+-- alarms as the PLC raises them. One alarm bit (Siemens M300.2 / Allen-Bradley PLC_PC_Alarm_Raised) goes True when
 -- an alarm is raised and False when it is dismissed; the alarm points (one bool each) say which. Their definitions per PLC
 -- vendor: plc_alarm_points_siemens (address, e.g. DB600,X1.0) / plc_alarm_points_allenbradley (tag name), each with its
 -- fault family and description (seeded at set-up, editable in Alarms -> Alarm Definitions; the points themselves are
@@ -3377,7 +3377,7 @@ def getMachineSettingsHistory(db_name: str, limit: int = 10, model_name: Optiona
 
 # ************************* BEGIN - PLC ALARMS (CHANGES 483; replaces CHANGES 475) ******************************************
 #
-# The PLC raises one alarm bit (PLC_PC_AlarmRaised: Siemens DB101,X274.0, Allen-Bradley PLC_PC_Alarm_Raised) and sets the
+# The PLC raises one alarm bit (PLC_PC_AlarmRaised: Siemens M300.2, Allen-Bradley PLC_PC_Alarm_Raised) and sets the
 # alarm points (one bool each) that say which alarm(s). The points are defined per PLC vendor - plc_alarm_points_siemens
 # (address) / plc_alarm_points_allenbradley (tag name) - with a fault family and a description: seeded at set-up
 # (ALARM_POINTS_SEED_*; points added if missing, an edited family / description never overwritten), editable in the
