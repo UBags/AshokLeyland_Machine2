@@ -11735,3 +11735,10 @@ document.
 
 Run: the tag map loads (types, no overlaps), `DryRun_PLCDataIO.py` 47/47, `DryRun_PLC_Alarms.py` 47/47; the fault
 scenarios not waited for (Uddi: issue without testing).
+
+## 488. OK beep shortened: 0.5 s heard, 1.0 s file (2026-12-14)
+
+Uddi (11:20): `wavs/ok_sound.wav` now 1.00 s - 0.25 s silence, the first 0.50 s of CHANGES 477's 990 Hz tone (its own
+attack kept; a 30 ms cosine fade at the end so it stops without a click), 0.25 s silence. 16-bit PCM, 44.1 kHz stereo,
+peak -4.2 dB as before. Measured: audible 0.50 s from 0.25 s. The 477 file (1.62 s, ~0.94 s heard) kept as
+`wavs/ok_sound_1620ms_mp3.wav`. No code change (the heartbeat server plays `wavs/ok_sound.wav`).

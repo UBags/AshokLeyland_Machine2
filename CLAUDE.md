@@ -330,9 +330,10 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   waiting for a QR code, after every cycle); a model not bypassed gets the 14 in 2 rows of 7 as soon as its QR code is in
   (machine_settings; at once if `cycle.settings.source` is not database), the IOServer's decision correcting it later;
   tile fonts always fitted in the 14-tile grid (`_inFullGrid`), so they fit both.
-- **OK beep (CHANGES 477, Uddi 2026-12-13):** `wavs/ok_sound.wav` = Uddi's `emircanalp-beep-125033.mp3` as 16-bit PCM WAV
-  (44.1 kHz stereo, 1.62 s: 0.29 s silence, a steady 990 Hz tone ~0.95 s, 0.38 s silence; peak -4.2 dB). Kept for going
-  back: `ok_sound_790ms_lengthened.wav` (CHANGES 476: the scanner beep lengthened, `test/sounds/extend_ok_sound.py`) and
+- **OK beep (CHANGES 488, Uddi 2026-12-14):** `wavs/ok_sound.wav` = 1.00 s: 0.25 s silence, 0.50 s of the 990 Hz tone of
+  Uddi's `emircanalp-beep-125033.mp3` (its own attack, a 30 ms fade at the end), 0.25 s silence; 16-bit PCM, 44.1 kHz
+  stereo, peak -4.2 dB. CHANGES 477's full MP3 beep (1.62 s file, ~0.94 s heard) kept as `ok_sound_1620ms_mp3.wav`; also kept
+  for going back: `ok_sound_790ms_lengthened.wav` (CHANGES 476: the scanner beep lengthened, `test/sounds/extend_ok_sound.py`) and
   `ok_sound_636ms_original.wav` (CHANGES 409).
 - **Voice files (CHANGES 478, Uddi 2026-12-13):** `System is ready.wav`, `Choose Test or Production.wav`, `System disconnected.wav`
   re-voiced with Uddi's longer wording - since CHANGES 479 in an Indian male voice (Microsoft en-IN-PrabhatNeural via edge-tts, 24 kHz mono); the old ones kept as `*_previous_wording.wav`.
