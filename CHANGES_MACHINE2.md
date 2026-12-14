@@ -11748,3 +11748,14 @@ peak -4.2 dB as before. Measured: audible 0.50 s from 0.25 s. The 477 file (1.62
 Uddi (11:53): `wavs/ok_sound.wav` now 0.70 s - 0.15 s silence, the first 0.40 s of CHANGES 477's 990 Hz tone (own
 attack, 30 ms cosine fade at the end), 0.15 s silence; 16-bit PCM, 44.1 kHz stereo, peak -4.2 dB. Measured: audible
 0.40 s from 0.15 s. CHANGES 488's file kept as `wavs/ok_sound_1000ms.wav`. No code change.
+
+## 490. PLC alarm thread: its start and first read in the log; the dismissal with how long the alarm lasted (2026-12-14)
+
+Uddi's IOServer log of 14 Dec 10:42 - 12:14 held no line of the alarm thread: its start was printed to the console
+only, and a thread that reads the bit False every time logs nothing. `launchAlarmMonitoringThread` now logs (and prints)
+`PLC alarm thread started: tag PLC_PC_Alarm_Raised, address DB101,X274.0, read every 0.5 s on its own PLC connection`
+and, once, `PLC alarm thread: first read of PLC_PC_Alarm_Raised = <value>`. The raised / dismissed lines were already
+logged (WARNING `PLC alarm raised: <points>` / INFO `PLC alarm dismissed`, both also in the audit trail); the dismissed
+line now says how long the alarm was raised (`PLC alarm dismissed after 2.0 s`).
+
+Run: fault scenarios Q (Machine 2) 5/5 - the four lines seen; `DryRun_PLC_Alarms.py` 47/47.

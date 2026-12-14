@@ -1730,6 +1730,16 @@ class PLCIOServer:
         def monitorAlarms():
             dio, last, nextConnect, idleLogged, errorLogged = None, None, 0.0, False, False
             redisConn = None
+            firstReadLogged, raisedAt = False, None
+            # CHANGES 490: the start in the log (before only on the console), with the tag, its address and the poll
+            tag = PLCIOServer.PLC_PC_AlarmRaised
+            try:
+                address = objRef.dataIOForReads.addressFor(tag) if tag else None
+            except Exception:
+                address = None
+            startLine = (f"PLC alarm thread started: tag {tag or '(none named)'}, address {address or 'unknown'}, "
+                         f"read every {PLCIOServer.ALARM_POLL_SECS:g} s on its own PLC connection")
+            objRef.logger.info(startLine); printLight(startLine)
             while not objRef.shutdown:
                 objRef.lastAlarmLoopAt = time.monotonic()
                 try:
@@ -1756,6 +1766,10 @@ class PLCIOServer:
                         else:
                             raised = bool(dio.read(PLCIOServer.PLC_PC_AlarmRaised))
                             errorLogged = False
+                            if not firstReadLogged:
+                                firstLine = f"PLC alarm thread: first read of {PLCIOServer.PLC_PC_AlarmRaised} = {raised}"
+                                objRef.logger.info(firstLine); printLight(firstLine)
+                                firstReadLogged = True
                             if redisConn is None:
                                 redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True)
                             if raised and last is not True:
@@ -1769,10 +1783,13 @@ class PLCIOServer:
                                            f"{', '.join(active) or 'no alarm point True'}"
                                            + (f"; {len(unread)} point(s) not readable" if unread else ""))
                                 objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
+                                raisedAt = at
                             elif not raised and last is True:
                                 at = datetime.now()
                                 sendPlcAlarmFromIOServerToFEServer(redisConn, "dismissed", at.isoformat())
-                                message = "PLC alarm dismissed"
+                                message = "PLC alarm dismissed" + (f" after {(at - raisedAt).total_seconds():.1f} s"
+                                                                   if raisedAt else "")
+                                raisedAt = None
                                 objRef.logger.info(message); objRef._audit(message); printBoldGreen(message)
                             elif not raised and last is None:
                                 clearActivePlcAlarm(redisConn)
