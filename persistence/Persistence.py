@@ -3699,20 +3699,27 @@ class AlarmRecorder:
         """One row per point not already open (an IOServer restarted while an alarm is raised sends it again), with the
         point's family / description now. An empty list of points (the bit True, no point True) -> one row for the
         bare alarm (point ''). CHANGES 494: the points are all those True now (the IOServer sends them again whenever
-        the set changes while the bit stays True): an open alarm not among them is dismissed at initiated_at. Returns
-        [(point, fault_family, description)] of the points now raised (new or open)."""
+        the set changes while the bit stays True): an open alarm not among them is dismissed at initiated_at. CHANGES 497:
+        a new row never starts before the same point's last dismissal (a frontend that closed during an alarm - its rows
+        dismissed then - and restarted while it is still raised takes it up with the original time: the new rows start
+        at that dismissal instead of overlapping the old ones). Returns [(point, fault_family, description)] of the
+        points now raised (new or open)."""
         info = alarmPointsInfo(self.db_name, self.vendor)
         points = list(points) if points else [""]
 
         def work(cur):
             cur.execute(f"SELECT plc_point FROM {schema_name}.plc_alarms WHERE timestamp_alarm_dismissed IS NULL")
             already = {row[0] for row in cur.fetchall()}
+            cur.execute(f"SELECT plc_point, MAX(timestamp_alarm_dismissed) FROM {schema_name}.plc_alarms "
+                        f"WHERE plc_point = ANY(%s) GROUP BY plc_point", (points,))
+            lastDismissed = {row[0]: row[1] for row in cur.fetchall() if row[1] is not None}
             shown = []
             for p in points:
                 family, text = info.get(p, ("", ""))
                 if p not in already:
+                    start = max(initiated_at, lastDismissed[p]) if p in lastDismissed else initiated_at
                     cur.execute(f"INSERT INTO {schema_name}.plc_alarms (plc_point, fault_family, description, "
-                                f"timestamp_alarm_initiated) VALUES (%s, %s, %s, %s)", (p, family, text, initiated_at))
+                                f"timestamp_alarm_initiated) VALUES (%s, %s, %s, %s)", (p, family, text, start))
                 shown.append((p, family, text))
             gone = sorted(already - set(points))
             if gone:

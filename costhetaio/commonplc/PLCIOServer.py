@@ -1714,7 +1714,10 @@ class PLCIOServer:
         records and shows them). CHANGES 494 (Uddi 2026-12-15): while the bit stays True the points are read again at
         every poll, and when the set of points found True changes the frontend gets {raised, time, all the points True
         now} again (it records the new ones and dismisses those no longer True). True -> False: {dismissed, time}. Then
-        back to watching for the next rise. Idle while
+        back to watching for the next rise. CHANGES 497: the state read is compared with what the frontend was last told
+        (and Redis took): a send Redis refused is sent again at the next poll; at the thread's start with the bit False
+        {dismissed} is sent (an alarm shown from before an IOServer restart goes); an alarm point that cannot be read
+        keeps what was last reported for it; the point list is read from the database once (again while empty). Idle while
         the tag has no address (Siemens) / is not on the controller (Allen-Bradley) or is not named; a lost connection is
         retried every plc.alarm.reconnect.sec without changing what was last seen."""
         objRef = self
@@ -1731,9 +1734,15 @@ class PLCIOServer:
             return tag not in objRef._tagsMissingOnPlc
 
         def monitorAlarms():
-            dio, last, nextConnect, idleLogged, errorLogged = None, None, 0.0, False, False
+            dio, nextConnect, idleLogged, errorLogged = None, 0.0, False, False
             redisConn = None
-            firstReadLogged, raisedAt, activeSent = False, None, None
+            firstReadLogged, raisedAt = False, None
+            # CHANGES 497: `reported` = what the frontend has been told and Redis took - None (nothing yet, at the
+            # thread's start), (False, ()) or (True, the points True). Every poll the PLC's state is compared with it and
+            # sent when different; a send Redis did not take is sent again at the next poll (before, the state seen was
+            # kept even when the send failed, so a lost 'dismissed' left the alarm on the screen for good).
+            reported, sendFailedLogged = None, False
+            pointList = []              # the vendor's alarm points (fixed: Alarm Definitions edits family / description only)
             # CHANGES 490: the start in the log (before only on the console), with the tag, its address and the poll
             tag = PLCIOServer.PLC_PC_AlarmRaised
             try:
@@ -1775,45 +1784,66 @@ class PLCIOServer:
                                 firstReadLogged = True
                             if redisConn is None:
                                 redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True)
-                            if raised and last is not True:
+                            unread = []
+                            if raised:
+                                # CHANGES 497: the point list read from the database once (and again while it comes back
+                                # empty - a database error), not at every poll
+                                if not pointList:
+                                    pointList = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
+                                values = dio.readPoints(pointList) if pointList else {}
+                                unread = [p for p in pointList if values.get(p) is None]
+                                before = set(reported[1]) if reported is not None and reported[0] else set()
+                                # CHANGES 497: a point that cannot be read keeps what was last reported for it (before:
+                                # one unreadable point stopped every update while raised - on Allen-Bradley a tag the
+                                # controller lacks is never readable); nothing read at all -> no change while raised
+                                if pointList and len(unread) == len(pointList) and reported is not None and reported[0]:
+                                    state = reported
+                                else:
+                                    state = (True, tuple(p for p in pointList
+                                                         if values.get(p) or (values.get(p) is None and p in before)))
+                            else:
+                                state = (False, ())
+                            if state != reported:
                                 at = datetime.now()
-                                points = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
-                                values = dio.readPoints(points) if points else {}
-                                active = [p for p in points if values.get(p)]
-                                unread = [p for p in points if values.get(p) is None]
-                                sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(), active)
-                                message = (f"PLC alarm raised{' (already raised at start)' if last is None else ''}: "
-                                           f"{', '.join(active) or 'no alarm point True'}"
-                                           + (f"; {len(unread)} point(s) not readable" if unread else ""))
-                                objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
-                                raisedAt, activeSent = at, active
-                            elif raised and last is True:
-                                # CHANGES 494: still raised - every point read again; a changed set goes to the frontend
-                                points = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
-                                values = dio.readPoints(points) if points else {}
-                                if not any(values.get(p) is None for p in points):     # a failed read changes nothing
-                                    active = [p for p in points if values.get(p)]
-                                    if set(active) != set(activeSent or []):
-                                        at = datetime.now()
-                                        sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(), active)
-                                        new = [p for p in active if p not in (activeSent or [])]
-                                        gone = [p for p in (activeSent or []) if p not in active]
+                                if state[0]:
+                                    sent = sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(),
+                                                                              list(state[1]))
+                                else:
+                                    sent = sendPlcAlarmFromIOServerToFEServer(redisConn, "dismissed", at.isoformat())
+                                if not sent:
+                                    redisConn = None
+                                    if not sendFailedLogged:
+                                        objRef.logger.warning("PLC alarm thread: Redis did not take the alarm message "
+                                                              "for the frontend; sent again at the next read")
+                                        sendFailedLogged = True
+                                else:
+                                    sendFailedLogged = False
+                                    wasRaised = reported is not None and reported[0]
+                                    active = list(state[1])
+                                    message = None
+                                    if state[0] and not wasRaised:
+                                        message = (f"PLC alarm raised{' (already raised at start)' if reported is None else ''}"
+                                                   f": {', '.join(active) or 'no alarm point True'}"
+                                                   + (f"; {len(unread)} point(s) not readable" if unread else ""))
+                                        objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
+                                        raisedAt = at
+                                    elif state[0]:
+                                        new = [p for p in active if p not in reported[1]]
+                                        gone = [p for p in reported[1] if p not in active]
                                         message = (f"PLC alarm points changed (alarm still raised): now "
                                                    f"{', '.join(active) or 'no alarm point True'}"
                                                    + (f"; new {', '.join(new)}" if new else "")
                                                    + (f"; no longer True {', '.join(gone)}" if gone else ""))
                                         objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
-                                        activeSent = active
-                            elif not raised and last is True:
-                                at = datetime.now()
-                                sendPlcAlarmFromIOServerToFEServer(redisConn, "dismissed", at.isoformat())
-                                message = "PLC alarm dismissed" + (f" after {(at - raisedAt).total_seconds():.1f} s"
-                                                                   if raisedAt else "")
-                                raisedAt, activeSent = None, None
-                                objRef.logger.info(message); objRef._audit(message); printBoldGreen(message)
-                            elif not raised and last is None:
-                                clearActivePlcAlarm(redisConn)
-                            last = raised
+                                    elif wasRaised:
+                                        message = "PLC alarm dismissed" + (
+                                            f" after {(at - raisedAt).total_seconds():.1f} s" if raisedAt else "")
+                                        raisedAt = None
+                                        objRef.logger.info(message); objRef._audit(message); printBoldGreen(message)
+                                    # else: no alarm at the thread's start - the frontend told 'dismissed' (CHANGES 497:
+                                    # an alarm it shows from before an IOServer restart goes; before, only the key was
+                                    # deleted and the frontend kept showing it), not logged
+                                    reported = state
                 except Exception as e:
                     if not errorLogged:
                         objRef.logger.warning(f"PLC alarm thread: {e}")

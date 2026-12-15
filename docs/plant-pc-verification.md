@@ -576,17 +576,21 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    last), then by address; the descriptions of CHANGES 494 (e.g. "Emergency Pressed in Push Button Station ..."). Change
    the description of one, reopen: kept.
 2. Raise an alarm on the machine (e.g. press an emergency button): within about 1 - 2 s (the bit read every 1 s, CHANGES 496) the notice area right of the QR code
-   flashes "PLC alarm: Emergency Pressed in ..."; with two alarms, "PLC alarm 1/2: ..." and "2/2: ..." in turn every 3 s.
+   flashes "PLC alarm: Emergency Pressed in ..."; with two alarms, "PLC alarm 1/2: ..." and "2/2: ..." at once, a line
+   each (CHANGES 495). Worst case to the screen about 2.5 s: the bit read every 1 s, the frontend's alarm worker every
+   0.5 s, the notices every 1 s.
    IOServer log "PLC alarm raised: DB600,X1.0 ..."; frontend log "PLC alarm raised: ...". CHANGES 494: with the alarm
    still raised, raise a second (e.g. the light curtain) - within ~1 - 2 s both are shown at once, a line each ("PLC alarm
    1/2", "2/2"; CHANGES 495 - the area scrolls when they do not fit; View Alarms shows the open ones in red) and
    the IOServer logs "PLC alarm points changed (alarm still raised): now ...; new ..."; clear one - it leaves the
    notices, its View Alarms row dismissed then. The notice area is a quarter of the top row (mode 30 %, QR code 35 %,
-   language 10 %), the same width with and without a notice; a long description shrinks to fit.
+   language 10 %), the same width with and without a notice; a long list scrolls (the font stays, CHANGES 495).
 3. Dismiss it on the HMI: the notice goes; "PLC alarm dismissed" in both logs. Alarms -> View Alarms: the row with both
    times and the minutes; Statistics: per alarm / per fault family, the counts and the mean / median minutes.
 4. Close the frontend while an alarm is raised: View Alarms after the restart shows it dismissed at the closing time; if
-   the alarm is still raised, it is shown and recorded again.
+   the alarm is still raised, it is shown and recorded again - the new row starting at the closing time (CHANGES 497).
+4b. CHANGES 497: with an alarm raised, end the IOServer in Task Manager (the supervisor restarts it) and dismiss the alarm
+   on the HMI before it is back: the notice goes when the IOServer is back and the row is dismissed (before 497 it stayed).
 5. TIA: `M300.2` (CHANGES 492) and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).
 
 ## Step 39 - Bypass grid, PLC alarm notice, longer OK beep (CHANGES 476)

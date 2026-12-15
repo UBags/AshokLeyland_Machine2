@@ -183,6 +183,15 @@ try:
           and dict(got)["DB600,X1.0"] == t2 + dt.timedelta(seconds=20) and [x[0] for x in shown] == ["DB600,X2.4", "DB600,X5.1"],
           str(got))
     rec.dismissed(NOW)
+    # CHANGES 497: a frontend that closed during an alarm (rows dismissed then) and restarted while it is still raised
+    # takes it up with the original time - the new row starts at the point's last dismissal, not overlapping the old one
+    rec.raised(["DB600,X2.4"], NOW - dt.timedelta(minutes=5))
+    cur.execute(f"SELECT timestamp_alarm_initiated FROM {SCHEMA}.plc_alarms WHERE plc_point = 'DB600,X2.4' "
+                f"AND timestamp_alarm_dismissed IS NULL")
+    got = cur.fetchall()
+    check("B8 raised again with a time before the point's last dismissal: the new row starts at that dismissal",
+          got == [(NOW,)], str(got))
+    cur.execute(f"DELETE FROM {SCHEMA}.plc_alarms WHERE plc_point = 'DB600,X2.4' AND timestamp_alarm_dismissed IS NULL")
 
     # ================================================================================================ C. queries
     print("\n=== C. Queries and statistics ===", flush=True)
@@ -343,6 +352,19 @@ try:
     w2.closeDown()
     check("E7 the frontend closing: the open alarm dismissed, the notice cleared",
           not P.AlarmRecorder(DB).openPoints() and not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
+    # CHANGES 497: the start's take-up only once Redis answers - an unreadable io:plcAlarm is not "no alarm raised"
+    r.delete(RU.PLC_ALARM_STREAM, RU.PLC_ALARM_ACTIVE_KEY)
+    rec2.raised(["DB600,X3.1"], NOW)                                  # open; is it still raised? not known yet
+    import redis as _redis
+    w3 = AFE.PlcAlarmWorker(); w3.recorder = P.AlarmRecorder(DB, "siemens")
+    w3.connection = _redis.Redis("127.0.0.1", 1, socket_timeout=0.2, socket_connect_timeout=0.2)    # Redis not answering
+    w3.check()
+    check("E9 a worker starting while Redis does not answer: nothing dismissed, the take-up tried again",
+          not w3.started and w3.recorder.openPoints() == {"DB600,X3.1"})
+    w3.check()                                                        # Redis answers now; none raised
+    check("E10 Redis answering: the start's take-up done (none raised -> the open alarm dismissed)",
+          w3.started and not w3.recorder.openPoints())
+    w3.closeDown()
     r.delete(RU.PLC_ALARM_STREAM, RU.PLC_ALARM_ACTIVE_KEY)
     import frontend.FrontendI18n as I18N
     from frontend.FrontendNotices import translateNotice

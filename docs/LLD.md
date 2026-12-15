@@ -810,12 +810,21 @@ True (CHANGES §494) the points read again at every poll and `raised` sent again
 set changes (a failed read changes nothing; log "PLC alarm points changed (alarm still raised): now ...; new ...; no
 longer True ..."); `AlarmRecorder.raised` records the new points and dismisses the open ones not in the set; fall ->
 `dismissed`; idle while the tag has no address / is not on the controller; reconnect every `plc.alarm.reconnect.sec`;
-in the IOServer's WorkerWatch. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
+in the IOServer's WorkerWatch. Since §497 the state read (bit, points True) is compared at every poll with what the
+frontend was last told and Redis took (`reported`): a send Redis refused is sent again at the next poll (a lost
+`dismissed` used to leave the alarm on the screen); at the thread's start with the bit False `dismissed` is sent (an
+alarm the frontend shows from before an IOServer restart goes; before, only `io:plcAlarm` was deleted); a point that
+cannot be read keeps what was last reported for it (every point unreadable while raised -> no change; before, one
+unreadable point - on Allen-Bradley a tag the controller lacks - stopped every update); the point list is read from the
+database once, again while it comes back empty. Frontend (§497): the start's take-up of `io:plcAlarm` only once Redis
+answers (`ping`; an unreadable key had read as "no alarm" and dismissed a raised alarm's rows); `AlarmRecorder.raised`
+starts a new row no earlier than the point's last dismissal (a frontend closed during an alarm and restarted while it is
+still raised no longer writes overlapping rows); `dismissed` logged only when something was open or shown. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
 through `AlarmRecorder`, shows the alarms in the notice area (since §494 always 25 % of the top row - mode 30 %, QR code
 35 %, language 10 %, `TOP_ROW_SHARES`) - since §495 all at once, one notice with a line each ("PLC alarm n/N:
 description", `showPlcAlarmsOnFrontend`, renewed every `frontend.plc.alarm.rotate.sec` 3; `translateNotice` translates
 each line's prefix), in a vertically scrollable area (`noticeArea`, QScrollArea round `noticeLabel`, never horizontal);
-View Alarms: an open alarm's row in red (`OPEN_ALARM_COLOUR`, §495), clears it when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
+View Alarms: an open alarm's row in red (`OPEN_ALARM_COLOUR`, §495); the notice cleared when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
 open; `closeDownPlcAlarms` (both close paths and after the event loop) dismisses the open ones. Windows:
 `frontend/PlcAlarmsFE.py` - `AlarmDefinitionsWindow` and `AlarmsViewWindow` (quick ranges: the last 30 / 60 / 90 days,
 6 months, 1 year, or between two dates; Statistics tab per alarm / per family), non-modal, English only.

@@ -1712,6 +1712,51 @@ def run_plc_alarms():
               ok_ and got[0]["points"] == points[:1], str(got))
         time.sleep(1.5)
         check("Q7 still raised, nothing changed: nothing more sent", not readPlcAlarmsInFEServerFromIOServer(r))
+        # CHANGES 497: a point that cannot be read keeps what was last reported for it; the others still update
+        import costhetaio.commonplc.PLCIOServer as PIO
+        dioClass = type(io.dataIOForReads)
+        originalReadPoints = dioClass.readPoints
+        def readPointsFirstUnreadable(self, pts):
+            values = originalReadPoints(self, pts)
+            if points[0] in values:
+                values[points[0]] = None
+            return values
+        dioClass.readPoints = readPointsFirstUnreadable
+        try:
+            setPoint(points[1], True)
+            got = []
+            ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+            check("Q8 still raised, the open point unreadable and another turning True: 'raised' sent with both (the "
+                  "unreadable one kept; before, one unreadable point stopped every update)",
+                  ok_ and got[0]["event"] == "raised" and got[0]["points"] == points, str(got))
+        finally:
+            dioClass.readPoints = originalReadPoints
+        time.sleep(1.5)
+        readPlcAlarmsInFEServerFromIOServer(r)
+        # CHANGES 497: a message Redis did not take is sent again at the next poll
+        originalSend = PIO.sendPlcAlarmFromIOServerToFEServer
+        PIO.sendPlcAlarmFromIOServerToFEServer = lambda *args, **kwargs: False
+        try:
+            with LOCK: TAGS[raisedTag] = False
+            time.sleep(2.5)
+            check("Q9 the bit falls while Redis takes nothing: nothing sent, io:plcAlarm still the raised alarm",
+                  not readPlcAlarmsInFEServerFromIOServer(r) and (readActivePlcAlarm(r) or {}).get("points") == points)
+        finally:
+            PIO.sendPlcAlarmFromIOServerToFEServer = originalSend
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q10 Redis takes messages again: 'dismissed' sent then (before, it was lost and the alarm stayed on the "
+              "screen), io:plcAlarm gone", ok_ and got[0]["event"] == "dismissed" and readActivePlcAlarm(r) is None,
+              str(got))
+        # CHANGES 497: an alarm left over from before an IOServer (re)start, no longer raised -> 'dismissed' at the start
+        sendPlcAlarmFromIOServerToFEServer(r, "raised", "2026-12-15T10:00:00", points[:1])
+        readPlcAlarmsInFEServerFromIOServer(r)
+        io.launchAlarmMonitoringThread()               # a fresh thread, as after an IOServer restart
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q11 thread start, bit False, an alarm from before: 'dismissed' sent (before: only io:plcAlarm deleted - "
+              "the frontend kept showing it), io:plcAlarm gone",
+              ok_ and got[0]["event"] == "dismissed" and readActivePlcAlarm(r) is None, str(got))
         with LOCK: TAGS[raisedTag] = False
         wait_for(lambda: readActivePlcAlarm(r) is None, 5)
     finally:

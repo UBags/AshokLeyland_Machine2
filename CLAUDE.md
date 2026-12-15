@@ -337,7 +337,11 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   line each ("PLC alarm n/N: ..."; `showPlcAlarmsOnFrontend`, renewed every `frontend.plc.alarm.rotate.sec` 3; before
   CHANGES 495 one after the other) in the notice area - since CHANGES 494 always 25 % of the top row (mode 30 %, QR
   code 35 %, language 10 %; `TOP_ROW_SHARES`), since 495 vertically scrollable (`noticeArea`, a QScrollArea round
-  `noticeLabel`); View Alarms shows open alarms in red (495), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
+  `noticeLabel`); View Alarms shows open alarms in red (495), dismisses open alarms when the frontend closes.
+  CHANGES 497 (review): the IOServer compares the state read with what the frontend was last told and Redis took - a
+  refused send is sent again, `dismissed` at the thread's start when the bit is False, an unreadable point keeps its last
+  reported value, the point list read once; the frontend's start take-up waits for Redis (`ping`); a new row never starts
+  before the point's last dismissal. View Alarms: list + statistics per
   alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
   scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets

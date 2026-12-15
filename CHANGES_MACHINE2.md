@@ -11898,3 +11898,53 @@ frontend reads the key only at its start, so production behaviour is unchanged o
 
 Run: `DryRun_Tuning_Keys` 326/326 both folders; fault scenarios Q 8/8 three times (Machine 2) and once on Machine 1
 (allenbradley); `DryRun_PLC_Alarms` 51/51 (Machine 2).
+
+## 497. PLC alarms reviewed end to end: lost messages resent, a stale alarm cleared at the IOServer's start, unreadable points, frontend start (2026-12-15)
+
+Uddi asked for a careful review of the alarm polling and display: PLC bit and points -> IOServer alarm thread -> Redis
+(`io2fealarm.q`, `io:plcAlarm`) -> frontend `PlcAlarmWorker` -> `AlarmRecorder` (database) -> notice area / View Alarms.
+Found and fixed:
+
+1. **A lost message was never sent again (IOServer).** The thread kept the state it had seen (`last`) even when
+   `sendPlcAlarmFromIOServerToFEServer` returned False (Redis not taking it). A lost `dismissed` left the alarm on the
+   screen and its rows open until the next alarm; a lost `raised` was never shown. Now the thread keeps `reported` -
+   what the frontend was told and Redis took - and at every poll sends the state read when it differs; a refused send
+   is sent again at the next poll (logged once: "Redis did not take the alarm message ...").
+2. **An alarm from before an IOServer restart stayed on the screen.** With the bit False at the thread's start only
+   `io:plcAlarm` was deleted; a frontend showing an alarm raised before the restart (dismissed on the HMI while the
+   IOServer was down) was never told. Now the thread's first state is always sent: `dismissed` when the bit is False
+   (the frontend dismisses what is open and clears the notice; nothing logged when there was nothing), `raised` with
+   the points when True (as before, "already raised at start").
+3. **One unreadable point stopped every update while raised.** A re-read with any point None changed nothing. Siemens
+   reads all points in one request (all or none), but Allen-Bradley reads each tag on its own: a tag the controller
+   lacks is never readable, so on Machine 1 the set would never be updated while the bit stayed True. Now a point that
+   cannot be read keeps what was last reported for it; with every point unreadable while raised nothing changes.
+4. **The point list from the database at every poll while raised** (one connection a second), and a database error
+   (`getAlarmPoints` -> []) reported as "no alarm point True". The points are fixed (Alarm Definitions edits family and
+   description only), so the list is read once and again only while it comes back empty.
+5. **Frontend start with Redis not answering** (`PlcAlarmWorker`): `readActivePlcAlarm` returns None for an error as for
+   "no alarm", so the start's take-up dismissed the open rows of an alarm still raised and cleared its notice. Now the
+   take-up runs only after `ping` answers; until then it is tried again at every poll.
+6. **Overlapping rows after a frontend restart.** A frontend closed during an alarm dismisses its rows at the closing
+   time; restarted while it is still raised it took the alarm up from `io:plcAlarm` with the original raise time, so the
+   new rows started before the old ones ended (counted twice in the statistics). `AlarmRecorder.raised` now starts a new
+   row no earlier than the same point's last dismissal.
+
+Checked and found right: the bit read through `PLCDataIO.read` (Siemens unwraps `.value`; M300.2 through the masked byte
+on INVALID_DATA_SIZE); the points read as DB600 bytes B0 - B5 in one request and masked; the key written before the
+stream message (CHANGES 496); the stream read once and deleted (one consumer); the recorder never raising (on a database
+error the notice is still shown from the point list); the notice's 9 s expiry renewed every 3 s; the IOServer's
+reconnect keeping the reported state; Siemens / Allen-Bradley / mock all through `readPoints`.
+
+Not changed, noted: the worst case from the bit to the screen is about 2.5 s (bit 1 s + alarm worker 0.5 s + notice
+worker 1 s); plant step 2 now says so. Stale text from 495 fixed in HLD (§4 notice), plant step 38 ("in turn", "shrinks
+to fit").
+
+Changed: `PLCIOServer.launchAlarmMonitoringThread` (`monitorAlarms`), `AshokLeylandFrontEnd.PlcAlarmWorker` (`check`,
+`_dismissed`), `Persistence.AlarmRecorder.raised`; docs LLD, HLD, plant step 38 (new 4b), CLAUDE.md, both READMEs.
+
+Run (sandbox): `DryRun_PLC_Alarms` 54/54 both folders (new B8, E9, E10); fault scenarios Q 12/12 Siemens and
+Allen-Bradley (new Q8 - Q11). On the code before this change Q8, Q10, Q11, B8, E9 fail (9/12, 52/54) - the checks see the
+faults. Regressions: `DryRun_IOServer_Fault_Scenarios` (Siemens, full) 234/234; `DryRun_FEServer_Cycles` 194/194;
+`DryRun_Tuning_Keys` 326/326 (Machine 2 copies). Not run: the real PLC / HMI; the full Allen-Bradley fault scenarios
+(scenario Q only).

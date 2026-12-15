@@ -2725,9 +2725,10 @@ class PlcAlarmWorker(QObject):
 
     def _dismissed(self, message) -> None:
         n = self._recorder().dismissed(self._time(message.get("at")))
-        self.active = []
+        wasShown, self.active = bool(self.active), []
         clearPlcAlarmOnFrontend(self.connection)
-        self._log("logInfo", f"PLC alarm dismissed ({n} alarm(s))")
+        if n or wasShown:      # CHANGES 497: the IOServer also says 'dismissed' at its start when no alarm is raised
+            self._log("logInfo", f"PLC alarm dismissed ({n} alarm(s))")
 
     def check(self):
         if AshokLeylandFrontEnd.shutdownThreads:
@@ -2739,6 +2740,9 @@ class PlcAlarmWorker(QObject):
                                         CosThetaConfigurator.getInstance().getRedisPort(),
                                         socket_timeout=0.5, socket_connect_timeout=0.5)
             if not self.started:
+                # CHANGES 497: only once Redis answers - an unreadable io:plcAlarm read as "no alarm" dismissed the open
+                # alarms of an alarm still raised and cleared its notice; ping raises -> tried again at the next poll
+                self.connection.ping()
                 self.started = True
                 current = readActivePlcAlarm(self.connection)
                 if current is not None:
