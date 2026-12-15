@@ -598,6 +598,10 @@ class CheckBung:
             model, lhs_rhs, tonnage = getModel_LHSRHS_AndTonnage(componentQRCode)
             if saveRhsPicture and lhs_rhs == "RHS":
                 saveImage(anImage, "NoCapBung")
+            # CHANGES 501: DOSTPLUS to the 4-hole bung (DOST's bung for both models) = DOSTPLUS.NoOfHolesInBung=4 - the
+            # pattern step then looks for a square on DOSTPLUS too (dostplus.bung.square.* = DOST's values) and a 2-hole
+            # bung is NOT OK. No code change; before it, DOSTPLUS's seating values set on the 2-hole bung are to be
+            # re-checked (face prompt centre / points, reference oval, outside.max) - checklist in CLAUDE.md.
             expected_count = CosThetaConfigurator.getNoOfHolesInBung(model)
             if expected_count not in (2, 4):
                 logBoth('logError', _src, f"[{label}] Unknown model or no {model}.NoOfHolesInBung (2 or 4): {model}",

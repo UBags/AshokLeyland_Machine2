@@ -12062,3 +12062,40 @@ Machine 2 - as DOSTPLUS the DOSTPLUS pictures 5 holes found (before: never), as 
 reverse; "file name" picks the model from the name; the colour note shown for DOSTPLUS (brass). Machine 1 copies: run
 without errors; no holes there (`cap.centre.source=fixed` on allenbradley - as before, Machine 1 has no silver seating).
 Not run: the windows on screen; DOSTPLUS silver caps (none photographed yet).
+
+## 501. DOSTPLUS to the 4-hole bung: what it takes, documented for the switchover (2026-12-15)
+
+Uddi: can DOSTPLUS switch from the 2-hole bung to the 4-hole bung seamlessly? His answers (2026-12-15): Ashok Leyland are
+standardising the cap and the bung across both models - the new DOSTPLUS bung is DOST's 4-hole bung, exactly the same
+(size, hole spacing); a DOST bung fits a DOSTPLUS hub; a hard switch (no time with both bungs); the QR codes stay per
+model.
+
+Found (code read; the pattern step run on synthetic holes):
+- `<MODEL>.NoOfHolesInBung` is the only count both bung checks use (cap press, component press; combined and old
+  methods; `FindHubHoles.findHolesForBungCheck(bungHoles=)`). 4 -> the square judge, 2 -> the pair judge; the gamma
+  sequences are the same for both counts. DOSTPLUS already has its own square and hole-size keys, equal to DOST's
+  (54 of the 72 bung keys per model are equal on Machine 2; the 18 that differ are DOSTPLUS's pair distance, its
+  hub-centre seating method / region / rule, the face prompt, the reference oval, the seated centre and hub offset, and
+  the annulus hole radius of the old annulus step).
+- `BungSegmenter._apply_cascade_geometric_validation` with DOSTPLUS's values: count 4 -> a square OK (78 and 120 px
+  sides alike), a pair "fewer than 4, no pattern"; count 2 -> a pair OK, any square "DOST bung -> NOT OK" (today's).
+  The square judge checks shape only (relative sides, angles), no size - so after the switch no wrong-bung check
+  between the models; intended now that the bung is one for both.
+- DOSTPLUS's seating (hubcentre, rule outside) takes the hole-pattern centre as the mean of the holes found - any
+  count; the breach step does not depend on the count.
+- Set on the 2-hole bung, to be re-checked with the new one on DOSTPLUS's hub: `dostplus.bung.seating.face.prompt`
+  (centre - DOST's 4-hole bungs gave "no top-face mask" with centre and needed `points`, CHANGES 371; the points keys
+  are already DOST's values), `.seating.reference.oval` (227,225,0 vs DOST's 241,249,122), `.hubcentre.outside.max` (0.14).
+- After the switch a 2-hole bung on DOSTPLUS is NOT OK only after all six gammas (no definitive pattern) - slow, fine
+  with a hard switch.
+
+Conclusion: the switch is `DOSTPLUS.NoOfHolesInBung=4`, no code change; neither a square size gate nor a "2,4"
+transition setting is needed (same bung, hard switch). Documented, not switched: `!!!` comment beside
+`DOSTPLUS.NoOfHolesInBung` in the six properties files, a comment where the combined check reads the count
+(`CheckBung.checkCapPressBung_Combined`), CLAUDE.md (§4 bullet "SWITCHING DOSTPLUS TO THE 4-HOLE BUNG", §7 step 43), LLD
+(bung section), plant step 43 (new). `DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS --press cap|component` is the
+laptop check (it reads the count from the properties).
+
+Run (sandbox): `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both (a comment only in CheckBung.py);
+`DryRun_Tuning_Keys` 330/330 both; the pattern judge on synthetic squares and pairs for DOSTPLUS 2 / DOSTPLUS 4 / DOST 4
+(9 cases as above). Not run: real 4-hole bungs on a DOSTPLUS hub (none photographed yet).

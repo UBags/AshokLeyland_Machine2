@@ -654,3 +654,16 @@ every model and `vision.siemens.dostplus.cap.silver.*` are copies of DOST's valu
 4. If 2 shows DOST's limits do not fit DOSTPLUS: per-model annulus / face keys are built first (a vision logic change).
 5. Then `DOSTPLUS.CapColour=silver` and the measured values in the properties file, uploaded to the PC; a shift's
    `CheckCap summary: ... model DOSTPLUS, cap silver expected ...` lines with their seating reasons sent back.
+
+## Step 43 - DOSTPLUS to the 4-hole bung (CHANGES 501) - only when the switchover happens
+
+The new DOSTPLUS bung is DOST's 4-hole bung (Ashok Leyland standardising); a hard switch. The switch itself is
+`DOSTPLUS.NoOfHolesInBung=4`; DOSTPLUS's seating values were set on the 2-hole bung and are checked first (checklist in
+CLAUDE.md / LLD). In order:
+1. Pictures of seated and of tilted 4-hole bungs on DOSTPLUS parts at both presses (`NoCapBung` / bung trial
+   pictures), labelled.
+2. Laptop, `DOSTPLUS.NoOfHolesInBung=4` in its properties: `python test\machine2_dryrun\DryRun_Bung_Check_Combined_UI.py
+   <folder> --model DOSTPLUS --press cap` (and `--press component`): the 4 holes found as a square on every picture;
+   seated -> OK, tilted -> NOT OK; with `seating.face.prompt` centre and points; the outside shares against 0.14; times.
+3. The values that fit (face prompt, reference oval, outside.max) and `DOSTPLUS.NoOfHolesInBung=4` into the properties
+   file together, uploaded to the PC; a shift's `[CheckBung]` / `[CheckNoCapBung]` lines for DOSTPLUS sent back.

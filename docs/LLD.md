@@ -540,6 +540,29 @@ after another. One call at a time; a call from inside fn raises. `capGpuMemory()
 471 `gpuMemoryFraction(total)` = max(0.1, min(fraction, 1 - `models.gpu.memory.free.min.gb` (0.8) / total)).
 `freeGpuCache()`, `isOutOfMemory()`.
 
+**SWITCHING DOSTPLUS TO THE 4-HOLE BUNG (CHANGES 501, Uddi 2026-12-15) - not yet done.** Ashok Leyland are
+standardising the cap and the bung across both models: the new DOSTPLUS bung is DOST's 4-hole bung, exactly the same
+(size, hole spacing); a hard switch (no time with both bungs); the QR codes stay per model. **The switch is
+`DOSTPLUS.NoOfHolesInBung=4`** in all six properties files (plant PC: upload the properties file) - no code change:
+- both bung checks (cap press, component press; combined and old methods) take the count from it; with 4 the pattern
+  step looks for a square on DOSTPLUS too (`vision.<vendor>.dostplus.bung.square.*` = DOST's values; the pair keys
+  `dostplus.bung.hole.pair.distance.*` no longer used); hole sizes / grid / gammas are the same for both models already;
+- DOSTPLUS's seating (method hubcentre, rule outside) takes the bung's centre as the mean of the holes found - any count;
+  the breach step (`dostplus.bung.breach.*`) does not depend on the count;
+- after it a 2-hole bung on a DOSTPLUS part is NOT OK ("no definitive pattern", after all six gammas - a slow NOT OK,
+  ~4 - 7 s); and there is no wrong-bung check between the models any more - intended, one bung for both (the square check
+  has no size, and the bungs are the same).
+
+Before the switch, re-check DOSTPLUS's seating with the new bung on DOSTPLUS's hub - these were set on the 2-hole bung:
+`vision.<vendor>.dostplus.bung.seating.face.prompt` (centre; DOST's 4-hole bungs gave "no top-face mask" with centre - the
+turned centre mark - and needed `points`, CHANGES 371; the points keys `.prompt.radius / .step.deg / .hole.clearance` are
+already DOST's values), `.seating.reference.oval` (227,225,0; DOST's for the same bung on its own hub 241,249,122) and
+`.hubcentre.outside.max` (0.14). How: seated and tilted 4-hole bungs on DOSTPLUS parts photographed at both presses and
+labelled; laptop `DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS --press cap|component` with
+`DOSTPLUS.NoOfHolesInBung=4` in the laptop's properties - verdicts against the labels, face prompt centre vs points, the
+outside shares; then the values and the count together (plant step 43). The cap switch to silver (step 42, CHANGES 500)
+comes with the same standardisation.
+
 **Bung check combined** (CHANGES 461, cap press): `CheckBung.checkCapPressBung` -> `checkCapPressBung_Combined` (or `checkCapPressBung_Old`
 by `vision.<vendor>.bung.check.method`). `FindHubHoles.findHolesForBungCheck(image, model, startingCenter, croppingRadius,
 startingCenterFromHubCheck, bungHoles)`: `bungCheckPreprocessed` (disc r 250, `pixBackgroundNorm_masked` 40 / 40, bilateral

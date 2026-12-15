@@ -164,6 +164,28 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   verifier ALL EQUIVALENT; (e) then `DOSTPLUS.CapColour=silver` and the `dostplus.cap.silver.*` values in all six
   properties files (plant PC: upload the properties file), and the cap lines of a shift checked (plant step 42). The same
   note stands in `CheckCap.checkCap`, in `CapAnnulus` / `CapFaceCheck` and in the properties files (marked `!!!`).
+- **SWITCHING DOSTPLUS TO THE 4-HOLE BUNG (CHANGES 501, Uddi 2026-12-15) - not yet done.** Ashok Leyland are
+  standardising the cap and the bung across both models: the new DOSTPLUS bung is DOST's 4-hole bung, exactly the same
+  (size, hole spacing); a hard switch (no time with both bungs); the QR codes stay per model. **The switch is
+  `DOSTPLUS.NoOfHolesInBung=4`** in all six properties files (plant PC: upload the properties file) - no code change:
+  - both bung checks (cap press, component press; combined and old methods) take the count from it; with 4 the pattern
+    step looks for a square on DOSTPLUS too (`vision.<vendor>.dostplus.bung.square.*` = DOST's values; the pair keys
+    `dostplus.bung.hole.pair.distance.*` no longer used); hole sizes / grid / gammas are the same for both models already;
+  - DOSTPLUS's seating (method hubcentre, rule outside) takes the bung's centre as the mean of the holes found - any count;
+    the breach step (`dostplus.bung.breach.*`) does not depend on the count;
+  - after it a 2-hole bung on a DOSTPLUS part is NOT OK ("no definitive pattern", after all six gammas - a slow NOT OK,
+    ~4 - 7 s); and there is no wrong-bung check between the models any more - intended, one bung for both (the square check
+    has no size, and the bungs are the same).
+  
+  Before the switch, re-check DOSTPLUS's seating with the new bung on DOSTPLUS's hub - these were set on the 2-hole bung:
+  `vision.<vendor>.dostplus.bung.seating.face.prompt` (centre; DOST's 4-hole bungs gave "no top-face mask" with centre - the
+  turned centre mark - and needed `points`, CHANGES 371; the points keys `.prompt.radius / .step.deg / .hole.clearance` are
+  already DOST's values), `.seating.reference.oval` (227,225,0; DOST's for the same bung on its own hub 241,249,122) and
+  `.hubcentre.outside.max` (0.14). How: seated and tilted 4-hole bungs on DOSTPLUS parts photographed at both presses and
+  labelled; laptop `DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS --press cap|component` with
+  `DOSTPLUS.NoOfHolesInBung=4` in the laptop's properties - verdicts against the labels, face prompt centre vs points, the
+  outside shares; then the values and the count together (plant step 43). The cap switch to silver (step 42, CHANGES 500)
+  comes with the same standardisation.
 - Cap check step 0 (CHANGES 358): `vision.cap.centre.source=holes` on Machine 2 (`fixed` = `cap.center`, code default /
   Machine 1) - the hub's holes are found first in the cap picture (once for the camera server's 3 pictures) and every
   circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset
@@ -479,6 +501,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
 | 41 Telugu (CHANGES 485): dist check line for `te`, the dropdown's తెలుగు, every main-screen text and a dialog in Telugu (Nirmala UI), nothing cut off, the `Frontend fonts` line and a photo for the -2 adjustment, restart keeps it, DB / log English, a native speaker's review of the draft | Not reported yet |
 | 42 DOSTPLUS to a silver cap (CHANGES 493 / 500) - only at the switchover: labelled DOSTPLUS silver cap pictures through `DryRun_Cap_Seating_UI.py --model DOSTPLUS` (5 holes, verdicts with DOST's limits), offset.cap from `DryRun_Hub_Holes_SAM.py`, per-model limits if needed, then `DOSTPLUS.CapColour=silver` | Not started - deferred (Uddi, 2026-12-15) |
+| 43 DOSTPLUS to the 4-hole bung (CHANGES 501) - only at the switchover: labelled 4-hole bung pictures on DOSTPLUS parts through `DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS` (count 4 in the laptop's properties), DOSTPLUS's face prompt / reference oval / outside.max re-set, then `DOSTPLUS.NoOfHolesInBung=4` | Not started - deferred (Uddi, 2026-12-15) |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.
