@@ -5,8 +5,8 @@ Detection Method:
     Step 0 (CHANGES 358, Uddi 2026-12-03; vision.cap.centre.source = "holes" - Machine 2): the hub's holes first, in the
             cap picture itself (FindHubHoles.findHoles, the part's model from the QR code: 4 holes DOST, 5 DOSTPLUS).
             Their circle's centre H plus the seated cap's offset from it gives where each cap sits - the silver cap at
-            H + vision.dost.cap.seating.hub.distance.offset.cap, the brass cap at H + ...dostplus...offset.cap (the
-            offsets measured on seated caps, CHANGES 165 / 170) - and every circle of steps 1 - 4 is centred there
+            H + vision.<model>.cap.silver.seating.hub.distance.offset.cap, the brass cap at H + the model's
+            ...cap.brass...offset.cap (CHANGES 493; the offsets measured on seated caps, CHANGES 165 / 170) - and every circle of steps 1 - 4 is centred there
             instead of on CENTER, so the check follows the part (and a camera nudge). Holes not found: CENTER, logged
             (the seating step then fails on the missing holes, as before). The camera server finds the holes once on the
             first of its three pictures and gives them to every call (hubHoles). "fixed" = CENTER (Machine 1, before).
@@ -14,11 +14,16 @@ Detection Method:
             (vision.cap.holes.centre.source = "hubcheck" - Machine 2): the wide annulus is cut round it at once, no
             search over the picture first ("picture" = pass 1 round hub.segment.center, as before; no hub-check centre
             -> "picture", logged). The holes must be the model's count, evenly spaced (FindHubHoles' rules), so they
-            also confirm the part. A DOST part without them is NOT OK at once (its seating by the annulus needs them).
-    Step 1: Which cap - brass if mean R-B in the DOSTPLUS circle is above the DOSTPLUS R-B limit; else silver if mean
-            R-B in the DOST circle is below the DOST R-B limit AND the mean brightness within the silver brightness
+            also confirm the part. A part with a silver cap (DOST) without them is NOT OK at once (its seating by the
+            annulus needs them).
+    CHANGES 493 (Uddi 2026-12-15): the model's cap colour is a setting, <MODEL>.CapColour = silver | brass (DOST
+            silver, DOSTPLUS brass by default), and the values of steps 0 - 4 below are the model's for each colour,
+            vision.<vendor>.<model>.cap.<silver|brass>.* (radius, rb.threshold, delta.threshold.*, seating.radius.*,
+            seating.hub.distance.offset.cap); the silver seating's other values (annulus, face check) stay DOST's keys.
+    Step 1: Which cap - brass if mean R-B in the model's brass circle is above its brass R-B limit; else silver if mean
+            R-B in its silver circle is below its silver R-B limit AND the mean brightness within the silver brightness
             radius reaches its minimum; else no cap.
-    Step 2: The cap found must be the model's cap (DOST: silver, DOSTPLUS: brass, from the QR code).
+    Step 2: The cap found must be the model's cap (<MODEL>.CapColour; the model from the QR code).
     Step 3 (limits of the cap found): Color Delta Analysis
         - Compare Cap image against 3 base images (Hub+Bottom Bearing, Top Bearing, Nut+Plate Washer)
         - For each pixel in circular mask, calculate (R_cap - R_base), (G_cap - G_base), (B_cap - B_base)
@@ -94,6 +99,11 @@ except ImportError:
     def getModel_LHSRHS_AndTonnage(qrCode):
         return "DOST", "LHS", "Unknown"
 
+    class CosThetaConfigurator:
+        @staticmethod
+        def getCapColour(model):
+            return "brass" if str(model).upper() == "DOSTPLUS" else "silver"
+
     UNKNOWN = "Unknown"
 
 class CheckCap:
@@ -104,103 +114,129 @@ class CheckCap:
 
     # Per machine (vision.allenbradley.cap.* / vision.siemens.cap.*), read through VisionConfig; a change in the
     # properties file is used from the next picture on.
-    CENTER = vTuple("vision.cap.center", (635, 360))               # centre of the circle the check looks at
+    CENTER = (635, 360)               # centre of the circle the check looks at
     # Step 0 (CHANGES 358): where the circles of steps 1 - 4 are centred - "fixed" = CENTER (as before; Machine 1);
     # "holes" = the hub's holes found first in the cap picture, their circle's centre plus each cap's seated offset
-    # (SEATING_HUB_DISTANCE_OFFSET_CAP_DOST for the silver cap, ..._DOSTPLUS for the brass cap); not found -> CENTER
-    CENTRE_SOURCE = vStr("vision.cap.centre.source", "fixed")
+    # (the model's SEATING_HUB_DISTANCE_OFFSET_CAP_<MODEL>_SILVER / _BRASS, CHANGES 493); not found -> CENTER
+    CENTRE_SOURCE = "fixed"
     # Where step 0's hole search starts (CHANGES 362, Uddi 2026-12-04): "hubcheck" = the centre checkHub() found in this
     # cycle (ImageProcessor.hubCentre, from the hub + bottom bearing picture): the wide annulus (vision.hubholes.annulus.*)
     # cut round it at once - no search over the picture first; this cycle has no hub-check centre -> "picture", logged.
     # "picture" = FindHubHoles' pass 1 round hub.segment.center first (vision.hubholes.centre.source "picture", as before).
-    HOLES_CENTRE_SOURCE = vStr("vision.cap.holes.centre.source", "picture")
-    RADIUS_DOST = vInt("vision.dost.cap.radius", 100)
-    RADIUS_DOSTPLUS = vInt("vision.dostplus.cap.radius", 70)
-    RB_THRESHOLD_DOST = vFloat("vision.dost.cap.rb.threshold", -1.0)            # Step 2: R-B must be below this
-    RB_THRESHOLD_DOSTPLUS = vFloat("vision.dostplus.cap.rb.threshold", 15.0)    # Step 2: R-B must be above this
+    HOLES_CENTRE_SOURCE = "picture"
+    # CHANGES 493 (Uddi 2026-12-15): the cap's colour is the model's setting <MODEL>.CapColour (silver | brass;
+    # CosThetaConfigurator.getCapColour - DOST silver, DOSTPLUS brass by default), and the values below are per model
+    # AND colour: vision.<vendor>.<dost|dostplus>.cap.<silver|brass>.*. The colour the model is set to is the right cap;
+    # the other colour's values of the same model find a wrong cap. Before 493 the brass values were DOSTPLUS's and the
+    # silver values DOST's for every part (so <dost>.cap.brass.* = the former DOSTPLUS values, <dostplus>.cap.silver.* =
+    # the former DOST values: the check unchanged with the default colours).
+    # Steps 1 / 3: the circle round the cap
+    RADIUS_DOST_SILVER = 100
+    RADIUS_DOST_BRASS = 70
+    RADIUS_DOSTPLUS_SILVER = 100
+    RADIUS_DOSTPLUS_BRASS = 70
+    # Step 1: silver if R-B below this (and bright enough), brass if R-B above this
+    RB_THRESHOLD_DOST_SILVER = -1.0
+    RB_THRESHOLD_DOST_BRASS = 15.0
+    RB_THRESHOLD_DOSTPLUS_SILVER = -1.0
+    RB_THRESHOLD_DOSTPLUS_BRASS = 15.0
 
-    # Step 1: the cap picture must be brighter than each earlier picture of the same part by at least these
-    DELTA_THRESHOLD_HUB_DOST = vFloat("vision.dost.cap.delta.threshold.hub", 30.0)
-    DELTA_THRESHOLD_TOP_DOST = vFloat("vision.dost.cap.delta.threshold.top", 30.0)
-    DELTA_THRESHOLD_NUT_DOST = vFloat("vision.dost.cap.delta.threshold.nut", 35.0)
-
-    DELTA_THRESHOLD_HUB_DOSTPLUS = vFloat("vision.dostplus.cap.delta.threshold.hub", 35.0)
-    DELTA_THRESHOLD_TOP_DOSTPLUS = vFloat("vision.dostplus.cap.delta.threshold.top", 50.0)
-    DELTA_THRESHOLD_NUT_DOSTPLUS = vFloat("vision.dostplus.cap.delta.threshold.nut", 35.0)
+    # Step 3: the cap picture must be brighter than each earlier picture of the same part by at least these
+    DELTA_THRESHOLD_HUB_DOST_SILVER = 30.0
+    DELTA_THRESHOLD_TOP_DOST_SILVER = 30.0
+    DELTA_THRESHOLD_NUT_DOST_SILVER = 35.0
+    DELTA_THRESHOLD_HUB_DOST_BRASS = 35.0
+    DELTA_THRESHOLD_TOP_DOST_BRASS = 50.0
+    DELTA_THRESHOLD_NUT_DOST_BRASS = 35.0
+    DELTA_THRESHOLD_HUB_DOSTPLUS_SILVER = 30.0
+    DELTA_THRESHOLD_TOP_DOSTPLUS_SILVER = 30.0
+    DELTA_THRESHOLD_NUT_DOSTPLUS_SILVER = 35.0
+    DELTA_THRESHOLD_HUB_DOSTPLUS_BRASS = 35.0
+    DELTA_THRESHOLD_TOP_DOSTPLUS_BRASS = 50.0
+    DELTA_THRESHOLD_NUT_DOSTPLUS_BRASS = 35.0
 
     # Silver cap test (after the brass test fails): mean brightness (B+G+R)/3 within this radius must reach the
     # minimum. A silver cap is bright in the middle; without a cap the bore and shaft end are dark there.
     # 0 = test off (every non-brass picture with a silver R-B counts as a silver cap, as before).
-    SILVER_BRIGHTNESS_RADIUS = vInt("vision.dost.cap.brightness.radius", 25)
-    SILVER_BRIGHTNESS_MIN = vFloat("vision.dost.cap.brightness.min", 0.0)
+    SILVER_BRIGHTNESS_RADIUS = 25
+    SILVER_BRIGHTNESS_MIN = 0.0
 
     # Step 4: seating (MobileSAM). Off = the check as before (Machine 1).
-    SEATING_CHECK = vBool("vision.cap.seating.check", False)
-    SEATING_BRASS_RADIUS_MIN = vFloat("vision.dostplus.cap.seating.radius.min", 75.0)    # brass cap face mask
-    SEATING_BRASS_RADIUS_MAX = vFloat("vision.dostplus.cap.seating.radius.max", 95.0)
-    SEATING_BORE_RADIUS_MIN = vFloat("vision.dostplus.cap.seating.bore.radius.min", 104.0)     # bore round a brass cap
-    SEATING_BORE_RADIUS_MAX = vFloat("vision.dostplus.cap.seating.bore.radius.max", 120.0)
-    SEATING_SILVER_RADIUS_MIN = vFloat("vision.dost.cap.seating.radius.min", 95.0)  # silver cap outline mask
-    SEATING_SILVER_RADIUS_MAX = vFloat("vision.dost.cap.seating.radius.max", 112.0)
-    SEATING_BRASS_OFFSET_MAX = vFloat("vision.dostplus.cap.seating.offset.max", 9.0)     # cap centre to bore centre
-    SEATING_SILVER_FACE_OFFSET_MAX = vFloat("vision.dost.cap.seating.face.offset.max", 9.0)  # face to outline
-    SEATING_FACE_BOX_SCALE = vFloat("vision.dost.cap.seating.face.box.scale", 0.8)
+    SEATING_CHECK = False
+    # the cap's radius accepted by the seating (brass: the fitted cap edge; silver: the cap outline mask), per model
+    # and colour (CHANGES 493)
+    SEATING_RADIUS_MIN_DOST_SILVER = 95.0
+    SEATING_RADIUS_MAX_DOST_SILVER = 112.0
+    SEATING_RADIUS_MIN_DOST_BRASS = 75.0
+    SEATING_RADIUS_MAX_DOST_BRASS = 95.0
+    SEATING_RADIUS_MIN_DOSTPLUS_SILVER = 95.0
+    SEATING_RADIUS_MAX_DOSTPLUS_SILVER = 112.0
+    SEATING_RADIUS_MIN_DOSTPLUS_BRASS = 75.0
+    SEATING_RADIUS_MAX_DOSTPLUS_BRASS = 95.0
+    SEATING_BORE_RADIUS_MIN = 104.0     # bore round a brass cap
+    SEATING_BORE_RADIUS_MAX = 120.0
+    SEATING_BRASS_OFFSET_MAX = 9.0     # cap centre to bore centre
+    SEATING_SILVER_FACE_OFFSET_MAX = 9.0  # face to outline
+    SEATING_FACE_BOX_SCALE = 0.8
     # silver: the cap outline centre within this of CENTER (a cap pushed right off the bore); 0 = not checked
-    SEATING_SILVER_OUTLINE_OFFSET_MAX = vFloat("vision.dost.cap.seating.outline.offset.max", 0.0)
+    SEATING_SILVER_OUTLINE_OFFSET_MAX = 0.0
     # brass seating by fitted circles (CHANGES 128)
-    SEATING_BRASS_EDGE_BAND = vTuple("vision.dostplus.cap.seating.edge.band", (55, 112))    # radii searched for the brass cap's edge (brass -> not brass)
-    SEATING_BORE_EDGE_BAND = vTuple("vision.dostplus.cap.seating.bore.edge.band", (106, 140))    # radii searched for the bore's edge round a brass cap
-    SEATING_CIRCLE_FIT_TOLERANCE = vFloat("vision.cap.seating.circle.fit.tolerance", 2.0)    # px; an edge point within this of the circle counts as on it
-    SEATING_BRASS_FIT_MIN = vFloat("vision.dostplus.cap.seating.fit.min", 0.5)    # share of the angles whose cap edge is on the fitted circle
-    SEATING_BORE_FIT_MIN = vFloat("vision.dostplus.cap.seating.bore.fit.min", 0.3)    # share of the angles whose bore edge is on the fitted circle
+    SEATING_BRASS_EDGE_BAND = (55, 112)    # radii searched for the brass cap's edge (brass -> not brass)
+    SEATING_BORE_EDGE_BAND = (106, 140)    # radii searched for the bore's edge round a brass cap
+    SEATING_CIRCLE_FIT_TOLERANCE = 2.0    # px; an edge point within this of the circle counts as on it
+    SEATING_BRASS_FIT_MIN = 0.5    # share of the angles whose cap edge is on the fitted circle
+    SEATING_BORE_FIT_MIN = 0.3    # share of the angles whose bore edge is on the fitted circle
     # silver seating by two rules (CHANGES 129). Rule 1: no part of the hub centre may be left uncovered - the hub circle
     # comes from this cycle's hub + bottom bearing picture (MobileSAM, ring of points round CENTER plus a box).
-    SEATING_HUB_RING_RADIUS = vInt("vision.dost.cap.seating.hub.ring.radius", 95)    # px; radius of the ring of prompt points
-    SEATING_HUB_BOX_HALF = vInt("vision.dost.cap.seating.hub.box.half", 125)    # px; half side of the prompt box
-    SEATING_HUB_RADIUS_MIN = vFloat("vision.dost.cap.seating.hub.radius.min", 100.0)    # hub circle radius accepted
-    SEATING_HUB_RADIUS_MAX = vFloat("vision.dost.cap.seating.hub.radius.max", 125.0)
-    SEATING_HUB_CENTRE_INSET = vFloat("vision.dost.cap.seating.hub.centre.inset", 12.0)    # px; hub centre = hub circle less this
-    SEATING_HUB_DARK_LEVEL = vInt("vision.dost.cap.seating.hub.dark.level", 60)    # HSV value below this = uncovered (dark) hub
-    SEATING_HUB_DARK_OPEN = vInt("vision.dost.cap.seating.hub.dark.open", 9)    # px; dark parts narrower than this are shadow
-    SEATING_HUB_VISIBLE_MAX = vInt("vision.dost.cap.seating.hub.visible.max", 400)    # px; uncovered hub centre allowed
+    SEATING_HUB_RING_RADIUS = 95    # px; radius of the ring of prompt points
+    SEATING_HUB_BOX_HALF = 125    # px; half side of the prompt box
+    SEATING_HUB_RADIUS_MIN = 100.0    # hub circle radius accepted
+    SEATING_HUB_RADIUS_MAX = 125.0
+    SEATING_HUB_CENTRE_INSET = 12.0    # px; hub centre = hub circle less this
+    SEATING_HUB_DARK_LEVEL = 60    # HSV value below this = uncovered (dark) hub
+    SEATING_HUB_DARK_OPEN = 9    # px; dark parts narrower than this are shadow
+    SEATING_HUB_VISIBLE_MAX = 400    # px; uncovered hub centre allowed
     # Rule 2: the cap's top face must still be one circle (a tilted cap shows its side wall on one side and the face
     # edge stops lying on one circle). Face edge per angle: strongest fall of brightness outward between band.min and
     # the cap outline radius less edge.margin, round the cap outline centre; share of the angles on the fitted circle.
-    SEATING_SILVER_FACE_BAND_MIN = vInt("vision.dost.cap.seating.face.band.min", 60)
-    SEATING_SILVER_FACE_EDGE_MARGIN = vInt("vision.dost.cap.seating.face.edge.margin", 6)
-    SEATING_SILVER_FACE_FIT_MIN = vFloat("vision.dost.cap.seating.face.fit.min", 0.64)
+    SEATING_SILVER_FACE_BAND_MIN = 60
+    SEATING_SILVER_FACE_EDGE_MARGIN = 6
+    SEATING_SILVER_FACE_FIT_MIN = 0.64
     # Hub-centre distance (CHANGES 143), brass and silver: the cap's centre - the stage-2 ellipse centre of the cap mask
     # (camera/CapMaskFinder.py, the method frozen in CHANGES 139 - 142) - must lie within hub.distance.max of the hub's
     # centre found by this cycle's hub check (circle through its 4 / 5 holes or bolts, ImageProcessor.hubCentre) moved
     # by the offset for what the hub check found (holes on the disc face, bolt tips higher up: the camera sees the
     # three heights - holes, bolt tips, cap face - from a slight angle). The part comes back to the same place for the
     # hub and cap pictures (servo, sensors; user, 2026-11-18). Without a hub centre the rule is not applied (logged).
-    SEATING_HUB_DISTANCE_CHECK = vBool("vision.cap.seating.hub.distance.check", False)
-    SEATING_HUB_DISTANCE_MAX = vFloat("vision.cap.seating.hub.distance.max", 5.0)    # px
+    SEATING_HUB_DISTANCE_CHECK = False
+    SEATING_HUB_DISTANCE_MAX = 5.0    # px
     # px (x, y) added to the hub centre, per hub kind and per model (CHANGES 147): the silver and the brass cap face sit at
     # different heights, so the camera's slight angle moves each by its own amount against the holes and the bolt tips
-    SEATING_HUB_DISTANCE_OFFSET_HOLES_DOST = vTuple("vision.dost.cap.seating.hub.distance.offset.holes", (0.0, 0.0))
-    SEATING_HUB_DISTANCE_OFFSET_HOLES_DOSTPLUS = vTuple("vision.dostplus.cap.seating.hub.distance.offset.holes", (0.0, 0.0))
-    SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOST = vTuple("vision.dost.cap.seating.hub.distance.offset.bolts", (0.0, 0.0))
-    SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOSTPLUS = vTuple("vision.dostplus.cap.seating.hub.distance.offset.bolts", (0.0, 0.0))
+    SEATING_HUB_DISTANCE_OFFSET_HOLES_DOST = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_HOLES_DOSTPLUS = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOST = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOSTPLUS = (0.0, 0.0)
     # Where the hub centre for the distance rule comes from (CHANGES 152):
     #   "cap"      - the circle through the hub's holes round the cap, in the cap picture itself (hubHoles): hub and cap in
     #                one picture, so where the part sits on the fixture and any camera move cancel out
     #   "hubcheck" - this cycle's hub check (ImageProcessor.hubCentre, CHANGES 143), with the offsets above
     # The hub picture is of the part at another moment and often from a part that sat elsewhere: against one fixed hub
     # picture the seated DOST caps spread over 12 px (three part positions), in their own picture within 3.3 px.
-    SEATING_HUB_SOURCE = vStr("vision.cap.seating.hub.source", "cap")
+    SEATING_HUB_SOURCE = "cap"
     # The hub's holes round the cap: camera/FindHubHoles.py (CHANGES 164: YOLO + MobileSAM in a thin annulus round this
     # cycle's hub centre; the dark-blob finder and its values - keys vision.cap.seating.hub.holes.* - moved there)
     # px (x, y) added to the hole circle's centre (source "cap"), per model: the cap face and the holes are at different
     # heights, seen from a slight angle
-    SEATING_HUB_DISTANCE_OFFSET_CAP_DOST = vTuple("vision.dost.cap.seating.hub.distance.offset.cap", (0.0, 0.0))
-    SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS = vTuple("vision.dostplus.cap.seating.hub.distance.offset.cap", (0.0, 0.0))
+    # per model and cap colour (CHANGES 493): where that colour's seated cap sits from the hole circle's centre
+    SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_SILVER = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_BRASS = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_SILVER = (0.0, 0.0)
+    SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_BRASS = (0.0, 0.0)
     # Silver (DOST) cap seating method (CHANGES 212): "annulus" = camera/CapAnnulus.py (Uddi, 2026-11-27: the annulus
     # between the cap and the hub's holes in the cap picture, its inner ellipse by the most edge points, ring widths,
     # Uddi's verdict rule; the AND-rule alternative is recorded in CapAnnulus's docstring); "colour" = the rules before
     # (_seatingByColour's silver face / hub-uncovered rules and hubCentreDistance), kept.
-    SEATING_SILVER_METHOD = vStr("vision.dost.cap.seating.method", "annulus")
+    SEATING_SILVER_METHOD = "annulus"
 
     # Cached circular masks, keyed on (image size, centre, radius)
     _circular_masks = {}
@@ -212,12 +248,60 @@ class CheckCap:
     # The object-aware YOLO model for the cap mask (ModelManager's); yoloModelProvider can be replaced (tests).
     yoloModelProvider = None
 
+    SILVER, BRASS = "silver", "brass"
+
+    @staticmethod
+    def capColour(model: str | None) -> str:
+        """The colour of the model's cap - the right cap (CHANGES 493: <MODEL>.CapColour; DOST silver, DOSTPLUS brass)."""
+        return CosThetaConfigurator.getCapColour(DOSTPLUS if model == DOSTPLUS else DOST)
+
+    @staticmethod
+    def _colourOf(capOrModel: str | None) -> str | None:
+        """'silver' / 'brass' / None; the names used before CHANGES 493 for the caps (DOST = silver, DOSTPLUS = brass)
+        are still taken."""
+        if capOrModel is None:
+            return None
+        c = str(capOrModel)
+        if c in (CheckCap.SILVER, CheckCap.BRASS):
+            return c
+        return CheckCap.BRASS if c == DOSTPLUS else CheckCap.SILVER
+
+    @staticmethod
+    def capValues(model: str | None, colour: str | None = None) -> Dict:
+        """This model's values for a cap of this colour (None = the model's own colour): radius, rb (step 1 threshold),
+        deltas (hub, top, nut), seating radius (min, max), offset (the seated cap from the hole circle's centre)."""
+        plus = model == DOSTPLUS
+        colour = CheckCap._colourOf(colour) or CheckCap.capColour(model)
+        c = CheckCap
+        if colour == CheckCap.BRASS:
+            if plus:
+                return dict(radius=c.RADIUS_DOSTPLUS_BRASS, rb=c.RB_THRESHOLD_DOSTPLUS_BRASS,
+                            deltas=(c.DELTA_THRESHOLD_HUB_DOSTPLUS_BRASS, c.DELTA_THRESHOLD_TOP_DOSTPLUS_BRASS,
+                                    c.DELTA_THRESHOLD_NUT_DOSTPLUS_BRASS),
+                            seating=(c.SEATING_RADIUS_MIN_DOSTPLUS_BRASS, c.SEATING_RADIUS_MAX_DOSTPLUS_BRASS),
+                            offset=c.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_BRASS)
+            return dict(radius=c.RADIUS_DOST_BRASS, rb=c.RB_THRESHOLD_DOST_BRASS,
+                        deltas=(c.DELTA_THRESHOLD_HUB_DOST_BRASS, c.DELTA_THRESHOLD_TOP_DOST_BRASS,
+                                c.DELTA_THRESHOLD_NUT_DOST_BRASS),
+                        seating=(c.SEATING_RADIUS_MIN_DOST_BRASS, c.SEATING_RADIUS_MAX_DOST_BRASS),
+                        offset=c.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_BRASS)
+        if plus:
+            return dict(radius=c.RADIUS_DOSTPLUS_SILVER, rb=c.RB_THRESHOLD_DOSTPLUS_SILVER,
+                        deltas=(c.DELTA_THRESHOLD_HUB_DOSTPLUS_SILVER, c.DELTA_THRESHOLD_TOP_DOSTPLUS_SILVER,
+                                c.DELTA_THRESHOLD_NUT_DOSTPLUS_SILVER),
+                        seating=(c.SEATING_RADIUS_MIN_DOSTPLUS_SILVER, c.SEATING_RADIUS_MAX_DOSTPLUS_SILVER),
+                        offset=c.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_SILVER)
+        return dict(radius=c.RADIUS_DOST_SILVER, rb=c.RB_THRESHOLD_DOST_SILVER,
+                    deltas=(c.DELTA_THRESHOLD_HUB_DOST_SILVER, c.DELTA_THRESHOLD_TOP_DOST_SILVER,
+                            c.DELTA_THRESHOLD_NUT_DOST_SILVER),
+                    seating=(c.SEATING_RADIUS_MIN_DOST_SILVER, c.SEATING_RADIUS_MAX_DOST_SILVER),
+                    offset=c.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_SILVER)
+
     @classmethod
-    def _get_radius_for_component(cls, componentType: str) -> int:
-        """Get the appropriate radius based on component type."""
-        if componentType.upper() == "DOSTPLUS":
-            return cls.RADIUS_DOSTPLUS
-        return cls.RADIUS_DOST
+    def _get_radius_for_component(cls, componentType: str, colour: str | None = None) -> int:
+        """The circle's radius for this model's cap of this colour (None = the model's own colour, CHANGES 493)."""
+        model = DOSTPLUS if str(componentType).upper() == "DOSTPLUS" else DOST
+        return int(cls.capValues(model, colour)["radius"])
 
     @classmethod
     def _get_circular_mask(cls, image_shape: tuple, radius: int, centre=None) -> np.ndarray:
@@ -329,8 +413,8 @@ class CheckCap:
     # 31 of 36 seated brass caps were "bore not found". Now both circles come from the picture unwrapped round CENTER
     # (angle x radius): per angle the strongest fall of R-B (brass -> not brass) in SEATING_BRASS_EDGE_BAND and the
     # strongest fall of grey in SEATING_BORE_EDGE_BAND; a circle is fitted to each by RANSAC (deterministic).
-    _POLAR_RADIUS = vInt("vision.cap.polar.radius", 170)
-    _POLAR_ANGLES = vInt("vision.cap.polar.angles", 360)
+    _POLAR_RADIUS = 170
+    _POLAR_ANGLES = 360
 
     @staticmethod
     def _polar(anImage: np.ndarray, centre=None) -> np.ndarray:
@@ -390,17 +474,18 @@ class CheckCap:
         return dict(cx=float(c[0]), cy=float(c[1]), radius=r, fit=float(best.mean()), contour=contour.reshape(-1, 1, 2))
 
     @staticmethod
-    def brassCapAndBore(anImage: np.ndarray, centre=None):
+    def brassCapAndBore(anImage: np.ndarray, centre=None, model: str | None = DOSTPLUS):
         """(cap circle, bore circle) of a brass cap, each None when not found (fit share below its minimum, or radius
-        outside seating.brass.radius / seating.bore.radius). The picture unwrapped round centre (None = CENTER)."""
+        outside the model's brass seating.radius (CHANGES 493) / seating.bore.radius). The picture unwrapped round
+        centre (None = CENTER)."""
         polar = CheckCap._polar(anImage, centre)
         rb = polar[..., 2] - polar[..., 0]
         grey = polar.mean(2)
         tol = float(CheckCap.SEATING_CIRCLE_FIT_TOLERANCE)
         cap = CheckCap._fitCircle(CheckCap._edgePoints(rb, CheckCap.SEATING_BRASS_EDGE_BAND, centre), tol)
         bore = CheckCap._fitCircle(CheckCap._edgePoints(grey, CheckCap.SEATING_BORE_EDGE_BAND, centre), tol)
-        if cap is not None and not (cap["fit"] >= CheckCap.SEATING_BRASS_FIT_MIN and
-                                    CheckCap.SEATING_BRASS_RADIUS_MIN <= cap["radius"] <= CheckCap.SEATING_BRASS_RADIUS_MAX):
+        rMin, rMax = CheckCap.capValues(model, CheckCap.BRASS)["seating"]
+        if cap is not None and not (cap["fit"] >= CheckCap.SEATING_BRASS_FIT_MIN and rMin <= cap["radius"] <= rMax):
             cap = None
         if bore is not None and not (bore["fit"] >= CheckCap.SEATING_BORE_FIT_MIN and
                                      CheckCap.SEATING_BORE_RADIUS_MIN <= bore["radius"] <= CheckCap.SEATING_BORE_RADIUS_MAX):
@@ -484,12 +569,12 @@ class CheckCap:
         return ModelManager.get_instance().get_yolo_model()
 
     @staticmethod
-    def hubOffset(kind: str | None, model: str | None):
+    def hubOffset(kind: str | None, model: str | None, colour: str | None = None):
         """The (dx, dy) added to the hub centre for this hub kind (holes / bolts from the hub check; "cap holes" from the
-        cap picture) and model (DOST / DOSTPLUS)."""
+        cap picture) and model (DOST / DOSTPLUS); "cap holes" also per cap colour (None = the model's, CHANGES 493)."""
         plus = model == DOSTPLUS
         if kind == "cap holes":
-            return CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS if plus else CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST
+            return CheckCap.capValues(model, colour)["offset"]
         if kind == "bolts":
             return CheckCap.SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOSTPLUS if plus else CheckCap.SEATING_HUB_DISTANCE_OFFSET_BOLTS_DOST
         return CheckCap.SEATING_HUB_DISTANCE_OFFSET_HOLES_DOSTPLUS if plus else CheckCap.SEATING_HUB_DISTANCE_OFFSET_HOLES_DOST
@@ -522,19 +607,20 @@ class CheckCap:
 
     @staticmethod
     def _holesRequired(modelName: str) -> bool:
-        """CHANGES 362: True for a DOST part whose silver cap's seating is by the annulus (seating on, method
+        """CHANGES 362: True for a part (DOST; since CHANGES 493 any model set to silver) whose silver cap's seating is by the annulus (seating on, method
         "annulus") - its cap cannot be judged without the hub's holes."""
-        return (modelName != DOSTPLUS and bool(CheckCap.SEATING_CHECK)
+        return (CheckCap.capColour(modelName) == CheckCap.SILVER and bool(CheckCap.SEATING_CHECK)
                 and str(CheckCap.SEATING_SILVER_METHOD).strip().lower() == "annulus")
 
     @staticmethod
-    def capCentres(holes: Dict | None):
+    def capCentres(holes: Dict | None, model: str | None = None):
         """Step 0 (CHANGES 358): (silver cap centre, brass cap centre, how) - the hole circle's centre plus each cap's
-        seated offset when the holes were found; CENTER for both otherwise (holes None = source "fixed")."""
+        seated offset when the holes were found; CENTER for both otherwise (holes None = source "fixed"). The offsets are
+        the model's for each colour (CHANGES 493); model None = DOST's silver and DOSTPLUS's brass (as before 493)."""
         if holes and holes.get("found"):
             hx, hy = float(holes["cx"]), float(holes["cy"])
-            sx, sy = CheckCap.hubOffset("cap holes", DOST)
-            bx, by = CheckCap.hubOffset("cap holes", DOSTPLUS)
+            sx, sy = CheckCap.hubOffset("cap holes", DOST if model is None else model, CheckCap.SILVER)
+            bx, by = CheckCap.hubOffset("cap holes", DOSTPLUS if model is None else model, CheckCap.BRASS)
             return ((hx + float(sx), hy + float(sy)), (hx + float(bx), hy + float(by)),
                     f"hub holes ({hx:.1f}, {hy:.1f}) r {float(holes['radius']):.1f} + the cap's offset")
         c = CheckCap._centreOf(None)
@@ -542,7 +628,7 @@ class CheckCap:
 
     @staticmethod
     def hubCentreDistance(anImage: np.ndarray, hubCentre: Dict | None, model: str | None = DOST,
-                          holes: Dict | None = None, centre=None) -> Dict:
+                          holes: Dict | None = None, centre=None, colour: str | None = None) -> Dict:
         """The hub-centre distance rule (CHANGES 143): dict(applied, ok, distance, limit, reason, cap (CapMaskFinder's
         result), target (hub centre + offset), hub (the hub centre used)). Hub source "cap" (CHANGES 152): the hub's holes
         in this picture - not found -> NOT seated; hubCentre is not used. holes: step 0's (CHANGES 358; None = found
@@ -576,7 +662,7 @@ class CheckCap:
         if not cap["found"]:
             out.update(ok=False, reason=f"cap to hub centre: {cap['reason']} ({CapMaskFinder.describe(cap)})")
             return out
-        dx, dy = CheckCap.hubOffset(hubCentre.get("kind"), model)
+        dx, dy = CheckCap.hubOffset(hubCentre.get("kind"), model, colour)
         tx, ty = float(hubCentre["cx"]) + float(dx), float(hubCentre["cy"]) + float(dy)
         cx, cy = cap["centre"]
         distance = float(np.hypot(cx - tx, cy - ty))
@@ -584,7 +670,7 @@ class CheckCap:
         out.update(ok=ok, distance=distance, target=(tx, ty),
                    reason=(f"cap centre ({cx:.1f}, {cy:.1f}) to hub centre ({tx:.1f}, {ty:.1f}) {distance:.1f} px "
                            f"{'<=' if ok else '>'} {CheckCap.SEATING_HUB_DISTANCE_MAX} (hub from {hubCentre.get('count')} "
-                           f"{hubCentre.get('kind')}{CheckCap._holesNote(hubCentre)}, {model} offset ({float(dx):g}, {float(dy):g}), cap "
+                           f"{hubCentre.get('kind')}{CheckCap._holesNote(hubCentre)}, {model} {CheckCap._colourOf(colour) or CheckCap.capColour(model)} offset ({float(dx):g}, {float(dy):g}), cap "
                            f"{cx - tx:+.1f} / {cy - ty:+.1f} px; {CapMaskFinder.describe(cap)})"))
         return out
 
@@ -597,18 +683,23 @@ class CheckCap:
 
     @staticmethod
     def checkSeating(anImage: np.ndarray, cap_found: str, hubImage: np.ndarray | None = None,
-                     hubCentre: Dict | None = None, holes: Dict | None = None, centre=None) -> Dict:
+                     hubCentre: Dict | None = None, holes: Dict | None = None, centre=None,
+                     model: str | None = None) -> Dict:
         """Step 4: the seating by the cap's colour (brass / silver rules, _seatingByColour) and the hub-centre distance
         (hubCentreDistance); seated only when both say so. The distance values are added as hub_distance, hub_target,
         cap_ellipse (contour) and hub_centre. A silver cap with SEATING_SILVER_METHOD "annulus" (CHANGES 212):
         silverSeatingByAnnulus instead. holes / centre: step 0's hub holes and the cap's centre (CHANGES 358; None = found
-        here / CENTER)."""
-        if cap_found == DOST:
+        here / CENTER). cap_found: the cap's colour ("silver" / "brass"; DOST / DOSTPLUS = silver / brass, as before
+        CHANGES 493); model: the part's model (None = the model whose cap that colour was before 493)."""
+        colour = CheckCap._colourOf(cap_found)
+        if model is None:
+            model = DOSTPLUS if colour == CheckCap.BRASS else DOST
+        if colour == CheckCap.SILVER:
             expectOneOf("vision.dost.cap.seating.method", CheckCap.SEATING_SILVER_METHOD, ("annulus", "colour"))
             if str(CheckCap.SEATING_SILVER_METHOD).strip().lower() == "annulus":
-                return CheckCap.silverSeatingByAnnulus(anImage, hubCentre, holes)
-        result = CheckCap._seatingByColour(anImage, cap_found, hubImage, centre)
-        rule = CheckCap.hubCentreDistance(anImage, hubCentre, cap_found, holes, centre)
+                return CheckCap.silverSeatingByAnnulus(anImage, hubCentre, holes, model)
+        result = CheckCap._seatingByColour(anImage, colour, hubImage, centre, model)
+        rule = CheckCap.hubCentreDistance(anImage, hubCentre, model, holes, centre, colour)
         if rule["reason"]:
             result["reason"] = (result["reason"] + "; " if result["reason"] else "") + rule["reason"]
         if rule["applied"]:
@@ -627,17 +718,18 @@ class CheckCap:
         return result
 
     @staticmethod
-    def silverSeatingByAnnulus(anImage: np.ndarray, hubCentre: Dict | None = None, holes: Dict | None = None) -> Dict:
+    def silverSeatingByAnnulus(anImage: np.ndarray, hubCentre: Dict | None = None, holes: Dict | None = None,
+                               model: str | None = DOST) -> Dict:
         """Silver (DOST) cap seating by the annulus (camera/CapAnnulus.py, CHANGES 212): the hub's 4 holes in this
         picture (FindHubHoles.findHoles, check "cap"; hubCentre = this cycle's hub-check centre, the finder's fallback
         seed) give the hub centre and the hole circle; CapAnnulus measures the annulus and gives Uddi's verdict.
         Holes not found -> NOT seated. Returns checkSeating's dict (seated, reason, ...) with the contours for the
         marked picture: hub_holes (the hole circle), annulus (its edges), cap_ellipse (the inner ellipse), hub_target
-        (the hub centre). holes: step 0's (CHANGES 358); None = found here."""
+        (the hub centre). holes: step 0's (CHANGES 358); None = found here (on the model's hub, CHANGES 493)."""
         from camera import CapAnnulus
         result = dict(seated=False, offset=None, limit=None, cap=None, bore=None, face=None, hub=None, reason="")
         if holes is None:
-            holes = FindHubHoles.findHoles(anImage, DOST, hubCentre, check="cap")
+            holes = FindHubHoles.findHoles(anImage, DOSTPLUS if model == DOSTPLUS else DOST, hubCentre, check="cap")
         if not holes["found"]:
             result["reason"] = (f"annulus: the hub's {holes['count']} holes round the cap not found "
                                 f"({holes['reason']})")
@@ -684,16 +776,22 @@ class CheckCap:
         return result
 
     @staticmethod
-    def _seatingByColour(anImage: np.ndarray, cap_found: str, hubImage: np.ndarray | None = None, centre=None) -> Dict:
+    def _seatingByColour(anImage: np.ndarray, cap_found: str, hubImage: np.ndarray | None = None, centre=None,
+                         model: str | None = None) -> Dict:
         """Step 4. Returns dict(seated, offset, limit, reason, cap, bore, face, hub; silver also fit, fit_min, hub_visible)
         - contours for the marked picture. Brass: offset = cap centre to bore centre, limit its maximum. Silver: fit = share
         of the top-face edge on one circle (fit_min its minimum), offset = face centre to outline centre (logged only).
-        hubImage: this cycle's hub + bottom bearing picture (silver rule 1; without it rule 1 is not applied)."""
+        hubImage: this cycle's hub + bottom bearing picture (silver rule 1; without it rule 1 is not applied).
+        cap_found: the cap's colour (DOST / DOSTPLUS = silver / brass, as before CHANGES 493); model: the part's model
+        (None = the model whose cap that colour was before 493) - its seating radius for the colour."""
         import torch
         result = dict(seated=False, offset=None, limit=None, reason="", cap=None, bore=None, face=None, hub=None)
-        if cap_found == DOSTPLUS:
+        colour = CheckCap._colourOf(cap_found)
+        if model is None:
+            model = DOSTPLUS if colour == CheckCap.BRASS else DOST
+        if colour == CheckCap.BRASS:
             # brass: circles fitted to the cap edge and the bore edge (CHANGES 128; no MobileSAM)
-            cap, bore = CheckCap.brassCapAndBore(anImage, centre)
+            cap, bore = CheckCap.brassCapAndBore(anImage, centre, model)
             result.update(cap=cap, bore=bore, limit=CheckCap.SEATING_BRASS_OFFSET_MAX)
             if cap is None or bore is None:
                 result["reason"] = "brass cap edge or bore edge not found" + (
@@ -712,7 +810,8 @@ class CheckCap:
         with torch.inference_mode():
             masks, _, _ = predictor.predict(point_coords=point, point_labels=np.array([1]), multimask_output=True)
         fits = [CheckCap._ellipse_of(m) for m in masks]
-        cap = CheckCap._pick_by_radius(fits, CheckCap.SEATING_SILVER_RADIUS_MIN, CheckCap.SEATING_SILVER_RADIUS_MAX)
+        rMin, rMax = CheckCap.capValues(model, CheckCap.SILVER)["seating"]
+        cap = CheckCap._pick_by_radius(fits, rMin, rMax)
         result.update(cap=cap, fit=None, fit_min=CheckCap.SEATING_SILVER_FACE_FIT_MIN)
         if cap is None:
             result["reason"] = "silver cap outline not found by the segmenter"
@@ -901,7 +1000,11 @@ class CheckCap:
             # STEP 0 (CHANGES 358): the hub's holes first - every circle below centred on where the cap sits
             # =====================================================================
             holes = hubHoles if hubHoles is not None else CheckCap.findCapHoles(anImage, componentQRCode, hubCentre)
-            silverCentre, brassCentre, centreHow = CheckCap.capCentres(holes)
+            capModel = DOSTPLUS if modelName == DOSTPLUS else DOST           # CHANGES 493: values per model and colour
+            rightColour = CheckCap.capColour(capModel)
+            silver = CheckCap.capValues(capModel, CheckCap.SILVER)
+            brass = CheckCap.capValues(capModel, CheckCap.BRASS)
+            silverCentre, brassCentre, centreHow = CheckCap.capCentres(holes, capModel)
             if holes is not None and not holes.get("found") and CheckCap._holesRequired(modelName):
                 # CHANGES 362: a DOST part's cap is judged by the annulus between the cap and the hub's 4 holes - without
                 # them (holes covered, not the model's hub, the part elsewhere) the cap cannot be OK: NOT OK here
@@ -909,7 +1012,7 @@ class CheckCap:
                         f"holes not found ({holes.get('reason')}) - the silver cap's seating needs them",
                         MessageType.ISSUE)
                 return CheckCap._create_annotated_image(anImage, False, None, modelName, False, [], 0.0, 0.0,
-                                                        CheckCap._get_radius_for_component(modelName)), False
+                                                        CheckCap._get_radius_for_component(capModel)), False
             if holes is not None and not holes.get("found"):
                 logBoth('logWarning', _src, f"CheckCap: the hub's {holes.get('count')} holes not found "
                         f"({holes.get('reason')}) - the circles on vision.cap.center {tuple(CheckCap.CENTER)} (default)",
@@ -921,39 +1024,39 @@ class CheckCap:
             # =====================================================================
             # STEP 1: Which cap is on the part? Brass first, then silver, else none
             # =====================================================================
-            brass_mask = CheckCap._get_circular_mask(anImage.shape, CheckCap.RADIUS_DOSTPLUS, brassCentre)
+            brass_mask = CheckCap._get_circular_mask(anImage.shape, int(brass["radius"]), brassCentre)
             rb_brass = CheckCap._compute_rb_difference(anImage, brass_mask)
-            silver_mask = CheckCap._get_circular_mask(anImage.shape, CheckCap.RADIUS_DOST, silverCentre)
+            silver_mask = CheckCap._get_circular_mask(anImage.shape, int(silver["radius"]), silverCentre)
             rb_silver = CheckCap._compute_rb_difference(anImage, silver_mask)
             brightness_mask = CheckCap._get_circular_mask(anImage.shape, CheckCap.SILVER_BRIGHTNESS_RADIUS, silverCentre)
             brightness = float(np.mean(anImage[brightness_mask > 0]))
 
-            if rb_brass > CheckCap.RB_THRESHOLD_DOSTPLUS:
-                cap_found = DOSTPLUS
+            if rb_brass > brass["rb"]:
+                cap_found = CheckCap.BRASS
                 logBoth('logInfo', _src,
-                        f"CheckCap: brass cap found - R-B={rb_brass:.1f} > {CheckCap.RB_THRESHOLD_DOSTPLUS} (r{CheckCap.RADIUS_DOSTPLUS})",
+                        f"CheckCap: brass cap found - R-B={rb_brass:.1f} > {brass['rb']} (r{brass['radius']})",
                         MessageType.SUCCESS)
-            elif rb_silver < CheckCap.RB_THRESHOLD_DOST and brightness >= CheckCap.SILVER_BRIGHTNESS_MIN:
-                cap_found = DOST
+            elif rb_silver < silver["rb"] and brightness >= CheckCap.SILVER_BRIGHTNESS_MIN:
+                cap_found = CheckCap.SILVER
                 logBoth('logInfo', _src,
-                        f"CheckCap: silver cap found - R-B={rb_silver:.1f} < {CheckCap.RB_THRESHOLD_DOST} (r{CheckCap.RADIUS_DOST}), "
+                        f"CheckCap: silver cap found - R-B={rb_silver:.1f} < {silver['rb']} (r{silver['radius']}), "
                         f"brightness={brightness:.1f} >= {CheckCap.SILVER_BRIGHTNESS_MIN} (r{CheckCap.SILVER_BRIGHTNESS_RADIUS})",
                         MessageType.SUCCESS)
             else:
                 cap_found = None
                 logBoth('logError', _src,
-                        f"CheckCap: no cap found - not brass (R-B={rb_brass:.1f} <= {CheckCap.RB_THRESHOLD_DOSTPLUS}, r{CheckCap.RADIUS_DOSTPLUS}), "
-                        f"not silver (R-B={rb_silver:.1f} vs < {CheckCap.RB_THRESHOLD_DOST}, r{CheckCap.RADIUS_DOST}; "
+                        f"CheckCap: no cap found - not brass (R-B={rb_brass:.1f} <= {brass['rb']}, r{brass['radius']}), "
+                        f"not silver (R-B={rb_silver:.1f} vs < {silver['rb']}, r{silver['radius']}; "
                         f"brightness={brightness:.1f} vs >= {CheckCap.SILVER_BRIGHTNESS_MIN}, r{CheckCap.SILVER_BRIGHTNESS_RADIUS})",
                         MessageType.ISSUE)
 
             # =====================================================================
-            # STEP 2: Is it the cap this model needs? (DOST: silver, DOSTPLUS: brass)
+            # STEP 2: Is it the cap this model needs? (<MODEL>.CapColour, CHANGES 493; DOST silver, DOSTPLUS brass)
             # =====================================================================
-            right_cap = cap_found == modelName
+            right_cap = cap_found == rightColour
             if cap_found is not None and not right_cap:
                 logBoth('logError', _src,
-                        f"CheckCap: WRONG CAP - {'brass' if cap_found == DOSTPLUS else 'silver'} cap on a {modelName} part",
+                        f"CheckCap: WRONG CAP - {cap_found} cap on a {modelName} part ({modelName}.CapColour = {rightColour})",
                         MessageType.ISSUE)
 
             # =====================================================================
@@ -961,22 +1064,12 @@ class CheckCap:
             # =====================================================================
             delta_averages = []
             step1_passed = False
-            radius = CheckCap._get_radius_for_component(cap_found if cap_found is not None else modelName)
-            capCentre = brassCentre if (cap_found or modelName) == DOSTPLUS else silverCentre
+            judged = cap_found if cap_found is not None else rightColour
+            radius = CheckCap._get_radius_for_component(capModel, judged)
+            capCentre = brassCentre if judged == CheckCap.BRASS else silverCentre
             if cap_found is not None:
                 mask = CheckCap._get_circular_mask(anImage.shape, radius, capCentre)
-                if cap_found == DOST:
-                    thresholds = [
-                        CheckCap.DELTA_THRESHOLD_HUB_DOST,
-                        CheckCap.DELTA_THRESHOLD_TOP_DOST,
-                        CheckCap.DELTA_THRESHOLD_NUT_DOST
-                    ]
-                else:
-                    thresholds = [
-                        CheckCap.DELTA_THRESHOLD_HUB_DOSTPLUS,
-                        CheckCap.DELTA_THRESHOLD_TOP_DOSTPLUS,
-                        CheckCap.DELTA_THRESHOLD_NUT_DOSTPLUS
-                    ]
+                thresholds = list(CheckCap.capValues(capModel, cap_found)["deltas"])
                 step1_passed = True
                 for (name, base_image), threshold in zip(base_images, thresholds):
                     _, delta_avg = CheckCap._compute_clamped_delta_grayscale(
@@ -1002,7 +1095,7 @@ class CheckCap:
             if CheckCap.SEATING_CHECK and runSeating and right_cap and step1_passed:
                 try:
                     seating = CheckCap.checkSeating(anImage, cap_found, hub_bottom_bearing_image, hubCentre, holes,
-                                                    capCentre)
+                                                    capCentre, capModel)
                     seated = seating["seated"]
                 except Exception as e:
                     seated = False
@@ -1026,9 +1119,10 @@ class CheckCap:
                         MessageType.ISSUE)
 
             # One summary line with every value (the picture for the frontend carries no text)
-            found = {DOSTPLUS: "brass", DOST: "silver"}.get(cap_found, "none")
-            summary = (f"CheckCap summary: {'OK' if is_cap_present else 'NOT OK'} - model {modelName}, cap found {found}, "
-                       f"R-B r{CheckCap.RADIUS_DOSTPLUS} {rb_brass:.1f} / r{CheckCap.RADIUS_DOST} {rb_silver:.1f}, "
+            found = cap_found or "none"
+            summary = (f"CheckCap summary: {'OK' if is_cap_present else 'NOT OK'} - model {modelName}, cap {rightColour} "
+                       f"expected, cap found {found}, "
+                       f"R-B r{brass['radius']} {rb_brass:.1f} / r{silver['radius']} {rb_silver:.1f}, "
                        f"brightness r{CheckCap.SILVER_BRIGHTNESS_RADIUS} {brightness:.0f}, circles at ({capCentre[0]:.1f}, "
                        f"{capCentre[1]:.1f}) from {centreHow}")
             if delta_averages:
@@ -1040,7 +1134,7 @@ class CheckCap:
             # Create annotated output image
             annotated_image = CheckCap._create_annotated_image(
                 anImage, is_cap_present, cap_found, modelName, step1_passed,
-                delta_averages, rb_brass if cap_found == DOSTPLUS else rb_silver, brightness, radius, seating,
+                delta_averages, rb_brass if cap_found == CheckCap.BRASS else rb_silver, brightness, radius, seating,
                 capCentre
             )
 
@@ -1074,14 +1168,16 @@ class CheckCap:
         print(f"  Center: {CheckCap.CENTER}")
         if DOSTPLUS in directory_path:
             print("In DOSTPLUS path")
-            print(f"  Radius DOSTPLUS: {CheckCap.RADIUS_DOSTPLUS}")
-            print(f"  Delta Thresholds hub/top/nut: {CheckCap.DELTA_THRESHOLD_HUB_DOSTPLUS}/{CheckCap.DELTA_THRESHOLD_TOP_DOSTPLUS}/{CheckCap.DELTA_THRESHOLD_NUT_DOSTPLUS}")
-            print(f"  R-B Threshold: {CheckCap.RB_THRESHOLD_DOSTPLUS}")
+            v = CheckCap.capValues(DOSTPLUS)
+            print(f"  Radius DOSTPLUS ({CheckCap.capColour(DOSTPLUS)}): {v['radius']}")
+            print(f"  Delta Thresholds hub/top/nut: {v['deltas'][0]}/{v['deltas'][1]}/{v['deltas'][2]}")
+            print(f"  R-B Threshold: {v['rb']}")
         else:
             print("In DOST path")
-            print(f"  Radius DOST: {CheckCap.RADIUS_DOST}")
-            print(f"  Delta Thresholds hub/top/nut: {CheckCap.DELTA_THRESHOLD_HUB_DOST}/{CheckCap.DELTA_THRESHOLD_TOP_DOST}/{CheckCap.DELTA_THRESHOLD_NUT_DOST}")
-            print(f"  R-B Threshold: {CheckCap.RB_THRESHOLD_DOST}")
+            v = CheckCap.capValues(DOST)
+            print(f"  Radius DOST ({CheckCap.capColour(DOST)}): {v['radius']}")
+            print(f"  Delta Thresholds hub/top/nut: {v['deltas'][0]}/{v['deltas'][1]}/{v['deltas'][2]}")
+            print(f"  R-B Threshold: {v['rb']}")
 
 
         # Find all PNG files
