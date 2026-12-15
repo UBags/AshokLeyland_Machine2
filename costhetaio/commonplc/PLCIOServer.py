@@ -473,7 +473,7 @@ class PLCIOServer:
     PC_PLC_Skip_Second_Tightening: str = CosThetaConfigurator.getInstance().getPcPlcSkipSecondTighteningTagName()
     # CHANGES 483: the PLC's alarm bit (True while an alarm is raised); read by the alarm thread only
     PLC_PC_AlarmRaised: str = CosThetaConfigurator.getInstance().getPlcPcAlarmRaisedTagName()
-    ALARM_POLL_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.poll.sec", 0.5, minimum=0.1)
+    ALARM_POLL_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.poll.sec", 1.0, minimum=0.1)
     ALARM_RECONNECT_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.reconnect.sec", 5.0, minimum=1.0)
     OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening", "PLC_PC_AlarmRaised") \
         + tuple(a for a, k in SPEED_SETTING_ATTRS)                  # CHANGES 474
@@ -1707,7 +1707,7 @@ class PLCIOServer:
         self.emergencyMonitoringThread.start()
 
     def launchAlarmMonitoringThread(self):
-        """CHANGES 483 (Uddi 2026-12-13): the PLC's alarm bit (PLC_PC_AlarmRaised) read every plc.alarm.poll.sec (0.5 s)
+        """CHANGES 483 (Uddi 2026-12-13): the PLC's alarm bit (PLC_PC_AlarmRaised) read every plc.alarm.poll.sec (1 s since CHANGES 496; 0.5 s before)
         on a PLC connection of its own (the cycle's reads and writes never wait for it). False -> True (or True at the
         thread's start): the alarm points of this PLC's vendor are read from the database (Alarms -> Alarm Definitions)
         and from the PLC in one request; the frontend gets {raised, time, the points found True} on io2fealarm.q (it

@@ -803,7 +803,7 @@ dates, `ALARMS_LIST_LIMIT` 2000, minutes to dismiss), `countAlarms`, `getAlarmSt
 count, dismissed, mean and median minutes - `PERCENTILE_CONT(0.5)` - over the dismissed ones), `alarmFamilies`,
 `deleteAlarms`, `countAlarmsOlderThanOneYear`, `deleteAlarmsOlderThanOneYear`.
 IOServer: `launchAlarmMonitoringThread` - its own PLCDataIO ("alarms"), the tag `PLC_PC_Alarm_Raised` (attribute `PLC_PC_AlarmRaised`) every `plc.alarm.poll.sec`
-(0.5); rise (or True at the thread's start) -> `getAlarmPoints` for the vendor, `PLCDataIO.readPoints` (Siemens: the
+(1.0 since §496; 0.5 before); rise (or True at the thread's start) -> `getAlarmPoints` for the vendor, `PLCDataIO.readPoints` (Siemens: the
 bytes holding the bits, one request, masked - `plc_backend.read_addresses`; Allen-Bradley / mock: tag reads) ->
 `sendPlcAlarmFromIOServerToFEServer(raised, time, points True)` (stream `io2fealarm.q`, key `io:plcAlarm`); while still
 True (CHANGES §494) the points read again at every poll and `raised` sent again with all the points True now when that

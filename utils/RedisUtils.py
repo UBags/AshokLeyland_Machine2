@@ -2981,11 +2981,12 @@ def sendPlcAlarmFromIOServerToFEServer(redisConnection: redis.client.Redis, even
     try:
         message = {"event": str(event), "at": str(at), "points": list(points or [])}
         text = json.dumps(message)
-        redisConnection.xadd(PLC_ALARM_STREAM, {"alarm": text}, maxlen=500, approximate=True)
+        # the key first (CHANGES 496): whoever has read the message finds the key already as it says
         if event == "raised":
             redisConnection.set(PLC_ALARM_ACTIVE_KEY, text)
         else:
             redisConnection.delete(PLC_ALARM_ACTIVE_KEY)
+        redisConnection.xadd(PLC_ALARM_STREAM, {"alarm": text}, maxlen=500, approximate=True)
         return True
     except Exception:
         noteSuppressed()

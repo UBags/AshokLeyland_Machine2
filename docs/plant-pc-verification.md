@@ -575,10 +575,10 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    password, then 48 rows (25 alarms, 23 empty = reserve), grouped by fault family (Cap Pressing Unit first, reserve
    last), then by address; the descriptions of CHANGES 494 (e.g. "Emergency Pressed in Push Button Station ..."). Change
    the description of one, reopen: kept.
-2. Raise an alarm on the machine (e.g. press an emergency button): within about 1 s the notice area right of the QR code
+2. Raise an alarm on the machine (e.g. press an emergency button): within about 1 - 2 s (the bit read every 1 s, CHANGES 496) the notice area right of the QR code
    flashes "PLC alarm: Emergency Pressed in ..."; with two alarms, "PLC alarm 1/2: ..." and "2/2: ..." in turn every 3 s.
    IOServer log "PLC alarm raised: DB600,X1.0 ..."; frontend log "PLC alarm raised: ...". CHANGES 494: with the alarm
-   still raised, raise a second (e.g. the light curtain) - within ~1 s both are shown at once, a line each ("PLC alarm
+   still raised, raise a second (e.g. the light curtain) - within ~1 - 2 s both are shown at once, a line each ("PLC alarm
    1/2", "2/2"; CHANGES 495 - the area scrolls when they do not fit; View Alarms shows the open ones in red) and
    the IOServer logs "PLC alarm points changed (alarm still raised): now ...; new ..."; clear one - it leaves the
    notices, its View Alarms row dismissed then. The notice area is a quarter of the top row (mode 30 %, QR code 35 %,

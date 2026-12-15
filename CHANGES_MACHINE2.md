@@ -11883,3 +11883,18 @@ Run: `DryRun_PLC_Alarms` 51/51 both folders (E2 / E3 both alarms in one notice, 
 prefixes of a two-line notice in Kannada; D6b the open alarm's row red, the dismissed rows not);
 `DryRun_FEServer_Cycles` 194/194 both (F9: six long alarms at once - the area scrolls, the label never wider than the
 viewport, the area keeps its 25 %); `DryRun_Frontend_Languages` 121/121 both.
+
+## 496. PLC alarm bit read every 1 s (2026-12-15)
+
+Uddi: the alarm polling cycle from 0.5 s to 1 s. `plc.alarm.poll.sec` = 1.0 in the six properties files and as the code
+default (`PLCIOServer.ALARM_POLL_SECS`). The IOServer's alarm thread reads M300.2 - and, while it is True, the alarm
+points (CHANGES 494) - once a second; an alarm reaches the screen within about 1 - 2 s. The frontend's own reading of
+the alarm messages from Redis (`frontend.plc.alarm.poll.msec` 500) is unchanged.
+
+Found on the way: fault scenario Q1 / Q5 failed now and then (1 run in 2) - the IOServer's message is correct, but
+`sendPlcAlarmFromIOServerToFEServer` added it to the stream before it set `io:plcAlarm`, so a reader quick enough saw the
+message while the key still held the earlier state. The key is now written (or deleted) first, then the message; the
+frontend reads the key only at its start, so production behaviour is unchanged otherwise.
+
+Run: `DryRun_Tuning_Keys` 326/326 both folders; fault scenarios Q 8/8 three times (Machine 2) and once on Machine 1
+(allenbradley); `DryRun_PLC_Alarms` 51/51 (Machine 2).

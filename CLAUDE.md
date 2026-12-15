@@ -324,7 +324,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   (CSV, web service). Dry runs: fault scenarios P, DB section 9 / 9b.
 - **PLC alarms (CHANGES 483, Uddi 2026-12-13; replaces CHANGES 475's design):** the PLC raises one alarm bit
   `PLC_PC_Alarm_Raised` (Siemens M300.2 since CHANGES 492, DB101,X274.0 before; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
-  IOServer `launchAlarmMonitoringThread` (own PLC connection, `plc.alarm.poll.sec` 0.5): rise -> the vendor's points from
+  IOServer `launchAlarmMonitoringThread` (own PLC connection, `plc.alarm.poll.sec` 1.0 since CHANGES 496, 0.5 before): rise -> the vendor's points from
   the database, read in one request (Siemens: as bytes, masked), `io2fealarm.q` {raised, time, points True} + key
   `io:plcAlarm`; while still True (CHANGES 494) the points read again at every poll, {raised, time, all points True now}
   sent again when that set changes (the frontend records the new ones, dismisses those no longer True); fall ->
