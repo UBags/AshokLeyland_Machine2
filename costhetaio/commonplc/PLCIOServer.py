@@ -1711,7 +1711,10 @@ class PLCIOServer:
         on a PLC connection of its own (the cycle's reads and writes never wait for it). False -> True (or True at the
         thread's start): the alarm points of this PLC's vendor are read from the database (Alarms -> Alarm Definitions)
         and from the PLC in one request; the frontend gets {raised, time, the points found True} on io2fealarm.q (it
-        records and shows them). True -> False: {dismissed, time}. Then back to watching for the next rise. Idle while
+        records and shows them). CHANGES 494 (Uddi 2026-12-15): while the bit stays True the points are read again at
+        every poll, and when the set of points found True changes the frontend gets {raised, time, all the points True
+        now} again (it records the new ones and dismisses those no longer True). True -> False: {dismissed, time}. Then
+        back to watching for the next rise. Idle while
         the tag has no address (Siemens) / is not on the controller (Allen-Bradley) or is not named; a lost connection is
         retried every plc.alarm.reconnect.sec without changing what was last seen."""
         objRef = self
@@ -1730,7 +1733,7 @@ class PLCIOServer:
         def monitorAlarms():
             dio, last, nextConnect, idleLogged, errorLogged = None, None, 0.0, False, False
             redisConn = None
-            firstReadLogged, raisedAt = False, None
+            firstReadLogged, raisedAt, activeSent = False, None, None
             # CHANGES 490: the start in the log (before only on the console), with the tag, its address and the poll
             tag = PLCIOServer.PLC_PC_AlarmRaised
             try:
@@ -1783,13 +1786,30 @@ class PLCIOServer:
                                            f"{', '.join(active) or 'no alarm point True'}"
                                            + (f"; {len(unread)} point(s) not readable" if unread else ""))
                                 objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
-                                raisedAt = at
+                                raisedAt, activeSent = at, active
+                            elif raised and last is True:
+                                # CHANGES 494: still raised - every point read again; a changed set goes to the frontend
+                                points = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
+                                values = dio.readPoints(points) if points else {}
+                                if not any(values.get(p) is None for p in points):     # a failed read changes nothing
+                                    active = [p for p in points if values.get(p)]
+                                    if set(active) != set(activeSent or []):
+                                        at = datetime.now()
+                                        sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(), active)
+                                        new = [p for p in active if p not in (activeSent or [])]
+                                        gone = [p for p in (activeSent or []) if p not in active]
+                                        message = (f"PLC alarm points changed (alarm still raised): now "
+                                                   f"{', '.join(active) or 'no alarm point True'}"
+                                                   + (f"; new {', '.join(new)}" if new else "")
+                                                   + (f"; no longer True {', '.join(gone)}" if gone else ""))
+                                        objRef.logger.warning(message); objRef._audit(message); printBoldRed(message)
+                                        activeSent = active
                             elif not raised and last is True:
                                 at = datetime.now()
                                 sendPlcAlarmFromIOServerToFEServer(redisConn, "dismissed", at.isoformat())
                                 message = "PLC alarm dismissed" + (f" after {(at - raisedAt).total_seconds():.1f} s"
                                                                    if raisedAt else "")
-                                raisedAt = None
+                                raisedAt, activeSent = None, None
                                 objRef.logger.info(message); objRef._audit(message); printBoldGreen(message)
                             elif not raised and last is None:
                                 clearActivePlcAlarm(redisConn)

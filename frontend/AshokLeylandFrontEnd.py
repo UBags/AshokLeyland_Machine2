@@ -16,6 +16,7 @@ from PySide6.QtCore import (
     QThread,
     Signal,
     Slot,
+    QRect,
 )
 
 # PySide6 imports - QtWidgets
@@ -42,6 +43,7 @@ from PySide6.QtGui import (
     QFont,
     QFontInfo,
     QAction, QKeyEvent,
+    QFontMetrics,
 )
 
 from redis import Redis
@@ -479,9 +481,9 @@ class AshokLeylandFrontEnd(QMainWindow):
         qrCodeLabelFont = QFont('Segoe UI', pointSize=initialFontSize, weight=QFont.Weight.Bold)
         self.qrCodeLabel.setFont(qrCodeLabelFont)
 
-        modeLayout.addWidget(self.modeLabel, 1)
+        modeLayout.addWidget(self.modeLabel, AshokLeylandFrontEnd.TOP_ROW_SHARES[0])
         modeLayout.addWidget(CosThetaQVLine(), 0)
-        modeLayout.addWidget(self.qrCodeLabel, 1)
+        modeLayout.addWidget(self.qrCodeLabel, AshokLeylandFrontEnd.TOP_ROW_SHARES[1])
 
         # Language of the main screen (CHANGES 156; Telugu CHANGES 485): FrontendI18n.LANGUAGES, each in its own script; the
         # choice is kept in Internal/frontend_language.txt for the next start
@@ -494,21 +496,29 @@ class AshokLeylandFrontEnd(QMainWindow):
         self.languageSelector.setToolTip(" / ".join(name for _, name in LANGUAGES))
         self.languageSelector.currentIndexChanged.connect(self.languageChosen)
         modeLayout.addWidget(CosThetaQVLine(), 0)
-        modeLayout.addWidget(self.languageSelector, 0)
+        modeLayout.addWidget(self.languageSelector, AshokLeylandFrontEnd.TOP_ROW_SHARES[2])
 
-        # Notices from the IOServer / camera server (e.g. "Database down: continue till end of cycle"), top right,
-        # flashing while there are any (FrontendNoticeWorker reads them; hidden when there are none)
+        # Notices from the IOServer / camera server (e.g. "Database down: continue till end of cycle", the PLC's
+        # faults), top right, flashing while there are any (FrontendNoticeWorker reads them). CHANGES 494: always in
+        # its place (25 % of the row; empty when there are none), the font fitted to the text (_fitNoticeFont)
         self.noticeLabel = QLabel("")
         self.noticeLabel.setContentsMargins(6, 0, 6, 0)
         self.noticeLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.noticeLabel.setWordWrap(True)
-        self.noticeLabel.setMaximumWidth(max(420, int(AshokLeylandFrontEnd.CURRENT_WIDTH * 0.32)))
-        self.noticeLabel.setFont(QFont('Segoe UI', pointSize=max(10, initialFontSize - 2), weight=QFont.Weight.Bold))
-        self.noticeLabel.setVisible(False)
+        self._noticeBaseFont = QFont('Segoe UI', pointSize=max(10, initialFontSize - 2), weight=QFont.Weight.Bold)
+        self.noticeLabel.setFont(self._noticeBaseFont)
+        self.noticeLabel.setStyleSheet(AshokLeylandFrontEnd.NOTICE_EMPTY_STYLE)
+        self._noticeShown = False
         self._noticeFlashOn = False
         self._noticeFlashTimer = QTimer(self)
         self._noticeFlashTimer.timeout.connect(self._flashNotice)
-        modeLayout.addWidget(self.noticeLabel, 0)
+        modeLayout.addWidget(CosThetaQVLine(), 0)
+        modeLayout.addWidget(self.noticeLabel, AshokLeylandFrontEnd.TOP_ROW_SHARES[3])
+        # CHANGES 494 (Uddi 2026-12-15): the row's widths by share only - mode 30 %, QR code 35 %, language 10 %,
+        # notices (the faults) 25 % - whatever their texts (size hints ignored)
+        for w in (self.modeLabel, self.qrCodeLabel, self.languageSelector, self.noticeLabel):
+            w.setSizePolicy(QSizePolicy.Policy.Ignored, w.sizePolicy().verticalPolicy())
+            w.setMinimumWidth(1)
 
         grid_layout.addWidget(modeGroupBox, 0, 0, 1, 2)
 
@@ -698,13 +708,17 @@ class AshokLeylandFrontEnd(QMainWindow):
     # final size (fitFontsOnceShown), to the label's width without a notice (a notice shown then is added back). The
     # font is kept in _qrCodeFont and carried in the label's style sheet (setQRCodeContainerDisplay), so a change of
     # language, a new QR code or a re-polish cannot change it; nothing refits it afterwards.
+    # CHANGES 494 (Uddi 2026-12-15): the top row's shares - mode, QR code, language, notices (the faults)
+    TOP_ROW_SHARES = (30, 35, 10, 25)
+    NOTICE_EMPTY_STYLE = "QLabel { background-color: transparent; color: #d00000; }"
+    NOTICE_MIN_POINT_SIZE = 7
     QR_CODE_SAMPLE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCD"
 
     def calculateAndSetIdealFontForQRCodeLabel(self):
         if getattr(self, "_qrCodeFont", None) is None:
-            notice = self.noticeLabel.width() if self.noticeLabel.isVisible() else 0
+            # CHANGES 494: the label has its own 35 % of the row, the notices theirs - nothing to add back
             self._qrCodeFont = self._fitBold(self.qrCodeLabel, [f"   QR CODE : {self.QR_CODE_SAMPLE}   "], 0.95,
-                                             hMargin=-notice, adjust=False)
+                                             adjust=False)
         self.qrCodeLabel.setFont(self._qrCodeFont)
         self.setQRCodeContainerDisplay(displayString=getattr(self, "qrCodeDisplayString", ""))
 
@@ -1239,18 +1253,37 @@ class AshokLeylandFrontEnd(QMainWindow):
         notices = list(getattr(self, "_localNotices", [])) + self._remoteNotices
         text = "\n".join(translateNotice(n) for n in notices)     # in the chosen language (CHANGES 156)
         if not notices:
-            if self.noticeLabel.isVisible():
+            if self._noticeShown:
                 self._noticeFlashTimer.stop()
-                self.noticeLabel.setVisible(False)
+                self._noticeShown = False
                 self.noticeLabel.setText("")
+                self.noticeLabel.setStyleSheet(AshokLeylandFrontEnd.NOTICE_EMPTY_STYLE)
             return
         if text != self.noticeLabel.text():
             self.noticeLabel.setText(text)
-        if not self.noticeLabel.isVisible():
-            self.noticeLabel.setVisible(True)
+            self._fitNoticeFont()
+        if not self._noticeShown:
+            self._noticeShown = True
             self._noticeFlashOn = False
             self._flashNotice()
             self._noticeFlashTimer.start(500)
+
+    def _fitNoticeFont(self) -> None:
+        """CHANGES 494: the largest size, from the notice font down to NOTICE_MIN_POINT_SIZE, at which the notice text,
+        word-wrapped, fits its 25 % of the row."""
+        area = self.noticeLabel.contentsRect()
+        width, height = max(1, area.width() - 12), max(1, area.height())
+        font = QFont(self._noticeBaseFont)
+        size = self._noticeBaseFont.pointSize()
+        while size > AshokLeylandFrontEnd.NOTICE_MIN_POINT_SIZE:
+            font.setPointSize(size)
+            box = QFontMetrics(font).boundingRect(QRect(0, 0, width, 100000),
+                                                  int(Qt.TextFlag.TextWordWrap), self.noticeLabel.text())
+            if box.height() <= height and box.width() <= width:
+                break
+            size -= 1
+        font.setPointSize(size)
+        self.noticeLabel.setFont(font)
 
     @Slot()
     def _flashNotice(self):

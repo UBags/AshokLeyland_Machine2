@@ -688,7 +688,7 @@ def driver():
         for k in r.scan_iter("feNotice:*"):
             r.delete(k)
         setFrontendNotice(r, "db", "Database down: continue till end of cycle", ttlSecs=30)
-        shown = wait_for(lambda: fe.noticeLabel.isVisible() and "continue till end of cycle" in fe.noticeLabel.text(), 4)
+        shown = wait_for(lambda: fe._noticeShown and "continue till end of cycle" in fe.noticeLabel.text(), 4)
         styles = set()
         for _ in range(8):
             styles.add(fe.noticeLabel.styleSheet()); time.sleep(0.15)
@@ -697,11 +697,18 @@ def driver():
         setFrontendNotice(r, "camera", "Picture NOT OK: camera server down", ttlSecs=30)
         check("F9 two notices shown together", wait_for(lambda: "camera server down" in fe.noticeLabel.text()
               and "Database down" in fe.noticeLabel.text(), 4), fe.noticeLabel.text())
+        rowWith = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeLabel.width()]
         clearFrontendNotice(r, "db"); clearFrontendNotice(r, "camera")
-        check("F9 notices gone -> label hidden", wait_for(lambda: not fe.noticeLabel.isVisible(), 4))
+        check("F9 notices gone -> label empty", wait_for(lambda: not fe._noticeShown, 4))
+        time.sleep(0.3)
+        rowWithout = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeLabel.width()]
+        shares = [round(100.0 * w / max(1, sum(rowWith)), 1) for w in rowWith]
+        check("F9 top row (CHANGES 494): mode 30 %, QR code 35 %, language 10 %, notices 25 % (+- 1), the same with and "
+              "without notices", all(abs(sh - t) <= 1.0 for sh, t in zip(shares, (30, 35, 10, 25)))
+              and rowWith == rowWithout, f"{shares}; {rowWith} / {rowWithout}")
         setFrontendNotice(r, "check", "Picture NOT OK: check timed out after 12 s", ttlSecs=1.5)
-        check("F9 a notice with an expiry disappears by itself", wait_for(lambda: fe.noticeLabel.isVisible(), 3)
-              and wait_for(lambda: not fe.noticeLabel.isVisible(), 5))
+        check("F9 a notice with an expiry disappears by itself", wait_for(lambda: fe._noticeShown, 3)
+              and wait_for(lambda: not fe._noticeShown, 5))
 
         # ---------------- F10 (2026-11-06) ----------------
         print("\n=== F10. A camera result the IOServer no longer waits for is not shown; the IOServer's NOT OK is ===", flush=True)

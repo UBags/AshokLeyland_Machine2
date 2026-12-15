@@ -567,15 +567,21 @@ On the plant PC with the new exe:
 
 ## Step 38 - PLC alarms (CHANGES 483; the CHANGES 475 tag tables replaced)
 
-On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 47/47; scenario Q of the fault scenarios
-(`$env:COSTHETA_DRYRUN_SCENARIOS="Q"`) - 5/5.
+On the laptop: `python test\machine2_dryrun\DryRun_PLC_Alarms.py` - RESULT 49/49; scenario Q of the fault scenarios
+(`$env:COSTHETA_DRYRUN_SCENARIOS="Q"`) - 8/8 (CHANGES 494).
 
 On the plant PC with the new exe (the tables are made and the points seeded at start-up):
 1. Alarms -> Alarm Definitions as an Operator: disabled; as an Administrator / Supervisor: the machine settings
-   password, then 48 rows DB600,X0.0 - X5.7 (25 alarms, 23 empty = reserve). Change the description of one, reopen: kept.
+   password, then 48 rows (25 alarms, 23 empty = reserve), grouped by fault family (Cap Pressing Unit first, reserve
+   last), then by address; the descriptions of CHANGES 494 (e.g. "Emergency Pressed in Push Button Station ..."). Change
+   the description of one, reopen: kept.
 2. Raise an alarm on the machine (e.g. press an emergency button): within about 1 s the notice area right of the QR code
    flashes "PLC alarm: Emergency Pressed in ..."; with two alarms, "PLC alarm 1/2: ..." and "2/2: ..." in turn every 3 s.
-   IOServer log "PLC alarm raised: DB600,X1.0 ..."; frontend log "PLC alarm raised: ...".
+   IOServer log "PLC alarm raised: DB600,X1.0 ..."; frontend log "PLC alarm raised: ...". CHANGES 494: with the alarm
+   still raised, raise a second (e.g. the light curtain) - within ~1 s it joins the notices ("PLC alarm 1/2", "2/2") and
+   the IOServer logs "PLC alarm points changed (alarm still raised): now ...; new ..."; clear one - it leaves the
+   notices, its View Alarms row dismissed then. The notice area is a quarter of the top row (mode 30 %, QR code 35 %,
+   language 10 %), the same width with and without a notice; a long description shrinks to fit.
 3. Dismiss it on the HMI: the notice goes; "PLC alarm dismissed" in both logs. Alarms -> View Alarms: the row with both
    times and the minutes; Statistics: per alarm / per fault family, the counts and the mean / median minutes.
 4. Close the frontend while an alarm is raised: View Alarms after the restart shows it dismissed at the closing time; if

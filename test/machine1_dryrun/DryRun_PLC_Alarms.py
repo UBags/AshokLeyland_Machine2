@@ -94,7 +94,7 @@ try:
     a = {p["point"]: p for p in A}
     check("0 Allen-Bradley names PLC_PC_Alarm_<family>_<n>: Emergency_Pressed_1 / _2, Lubrication_Oil_3, "
           "Pneumatic_Pressure_1",
-          a.get("PLC_PC_Alarm_Emergency_Pressed_2", {}).get("description", "").startswith("Emergency Pressed in Machine")
+          a.get("PLC_PC_Alarm_Emergency_Pressed_2", {}).get("description", "").startswith("Emergency Pressed in HMI Panel")
           and "PLC_PC_Alarm_Emergency_Pressed_1" in a and a.get("PLC_PC_Alarm_Lubrication_Oil_3", {}).get(
               "description", "").startswith("Lubrication Pump") and "PLC_PC_Alarm_Pneumatic_Pressure_1" in a,
           str(sorted(a)[:6]))
@@ -102,12 +102,36 @@ try:
     check("0 seeding again adds nothing and keeps an edited description",
           P.seedAlarmPoints(DB) == 0 and P.alarmPointsInfo(DB, "siemens")["DB600,X3.4"] == ("Hydraulics",
                                                                                            "Hydraulic oil hot (dry run)"))
+    # CHANGES 494: descriptions of 483 never edited -> 494's at the next start; an edited one kept
+    cur.execute(f"UPDATE {SCHEMA}.plc_alarm_points_siemens SET description = %s, updated_by = 'system' "
+                f"WHERE address = 'DB600,X1.0'", ("Emergency Pressed in PB Station (S1 - I 0.0 and I 0.1)",))
+    cur.execute(f"UPDATE {SCHEMA}.plc_alarm_points_siemens SET description = %s, updated_by = 'dryrun' "
+                f"WHERE address = 'DB600,X1.1'", ("Emergency Pressed in Machine (S2 - I 0.0 and I 0.2)",))
+    cur.execute(f"UPDATE {SCHEMA}.plc_alarm_points_allenbradley SET description = %s, updated_by = 'system' "
+                f"WHERE tag_name = 'PLC_PC_Alarm_Lubrication_Oil_3'", ("Lubrication Pump's MPCB Tripped (Q2 - I 2.4)",))
+    upgraded = P.upgradeAlarmPointDescriptions(DB)
+    info, infoAb = P.alarmPointsInfo(DB, "siemens"), P.alarmPointsInfo(DB, "allenbradley")
+    check("0 CHANGES 494: a description of 483 never edited brought up to date (Siemens and Allen-Bradley); an edited one "
+          "kept; 'Cylinder' (not 'Cyclinder'), no double spaces",
+          upgraded == 2 and info["DB600,X1.0"][1] == "Emergency Pressed in Push Button Station (S1 - I 0.0 and I 0.1)"
+          and info["DB600,X1.1"][1] == "Emergency Pressed in Machine (S2 - I 0.0 and I 0.2)"
+          and infoAb["PLC_PC_Alarm_Lubrication_Oil_3"][1] == "Lubrication Pump's MPCB Tripped (Contactor Q2 - I 2.4)"
+          and not any("Cyclinder" in d or "  " in d for _, d in info.values()), f"{upgraded}")
+    P.updateAlarmPoint(DB, "DB600,X1.1", "Emergency Pressed", "Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)",
+                       "dryrun", "siemens")
 
     # ================================================================================================ A. definitions
     print("\n=== A. Alarm definitions ===", flush=True)
     order = [p["point"] for p in P.getAlarmPoints(DB, "siemens")]
-    check("A1 Siemens points in DB, byte, bit order (DB600,X0.0 first, DB600,X5.7 last)",
-          order[0] == "DB600,X0.0" and order[8] == "DB600,X1.0" and order[-1] == "DB600,X5.7", str(order[:3]))
+    pts = P.getAlarmPoints(DB, "siemens")
+    fams = [p["fault_family"] for p in pts]
+    named = [f for f in fams if f]
+    check("A1 CHANGES 494: grouped by fault family (alphabetical, reserve points last), then DB, byte, bit "
+          "(Cap Pressing Unit X3.1 - X3.3 first, DB600,X5.7 last)",
+          order[:3] == ["DB600,X3.1", "DB600,X3.2", "DB600,X3.3"] and order[-1] == "DB600,X5.7"
+          and named == sorted(named, key=str.lower) and fams[len(named):] == [""] * (len(fams) - len(named))
+          and order[fams.index("Lubrication Oil"):fams.index("Lubrication Oil") + 3] ==
+          ["DB600,X2.4", "DB600,X2.5", "DB600,X2.6"], str(order[:4]))
     check("A2 update: family and description changed, updated_by kept",
           P.updateAlarmPoint(DB, "DB600,X5.1", "Pneumatics", "Air pressure low (S102)", "dryrun", "siemens")
           and [(p["fault_family"], p["description"], p["updated_by"]) for p in P.getAlarmPoints(DB, "siemens")
@@ -121,7 +145,7 @@ try:
           rows[0] == ["tag_name", "fault_family", "description"] and len(rows) == 26, str(rows[:2]))
     check("A5 address form: 'DB600.X1.0' / ' db600 , x1.0' -> DB600,X1.0",
           P.normaliseAlarmAddress("DB600.X1.0") == "DB600,X1.0" == P.normaliseAlarmAddress(" db600 , x1.0"))
-    P.updateAlarmPoint(DB, "DB600,X5.1", "Pneumatic Pressure", "Pneumatic Pressure Low (S102 - I 4.2)", "dryrun", "siemens")
+    P.updateAlarmPoint(DB, "DB600,X5.1", "Pneumatic Pressure", "Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)", "dryrun", "siemens")
 
     # ================================================================================================ B. recorder
     print("\n=== B. The frontend's alarm recorder ===", flush=True)
@@ -146,6 +170,19 @@ try:
     check("B5 dismissed now (no time given)", rec.dismissed() == 1)
     rec.close()
     check("B6 close, then used again: reconnects", rec.openPoints() == set())
+    # CHANGES 494: the IOServer sends all the points True now whenever the set changes while the bit stays True
+    t2 = NOW - dt.timedelta(minutes=10)
+    rec.raised(["DB600,X1.0", "DB600,X2.4"], t2)
+    shown = rec.raised(["DB600,X2.4", "DB600,X5.1"], t2 + dt.timedelta(seconds=20))
+    cur.execute(f"SELECT plc_point, timestamp_alarm_dismissed FROM {SCHEMA}.plc_alarms WHERE timestamp_alarm_initiated >= %s "
+                f"ORDER BY plc_point", (t2,))
+    got = cur.fetchall()
+    check("B7 a changed set while raised: the new point recorded, the one no longer True dismissed at that time, the "
+          "one still True kept open; all those True now returned for the notice",
+          rec.openPoints() == {"DB600,X2.4", "DB600,X5.1"}
+          and dict(got)["DB600,X1.0"] == t2 + dt.timedelta(seconds=20) and [x[0] for x in shown] == ["DB600,X2.4", "DB600,X5.1"],
+          str(got))
+    rec.dismissed(NOW)
 
     # ================================================================================================ C. queries
     print("\n=== C. Queries and statistics ===", flush=True)
@@ -271,19 +308,19 @@ try:
     worker.check()
     notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
     check("E2 the worker starts with an alarm raised: its 2 points recorded (with the stream's copy not twice), the "
-          "first shown 'PLC alarm 1/2: ...'",
-          P.countAlarms(DB) == 3 and worker.recorder.openPoints() == {"DB600,X0.0", "DB600,X1.1", "DB600,X5.1"}
-          and notices == ["PLC alarm 1/2: Emergency Pressed in Machine (S2 - I 0.0 and I 0.2)"], str(notices))
+          "one left open by an earlier run (not True now) dismissed (CHANGES 494), the first shown 'PLC alarm 1/2: ...'",
+          P.countAlarms(DB) == 3 and worker.recorder.openPoints() == {"DB600,X1.1", "DB600,X5.1"}
+          and notices == ["PLC alarm 1/2: Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)"], str(notices))
     time.sleep(0.25); worker.check()
     notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
     check("E3 shown one after the other: 'PLC alarm 2/2: ...'",
-          notices == ["PLC alarm 2/2: Pneumatic Pressure Low (S102 - I 4.2)"], str(notices))
+          notices == ["PLC alarm 2/2: Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)"], str(notices))
     atd = NOW.isoformat()
     RU.sendPlcAlarmFromIOServerToFEServer(r, "dismissed", atd)
     worker.check()
     cur.execute(f"SELECT COUNT(*) FROM {SCHEMA}.plc_alarms WHERE timestamp_alarm_dismissed = %s", (NOW,))
     check("E4 dismissed: every open alarm at the IOServer's time, the key gone, the notice cleared",
-          cur.fetchone()[0] == 3 and RU.readActivePlcAlarm(r) is None
+          cur.fetchone()[0] == 2 and RU.readActivePlcAlarm(r) is None
           and not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))
     rec2.raised(["DB600,X3.1"], NOW)                                  # left open; none raised now
     w2 = AFE.PlcAlarmWorker(); w2.recorder = P.AlarmRecorder(DB, "siemens")
@@ -291,8 +328,9 @@ try:
     check("E5 a worker starting with none raised dismisses alarms left open", not w2.recorder.openPoints())
     RU.sendPlcAlarmFromIOServerToFEServer(r, "raised", NOW.isoformat(), ["DB600,X2.1"])
     w2.check()
-    check("E6 one alarm: 'PLC alarm: Light Curtain Interrupted (B204 - I 2.7)'",
-          [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")] == ["PLC alarm: Light Curtain Interrupted (B204 - I 2.7)"])
+    check("E6 one alarm: 'PLC alarm: Light Curtain Interrupted (...)'",
+          [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")] ==
+          ["PLC alarm: Light Curtain Interrupted (Relay B203 - I 2.7 and Relay B204 - I 2.7)"])
     w2.closeDown()
     check("E7 the frontend closing: the open alarm dismissed, the notice cleared",
           not P.AlarmRecorder(DB).openPoints() and not any(n.startswith("PLC alarm") for n in RU.readFrontendNotices(r)))

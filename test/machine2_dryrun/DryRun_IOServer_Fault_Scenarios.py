@@ -1661,8 +1661,8 @@ def run_state_sync():
 
 def run_plc_alarms():
     """Q (CHANGES 483). The IOServer's PLC alarm thread on the simulated PLC: the alarm bit rising -> the alarm points
-    read and the ones True sent to the frontend (io2fealarm.q, io:plcAlarm); staying raised -> nothing more; falling ->
-    dismissed. Points from the database (Siemens addresses / Allen-Bradley tag names)."""
+    read and the ones True sent to the frontend (io2fealarm.q, io:plcAlarm); staying raised -> read again at every poll,
+    sent again only when the set changes (CHANGES 494); falling -> dismissed. Points from the database (Siemens addresses / Allen-Bradley tag names)."""
     print("\n=== Q. PLC alarms: the IOServer's alarm thread ===", flush=True)
     import persistence.Persistence as P
     db = P.getDatabaseName()
@@ -1698,6 +1698,20 @@ def run_plc_alarms():
         got = []
         ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
         check("Q4 raised again with one point True: only that one sent", ok_ and got[0]["points"] == points[1:], str(got))
+        # CHANGES 494: while the bit stays True the points are read again at every poll
+        setPoint(points[0], True)
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q5 still raised, a second point turns True: 'raised' sent again with every point True now",
+              ok_ and got[0]["event"] == "raised" and got[0]["points"] == points
+              and (readActivePlcAlarm(r) or {}).get("points") == points, str(got))
+        setPoint(points[1], False)
+        got = []
+        ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+        check("Q6 still raised, a point turns False: 'raised' sent again with the one still True",
+              ok_ and got[0]["points"] == points[:1], str(got))
+        time.sleep(1.5)
+        check("Q7 still raised, nothing changed: nothing more sent", not readPlcAlarmsInFEServerFromIOServer(r))
         with LOCK: TAGS[raisedTag] = False
         wait_for(lambda: readActivePlcAlarm(r) is None, 5)
     finally:

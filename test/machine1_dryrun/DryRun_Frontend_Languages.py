@@ -168,7 +168,7 @@ from frontend.frontendutils.CosThetaLabelUtils import fittingPointSize as _fit  
 from PySide6.QtGui import QFont as _QFont                                        # noqa: E402
 _qrBold = _QFont(fe.qrCodeLabel.font()); _qrBold.setWeight(_QFont.Weight.Bold)
 qrStartFit = _fit(fe.qrCodeLabel, [f"   QR CODE : {FE.QR_CODE_SAMPLE}   "], font=_qrBold, widthShare=0.95,
-                  heightShare=0.95, hMargin=-fe.noticeLabel.width() if fe.noticeLabel.isVisible() else 0)
+                  heightShare=0.95)   # CHANGES 494: the notices have their own 25 %
 tiles = fe.resultsContainer.outcomeContainers()
 selector = fe.languageSelector
 check("L4 dropdown with English, Kannada, Tamil, Hindi, Telugu (own scripts); its tooltip names them all",
@@ -222,7 +222,7 @@ def fontChecks(code):
     qrLabel = fe.qrCodeLabel
     qrSizes.add(qrLabel.font().pointSize())
     shown = f"   {I.tr('QR CODE : ')}{FE.QR_CODE_SAMPLE}   "
-    withoutNotice = qrLabel.width() + (fe.noticeLabel.width() if fe.noticeLabel.isVisible() else 0)
+    withoutNotice = qrLabel.width()          # CHANGES 494: its own 35 % of the row
     check(f"L6 {code}: QR code line at the English fit {qrStartFit} found at start (no adjustment); "
           f"'{I.tr('QR CODE : ')}' + 40 sample characters within the label's width without the notice; the size in "
           f"its style sheet, drawn at that size",

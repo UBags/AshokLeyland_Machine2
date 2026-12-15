@@ -11836,3 +11836,31 @@ Run: `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both folders; `DryRun_Cap
 to the commit before (87 picture lines; 19 "unexpected" there and before - no YOLO weights in the sandbox);
 `DryRun_Cap_Holes_Start` 13/13; `DryRun_Cap_Production_Path` 11/12 and `DryRun_Cap_Hub_Distance` (C2, C4 failing) - each
 the same lines as at the commit before (`--holes morphology`, no YOLO in the sandbox). Not run: the laptop with YOLO.
+
+## 494. PLC alarms: the top row's shares, the new descriptions, re-reading the points while raised (2026-12-15)
+
+Uddi, three changes:
+1. **Top row of the frontend:** mode ("Test / Production - Knuckle, Hub, and Disc Assembly") 30 %, QR code 35 %,
+   language 10 %, notices (the faults) 25 % - `AshokLeylandFrontEnd.TOP_ROW_SHARES`, each widget's width by its share
+   only (size policy Ignored; before: mode and QR code 1 : 1, the language its own width, the notice up to 32 % of the
+   screen and only while shown). The notice area is always in its place (empty, transparent, when there are none;
+   `_noticeShown` replaces `isVisible()`), its font fitted to the wrapped text, from the notice font down to 7 pt
+   (`_fitNoticeFont`). The QR code line is fitted to its own 35 % (no notice width added back).
+2. **Alarm points:** the 25 Siemens descriptions as Uddi gave them, the families and the 23 reserve points unchanged
+   (Allen-Bradley's tags get the same descriptions). Two changes to his text: "Cyclinder" written "Cylinder" (as he
+   confirmed for 483) and double spaces made single. CHANGES 483's seed kept as `ALARM_POINTS_SEED_SIEMENS_483`; at
+   start (`seedAlarmPoints` -> `upgradeAlarmPointDescriptions`) a point still showing its 483 description and never
+   edited (updated_by 'system') gets the new one; an edited point keeps its own. Alarm Definitions (and
+   `getAlarmPoints`): grouped by fault family (alphabetical; reserve points, without a family, last), then by address
+   (DB, byte, bit) - `alarmPointOrder`.
+3. **Re-reading while raised:** before, the points were read once when M300.2 rose. Now, while it stays True, the IOServer
+   reads every point again at every poll (`plc.alarm.poll.sec` 0.5 s, one request) and, when the set of points True
+   changes, sends `raised` again with all the points True now (log "PLC alarm points changed (alarm still raised): now
+   ...; new ...; no longer True ..."); a read with an unreadable point changes nothing. The frontend
+   (`AlarmRecorder.raised`) records the new points and dismisses the open ones no longer True at that time; every
+   description True now is shown in the notice area, one after the other every 3 s ("PLC alarm n/N: ...").
+
+Run: `DryRun_PLC_Alarms` 49/49 both folders (new: the 483 -> 494 upgrade, the family grouping, B7 a changed set);
+fault scenarios Q 8/8 Machine 2 and Machine 1 (allenbradley) - new Q5 - Q7: a point turning True / False while raised
+sent again, nothing when unchanged; `DryRun_FEServer_Cycles` 193/193 both (F9: the shares 30.0 / 35.1 / 10.0 / 25.0 %
+with and without notices); `DryRun_Frontend_Languages` 121/121 both. Not seen: the plant screen with a real alarm.

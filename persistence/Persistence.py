@@ -3393,9 +3393,64 @@ ALARM_FAMILY_LENGTH = 100
 ALARM_DESCRIPTION_LENGTH = 255
 ALARMS_LIST_LIMIT = 2000                          # the most rows View Alarms lists at once (the counts are never cut)
 
-# Siemens: (address, description, fault family) as given by Uddi 2026-12-13 (DB600.X0.0 - X0.2: the RH locking cylinder,
-# "Cylinder" spelt so - his answer of 18:08); an empty description = a point kept in reserve.
+# Siemens: (address, description, fault family). The points as given by Uddi 2026-12-13 (DB600.X0.0 - X0.2: the RH
+# locking cylinder); since CHANGES 494 (Uddi 2026-12-15) his fuller descriptions ("Cylinder" as he confirmed for 483 -
+# his list of 494 wrote "Cyclinder"; double spaces made single); the families unchanged. An empty description = a
+# point kept in reserve.
 ALARM_POINTS_SEED_SIEMENS = (
+    ("DB600,X1.0", "Emergency Pressed in Push Button Station (S1 - I 0.0 and I 0.1)", "Emergency Pressed"),
+    ("DB600,X1.1", "Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)", "Emergency Pressed"),
+    ("DB600,X1.2", "Positioning Slide's Servo Drive not Ready (U11)", "Positioning Slide Servo Drive"),
+    ("DB600,X1.3", "Free Rotation Servo Drive (Station 3) not Ready (U12)", "Free Rotation Servo Drive"),
+    ("DB600,X1.4", "Tightening Servo Drive (Station 2) not Ready (U13)", "Tightening Servo Drive"),
+    ("DB600,X1.5", "LH Locking Cylinder Reed Switch Stuck (Unlocked - B1 - I 0.5 and Locked - B2 - I 0.6)", "LH Locking Cylinder"),
+    ("DB600,X1.6", "LH Locking Cylinder Back Valve Fault (Solenoid Valve - Y10 - Q2.4 or Reed Switch B1 - I 0.5)", "LH Locking Cylinder"),
+    ("DB600,X1.7", "LH Locking Cylinder Fwd Valve Fault (Solenoid Valve - Y11 - Q2.5 or Reed Switch B2 - I 0.6)", "LH Locking Cylinder"),
+    ("DB600,X0.0", "RH Locking Cylinder Reed Switch Stuck (Unlocked - Reed Switch B3 - I 0.7 and Locked - Reed Switch B4 - I 1.0)", "RH Locking Cylinder"),
+    ("DB600,X0.1", "RH Locking Cylinder Back Valve Fault (Solenoid Valve Y20 - Q2.6 or Reed Switch B3 - I 0.7)", "RH Locking Cylinder"),
+    ("DB600,X0.2", "RH Locking Cylinder Fwd Valve Fault (Solenoid Valve Y21 - Q2.7 or Reed Switch B4 - I 1.0)", "RH Locking Cylinder"),
+    ("DB600,X0.3", "Tightening Unit Proximity Sensor Stuck (Up - Reed Switch B7 - I 1.3 and Down - Reed Switch B8 - I 1.4)", "Tightening Unit"),
+    ("DB600,X0.4", "Tightening Unit Up Valve Fault (Solenoid Valve Y40 - Q 1.2 or Reed Switch B7 - I 1.3)", "Tightening Unit"),
+    ("DB600,X0.5", "Tightening Unit Down Valve Fault (Solenoid Valve Y41 - Q 1.3 or Reed Switch B8 - I 1.4)", "Tightening Unit"),
+    ("DB600,X0.6", "Rotation Unit Proximity Sensor Stuck (Up - Reed Switch B5 - I 1.1 and Down - Reed Switch B6 - I 1.2)", "Free Rotation Unit"),
+    ("DB600,X0.7", "Rotation Unit Up Valve Fault (Solenoid Valve Y30 - Q 1.0 or Reed Switch B5 - I 1.1)", "Free Rotation Unit"),
+    ("DB600,X3.0", "Rotation Unit Down Valve Fault (Solenoid Valve Y31 - Q 1.1 or Reed Switch B6 - I 1.2)", "Free Rotation Unit"),
+    ("DB600,X3.1", "Cap Pressing Unit Proximity Stuck (Up - Reed Switch B201 - I 3.2 and Down - Reed Switch B202 - I 3.3)", "Cap Pressing Unit"),
+    ("DB600,X3.2", "Cap Pressing Unit Up Valve Fault (Reed Switch B201 - I 3.2)", "Cap Pressing Unit"),
+    ("DB600,X3.3", "Cap Pressing Unit Down Valve Fault (Solenoid Valve Y50 - Q 2.2 or Reed Switch B201 - I 3.2)", "Cap Pressing Unit"),
+    ("DB600,X3.4", "", ""),
+    ("DB600,X3.5", "", ""),
+    ("DB600,X3.6", "", ""),
+    ("DB600,X3.7", "", ""),
+    ("DB600,X2.0", "", ""),
+    ("DB600,X2.1", "Light Curtain Interrupted (Relay B203 - I 2.7 and Relay B204 - I 2.7)", "Light Curtain Interrupted"),
+    ("DB600,X2.2", "", ""),
+    ("DB600,X2.3", "", ""),
+    ("DB600,X2.4", "Lubrication Oil Level Low (Float Sensor S9 - I 2.5)", "Lubrication Oil"),
+    ("DB600,X2.5", "Lubrication Oil Pressure Low (Pressure Sensor S10 - I 2.6)", "Lubrication Oil"),
+    ("DB600,X2.6", "Lubrication Pump's MPCB Tripped (Contactor Q2 - I 2.4)", "Lubrication Oil"),
+    ("DB600,X2.7", "", ""),
+    ("DB600,X5.0", "", ""),
+    ("DB600,X5.1", "Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)", "Pneumatic Pressure"),
+    ("DB600,X5.2", "", ""),
+    ("DB600,X5.3", "", ""),
+    ("DB600,X5.4", "", ""),
+    ("DB600,X5.5", "", ""),
+    ("DB600,X5.6", "", ""),
+    ("DB600,X5.7", "", ""),
+    ("DB600,X4.0", "", ""),
+    ("DB600,X4.1", "", ""),
+    ("DB600,X4.2", "", ""),
+    ("DB600,X4.3", "", ""),
+    ("DB600,X4.4", "", ""),
+    ("DB600,X4.5", "", ""),
+    ("DB600,X4.6", "", ""),
+    ("DB600,X4.7", "", ""),
+)
+
+# CHANGES 483's descriptions: a point still showing one (never edited - updated_by 'system') gets CHANGES 494's at the
+# next start (upgradeAlarmPointDescriptions); an edited description stays.
+ALARM_POINTS_SEED_SIEMENS_483 = (
     ("DB600,X1.0", "Emergency Pressed in PB Station (S1 - I 0.0 and I 0.1)", "Emergency Pressed"),
     ("DB600,X1.1", "Emergency Pressed in Machine (S2 - I 0.0 and I 0.2)", "Emergency Pressed"),
     ("DB600,X1.2", "Positioning slide's Servo Drive not Ready (U11)", "Positioning Slide Servo Drive"),
@@ -3432,11 +3487,11 @@ ALARM_POINTS_SEED_SIEMENS = (
 )
 
 
-def _allenBradleyAlarmSeed() -> tuple:
+def _allenBradleyAlarmSeed(siemens: tuple = None) -> tuple:
     """Allen-Bradley (Uddi 2026-12-13): the same alarms as Siemens' defined points, one tag each,
     PLC_PC_Alarm_<fault family with underscores>_<n> (n counted within the family: 1, 2, 3 ...); no reserve points."""
     seed, counts = [], {}
-    for _address, description, family in ALARM_POINTS_SEED_SIEMENS:
+    for _address, description, family in (ALARM_POINTS_SEED_SIEMENS if siemens is None else siemens):
         if not family:
             continue
         counts[family] = counts.get(family, 0) + 1
@@ -3445,6 +3500,7 @@ def _allenBradleyAlarmSeed() -> tuple:
 
 
 ALARM_POINTS_SEED_ALLENBRADLEY = _allenBradleyAlarmSeed()
+ALARM_POINTS_SEED_ALLENBRADLEY_483 = _allenBradleyAlarmSeed(ALARM_POINTS_SEED_SIEMENS_483)
 
 
 def normaliseAlarmAddress(address: str) -> str:
@@ -3493,6 +3549,7 @@ def seedAlarmPoints(db_name: str) -> int:
         aConnection.close()
         if added and reportMajorDatabaseActions:
             printBoldGreen(f"PLC alarm points seeded in {schema_name}: {added}")
+        upgradeAlarmPointDescriptions(db_name)
         return added
     except Exception as error:
         printBoldRed(f"Error seeding the PLC alarm points: {error}")
@@ -3500,9 +3557,49 @@ def seedAlarmPoints(db_name: str) -> int:
         return -1
 
 
+def upgradeAlarmPointDescriptions(db_name: str) -> int:
+    """CHANGES 494: a point whose description is still CHANGES 483's seeded one and was never edited (updated_by
+    'system') gets the seed's description now; an edited point stays. Both vendors. Returns the number of points
+    changed (-1 on error). Called by seedAlarmPoints()."""
+    aConnection = None
+    try:
+        aConnection = _alarmsConnection(db_name)
+        changed = 0
+        with closing(aConnection.cursor()) as cur:
+            for vendor, old, new in (("siemens", ALARM_POINTS_SEED_SIEMENS_483, ALARM_POINTS_SEED_SIEMENS),
+                                     ("allenbradley", ALARM_POINTS_SEED_ALLENBRADLEY_483, ALARM_POINTS_SEED_ALLENBRADLEY)):
+                col = ALARM_POINT_COLUMN[vendor]
+                was = {point: description for point, description, _family in old}
+                for point, description, _family in new:
+                    if point in was and was[point] != description:
+                        cur.execute(f"UPDATE {schema_name}.plc_alarm_points_{vendor} SET description = %s "
+                                    f"WHERE {col} = %s AND description = %s AND updated_by = 'system'",
+                                    (description, point, was[point]))
+                        changed += cur.rowcount
+        aConnection.close()
+        if changed and reportMajorDatabaseActions:
+            printBoldGreen(f"PLC alarm point descriptions brought up to date in {schema_name}: {changed}")
+        return changed
+    except Exception as error:
+        printBoldRed(f"Error updating the PLC alarm point descriptions: {error}")
+        _closeQuietly(aConnection)
+        return -1
+
+
+def alarmPointOrder(p: dict) -> tuple:
+    """The order of the alarm definitions (CHANGES 494, Uddi 2026-12-15): grouped by fault family (alphabetical; points
+    in reserve, without a family, last), then by the point (Siemens by DB, byte, bit; a tag by name)."""
+    import re
+    family = str(p.get("fault_family") or "").strip()
+    m = re.match(r"DB(\d+),X(\d+)\.(\d+)$", str(p.get("point") or ""))
+    point = (0, int(m.group(1)), int(m.group(2)), int(m.group(3)), "") if m \
+        else (1, 0, 0, 0, str(p.get("point") or "").lower())
+    return (0 if family else 1, family.lower()) + point
+
+
 def getAlarmPoints(db_name: str, vendor: Optional[str] = None) -> list:
-    """[{point, fault_family, description, updated_by, updated_on}] of the vendor's points, in point order (Siemens by
-    DB, byte, bit). Empty list on error."""
+    """[{point, fault_family, description, updated_by, updated_on}] of the vendor's points, grouped by fault family,
+    then in point order (alarmPointOrder, CHANGES 494; before: point order only). Empty list on error."""
     vendor = alarmVendor(vendor)
     col = ALARM_POINT_COLUMN[vendor]
     aConnection = None
@@ -3514,12 +3611,7 @@ def getAlarmPoints(db_name: str, vendor: Optional[str] = None) -> list:
             rows = cur.fetchall()
         aConnection.close()
         points = [dict(point=r[0], fault_family=r[1], description=r[2], updated_by=r[3], updated_on=r[4]) for r in rows]
-
-        def order(p):
-            import re
-            m = re.match(r"DB(\d+),X(\d+)\.(\d+)$", p["point"])
-            return (0, int(m.group(1)), int(m.group(2)), int(m.group(3)), "") if m else (1, 0, 0, 0, p["point"].lower())
-        return sorted(points, key=order)
+        return sorted(points, key=alarmPointOrder)
     except Exception as error:
         printBoldRed(f"Error reading the PLC alarm points: {error}")
         _closeQuietly(aConnection)
@@ -3606,7 +3698,9 @@ class AlarmRecorder:
     def raised(self, points: list, initiated_at: datetime) -> list:
         """One row per point not already open (an IOServer restarted while an alarm is raised sends it again), with the
         point's family / description now. An empty list of points (the bit True, no point True) -> one row for the
-        bare alarm (point ''). Returns [(point, fault_family, description)] of the points now raised (new or open)."""
+        bare alarm (point ''). CHANGES 494: the points are all those True now (the IOServer sends them again whenever
+        the set changes while the bit stays True): an open alarm not among them is dismissed at initiated_at. Returns
+        [(point, fault_family, description)] of the points now raised (new or open)."""
         info = alarmPointsInfo(self.db_name, self.vendor)
         points = list(points) if points else [""]
 
@@ -3620,6 +3714,10 @@ class AlarmRecorder:
                     cur.execute(f"INSERT INTO {schema_name}.plc_alarms (plc_point, fault_family, description, "
                                 f"timestamp_alarm_initiated) VALUES (%s, %s, %s, %s)", (p, family, text, initiated_at))
                 shown.append((p, family, text))
+            gone = sorted(already - set(points))
+            if gone:
+                cur.execute(f"UPDATE {schema_name}.plc_alarms SET timestamp_alarm_dismissed = %s "
+                            f"WHERE timestamp_alarm_dismissed IS NULL AND plc_point = ANY(%s)", (initiated_at, gone))
             return shown
         return self._run(work) or [(p, *info.get(p, ("", ""))) for p in points]
 

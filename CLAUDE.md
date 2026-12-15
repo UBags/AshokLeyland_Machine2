@@ -326,12 +326,16 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   `PLC_PC_Alarm_Raised` (Siemens M300.2 since CHANGES 492, DB101,X274.0 before; `plc.pc.alarm.raised.tagname`, optional tag) and sets the alarm points.
   IOServer `launchAlarmMonitoringThread` (own PLC connection, `plc.alarm.poll.sec` 0.5): rise -> the vendor's points from
   the database, read in one request (Siemens: as bytes, masked), `io2fealarm.q` {raised, time, points True} + key
-  `io:plcAlarm`; fall -> {dismissed}. Tables `plc_alarm_points_siemens` (address; 48 seeded DB600,X0.0 - X5.7, 25 alarms /
-  23 reserve, X0.0 - X0.2 = RH locking cylinder) / `plc_alarm_points_allenbradley` (tag `PLC_PC_Alarm_<family>_<n>`, 25),
+  `io:plcAlarm`; while still True (CHANGES 494) the points read again at every poll, {raised, time, all points True now}
+  sent again when that set changes (the frontend records the new ones, dismisses those no longer True); fall ->
+  {dismissed}. Tables `plc_alarm_points_siemens` (address; 48 seeded DB600,X0.0 - X5.7, 25 alarms / 23 reserve, X0.0 -
+  X0.2 = RH locking cylinder; CHANGES 494's fuller descriptions - a 483 description never edited is brought up to date at
+  start, `upgradeAlarmPointDescriptions`; Alarm Definitions grouped by family, then address) / `plc_alarm_points_allenbradley` (tag `PLC_PC_Alarm_<family>_<n>`, 25),
   family + description editable (Alarms -> Alarm Definitions, Administrator / Supervisor + machine settings password);
   `plc_alarms` (plc_point, fault_family, description, timestamp_alarm_initiated / _dismissed). Frontend `PlcAlarmWorker`
   records through `AlarmRecorder` (its own DB connection, not the DB server), shows "PLC alarm n/N: ..." in turn
-  (`frontend.plc.alarm.rotate.sec` 3), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
+  (`frontend.plc.alarm.rotate.sec` 3) in the notice area - since CHANGES 494 always 25 % of the top row (mode 30 %, QR
+  code 35 %, language 10 %; `TOP_ROW_SHARES`), the font fitted to the text (`_fitNoticeFont`), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
   alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
   scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets

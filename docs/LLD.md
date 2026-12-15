@@ -805,10 +805,14 @@ count, dismissed, mean and median minutes - `PERCENTILE_CONT(0.5)` - over the di
 IOServer: `launchAlarmMonitoringThread` - its own PLCDataIO ("alarms"), the tag `PLC_PC_Alarm_Raised` (attribute `PLC_PC_AlarmRaised`) every `plc.alarm.poll.sec`
 (0.5); rise (or True at the thread's start) -> `getAlarmPoints` for the vendor, `PLCDataIO.readPoints` (Siemens: the
 bytes holding the bits, one request, masked - `plc_backend.read_addresses`; Allen-Bradley / mock: tag reads) ->
-`sendPlcAlarmFromIOServerToFEServer(raised, time, points True)` (stream `io2fealarm.q`, key `io:plcAlarm`); fall ->
+`sendPlcAlarmFromIOServerToFEServer(raised, time, points True)` (stream `io2fealarm.q`, key `io:plcAlarm`); while still
+True (CHANGES §494) the points read again at every poll and `raised` sent again with all the points True now when that
+set changes (a failed read changes nothing; log "PLC alarm points changed (alarm still raised): now ...; new ...; no
+longer True ..."); `AlarmRecorder.raised` records the new points and dismisses the open ones not in the set; fall ->
 `dismissed`; idle while the tag has no address / is not on the controller; reconnect every `plc.alarm.reconnect.sec`;
 in the IOServer's WorkerWatch. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
-through `AlarmRecorder`, shows the alarms in the notice area one after the other (`frontend.plc.alarm.rotate.sec` 3;
+through `AlarmRecorder`, shows the alarms in the notice area (since §494 always 25 % of the top row - mode 30 %, QR code
+35 %, language 10 %, `TOP_ROW_SHARES`; the font fitted to the wrapped text, `_fitNoticeFont`) one after the other (`frontend.plc.alarm.rotate.sec` 3;
 "PLC alarm n/N: description"), clears it when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
 open; `closeDownPlcAlarms` (both close paths and after the event loop) dismisses the open ones. Windows:
 `frontend/PlcAlarmsFE.py` - `AlarmDefinitionsWindow` and `AlarmsViewWindow` (quick ranges: the last 30 / 60 / 90 days,
