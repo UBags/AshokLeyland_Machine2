@@ -553,14 +553,19 @@ standardising the cap and the bung across both models: the new DOSTPLUS bung is 
   ~4 - 7 s); and there is no wrong-bung check between the models any more - intended, one bung for both (the square check
   has no size, and the bungs are the same).
 
-Before the switch, re-check DOSTPLUS's seating with the new bung on DOSTPLUS's hub - these were set on the 2-hole bung:
-`vision.<vendor>.dostplus.bung.seating.face.prompt` (centre; DOST's 4-hole bungs gave "no top-face mask" with centre - the
-turned centre mark - and needed `points`, CHANGES 371; the points keys `.prompt.radius / .step.deg / .hole.clearance` are
-already DOST's values), `.seating.reference.oval` (227,225,0; DOST's for the same bung on its own hub 241,249,122) and
-`.hubcentre.outside.max` (0.14). How: seated and tilted 4-hole bungs on DOSTPLUS parts photographed at both presses and
-labelled; laptop `DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS --press cap|component` with
-`DOSTPLUS.NoOfHolesInBung=4` in the laptop's properties - verdicts against the labels, face prompt centre vs points, the
-outside shares; then the values and the count together (plant step 43). The cap switch to silver (step 42, CHANGES 500)
+DOSTPLUS's three seating values that depend on the bung have a 2-hole and a 4-hole value since CHANGES 502 (Uddi
+2026-12-15): `vision.<vendor>.dostplus.bung.<2|4>.seating.face.prompt`, `.<2|4>.seating.reference.oval`,
+`.<2|4>.hubcentre.outside.max`; the plain names in `BungSegmenter` (`SEATING_FACE_PROMPT_DOSTPLUS`,
+`SEATING_REFERENCE_OVAL_DOSTPLUS`, `DOSTPLUS_HUBCENTRE_OUTSIDE_MAX`) are pointed at those of `DOSTPLUS.NoOfHolesInBung`
+(4 -> `.4.`, else `.2.`) by `useDostplusBungHoles()` - at import, in every `useModel` (every bung check) and after the
+knuckle frame has placed both ovals (`VisionFrame.applyToChecks`). The `.2.` values are those before 502 (Machine 2:
+centre / 227,225,0 / 0.14); the `.4.` values are starting values, **not measured on DOSTPLUS's hub**: Machine 2 points
+(as DOST's 4-hole bung, CHANGES 371; the points keys `.prompt.radius / .step.deg / .hole.clearance` already DOST's
+values) / DOST's oval 241,249,122 (the same bung, but on DOST's hub) / 0.14 (the 2-hole value). Before the switch, check
+the `.4.` values: seated and tilted 4-hole bungs on DOSTPLUS parts photographed at both presses and labelled; laptop
+`DryRun_Bung_Check_Combined_UI.py --model DOSTPLUS --press cap|component` with `DOSTPLUS.NoOfHolesInBung=4` in the
+laptop's properties (the `.4.` values are then in force) - verdicts against the labels, face prompt centre vs points, the
+outside shares; correct the `.4.` values if needed, then the count (plant step 43). Dry run `DryRun_Bung_Holes_Values.py`. The cap switch to silver (step 42, CHANGES 500)
 comes with the same standardisation.
 
 **Bung check combined** (CHANGES 461, cap press): `CheckBung.checkCapPressBung` -> `checkCapPressBung_Combined` (or `checkCapPressBung_Old`

@@ -21,7 +21,7 @@ For a DOSTPLUS picture:
          e = (dx / east_west)^2 + (dy / north or south)^2, e <= 1 inside;
        - the top-face mask (MobileSAM, prompted at the hole-pattern centre, the smallest mask of face radius
          seating.face.radius.min - max): roundness (minor / major axis), area / fitted-ellipse area;
-       - the share of the face outside the reference oval (vision.<vendor>.dostplus.bung.seating.reference.oval) centred
+       - the share of the face outside the reference oval (vision.<vendor>.dostplus.bung.<2|4>.seating.reference.oval, CHANGES 502) centred
          on H itself (Uddi: on the hub centre; the seated face sits ~17 px off H - the camera angle - so this share is
          larger than production's and its limit is to be recalibrated).
      Verdict (STUDY_RULE_NOT_OK / STUDY_RULE_OK; frozen in CHANGES 220, from production's keys):

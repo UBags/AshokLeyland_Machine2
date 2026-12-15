@@ -12099,3 +12099,44 @@ laptop check (it reads the count from the properties).
 Run (sandbox): `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both (a comment only in CheckBung.py);
 `DryRun_Tuning_Keys` 330/330 both; the pattern judge on synthetic squares and pairs for DOSTPLUS 2 / DOSTPLUS 4 / DOST 4
 (9 cases as above). Not run: real 4-hole bungs on a DOSTPLUS hub (none photographed yet).
+
+## 502. DOSTPLUS's bung seating values per hole count, chosen by DOSTPLUS.NoOfHolesInBung (2026-12-15)
+
+Asked (Uddi): DOSTPLUS's three seating values to re-check before the 4-hole bung (CHANGES 501) - the face prompt, the
+reference oval, the hub-centre outside limit - each held for both bungs in the properties files
+(`dostplus.bung.<nHoles>.*`) and the right one chosen at run time.
+
+Built:
+- Keys `vision.<vendor>.dostplus.bung.<2|4>.seating.face.prompt`, `.<2|4>.seating.reference.oval`,
+  `.<2|4>.hubcentre.outside.max` replace `vision.<vendor>.dostplus.bung.seating.face.prompt` / `.seating.reference.oval` /
+  `.hubcentre.outside.max` in the six properties files (the old keys are gone; an old file falls back to the code
+  defaults, as for any missing key). `.2.` = the values before 502 (Machine 2: centre / 227,225,0 / 0.14; Machine 1:
+  centre / 232,230,0 / 0.14). `.4.` = starting values, **not measured on DOSTPLUS's hub**: Machine 2 `points` (DOST's
+  4-hole bung needed it, CHANGES 371), DOST's oval 241,249,122 (the same bung, on DOST's hub), 0.14 (the 2-hole value);
+  Machine 1 / code defaults `centre`, 241,249,122, 0.14.
+- `camera/BungSegmenter.py`: `SEATING_FACE_PROMPT_DOSTPLUS_2 / _4`, `SEATING_REFERENCE_OVAL_DOSTPLUS_2 / _4`,
+  `DOSTPLUS_HUBCENTRE_OUTSIDE_MAX_2 / _4`; the plain names (read by the checks, CheckBung and the dry runs, unchanged)
+  are pointed at the values of `DOSTPLUS.NoOfHolesInBung` (4 -> `_4`; 2, missing or other -> `_2` - another count makes
+  the bung check NOT OK anyway) by `useDostplusBungHoles()`: at import, in every `useModel` (so every bung check reads the
+  count afresh - a properties change applies at the next check), and after the knuckle frame. `DOSTPLUS_BUNG_HOLES`
+  holds the count in force; the face prompt's `expectOneOf` names the key in force. DOST unchanged.
+- `camera/VisionFrame.py`: `_OVAL_TARGETS` places both DOSTPLUS ovals (`dostplus.bung.2.` / `.4.seating.reference.oval`)
+  and then calls `BungSegmenter.useDostplusBungHoles()`, so the plain name is the placed oval of the count.
+- Reference commit ef72909 (BungSegmenter.py and VisionFrame.py; both manifests). The manifest's `old_line` of six
+  extracted BungSegmenter constants moved to their lines in the new reference (the two pair distances shifted by the
+  new lines; the four square entries pointed at an empty line since before 502 - unnoticed because they are filed under
+  their names before CHANGES 213 (`vision.bung.square.*`), which no vX call uses any more, so the verifier never looks
+  them up; now on the right lines all the same).
+- Not used for the switch alone: nothing else depends on the count; the cap is unaffected.
+
+Docs: CLAUDE.md (§4 "SWITCHING DOSTPLUS TO THE 4-HOLE BUNG", §7 step 43), LLD, plant step 43, the `!!!` notes beside
+`DOSTPLUS.NoOfHolesInBung` (six files) and in `CheckBung.checkCapPressBung_Combined`, both READMEs. Dry runs:
+`DryRun_Knuckle_Frame.py` reads the oval of the count; `_bung_hubcentre_study.py` docstring.
+
+New dry run `DryRun_Bung_Holes_Values.py` (both folders): H1 keys present, `.2.` as before, old keys gone; H2 count 2 ->
+`.2.`, face prompt one point; H3 count 4 -> `.4.` (Machine 2: 8 face prompt points), DOST unchanged; H4 missing / 3 / 5
+-> `.2.`; H5 the frame places the oval of the count (2 and 4 differ), no frame -> the properties value.
+
+Run (sandbox): `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both; `DryRun_Tuning_Keys` 330/330 both;
+`DryRun_Bung_Holes_Values` 5/5 both; `DryRun_Knuckle_Frame.py --quick` 87/88 - both oval checks PASS (placed with the frame, properties values without); the one FAIL is DOSTPLUS_LHS_01 moved 55 px, expected "camera moved" but the knuckle check stops earlier at "lower arm not found on the back rest" - the knuckle locator, untouched here (not re-run on the commit before 502). Not run: `DryRun_Bung_Frame.py`
+(needs the YOLO weights); real 4-hole bungs on a DOSTPLUS hub (none photographed yet).

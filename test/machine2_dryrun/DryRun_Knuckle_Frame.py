@@ -219,7 +219,9 @@ def main():
     check("with the frame of a moved camera every check holds the placed centre", now == want,
           {n: (now[n], want[n]) for n in now if now[n] != want[n]})
     # CHANGES 126: the bung reference ovals are scaled by the frame's zoom and turned by its rotation
-    ovalProps = {t: tuple(registry[f"vision.{t}.bung.seating.reference.oval"]["value"]) for t in ("dost", "dostplus")}
+    # CHANGES 502: DOSTPLUS's oval is the one of its bung's hole count (vision.dostplus.bung.<2|4>.seating.reference.oval)
+    ovalProps = {t: tuple(registry[f"vision.{k}.seating.reference.oval"]["value"]) for t, k in
+                 (("dost", "dost.bung"), ("dostplus", f"dostplus.bung.{BS.DOSTPLUS_BUNG_HOLES}"))}
     ovalNow = {"dost": tuple(BS.SEATING_REFERENCE_OVAL_DOST), "dostplus": tuple(BS.SEATING_REFERENCE_OVAL_DOSTPLUS)}
     ovalWant = {t: VisionFrame.placeOval(frame, ovalProps[t]) for t in ovalProps}
     check(f"with the frame the bung reference ovals follow the zoom ({frame['scale']:.4f}) and turn "
