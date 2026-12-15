@@ -32,6 +32,11 @@ CapFaceCheck - the silver (DOST) cap's face against its rim, run after the annul
      at most NORTH_ALLOWANCE px on every north direction. For the picture: the face top's fitted ellipse and the rim
      circle (CheckCap draws only the hole circle, the annulus's inner ellipse, these two).
 """
+# !!! CHANGES 500 (Uddi 2026-12-15): these vision.<vendor>.dost.cap.face.* limits judge EVERY silver cap, whatever the
+# !!! model - a DOSTPLUS silver cap too once DOSTPLUS.CapColour=silver (CheckCap.silverSeatingByAnnulus passes the model
+# !!! only to the hole search). Measured on DOST's 4-hole hub; untested on DOSTPLUS's 5-hole hub. Check them on DOSTPLUS
+# !!! silver caps before the switch, and make them per model if they do not fit (CheckCap.checkCap, "SWITCHING DOSTPLUS
+# !!! TO A SILVER CAP").
 
 import math
 from typing import Dict, Optional

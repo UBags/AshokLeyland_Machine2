@@ -12021,3 +12021,44 @@ keys); fault scenarios Q 15/15 Siemens and Allen-Bradley (Q13: Redis "restarted"
 -> `raised` sent again and `io:plcAlarm` back, once per alarm thread, nothing more; fails on the code before: 13/15);
 `DryRun_IOServer_Fault_Scenarios` (Siemens, full) 237/237; `DryRun_Tuning_Keys` 330/330 both. Not run: wsl.exe (no
 Windows here), a real Redis restart on the plant PC.
+
+## 500. Cap check reviewed for DOST / DOSTPLUS; silver cap windows for both models; the DOSTPLUS silver switchover documented (2026-12-15)
+
+Uddi asked for a check of the cap check for both models, above all the switch of DOSTPLUS from a brass to a silver cap
+(CHANGES 493). Found:
+- **Production (CheckCap) correct:** `<MODEL>.CapColour` read for the part's model (missing / other -> defaults, logged);
+  step 1 tests both colours with the part's model's values; step 2 right cap = the set colour (a brass cap on a DOSTPLUS
+  set to silver: WRONG CAP); step 3 the found colour's limits of that model; step 4 by colour with the model carried
+  through (silver -> annulus + face check on DOSTPLUS's 5-hole hub, holes required; brass -> the model's brass radius);
+  the camera server and the picture drawing are colour / model neutral; `VisionKeyNames` (old-name conversion) leaves
+  every new key alone; Machine 2's values as 493 meant (no verdict changes). `DryRun_Cap_Colour` 12/12 both.
+- **The two laptop windows were DOST only:** `DryRun_Cap_Seating_UI.py` / `DryRun_Cap_Steps_UI.py` gave every picture a
+  DOST QR code - a DOSTPLUS picture was searched for 4 holes, "holes not found", NOT seated. CHANGES 493 said to confirm
+  the DOSTPLUS silver values in them "with the DOSTPLUS QR code" - that was not possible; corrected here.
+- **Not ready for the switch (Uddi: OK for now, to be done at the switchover; documented):** (1) the silver seating
+  limits are DOST's for every model - `CapAnnulus` (`dost.cap.annulus.*`) and `CapFaceCheck` (`dost.cap.face.*`), measured
+  on DOST's 4-hole hub, untested on DOSTPLUS's 5-hole hub, and changing them changes DOST; (2) `dostplus.cap.silver.*`
+  (offset.cap included) are copies of DOST's silver values.
+
+Changed:
+- `test/machine*_dryrun/_cap_model_option.py` (new): the "Model" box (DOST / DOSTPLUS / "file name" = DOSTPLUS when the
+  picture's name starts with DOSTPLUS), `--model DOST|DOSTPLUS|file` (default DOST = as before), `colourNote` (a line in
+  the text box when the model's CapColour is not silver: production would judge its cap as brass, the window as silver).
+- Both windows (both folders): the box; the model's QR code to `CheckCap.findCapHoles` and the model to
+  `silverSeatingByAnnulus` (seating window) / to step 1 (steps window, its text names the model); csv column `model`;
+  docstrings. The limits stay DOST's, as in production.
+- Documentation of the switchover ("SWITCHING DOSTPLUS TO A SILVER CAP", the same checklist everywhere): a comment block
+  at the top of `CheckCap.checkCap` and beside the per-colour values; comments under the module docstrings of
+  `CapAnnulus` / `CapFaceCheck` (comments, not docstrings: the verifier compares the files' syntax trees); `!!!`
+  comments in the six properties files (beside `DOSTPLUS.CapColour`, above each machine's per-colour cap values and above
+  each machine's annulus block); CLAUDE.md (§4, its own bullet; §7 step 42), LLD (cap section), HLD (cap row), plant
+  step 42 (new), both READMEs.
+
+Run (sandbox): `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both; `DryRun_Tuning_Keys` 330/330 both (the
+properties copies still in step); `DryRun_Cap_Colour` 12/12 both. The windows' check paths without a screen
+(`checkSeating(image, model)` / `runSteps(image, model)`, MobileSAM on the CPU, `--holes morphology` - no YOLO here),
+repo pictures `cap_images/DOST_cap_01 - 03`, `DOSTPLUS_cap_01 - 03` (brass caps: only the hole search is meaningful):
+Machine 2 - as DOSTPLUS the DOSTPLUS pictures 5 holes found (before: never), as DOST "not found"; the DOST pictures the
+reverse; "file name" picks the model from the name; the colour note shown for DOSTPLUS (brass). Machine 1 copies: run
+without errors; no holes there (`cap.centre.source=fixed` on allenbradley - as before, Machine 1 has no silver seating).
+Not run: the windows on screen; DOSTPLUS silver caps (none photographed yet).

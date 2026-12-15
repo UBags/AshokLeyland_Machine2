@@ -46,6 +46,11 @@ every limit midway between the worst OK and the closest NOT OK value:
    width_max 48.8 / 50.5; every NOT OK picture fails at least 2 of the 5. Its advantage: an OK cap must pass every
    limit, where the rule above passes a picture that clears stage 1 on any one good-looking value.
 """
+# !!! CHANGES 500 (Uddi 2026-12-15): these vision.<vendor>.dost.cap.annulus.* limits judge EVERY silver cap, whatever the
+# !!! model - a DOSTPLUS silver cap too once DOSTPLUS.CapColour=silver (CheckCap.silverSeatingByAnnulus passes the model
+# !!! only to the hole search). Measured on DOST's 4-hole hub; untested on DOSTPLUS's 5-hole hub. Check them on DOSTPLUS
+# !!! silver caps before the switch, and make them per model if they do not fit (CheckCap.checkCap, "SWITCHING DOSTPLUS
+# !!! TO A SILVER CAP").
 
 import math
 from typing import Dict, Optional

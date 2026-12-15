@@ -130,6 +130,9 @@ class CheckCap:
     # the other colour's values of the same model find a wrong cap. Before 493 the brass values were DOSTPLUS's and the
     # silver values DOST's for every part (so <dost>.cap.brass.* = the former DOSTPLUS values, <dostplus>.cap.silver.* =
     # the former DOST values: the check unchanged with the default colours).
+    # !!! CHANGES 500: <dostplus>.cap.silver.* are COPIES of DOST's silver values (not measured on DOSTPLUS), and the
+    # !!! silver seating limits (CapAnnulus / CapFaceCheck) are DOST's for every model - see checkCap, "SWITCHING DOSTPLUS
+    # !!! TO A SILVER CAP", before setting DOSTPLUS.CapColour=silver.
     # Steps 1 / 3: the circle round the cap
     RADIUS_DOST_SILVER = vInt("vision.dost.cap.silver.radius", 100)
     RADIUS_DOST_BRASS = vInt("vision.dost.cap.brass.radius", 70)
@@ -942,6 +945,28 @@ class CheckCap:
                 - Annotated image showing the detection result
                 - Boolean indicating if Cap is present (True) or not (False)
         """
+        # ==========================================================================================================
+        # SWITCHING DOSTPLUS TO A SILVER CAP (CHANGES 493 built the switch; CHANGES 500, Uddi 2026-12-15: deferred until
+        # the switchover happens in production). DOSTPLUS.CapColour=silver alone is NOT enough - two things are still
+        # DOST's for a DOSTPLUS silver cap:
+        #   1. The silver seating limits. Step 4 judges every silver cap, whatever the model, with silverSeatingByAnnulus:
+        #      camera/CapAnnulus.py (vision.<vendor>.dost.cap.annulus.* - notok.offset, .opposite, width p90 / max / min,
+        #      hole.zone, ...) then camera/CapFaceCheck.py (vision.<vendor>.dost.cap.face.* - rim.r.max, side tolerance,
+        #      north limit, ...). They were measured on DOST's 4-hole hub with DOST caps; DOSTPLUS's hub has 5 holes and
+        #      its own hole circle, so the ring between a silver cap and those holes differs - untested. The holes are
+        #      DOSTPLUS's (FindHubHoles, model passed), the limits are not. Changing those keys changes DOST's verdicts too.
+        #   2. vision.<vendor>.dostplus.cap.silver.* (radius, rb.threshold, delta.threshold.*, seating.radius.*,
+        #      seating.hub.distance.offset.cap) are copies of DOST's silver values. offset.cap places the step 1 / 3
+        #      circles round DOSTPLUS's hole circle (DOST's seated-cap offset on DOST's hub); the annulus does not use it.
+        # Before the switch: (a) seated and tilted silver-capped DOSTPLUS parts photographed on the machine, labelled;
+        # (b) laptop: DryRun_Cap_Seating_UI.py / DryRun_Cap_Steps_UI.py with Model = DOSTPLUS (--model DOSTPLUS, or file
+        # names starting DOSTPLUS) - verdicts against the labels with DOST's limits; (c) offset.cap: DryRun_Hub_Holes_SAM.py
+        # on seated DOSTPLUS silver caps with DOSTPLUS.CapColour=silver in the laptop's properties (it suggests the key of
+        # the model's set colour); (d) if DOST's limits do not fit: per-model annulus / face keys (vision.<vendor>.<model>.
+        # cap.annulus.* / .face.*), a vision logic change - reference commit, both manifests, the verifier ALL EQUIVALENT;
+        # (e) then DOSTPLUS.CapColour=silver and the dostplus.cap.silver.* values in all six properties files (the plant
+        # PC: upload the properties file), and the cap lines of a shift checked.
+        # ==========================================================================================================
         _src = getFullyQualifiedName(__file__, CheckCap)
 
         logBoth('logDebug', _src,

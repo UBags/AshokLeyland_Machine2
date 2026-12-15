@@ -1,5 +1,5 @@
 """
-DryRun_Cap_Seating_UI - the silver (DOST) cap's seating step as production runs it (CHANGES 381, Uddi 2026-12-06):
+DryRun_Cap_Seating_UI - the silver cap's seating step as production runs it (CHANGES 381, Uddi 2026-12-06):
 step 0's hub holes (CheckCap.findCapHoles) and CheckCap.silverSeatingByAnnulus -> CapAnnulus.measure / verdict with
 this machine's properties:
 
@@ -21,6 +21,10 @@ this machine's properties:
     face circle passes the rim circle east / south / west, or by more than 7 px north.
 
 Steps 1 - 3 of the cap check (which cap, brightening) are not run.
+  - "Model" (CHANGES 500): DOST / DOSTPLUS / "file name" (DOSTPLUS when the picture's name starts with DOSTPLUS) - the
+    hub's holes searched for that model (DOST 4, DOSTPLUS 5; before 500 always DOST, so DOSTPLUS pictures were "holes not
+    found"). The annulus and face-check limits are DOST's for both models, as in production today (CheckCap.checkCap,
+    "SWITCHING DOSTPLUS TO A SILVER CAP"). --model DOST | DOSTPLUS | file sets the start value (default DOST).
 
   - "Folder..." (every jpg / jpeg / png / bmp in it; the first is checked) or "Picture..." (that picture; Prev / Next
     then go through its folder). Prev / Next: one picture each; "Run all" from the picture on screen; Stop.
@@ -33,7 +37,7 @@ Steps 1 - 3 of the cap check (which cap, brightening) are not run.
     the values and the check time go to the text box, the terminal and <folder>/cap_seating_results/
     cap_seating_<time>.csv (one row per picture checked).
 
-Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Seating_UI.py [--sam <mobile_sam.pt>]
+Run from the project root:   python test/machine2_dryrun/DryRun_Cap_Seating_UI.py [--sam <mobile_sam.pt>] [--model DOST|DOSTPLUS|file]
                                                                                  [--holes morphology] [--hub-image <hub picture>]
 (--holes morphology: the dark-blob hole finder, where the YOLO weights are missing - the sandbox; "Hub picture..." /
 --hub-image: the hub check on the hub picture of the same part gives the search centre, as in production; without it
@@ -65,14 +69,15 @@ import camera.CheckCap as CheckCapModule                                      # 
 from camera.CheckCap import CheckCap                                          # noqa: E402
 from utils.VerdictSound import playVerdictSound                               # noqa: E402
 
-QR_DOST = "7204838$400112VA1D$11770$09.03.2025$C5211701$MEK$40cR4-B$1$SPDL ASSY-KNULH$SNPL-MAT$"
+from _cap_model_option import QR, addModelControl, colourNote, modelFor     # noqa: E402  (CHANGES 500)
+QR_DOST = QR["DOST"]
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
 KERNELS = ("0", "10", "15", "20", "25")
 WIDTHS = ("mask", "ellipse")
 LABELS = ("none", "good", "tilted_OK", "tilted_NOT_OK", "NOT_OK")
 NARROW_SHARE = 0.7
 VIEW_W, VIEW_H = 1120, 630
-CSV_COLUMNS = ["picture", "label", "verdict", "time_s", "close_kernel", "widths_from", "reason", "offset", "dx", "dy",
+CSV_COLUMNS = ["picture", "model", "label", "verdict", "time_s", "close_kernel", "widths_from", "reason", "offset", "dx", "dy",
                "score", "w_opp_max", "width_min", "width_mean", "width_min_rel", "width_p90", "width_max", "width_sd",
                "inlier_share", "islands", "ann_area", "ell_cx", "ell_cy", "ell_a", "ell_b", "ell_angle", "hub_cx",
                "hub_cy", "hub_r", "hub_count", "hub_method",
@@ -99,11 +104,12 @@ if "--sam" in sys.argv:
     CheckCap.samModelProvider = staticmethod(_loadSam)
 
 
-def checkSeating(image):
-    """(ok, result of silverSeatingByAnnulus, holes) - production's step 0 and step 4 for a silver cap."""
+def checkSeating(image, model="DOST"):
+    """(ok, result of silverSeatingByAnnulus, holes) - production's step 0 and step 4 for a silver cap on a part of
+    this model (CHANGES 500: the hub's holes of that model; the annulus / face limits DOST's, as in production)."""
     _messages.clear()
-    holes = CheckCap.findCapHoles(image, QR_DOST, None)
-    result = CheckCap.silverSeatingByAnnulus(image, None, holes)
+    holes = CheckCap.findCapHoles(image, QR["DOSTPLUS" if model == "DOSTPLUS" else "DOST"], None)
+    result = CheckCap.silverSeatingByAnnulus(image, None, holes, "DOSTPLUS" if model == "DOSTPLUS" else "DOST")
     return bool(result.get("seated")), result, holes
 
 
@@ -145,6 +151,8 @@ class Window:
         ttk.Label(bar2, textvariable=self.source).pack(side="left")
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar2, root, report=lambda line: self.log(line))
+        self.model = addModelControl(bar2, root, self.recheck)              # CHANGES 500
+        self.notedModels = set()
         ttk.Label(bar2, text="Label (csv)").pack(side="left", padx=(12, 2))
         self.label = tk.StringVar(master=root, value="none")
         ttk.Combobox(bar2, textvariable=self.label, values=LABELS, state="readonly", width=14).pack(side="left")
@@ -242,9 +250,16 @@ class Window:
         if image is None:
             self.log(f"{name}: could not be read"); return
         image = cv2.resize(image, (1280, 720))
+        model = modelFor(path, self.model.get())
+        if model not in self.notedModels:
+            self.notedModels.add(model)
+            note = colourNote(model)
+            if note:
+                self.log(note)
+        how = f"{model}, {how}"
         t0 = time.perf_counter()
         try:
-            ok, result, holes = checkSeating(image)
+            ok, result, holes = checkSeating(image, model)
         except Exception as e:
             self.log(f"{name}: error {e}"); return
         elapsed = time.perf_counter() - t0
@@ -265,7 +280,7 @@ class Window:
         hub = holes if holes and holes.get("found") else {}
         with open(self.csvPath, "a", newline="") as fh:
             csv.writer(fh).writerow(
-                [name, self.label.get(), verdict, f"{elapsed:.2f}", CA.CLOSE_KERNEL, CA.WIDTHS_FROM,
+                [name, model, self.label.get(), verdict, f"{elapsed:.2f}", CA.CLOSE_KERNEL, CA.WIDTHS_FROM,
                  result.get("reason", "").split(" | ")[0], g("offset", "{:.2f}"), g("dx", "{:.2f}"), g("dy", "{:.2f}"),
                  g("score"), g("oppositeMax", "{:.2f}"), g("widthMin", "{:.2f}"), g("widthMean", "{:.2f}"),
                  g("widthMinRel"), g("widthP90", "{:.2f}"), g("widthMax", "{:.2f}"), g("widthSd"), g("inlierShare"),

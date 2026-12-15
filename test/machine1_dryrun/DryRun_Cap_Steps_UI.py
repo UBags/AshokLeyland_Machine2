@@ -1,5 +1,5 @@
 """
-DryRun_Cap_Steps_UI - the silver (DOST) cap's seating path step by step (CHANGES 385, Uddi 2026-12-06 08:08): "Next step"
+DryRun_Cap_Steps_UI - the silver cap's seating path step by step (CHANGES 385, Uddi 2026-12-06 08:08): "Next step"
 shows, side by side, the state before a step (left) and after it (right), with the step's values in the text box.
 Everything is production's own code with this machine's properties - CheckCap.findCapHoles, CapAnnulus.measure /
 verdict and CapFaceCheck.check, each asked for its intermediate results (their `trace` argument); nothing is re-done in
@@ -26,8 +26,12 @@ Steps (both panels show the 500 x 500 crop round (632, 360) that the face check 
   - "Run all without showing steps" (CHANGES 398): as Run all (folder / picture), but each picture shows only its verdict
     picture (left: the picture, right: what production shows), with its sound and the summary at the end.
   - The values of every step also go to the terminal.
+  - "Model" (CHANGES 500): DOST / DOSTPLUS / "file name" (DOSTPLUS when the picture's name starts with DOSTPLUS) - step 1
+    searches the hub's holes of that model (DOST 4, DOSTPLUS 5; before 500 always DOST). The annulus and face-check limits
+    are DOST's for both models, as in production today (CheckCap.checkCap, "SWITCHING DOSTPLUS TO A SILVER CAP").
+    --model DOST | DOSTPLUS | file sets the start value (default DOST).
 
-Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Steps_UI.py [--sam <mobile_sam.pt>] [--holes morphology]
+Run from the project root:   python test/machine1_dryrun/DryRun_Cap_Steps_UI.py [--sam <mobile_sam.pt>] [--holes morphology] [--model DOST|DOSTPLUS|file]
                                                                                 [--hub-image <hub picture>]
 """
 import math
@@ -55,7 +59,8 @@ import camera.CheckCap as CheckCapModule                                      # 
 from camera.CheckCap import CheckCap                                          # noqa: E402
 from utils.VerdictSound import playVerdictSound                               # noqa: E402
 
-QR_DOST = "7204838$400112VA1D$11770$09.03.2025$C5211701$MEK$40cR4-B$1$SPDL ASSY-KNULH$SNPL-MAT$"
+from _cap_model_option import QR, addModelControl, colourNote, modelFor     # noqa: E402  (CHANGES 500)
+QR_DOST = QR["DOST"]
 EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp")
 PANEL = 560                                                                   # px per panel (the 500 px crop, scaled)
 RUN_ALL_STEP_MS = 250                                                         # Run all: time each step is on the screen
@@ -154,8 +159,9 @@ def productionPicture(image, hx, hy, R, v, r, seated):
     return np.ascontiguousarray(CheckCap.drawSilverAnnulusPicture(image, seating)[y0:y1, x0:x1])
 
 
-def runSteps(image):
-    """[(title, right picture (crop), text)] - production's own intermediate results, step by step."""
+def runSteps(image, model="DOST"):
+    """[(title, right picture (crop), text)] - production's own intermediate results, step by step, for a part of this
+    model (CHANGES 500: the hub's holes of that model; the annulus / face limits DOST's, as in production)."""
     x0, y0, x1, y1 = box()
     crop = lambda im: np.ascontiguousarray(im[y0:y1, x0:x1])
     shift = np.array([x0, y0], dtype=np.float64)
@@ -163,7 +169,7 @@ def runSteps(image):
     base = crop(image)
 
     t0 = time.perf_counter()
-    holes = CheckCap.findCapHoles(image, QR_DOST, None)
+    holes = CheckCap.findCapHoles(image, QR["DOSTPLUS" if model == "DOSTPLUS" else "DOST"], None)
     if not holes or not holes.get("found"):
         steps.append(("1  Hub holes", base.copy(), f"hub holes not found: {holes and holes.get('reason')} - NOT OK, nothing more"))
         return steps
@@ -173,7 +179,7 @@ def runSteps(image):
     circle(p1, (hx - x0, hy - y0, R), BLUE)
     dots(p1, arr(pts) - shift, BLUE, 5)
     steps.append(("1  Hub holes and their circle", p1,
-                  f"{holes['count']} holes ({holes.get('method')}, search from {holes.get('seedFrom') or '-'}); circle "
+                  f"{model}: {holes['count']} holes ({holes.get('method')}, search from {holes.get('seedFrom') or '-'}); circle "
                   f"({hx:.1f}, {hy:.1f}) r {R:.1f}; {time.perf_counter() - t0:.2f} s"))
 
     t0 = time.perf_counter()
@@ -377,6 +383,8 @@ class Window:
         self.fastButton.pack(side="left", padx=2)
         from _hub_holes_option import addHubPictureControl
         addHubPictureControl(bar, root, report=lambda line: self.log(line))
+        self.model = addModelControl(bar, root, lambda: self.goPicture(self.index) if not self.running else None)
+        self.notedModels = set()                                           # CHANGES 500
         self.title = tk.StringVar(master=root, value="Choose a folder or a picture.")
         ttk.Label(root, textvariable=self.title, font=("Segoe UI", 11, "bold")).pack(fill="x", padx=6)
         panels = ttk.Frame(root); panels.pack(padx=6)
@@ -490,8 +498,14 @@ class Window:
         if image is None:
             self.log(f"{name}: could not be read"); return
         image = cv2.resize(image, (1280, 720))
+        model = modelFor(self.files[i], self.model.get())                  # CHANGES 500
+        if model not in self.notedModels:
+            self.notedModels.add(model)
+            note = colourNote(model)
+            if note:
+                self.log(note)
         try:
-            self.steps = runSteps(image)
+            self.steps = runSteps(image, model)
         except Exception as e:
             import traceback
             self.log(f"{name}: error {e}\n{traceback.format_exc()}"); return

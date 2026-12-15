@@ -140,8 +140,30 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   bore circles). Values as before 493 (`dost.cap.brass.*` = the former DOSTPLUS values, `dostplus.cap.silver.*` = the
   former DOST values), so the check is unchanged. Still DOST's keys for every silver cap: the annulus, face check, rim,
   brightness and silver hub rules (`vision.<vendor>.dost.cap.annulus.* / .face.* / .brightness.* / .seating.*`); brass
-  seating keys DOSTPLUS's. Switching DOSTPLUS to a silver cap: `DOSTPLUS.CapColour=silver` and the
-  `dostplus.cap.silver.*` values (offset.cap from seated new caps). Reference commit f966061. Dry run `DryRun_Cap_Colour.py`.
+  seating keys DOSTPLUS's. Reference commit f966061. Dry run `DryRun_Cap_Colour.py`.
+- **SWITCHING DOSTPLUS TO A SILVER CAP - NOT YET DONE; `DOSTPLUS.CapColour=silver` ALONE IS NOT ENOUGH (CHANGES 500,
+  Uddi 2026-12-15: deferred until the switchover happens in production).** Two things are still DOST's for a DOSTPLUS
+  silver cap:
+  1. **The silver seating limits.** Every silver cap, whatever the model, is judged by `CheckCap.silverSeatingByAnnulus`:
+     `camera/CapAnnulus.py` (`vision.<vendor>.dost.cap.annulus.*` - notok.offset 8.5 / opposite 17 on Machine 2, width
+     p90 / max / min, hole.zone ...) then `camera/CapFaceCheck.py` (`vision.<vendor>.dost.cap.face.*` - rim.r.max 102.6,
+     side tolerance, north limit ...). Measured on DOST's 4-hole hub with DOST caps; DOSTPLUS's hub has 5 holes and its
+     own hole circle, so the ring between a silver cap and its holes differs - **untested**. The holes searched are
+     DOSTPLUS's (the model is passed to FindHubHoles); the limits are not. Changing these keys changes DOST's verdicts too.
+  2. **`vision.<vendor>.dostplus.cap.silver.*` are copies of DOST's silver values** (radius, rb.threshold,
+     delta.threshold.*, seating.radius.*, and `seating.hub.distance.offset.cap` = DOST's seated-cap offset on DOST's hub,
+     0.3,-4.7 on Machine 2). offset.cap places the step 1 / 3 circles round DOSTPLUS's hole circle; the annulus does not
+     use it.
+  
+  Before the switch: (a) seated and tilted silver-capped DOSTPLUS parts photographed on the machine and labelled;
+  (b) laptop: `DryRun_Cap_Seating_UI.py` / `DryRun_Cap_Steps_UI.py` with **Model = DOSTPLUS** (`--model DOSTPLUS`, or
+  pictures named `DOSTPLUS...` with "file name") - verdicts against the labels with DOST's limits; (c) offset.cap:
+  `DryRun_Hub_Holes_SAM.py` on seated DOSTPLUS silver caps with `DOSTPLUS.CapColour=silver` in the laptop's properties (it
+  suggests the key of the model's set colour); (d) if DOST's limits do not fit: per-model annulus / face keys
+  (`vision.<vendor>.<model>.cap.annulus.*` / `.face.*`) - a vision logic change: reference commit, both manifests, the
+  verifier ALL EQUIVALENT; (e) then `DOSTPLUS.CapColour=silver` and the `dostplus.cap.silver.*` values in all six
+  properties files (plant PC: upload the properties file), and the cap lines of a shift checked (plant step 42). The same
+  note stands in `CheckCap.checkCap`, in `CapAnnulus` / `CapFaceCheck` and in the properties files (marked `!!!`).
 - Cap check step 0 (CHANGES 358): `vision.cap.centre.source=holes` on Machine 2 (`fixed` = `cap.center`, code default /
   Machine 1) - the hub's holes are found first in the cap picture (once for the camera server's 3 pictures) and every
   circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset
@@ -456,6 +478,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 | 39 Bypass grid of 10 tiles / 14 back for the next model, the longer OK beep heard after a pause (CHANGES 476; the PLC alarm notice is step 38) | Not reported yet |
 | 40 Position Camera (CHANGES 481): Move to Preset 1 / 2 / 3 at READ_QR_CODE with the password - the camera moves; refused during a cycle / wrong password; after preset 2 or 3 the next QR code sends it back to preset 1 before the knuckle picture ("Camera back to the cycle's preset" line) | Not reported yet |
 | 41 Telugu (CHANGES 485): dist check line for `te`, the dropdown's తెలుగు, every main-screen text and a dialog in Telugu (Nirmala UI), nothing cut off, the `Frontend fonts` line and a photo for the -2 adjustment, restart keeps it, DB / log English, a native speaker's review of the draft | Not reported yet |
+| 42 DOSTPLUS to a silver cap (CHANGES 493 / 500) - only at the switchover: labelled DOSTPLUS silver cap pictures through `DryRun_Cap_Seating_UI.py --model DOSTPLUS` (5 holes, verdicts with DOST's limits), offset.cap from `DryRun_Hub_Holes_SAM.py`, per-model limits if needed, then `DOSTPLUS.CapColour=silver` | Not started - deferred (Uddi, 2026-12-15) |
 | 11.7 Frontend in Kannada / Hindi in the exe stays up (Qt messages to the log, CHANGES 176) | Cause **confirmed** (Uddi, 2026-11-20): the old exe with `QT_LOGGING_RULES=*=false` on the plant PC - no crash, all four languages. New exe (with the handler) not reported yet |
 
 No per-check times were recorded with the report; when they are, put them in the results table of the document.

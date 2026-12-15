@@ -639,3 +639,18 @@ On the plant PC with the new exe:
 4. A native Telugu speaker reads the screen and the dialogs (the translations are drafts, like the other three); wrong
    words go into `Internal/locale/te/LC_MESSAGES/frontend.po`, then `python test/i18n/update_frontend_catalogues.py
    --compile` and a new build.
+
+## Step 42 - DOSTPLUS to a silver cap (CHANGES 493 / 500) - only when the switchover happens
+
+Not to be done with `DOSTPLUS.CapColour=silver` alone: the silver seating limits (annulus, face check) are DOST's for
+every model and `vision.siemens.dostplus.cap.silver.*` are copies of DOST's values (checklist in CLAUDE.md / LLD /
+`CheckCap.checkCap`). In order:
+1. Cap pictures of seated and of tilted silver-capped DOSTPLUS parts from the machine (`Cap/` trial pictures), labelled.
+2. Laptop: `python test\machine2_dryrun\DryRun_Cap_Seating_UI.py --model DOSTPLUS` (and `DryRun_Cap_Steps_UI.py --model
+   DOSTPLUS` for the failures): 5 holes found on every picture; seated -> OK, tilted -> NOT OK with DOST's limits; the csv
+   (`cap_seating_results/`, column `model`) and the check times.
+3. Laptop, `DOSTPLUS.CapColour=silver` in its properties: `DryRun_Hub_Holes_SAM.py` on the seated pictures - the
+   suggested `vision.siemens.dostplus.cap.silver.seating.hub.distance.offset.cap`.
+4. If 2 shows DOST's limits do not fit DOSTPLUS: per-model annulus / face keys are built first (a vision logic change).
+5. Then `DOSTPLUS.CapColour=silver` and the measured values in the properties file, uploaded to the PC; a shift's
+   `CheckCap summary: ... model DOSTPLUS, cap silver expected ...` lines with their seating reasons sent back.
