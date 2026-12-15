@@ -11979,3 +11979,45 @@ Run (sandbox): `DryRun_PLC_Alarms` 57/57 both folders (F1 two reads at most, F2 
 `DryRun_Tuning_Keys` 330/330 both (the new key); `closePlcAlarmsLeftOpen` on the sandbox's Test database (1 open alarm
 dismissed, message printed); `DryRun_IOServer_Fault_Scenarios` (Siemens, full) 235/235. Not run: the real PLC / HMI; the full
 Allen-Bradley fault scenarios (scenario Q only).
+
+## 499. Redis restarted: the alarm state sent again; Redis started in WSL when it does not answer; checked every 5 s (2026-12-15)
+
+Uddi: what happens to the alarms when Redis is down - and does anything start Redis again? Found: while Redis is down
+the alarm path holds (refused sends resent at the next poll since 497; the frontend keeps its list and the screen its
+last notices; the alarm rows go straight to PostgreSQL). But Redis on the plant PC keeps nothing on disk (`save ""`), so
+a restarted Redis is empty: `io:plcAlarm` and any message not yet read are gone, and the IOServer, whose sends had
+succeeded, did not know. Nothing restarted Redis: systemd (`Restart=always`) restarts a crashed redis-server inside WSL,
+but not WSL itself (`wsl --shutdown`, a crash or update) nor a service systemd gave up on; the heartbeat server only
+checked every 60 s and sounded the siren.
+
+Changed (his yes to all three):
+1. **IOServer alarm thread:** reads Redis's `run_id` (`INFO server`) at every poll; a new one (Redis restarted) sends the
+   state reported again - `raised` with its points, or `dismissed` - and logs "Redis restarted: PLC alarm state sent
+   again (...)". The frontend takes a repeat without new rows. The thread's Redis connection now has 2 s socket /
+   connect timeouts (it had none: a hung Redis held the thread for good).
+2. **Redis started in WSL** (`utils/RedisWslRestart.py`, `RedisWslStarter`, called by the heartbeat server after every
+   health check): after `redis.wsl.restart.after.failures` (2) checks in a row with no PING answer it runs
+   `wsl.exe -d Ubuntu-22.04 -u root --exec sh -c "systemctl reset-failed redis-server 2>/dev/null; systemctl start
+   redis-server"` - starts the distro (systemd then starts Redis) and the service if systemd gave up; `start` never stops
+   a running Redis, so a Redis that answers but no longer stores is left alone (siren and hold as before). At most once
+   every `redis.wsl.restart.min.gap.sec` (60); 60 s timeout, no window; Windows only; `redis.wsl.restart.on`,
+   `redis.wsl.distro`, `redis.wsl.service` (new keys in the six properties files; read at each check). Logged critical
+   with the exit code and wsl.exe's output.
+3. **Health check every 5 s** (`redis.health.check.interval.sec` 5, code default 5; was 60), on a connection of its own
+   with 2 s timeouts (the shared one has none).
+
+Not checked: that `wsl.exe -u root` runs from MainProgram's Windows user without a prompt (the scheduled task starting
+WSL runs as Admin) - plant step 38.4c. Not changed, noted: an empty Redis also loses the cycle messages in flight; what
+the IOServer and frontend do with a cycle in progress at that moment is not traced here.
+
+Also: `docs/code_graph` - 4_ioserver (the alarm thread's 1 s poll and reported state; 498's points loader thread, missed
+in 498) and 1_runtime (the heartbeat server's 5 s check and WSL start); CODE_GRAPH.md rebuilt, both SVGs regenerated.
+HLD (P7, failure table), LLD (§6 heartbeat, keys table, alarm thread), plant step 38.4c, CLAUDE.md, READMEs (the
+heartbeat dry run's count was stale: 22 -> 34).
+
+Run (sandbox): `DryRun_Heartbeat_And_Startup` 34/34 both folders (R7 the WSL start: nothing after 1 check, the exact
+command after 2, not again within 60 s, again after, reset when Redis answers, never on another OS or when off; R8 the
+keys); fault scenarios Q 15/15 Siemens and Allen-Bradley (Q13: Redis "restarted" - a new run_id, key and stream deleted -
+-> `raised` sent again and `io:plcAlarm` back, once per alarm thread, nothing more; fails on the code before: 13/15);
+`DryRun_IOServer_Fault_Scenarios` (Siemens, full) 237/237; `DryRun_Tuning_Keys` 330/330 both. Not run: wsl.exe (no
+Windows here), a real Redis restart on the plant PC.

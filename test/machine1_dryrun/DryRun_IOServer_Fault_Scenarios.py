@@ -1762,6 +1762,32 @@ def run_plc_alarms():
         check("Q12 the alarm points' loader thread runs; the list kept = the database's",
               io.alarmPointsThread.is_alive() and wait_for(lambda: io.alarmPointList == dbPoints, 5),
               f"{len(io.alarmPointList)} / {len(dbPoints)}")
+        # CHANGES 499: Redis restarted (empty: no io:plcAlarm, unread messages gone; a new run_id) -> the state sent again
+        setPoint(points[0], True); setPoint(points[1], False)           # points[1] was left True by Q8
+        with LOCK: TAGS[raisedTag] = True
+        wait_for(lambda: (readActivePlcAlarm(r) or {}).get("points") == points[:1], 5)
+        time.sleep(1.5); readPlcAlarmsInFEServerFromIOServer(r)
+        import redis as _redisModule
+        originalInfo = _redisModule.Redis.info
+        _redisModule.Redis.info = lambda self, *args, **kwargs: {"run_id": "a-restarted-redis"}
+        try:
+            r.delete(PLC_ALARM_STREAM, PLC_ALARM_ACTIVE_KEY)
+            got = []
+            ok_ = wait_for(lambda: got.extend(readPlcAlarmsInFEServerFromIOServer(r) or []) or got, 5)
+            check("Q13 Redis restarted while raised (key and messages gone, new run_id): 'raised' sent again, io:plcAlarm back",
+                  ok_ and got[0]["event"] == "raised" and got[0]["points"] == points[:1]
+                  and (readActivePlcAlarm(r) or {}).get("points") == points[:1], str(got))
+            # two alarm threads run here (Q11 started a second, as an IOServer restart would): each resends once
+            time.sleep(2.0)
+            more = readPlcAlarmsInFEServerFromIOServer(r) or []
+            time.sleep(2.0)
+            again = readPlcAlarmsInFEServerFromIOServer(r) or []
+            threads = sum(1 for t in threading.enumerate() if t.name == "PLC Alarm Monitoring Thread")
+            check("Q13 ... once per alarm thread, then nothing more while the run_id stays",
+                  len(got) + len(more) == threads and not again and all(m["points"] == points[:1] for m in got + more),
+                  f"threads {threads}, messages {len(got) + len(more)} then {len(again)}")
+        finally:
+            _redisModule.Redis.info = originalInfo
         with LOCK: TAGS[raisedTag] = False
         wait_for(lambda: readActivePlcAlarm(r) is None, 5)
     finally:

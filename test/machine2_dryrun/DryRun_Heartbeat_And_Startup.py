@@ -103,7 +103,7 @@ def servers():
 
 
 threading.Thread(target=servers, daemon=True).start()
-C.getRedisHealthCheckInterval = classmethod(lambda cls: 1.0)       # R: every 1 s here (60 s in production)
+C.getRedisHealthCheckInterval = classmethod(lambda cls: 1.0)       # R: every 1 s here (5 s in production since CHANGES 499)
 hb = HeartbeatAndAlarmServer()
 hb.start()
 
@@ -173,6 +173,34 @@ try:
 finally:
     r.config_set("maxmemory", "0")
 check("R6 ... and the second recovery", wait_for(lambda: hb.redisHealthy is True, 12))
+# CHANGES 499: Redis started in WSL after 2 checks in a row with no answer; never more than once a minute; Windows only
+from utils.RedisWslRestart import RedisWslStarter
+ran, clock = [], [0.0]
+settings = dict(on=True, distro="Ubuntu-22.04", service="redis-server", afterFailures=2, minGap=60.0)
+st = RedisWslStarter(runner=lambda cmd, timeout: (ran.append(cmd), (0, ""))[1], isWindows=True,
+                     clock=lambda: clock[0], settings=lambda: settings)
+first = st.onCheck(False)
+second = st.onCheck(False)
+check("R7 Redis not answering: nothing after 1 check, the WSL start after 2 - exactly the command",
+      first is None and second is not None and ran == [["wsl.exe", "-d", "Ubuntu-22.04", "-u", "root", "--exec", "sh", "-c",
+                                                        "systemctl reset-failed redis-server 2>/dev/null; "
+                                                        "systemctl start redis-server"]], f"{second} {ran}")
+clock[0] = 30.0; third = st.onCheck(False)
+clock[0] = 61.0; fourth = st.onCheck(False)
+check("R7 still not answering: not again within 60 s, again after", third is None and fourth is not None and len(ran) == 2)
+st.onCheck(True); clock[0] = 200.0
+check("R7 Redis answering resets the count: one failure then is not enough", st.onCheck(False) is None and len(ran) == 2)
+notWindows = RedisWslStarter(runner=lambda cmd, timeout: (ran.append(cmd), (0, ""))[1], isWindows=False,
+                             clock=lambda: clock[0], settings=lambda: settings)
+off = RedisWslStarter(runner=lambda cmd, timeout: (ran.append(cmd), (0, ""))[1], isWindows=True, clock=lambda: clock[0],
+                      settings=lambda: dict(settings, on=False))
+check("R7 never on another OS, never with redis.wsl.restart.on=False",
+      all(x.onCheck(False) is None for x in (notWindows, notWindows, notWindows, off, off, off)) and len(ran) == 2)
+from Configuration import CosThetaConfigurator as _CC
+check("R8 the properties: health check every 5 s; WSL start on, Ubuntu-22.04 / redis-server, after 2, gap 60",
+      float(_CC.getValue(_CC.REDIS_HEALTH_CHECK_INTERVAL_KEY)) == 5.0 and _CC.getRedisWslRestartOn() and _CC.getRedisWslDistro() == "Ubuntu-22.04"
+      and _CC.getRedisWslService() == "redis-server" and _CC.getRedisWslRestartAfterFailures() == 2
+      and _CC.getRedisWslRestartMinGap() == 60.0 and isinstance(getattr(hb, "redisWslStarter", None), RedisWslStarter))
 src = (ROOT / "MainProgram.py").read_text(encoding="utf-8")
 check("R5 MainProgram checks Redis (write / read back) at start-up, after clearing it, before any server starts",
       "checkRedisHealth(redisConnection)" in src.split("def main()")[1].split("Process(target=startTheLoggingServer")[0])

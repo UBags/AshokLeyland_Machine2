@@ -111,17 +111,28 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
         self.processingQueue.queue.clear()
 
     def launchRedisHealthCheckThread(self):
-        """Redis is very stable, so it is checked only every redis.health.check.interval.sec (60 s): an entry is
+        """Redis is checked every redis.health.check.interval.sec (5 s since CHANGES 499; 60 before): an entry is
         written to a stream nothing else uses (redis.healthcheck.q) and read back (checkRedisHealth). A failure -
         Redis not reachable, or reachable but no longer storing (out of memory, persistence error) - is reported in
         the status messages to the IOServer (no new cycle starts) and the frontend (notice), sounds the siren, and is
-        printed (the central log goes through Redis too). While it fails, it is checked every 10 s."""
+        printed (the central log goes through Redis too). While it fails, it is checked every 10 s (or the interval, if
+        shorter). CHANGES 499: its own connection with 2 s timeouts; after redis.wsl.restart.after.failures checks in a row
+        with Redis not answering at all, utils/RedisWslRestart starts WSL / the redis-server service (Windows)."""
         objRef = self
+
+        from utils.RedisWslRestart import RedisWslStarter
+        objRef.redisWslStarter = RedisWslStarter()
 
         def check():
             interval = CosThetaConfigurator.getInstance().getRedisHealthCheckInterval()
+            # CHANGES 499: a connection of its own with timeouts (the shared one has none, so a hung Redis held this
+            # check up for good)
+            connection = None
             while not objRef.stopped:
-                healthy, why = checkRedisHealth(objRef.redisConnectionQ)
+                if connection is None:
+                    connection = Redis(GenericQueueProcessor.redisHost, GenericQueueProcessor.redisPort,
+                                       socket_timeout=2.0, socket_connect_timeout=2.0)
+                healthy, why = checkRedisHealth(connection)
                 objRef.redisChecks += 1
                 if healthy != objRef.redisHealthy:
                     objRef.redisHealthy, objRef.redisHealthReason = healthy, why
@@ -138,6 +149,25 @@ class HeartbeatAndAlarmServer(GenericQueueProcessor):
                         noteSuppressed()
                 if not healthy:
                     objRef.connectToRedis(forceRenew=True)
+                    try:
+                        reachable = bool(connection.ping())
+                    except Exception:
+                        reachable = False
+                    if not reachable:
+                        connection = None
+                else:
+                    reachable = True
+                # CHANGES 499: Redis not answering at all for a few checks -> started in WSL (utils/RedisWslRestart.py)
+                try:
+                    done = objRef.redisWslStarter.onCheck(reachable)
+                except Exception as e:
+                    done = f"starting Redis in WSL failed: {type(e).__name__}: {e}"
+                if done:
+                    printBoldRed(done)
+                    try:
+                        logBoth('logCritical', HeartbeatAndAlarmServer.logSource, done, Logger.PROBLEM)
+                    except Exception:
+                        noteSuppressed()
                 wait = interval if healthy else min(10.0, interval)
                 end = time.monotonic() + wait
                 while not objRef.stopped and time.monotonic() < end:

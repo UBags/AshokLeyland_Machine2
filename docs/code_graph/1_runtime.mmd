@@ -12,7 +12,7 @@ flowchart TB
       P4["P4 IOServer<br/>costhetaio/commonplc/PLCIOServer<br/>28-state machine"]
       P5["P5 DB server<br/>persistence/DBServer"]
       P6["P6 Frontend (PySide6)<br/>frontend/AshokLeylandFrontEnd"]
-      P7["P7 Heartbeat + alarm<br/>monitorAllConnections"]
+      P7["P7 Heartbeat + alarm<br/>monitorAllConnections<br/>Redis check every 5 s; no answer twice → wsl.exe starts WSL / redis-server (499)"]
       VT["Vision test camera server (while the window is open)<br/>camera/TestImagesCameraServer · own worker"]
     end
     subgraph OSEXE["OtherServices.exe = OtherServices.py"]

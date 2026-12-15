@@ -344,7 +344,13 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   dismissal. CHANGES 498 (Uddi): the point list kept by its own loader thread (`plc.alarm.points.reload.sec` 300; no
   database access in the polling loop); points the PLC lacks (Allen-Bradley tag list) never read, taken as not raised;
   each point read twice at most (`PLCDataIO.readPoints`); MainProgram dismisses the alarms left open by the previous run
-  right after the database set-up, before the backup and any server (`closeOpenPlcAlarms`). View Alarms: list + statistics per
+  right after the database set-up, before the backup and any server (`closeOpenPlcAlarms`). CHANGES 499: a new Redis
+  `run_id` (Redis restarted - empty) -> the alarm state sent again.
+- **Redis kept up (CHANGES 499, Uddi 2026-12-15):** the heartbeat server checks Redis every 5 s
+  (`redis.health.check.interval.sec`; 60 before) on its own connection with timeouts; 2 checks in a row with no answer ->
+  `utils/RedisWslRestart.py` runs `wsl.exe -d Ubuntu-22.04 -u root --exec sh -c "systemctl reset-failed redis-server;
+  systemctl start redis-server"` (starts WSL / the service; never stops a running Redis), at most once a minute, Windows
+  only (`redis.wsl.*` keys). systemd's `Restart=always` still restarts a crashed redis-server inside WSL by itself. View Alarms: list + statistics per
   alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
   scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets

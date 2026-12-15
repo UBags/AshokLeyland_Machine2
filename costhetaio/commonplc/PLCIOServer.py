@@ -1733,7 +1733,8 @@ class PLCIOServer:
         {dismissed} is sent (an alarm shown from before an IOServer restart goes); an alarm point that cannot be read
         keeps what was last reported for it. CHANGES 498: the point list kept by a loader thread of its own (database
         every plc.alarm.points.reload.sec); points the PLC does not have (Allen-Bradley's tag list) never read, taken as
-        not raised; each point read twice at most (PLCDataIO.readPoints). Idle while
+        not raised; each point read twice at most (PLCDataIO.readPoints). CHANGES 499: Redis's run_id read at every poll;
+        a new one (Redis restarted - empty, as it keeps nothing on disk) -> the state reported sent again. Idle while
         the tag has no address (Siemens) / is not on the controller (Allen-Bradley) or is not named; a lost connection is
         retried every plc.alarm.reconnect.sec without changing what was last seen."""
         objRef = self
@@ -1759,6 +1760,9 @@ class PLCIOServer:
             # kept even when the send failed, so a lost 'dismissed' left the alarm on the screen for good).
             reported, sendFailedLogged = None, False
             missingFor = (None, None, ())   # CHANGES 498: (connection, point list) -> the points that PLC does not have
+            # CHANGES 499: Redis keeps nothing on disk (save ""), so a restarted Redis has lost io:plcAlarm and any message
+            # not yet read; its run_id changes at every start -> the state reported is sent again
+            redisRunId, resend = None, False
             # CHANGES 490: the start in the log (before only on the console), with the tag, its address and the poll
             tag = PLCIOServer.PLC_PC_AlarmRaised
             try:
@@ -1799,7 +1803,17 @@ class PLCIOServer:
                                 objRef.logger.info(firstLine); printLight(firstLine)
                                 firstReadLogged = True
                             if redisConn is None:
-                                redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True)
+                                # CHANGES 499: timeouts - a hung Redis can no longer hold this thread up for good
+                                redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True,
+                                                  socket_timeout=2.0, socket_connect_timeout=2.0)
+                            try:
+                                runId = redisConn.info("server").get("run_id")
+                            except Exception:
+                                runId, redisConn = None, None      # Redis not answering: the send below fails too
+                            if runId:
+                                if redisRunId is not None and runId != redisRunId and reported is not None:
+                                    resend = True
+                                redisRunId = runId
                             unread = []
                             if raised:
                                 # CHANGES 498: the point list kept by its loader thread (re-read every
@@ -1828,7 +1842,7 @@ class PLCIOServer:
                                                          if values.get(p) or (values.get(p) is None and p in before)))
                             else:
                                 state = (False, ())
-                            if state != reported:
+                            if state != reported or resend:
                                 at = datetime.now()
                                 if state[0]:
                                     sent = sendPlcAlarmFromIOServerToFEServer(redisConn, "raised", at.isoformat(),
@@ -1843,6 +1857,12 @@ class PLCIOServer:
                                         sendFailedLogged = True
                                 else:
                                     sendFailedLogged = False
+                                    if resend and state == reported:
+                                        line = (f"Redis restarted: PLC alarm state sent again ("
+                                                + (f"raised: {', '.join(state[1]) or 'no alarm point True'}" if state[0]
+                                                   else "no alarm raised") + ")")
+                                        objRef.logger.warning(line); printBoldRed(line)
+                                    resend = False
                                     wasRaised = reported is not None and reported[0]
                                     active = list(state[1])
                                     message = None

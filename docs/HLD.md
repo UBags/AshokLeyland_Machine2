@@ -49,7 +49,7 @@ The PLC decides machine motion and torque OK or NOT OK. The PC decides vision OK
 | P4 | IOServer | `costhetaio/commonplc/PLCIOServer.py` | Owns the machine state machine (28 states) and all PLC reads and writes. Writes the settings. Applies the server-down rules |
 | P5 | DB server | `persistence/DBServer.py` | Writes one row per component. Creates the day folders for images |
 | P6 | Frontend | `frontend/AshokLeylandFrontEnd.py` (PySide6) | Operator screen with 15 steps, settings, reports, abort. Passwords (abort, machine settings, bypass, vision test) from the properties file |
-| P7 | Heartbeat and alarm server | `monitorAllConnections/HeartbeatAndAlarmServer.py` | Collects heartbeats. Sends the per-server status to the IOServer and frontend. Sounds the siren. Checks Redis every minute |
+| P7 | Heartbeat and alarm server | `monitorAllConnections/HeartbeatAndAlarmServer.py` | Collects heartbeats. Sends the per-server status to the IOServer and frontend. Sounds the siren. Checks Redis every 5 s (CHANGES 499; every minute before); Redis not answering twice in a row -> starts WSL / `redis-server` (`wsl.exe`, Windows) |
 
 All processes are Python `multiprocessing.Process` children of MainProgram. They share nothing in memory. **Redis is used only for communication between processes**; data used inside one process stays in memory variables.
 
@@ -189,7 +189,7 @@ No values or words are written on the pictures sent to the frontend (outlines on
 | Frontend or heartbeat server down | Heartbeat / combined heartbeat | Abort and hold |
 | A process dies | ProcessSupervisor | Restart it (rate limited). A restarted IOServer aborts the frontend and camera |
 | A work thread dies or is stuck (camera assessment, DB inserts, IOServer loops, frontend GUI, QR reader) | That server's heartbeat: DEAD after `heartbeat.work.loop.max.silence.sec` (60 s) | As for that server down |
-| Redis not storing | Heartbeat server, every 60 s (10 s while failing); MainProgram at start | Siren and console message; hold the next cycle; refuse to start |
+| Redis not storing | Heartbeat server, every 5 s (CHANGES 499; 60 s before); MainProgram at start | Siren and console message; hold the next cycle; refuse to start. Not answering at all for 2 checks: `wsl.exe -d Ubuntu-22.04 -u root` starts the distro / `redis-server` (never stops a running Redis; at most once a minute). A restarted Redis is empty: the IOServer's alarm thread sees its new `run_id` and sends the alarm state again (CHANGES 499) |
 | Settings write fails | Read-back | The earlier settings stay in force; the side (and the skip tag, where the PLC has it) is still required |
 | Camera moved | Knuckle check: camera movement from the pins beyond `vision.knuckle.frame.max.*` | Knuckle NOT OK, "set the camera again" |
 | Camera server restarted during a cycle | ProcessSupervisor | The new camera server takes the cycle's state (QR code, earlier pictures, top bearing ring, knuckle frame) from `<project root>/Temp/camera_server_state.pkl`, written after every check; a file older than `camera.state.file.max.age.sec` is not used |

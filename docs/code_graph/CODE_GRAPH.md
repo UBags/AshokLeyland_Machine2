@@ -67,7 +67,7 @@ flowchart TB
       P4["P4 IOServer<br/>costhetaio/commonplc/PLCIOServer<br/>28-state machine"]
       P5["P5 DB server<br/>persistence/DBServer"]
       P6["P6 Frontend (PySide6)<br/>frontend/AshokLeylandFrontEnd"]
-      P7["P7 Heartbeat + alarm<br/>monitorAllConnections"]
+      P7["P7 Heartbeat + alarm<br/>monitorAllConnections<br/>Redis check every 5 s; no answer twice → wsl.exe starts WSL / redis-server (499)"]
       VT["Vision test camera server (while the window is open)<br/>camera/TestImagesCameraServer · own worker"]
     end
     subgraph OSEXE["OtherServices.exe = OtherServices.py"]
@@ -296,7 +296,8 @@ flowchart TB
     DL["Continuous Do Loop<br/>WRITE states: wait camera2io.q / qrcode2io.q → OK, Done"]
     CK["Connection Keep Alive<br/>reconnect · PLC-restart detection"]
     EM["Emergency Monitoring<br/>PLC_PC_EmergencyAbort → abortCycle"]
-    AL["PLC Alarm Monitoring (CHANGES 483, own PLC connection)<br/>PLC_PC_Alarm_Raised every 0.5 s; rise → alarm points<br/>→ io2fealarm.q raised / dismissed, io:plcAlarm"]
+    AL["PLC Alarm Monitoring (CHANGES 483, own PLC connection)<br/>PLC_PC_Alarm_Raised every 1 s; raised → alarm points every poll<br/>state ≠ reported (or Redis run_id new, 499) → io2fealarm.q raised / dismissed, io:plcAlarm"]
+    APL["PLC Alarm Points Loader (CHANGES 498)<br/>database every plc.alarm.points.reload.sec (300 s)<br/>→ alarmPointList (kept in memory)"]
     TG["PC Connection Status Toggle<br/>PC_PLC_ConnectionStatus square wave"]
     HBT["IO Heartbeat → io2hb.q"]
     CHB["Combined Heartbeat Update ← hb2io.q<br/>_applyServerStatuses (server-down rules)"]
@@ -324,7 +325,8 @@ flowchart TB
   S & AB --> PLC["PLC"]
   IOS -->|"settings per model"| PG[("machine_settings")]
   IOS --> K["cycleSettings:&lt;QR&gt;, io:state, io2festate.q"]
-  AL -->|"alarm points per vendor"| PGA[("plc_alarm_points_siemens / _allenbradley")]
+  APL -->|"alarm points per vendor"| PGA[("plc_alarm_points_siemens / _allenbradley")]
+  APL -.->|"alarmPointList"| AL
 ```
 
 SVG: [`4_ioserver.svg`](4_ioserver.svg)

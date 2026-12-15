@@ -692,7 +692,14 @@ down, `processItem`), `BadComponent.wav`, `ok_sound.wav`, `System is ready.wav`,
 
 **`launchRedisHealthCheckThread`**
 
-- Runs `checkRedisHealth` every `redis.health.check.interval.sec` (60 s), or every 10 s while it is failing.
+- Runs `checkRedisHealth` every `redis.health.check.interval.sec` (5 s since CHANGES 499; 60 s before), or every 10 s
+  (or the interval, if shorter) while it is failing, on a connection of its own with 2 s socket / connect timeouts.
+- CHANGES 499: after each check `RedisWslStarter.onCheck(reachable)` (`utils/RedisWslRestart.py`; reachable = PING
+  answers). After `redis.wsl.restart.after.failures` (2) checks in a row without an answer it runs `wsl.exe -d
+  <redis.wsl.distro> -u root --exec sh -c "systemctl reset-failed <redis.wsl.service>; systemctl start <service>"`
+  (60 s timeout, no window): starts the distro if it is down (systemd then starts Redis) and the service if systemd gave
+  up; never stops a running Redis. At most once every `redis.wsl.restart.min.gap.sec` (60); Windows only; off with
+  `redis.wsl.restart.on=False`; logged critical with the exit code and wsl.exe's output.
 - The check, in `utils/RedisUtils.py`:
   1. XADD a token to `redis.healthcheck.q` (maxlen 10).
   2. XRANGE that entry back.
@@ -816,7 +823,9 @@ frontend was last told and Redis took (`reported`): a send Redis refused is sent
 alarm the frontend shows from before an IOServer restart goes; before, only `io:plcAlarm` was deleted); a point that
 cannot be read keeps what was last reported for it (every point unreadable while raised -> no change; before, one
 unreadable point - on Allen-Bradley a tag the controller lacks - stopped every update); the point list is read from the
-database once, again while it comes back empty. Frontend (§497): the start's take-up of `io:plcAlarm` only once Redis
+database once, again while it comes back empty. §499: Redis's `run_id` read at every poll (the thread's Redis connection
+has 2 s timeouts); a new one - Redis restarted, and empty, as it keeps nothing on disk - sends the state reported again
+(log "Redis restarted: PLC alarm state sent again (...)"). Frontend (§497): the start's take-up of `io:plcAlarm` only once Redis
 answers (`ping`; an unreadable key had read as "no alarm" and dismissed a raised alarm's rows); `AlarmRecorder.raised`
 starts a new row no earlier than the point's last dismissal (a frontend closed during an alarm and restarted while it is
 still raised no longer writes overlapping rows); `dismissed` logged only when something was open or shown. §498: the
@@ -893,7 +902,8 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | `pc.plc.initial.tightening.speed.tagname`, `pc.plc.final.tightening.speed.tagname`, `pc.plc.initial.hub.rotation.speed.tagname`, `pc.plc.final.hub.rotation.speed.tagname`, `pc.plc.torque.value.for.speed.changeover.tagname` | `PC_PLC_Initial_Tightening_Speed`, ... (optional tags, no Siemens address yet; CHANGES §474) | 2.4 |
 | `cycle.settings.source` | database | 2.4 |
 | `supervisor.restart.dead.processes` / `.check.interval.sec` / `.max.restarts.per.hour` | True / 2 / 10 | 1 |
-| `redis.health.check.interval.sec` | 60 | 6 |
+| `redis.health.check.interval.sec` | 5 (60 before CHANGES 499) | 6 |
+| `redis.wsl.restart.on` / `.distro` / `.service` / `.restart.after.failures` / `.restart.min.gap.sec` | True / Ubuntu-22.04 / redis-server / 2 / 60 | 6 |
 | `heartbeat.work.loop.max.silence.sec` | 60 | 3, 5, 7 |
 | `frontend.free.rotation.torque.display.sec` | 5.0 (seconds the finished cycle's values stay in the tiles; the result box comes at once) | 5 |
 | `frontend.state.sync.grace.sec` | 5.0 (a state difference lasting longer is logged; logging only) | 5 |
@@ -940,7 +950,7 @@ Keys spelled with `bunk` before 2026-11-17 are now `bung` (`images.bung.and.no.b
 | Integrated cycle | All processes with simulators, down to the DB row |
 | Frontend / DB / index and day-folder | FE workers (F7b: production counts read off the GUI thread, a 3 s database read does not stall it, the last counts kept when the database is down); inserts; record loss (b: 3 attempts 5 s apart, pictures saved once, the picture files in the FailedRecords JSON; d: one failure then success; e: the heartbeat's one kept-open connection, replaced when broken); indexes; day folder |
 | `DryRun_Startup_Backup.py` | The start-up backup in a thread (CHANGES 174): returns at once, the wait, an exception, the order of the steps in `main()`, PostgreSQL's locks (a read not held up by pg_dump's lock, a no-op `ADD COLUMN IF NOT EXISTS` held up), the real `doBackup` in the thread |
-| `DryRun_Heartbeat_And_Startup.py` | Heartbeat rules; Redis health check R1–R6 (R6: the check survives a recovery); database backup at shutdown (H10); the wait for the DB server's drain after the stop command (H10b, CHANGES 157) |
+| `DryRun_Heartbeat_And_Startup.py` | Heartbeat rules; Redis health check R1–R6 (R6: the check survives a recovery); R7 / R8 the WSL start of Redis (CHANGES 499); database backup at shutdown (H10); the wait for the DB server's drain after the stop command (H10b, CHANGES 157) |
 | Knuckle, vision timeout, supervisor, endpoints | Knuckle retake; 12 s kill and restart; process restart |
 | `DryRun_Knuckle_Frame.py` | Knuckle by segmentation on every knuckle picture with each QR code; the frame on the pictures as taken and with simulated camera moves; the centres written into the checks, restored, dropped at cycle end and retake (MobileSAM weights) |
 | `DryRun_CheckKnuckle_Images.py` | The `regions` knuckle method (Machine 1; Machine 2 before CHANGES 102) |

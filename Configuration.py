@@ -3349,8 +3349,32 @@ class CosThetaConfigurator():
 
     @classmethod
     def getRedisHealthCheckInterval(cls) -> float:
-        """How often the heartbeat server writes to Redis and reads it back (redis.health.check.interval.sec, 60)."""
-        return cls._floatValue(cls.REDIS_HEALTH_CHECK_INTERVAL_KEY, 60.0, minimum=1.0)
+        """How often the heartbeat server writes to Redis and reads it back (redis.health.check.interval.sec, 5 since
+        CHANGES 499; 60 before)."""
+        return cls._floatValue(cls.REDIS_HEALTH_CHECK_INTERVAL_KEY, 5.0, minimum=1.0)
+
+    # CHANGES 499: Redis started in WSL when it does not answer (utils/RedisWslRestart.py). Read at each check.
+    @classmethod
+    def getRedisWslRestartOn(cls) -> bool:
+        return cls._boolValue("redis.wsl.restart.on", True)
+
+    @classmethod
+    def getRedisWslDistro(cls) -> str:
+        value = str(CosThetaConfigurator.getValue("redis.wsl.distro", default="Ubuntu-22.04") or "").strip()
+        return value or "Ubuntu-22.04"
+
+    @classmethod
+    def getRedisWslService(cls) -> str:
+        value = str(CosThetaConfigurator.getValue("redis.wsl.service", default="redis-server") or "").strip()
+        return value or "redis-server"
+
+    @classmethod
+    def getRedisWslRestartAfterFailures(cls) -> int:
+        return int(cls._floatValue("redis.wsl.restart.after.failures", 2, minimum=1))
+
+    @classmethod
+    def getRedisWslRestartMinGap(cls) -> float:
+        return cls._floatValue("redis.wsl.restart.min.gap.sec", 60.0, minimum=10.0)
 
     @classmethod
     def getSupervisorRestartDeadProcesses(cls) -> bool:

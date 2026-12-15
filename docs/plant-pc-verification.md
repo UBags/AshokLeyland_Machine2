@@ -593,6 +593,11 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    the console shows "1 PLC alarm(s) left open by the previous run dismissed in ashok_leyland_..." and View Alarms has
    the row dismissed at that start; an alarm still raised then is recorded as a new row. IOServer log: "PLC alarm points
    read from the database: 48" at start.
+4c. CHANGES 499 (with an alarm raised): in a Windows terminal `wsl -d Ubuntu-22.04 -u root systemctl stop redis-server`.
+   Within about 10 s the heartbeat log has "Redis not answering (2 checks in a row): started it in WSL ... -> exit 0",
+   Redis is back, the siren stops; the IOServer log has "Redis restarted: PLC alarm state sent again (raised: ...)" and
+   the alarm is still on the screen. Then `wsl --shutdown` (WSL itself down): the same within about 10 - 20 s (the
+   distro starting). Not checked yet: that `wsl.exe -u root` works from MainProgram's user without a prompt.
 4b. CHANGES 497: with an alarm raised, end the IOServer in Task Manager (the supervisor restarts it) and dismiss the alarm
    on the HMI before it is back: the notice goes when the IOServer is back and the row is dismissed (before 497 it stayed).
 5. TIA: `M300.2` (CHANGES 492) and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).
