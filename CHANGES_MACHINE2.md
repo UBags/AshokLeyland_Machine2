@@ -12140,3 +12140,17 @@ New dry run `DryRun_Bung_Holes_Values.py` (both folders): H1 keys present, `.2.`
 Run (sandbox): `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both; `DryRun_Tuning_Keys` 330/330 both;
 `DryRun_Bung_Holes_Values` 5/5 both; `DryRun_Knuckle_Frame.py --quick` 87/88 - both oval checks PASS (placed with the frame, properties values without); the one FAIL is DOSTPLUS_LHS_01 moved 55 px, expected "camera moved" but the knuckle check stops earlier at "lower arm not found on the back rest" - the knuckle locator, untouched here (not re-run on the commit before 502). Not run: `DryRun_Bung_Frame.py`
 (needs the YOLO weights); real 4-hole bungs on a DOSTPLUS hub (none photographed yet).
+
+## 503. admin and costheta cannot be inactivated; Information the last menu (2026-12-15)
+
+Asked (Uddi): remove the ability to inactivate the users admin and costheta; move "Information" to the end of the menu
+bar.
+
+- `persistence/Persistence.py`: `NEVER_INACTIVATED_USERS` = superuser, admin, costheta and `canBeInactivated(username)`
+  (case ignored); `inactivateUserInDatabase` refuses them (logged, returns False) - so no other caller can either.
+- `frontend/SimplePopups.inactivateUser`: the list of users offered leaves them out (before: only superuser).
+- `frontend/AshokLeylandFrontEnd.py`: the Information menu (Help, About) is created last - after Alarms. Menu bar now:
+  Actions, Administration, Activate / Inactivate, Report, Machine Settings, Alarms, Information.
+
+Run: syntax check of the three files; `canBeInactivated` on Admin / costheta / superuser / an operator -> False / False /
+False / True. Not run: the frontend window (no change in what the menus do).

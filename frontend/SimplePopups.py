@@ -1133,7 +1133,7 @@ def inactivateUser(currentUser: str, currentRole: str = "Supervisor", modal: boo
     validUsernames = []
     validOperatorUsernames = []
     for aRecord in userData:
-        if aRecord[1].lower() != "superuser":
+        if canBeInactivated(aRecord[1]):        # CHANGES 503: not superuser, admin, costheta
             validUsernames.append(aRecord[1])
             if aRecord[3].lower() == "operator":
                 validOperatorUsernames.append(aRecord[1])

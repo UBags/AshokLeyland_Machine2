@@ -851,11 +851,6 @@ class AshokLeylandFrontEnd(QMainWindow):
         send_report_menu.addAction(createreportfortodayforallmodels_act)
         send_report_menu.addSeparator()
 
-        # Create Information menu and add actions
-        info_menu = bind(menu_bar.addMenu('Information'), 'Information', 'setTitle', fmt=' {} ')
-        info_menu.addAction(help_act)
-        info_menu.addAction(info_act)
-
         # Machine Settings (Administrator / Supervisor): rotation RPM, torque setpoints, rotation counts written to the
         # PLC in state 2 (stored in machine_settings; used when cycle.settings.source=database)
         machine_settings_act = bind(QAction('Machine Settings', self), 'Machine Settings', fmt=' {} ')
@@ -898,6 +893,11 @@ class AshokLeylandFrontEnd(QMainWindow):
         alarms_menu.addAction(view_alarms_act)
         if not canChangeMachineSettings(self.role):
             define_alarm_tags_act.setDisabled(True)
+
+        # Create Information menu and add actions - the last menu (CHANGES 503)
+        info_menu = bind(menu_bar.addMenu('Information'), 'Information', 'setTitle', fmt=' {} ')
+        info_menu.addAction(help_act)
+        info_menu.addAction(info_act)
 
         if self.role == "Operator":
             addnewuser_act.setDisabled(True)

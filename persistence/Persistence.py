@@ -1217,8 +1217,19 @@ def updateRole(username: str, role_name: str, db_name: str) -> bool:
     return True
 
 
+# Users that can never be inactivated (CHANGES 503, Uddi 2026-12-15): the built-in accounts
+NEVER_INACTIVATED_USERS = ("superuser", "admin", "costheta")
+
+
+def canBeInactivated(username: str) -> bool:
+    return str(username or "").strip().lower() not in NEVER_INACTIVATED_USERS
+
+
 def inactivateUserInDatabase(username: str, db_name: str) -> bool:
     global schema_name
+    if not canBeInactivated(username):          # CHANGES 503
+        printBoldRed(f"User {username} cannot be inactivated")
+        return False
     aConnection = None
     updateStatement = ''
     try:
