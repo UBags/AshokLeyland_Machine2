@@ -64,6 +64,8 @@ def translateNotice(text: str) -> str:
     """The notice in the frontend's language (English where there is no translation)."""
     if not isinstance(text, str) or not text:
         return text
+    if "\n" in text and text.startswith("PLC alarm"):           # CHANGES 494: all the PLC alarms in one notice, a line each
+        return "\n".join(translateNotice(line) for line in text.split("\n"))
     translated = tr(text)
     if translated != text:
         return translated

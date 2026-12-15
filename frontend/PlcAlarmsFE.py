@@ -26,7 +26,7 @@ import datetime as dt
 from typing import Callable, List, Optional
 
 from PySide6.QtCore import Qt, QDate, Signal, QMargins
-from PySide6.QtGui import QPainter, QFont
+from PySide6.QtGui import QPainter, QFont, QBrush, QColor
 from PySide6.QtWidgets import (QWidget, QLabel, QPushButton, QLineEdit, QTableWidget, QTableWidgetItem, QHBoxLayout,
                                QVBoxLayout, QGridLayout, QHeaderView, QAbstractItemView, QMessageBox, QCheckBox,
                                QFileDialog, QComboBox, QDateEdit, QListWidget, QListWidgetItem, QTabWidget,
@@ -87,13 +87,20 @@ def _readOnlyTable(headers: List[str]) -> QTableWidget:
     return table
 
 
-def _fill(table: QTableWidget, rows: List[list]) -> None:
+OPEN_ALARM_COLOUR = "#d00000"          # CHANGES 494: an alarm not yet dismissed - its whole row in red
+
+
+def _fill(table: QTableWidget, rows: List[list], red: Optional[List[bool]] = None) -> None:
+    """The rows into the table; red[r] True -> row r in red font (CHANGES 494: open alarms in View Alarms)."""
     table.setRowCount(len(rows))
+    brush = QBrush(QColor(OPEN_ALARM_COLOUR))
     for r, values in enumerate(rows):
         for c, v in enumerate(values):
             item = QTableWidgetItem("" if v is None else str(v))
             if isinstance(v, int):
                 item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            if red is not None and r < len(red) and red[r]:
+                item.setForeground(brush)
             table.setItem(r, c, item)
 
 
@@ -374,7 +381,8 @@ class AlarmsViewWindow(QWidget):
         _fill(self.table, [[_fmt(a["timestamp_alarm_initiated"]),
                             _fmt(a["timestamp_alarm_dismissed"]) if a["timestamp_alarm_dismissed"] else "open",
                             _minutes(a["minutes_to_dismiss"]), a["plc_point"], a["fault_family"], _alarmLabel(a)]
-                           for a in self.alarms])
+                           for a in self.alarms],
+              red=[a["timestamp_alarm_dismissed"] is None for a in self.alarms])     # CHANGES 494: open alarms in red
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.Stretch)
         span = f"{start:%d-%m-%Y} to {(end - dt.timedelta(days=1)):%d-%m-%Y}"

@@ -333,9 +333,11 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   start, `upgradeAlarmPointDescriptions`; Alarm Definitions grouped by family, then address) / `plc_alarm_points_allenbradley` (tag `PLC_PC_Alarm_<family>_<n>`, 25),
   family + description editable (Alarms -> Alarm Definitions, Administrator / Supervisor + machine settings password);
   `plc_alarms` (plc_point, fault_family, description, timestamp_alarm_initiated / _dismissed). Frontend `PlcAlarmWorker`
-  records through `AlarmRecorder` (its own DB connection, not the DB server), shows "PLC alarm n/N: ..." in turn
-  (`frontend.plc.alarm.rotate.sec` 3) in the notice area - since CHANGES 494 always 25 % of the top row (mode 30 %, QR
-  code 35 %, language 10 %; `TOP_ROW_SHARES`), the font fitted to the text (`_fitNoticeFont`), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
+  records through `AlarmRecorder` (its own DB connection, not the DB server), shows every alarm raised now at once, a
+  line each ("PLC alarm n/N: ..."; `showPlcAlarmsOnFrontend`, renewed every `frontend.plc.alarm.rotate.sec` 3; before
+  CHANGES 495 one after the other) in the notice area - since CHANGES 494 always 25 % of the top row (mode 30 %, QR
+  code 35 %, language 10 %; `TOP_ROW_SHARES`), since 495 vertically scrollable (`noticeArea`, a QScrollArea round
+  `noticeLabel`); View Alarms shows open alarms in red (495), dismisses open alarms when the frontend closes. View Alarms: list + statistics per
   alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
   scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets

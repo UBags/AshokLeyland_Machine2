@@ -11864,3 +11864,22 @@ Run: `DryRun_PLC_Alarms` 49/49 both folders (new: the 483 -> 494 upgrade, the fa
 fault scenarios Q 8/8 Machine 2 and Machine 1 (allenbradley) - new Q5 - Q7: a point turning True / False while raised
 sent again, nothing when unchanged; `DryRun_FEServer_Cycles` 193/193 both (F9: the shares 30.0 / 35.1 / 10.0 / 25.0 %
 with and without notices); `DryRun_Frontend_Languages` 121/121 both. Not seen: the plant screen with a real alarm.
+
+## 495. PLC alarms all at once in a scrollable area; open alarms red in View Alarms (2026-12-15)
+
+Uddi: (1) show the alarms raised now all at once, not one after the other every 3 s, in a vertically scrollable area;
+(2) View Alarms: every open alarm in red font.
+
+1. `PlcAlarmWorker` sends one notice with every alarm raised now, a line each - "PLC alarm: ..." for one, "PLC alarm
+   n/N: ..." for several (`RedisUtils.showPlcAlarmsOnFrontend`; `showPlcAlarmOnFrontend` kept) - renewed every
+   `frontend.plc.alarm.rotate.sec` (3 s; now the renewal of the notice's expiry, nothing rotates). `translateNotice`
+   translates each line's prefix of such a notice. The notice label sits in a QScrollArea (`noticeArea`: the 25 % of the
+   top row, vertical scroll bar as needed, never horizontal, no frame, widget resizable so a short text stays centred);
+   a changed text is shown from its top. The notice font stays the notice font (`_fitNoticeFont` kept, no longer called).
+2. View Alarms: a row whose alarm is not dismissed (shown "open") in red font, every column (`PlcAlarmsFE._fill(...,
+   red=)`, `OPEN_ALARM_COLOUR` #d00000).
+
+Run: `DryRun_PLC_Alarms` 51/51 both folders (E2 / E3 both alarms in one notice, renewed without rotating; E8b the
+prefixes of a two-line notice in Kannada; D6b the open alarm's row red, the dismissed rows not);
+`DryRun_FEServer_Cycles` 194/194 both (F9: six long alarms at once - the area scrolls, the label never wider than the
+viewport, the area keeps its 25 %); `DryRun_Frontend_Languages` 121/121 both.

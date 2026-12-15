@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QSpacerItem,
     QSizePolicy, QMessageBox,
+    QScrollArea,
 )
 
 # PySide6 imports - QtGui
@@ -93,7 +94,7 @@ from frontend.newwidgets.CosThetaSimpleMessageContainer import SimpleMessageCont
 from frontend.newwidgets.ToggleMessageContainer import ToggleMessageContainer
 
 # From utils.RedisUtils
-from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, setSplitPinCheckSwitch, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, readPlcAlarmsInFEServerFromIOServer, readActivePlcAlarm, showPlcAlarmOnFrontend, clearPlcAlarmOnFrontend, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
+from utils.RedisUtils import (readCycleSettingsForQRCode, readFrontendNotices, readIOServerStates, readIOServerStateSnapshot, lastReportedRedisStatus, ok, notok, ALIVE, DEAD, sendHeartbeatFromFEServerToHeartbeatServer, sendDataFromFEServerToDatabaseServer, readDataInFEServerFromQRCodeServer, readDataInFEServerFromCameraServer, readDataInFEServerFromIOServer, setSplitPinCheckSwitch, readEmergencyAbortInFEServerFromIOServer, clearKeyCommunicationQueuesOnAbort, readPlcAlarmsInFEServerFromIOServer, readActivePlcAlarm, showPlcAlarmOnFrontend, showPlcAlarmsOnFrontend, clearPlcAlarmOnFrontend, sendAbortFromFEServerToIOServer, sendFrontendAbortRequestFromFEServerToIOServer, getPostgresDatetimeFromString, sendAbortFromIOServerToQRCodeServer, blankWhiteImage, readHeartbeatsInFEServerFromHeartbeatServer)
 
 # From persistence (setDatabaseName is defined here, not in RedisUtils)
 from persistence.Persistence import (
@@ -500,11 +501,18 @@ class AshokLeylandFrontEnd(QMainWindow):
 
         # Notices from the IOServer / camera server (e.g. "Database down: continue till end of cycle", the PLC's
         # faults), top right, flashing while there are any (FrontendNoticeWorker reads them). CHANGES 494: always in
-        # its place (25 % of the row; empty when there are none), the font fitted to the text (_fitNoticeFont)
+        # its place (25 % of the row; empty when there are none), in the notice font, scrolled when longer
         self.noticeLabel = QLabel("")
         self.noticeLabel.setContentsMargins(6, 0, 6, 0)
         self.noticeLabel.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.noticeLabel.setWordWrap(True)
+        # CHANGES 494: inside a vertically scrollable area (all the PLC alarms at once, a line each)
+        self.noticeArea = QScrollArea()
+        self.noticeArea.setWidget(self.noticeLabel)
+        self.noticeArea.setWidgetResizable(True)
+        self.noticeArea.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.noticeArea.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.noticeArea.setFrameShape(QFrame.Shape.NoFrame)
         self._noticeBaseFont = QFont('Segoe UI', pointSize=max(10, initialFontSize - 2), weight=QFont.Weight.Bold)
         self.noticeLabel.setFont(self._noticeBaseFont)
         self.noticeLabel.setStyleSheet(AshokLeylandFrontEnd.NOTICE_EMPTY_STYLE)
@@ -513,10 +521,10 @@ class AshokLeylandFrontEnd(QMainWindow):
         self._noticeFlashTimer = QTimer(self)
         self._noticeFlashTimer.timeout.connect(self._flashNotice)
         modeLayout.addWidget(CosThetaQVLine(), 0)
-        modeLayout.addWidget(self.noticeLabel, AshokLeylandFrontEnd.TOP_ROW_SHARES[3])
+        modeLayout.addWidget(self.noticeArea, AshokLeylandFrontEnd.TOP_ROW_SHARES[3])
         # CHANGES 494 (Uddi 2026-12-15): the row's widths by share only - mode 30 %, QR code 35 %, language 10 %,
         # notices (the faults) 25 % - whatever their texts (size hints ignored)
-        for w in (self.modeLabel, self.qrCodeLabel, self.languageSelector, self.noticeLabel):
+        for w in (self.modeLabel, self.qrCodeLabel, self.languageSelector, self.noticeArea):
             w.setSizePolicy(QSizePolicy.Policy.Ignored, w.sizePolicy().verticalPolicy())
             w.setMinimumWidth(1)
 
@@ -1261,7 +1269,7 @@ class AshokLeylandFrontEnd(QMainWindow):
             return
         if text != self.noticeLabel.text():
             self.noticeLabel.setText(text)
-            self._fitNoticeFont()
+            self.noticeArea.verticalScrollBar().setValue(0)        # a changed list shown from its top
         if not self._noticeShown:
             self._noticeShown = True
             self._noticeFlashOn = False
@@ -1270,7 +1278,7 @@ class AshokLeylandFrontEnd(QMainWindow):
 
     def _fitNoticeFont(self) -> None:
         """CHANGES 494: the largest size, from the notice font down to NOTICE_MIN_POINT_SIZE, at which the notice text,
-        word-wrapped, fits its 25 % of the row."""
+        word-wrapped, fits its 25 % of the row. Not used since the area scrolls (kept)."""
         area = self.noticeLabel.contentsRect()
         width, height = max(1, area.width() - 12), max(1, area.height())
         font = QFont(self._noticeBaseFont)
@@ -2661,7 +2669,8 @@ class PlcAlarmWorker(QObject):
     """CHANGES 483 (Uddi 2026-12-13): the PLC alarms the IOServer reports (io2fealarm.q), read every
     frontend.plc.alarm.poll.msec in its own thread. 'raised' -> one plc_alarms row per point found True (not twice for a
     point already open; persistence.AlarmRecorder, the frontend's own database connection) and the alarms shown in the
-    notice area, one after the other every frontend.plc.alarm.rotate.sec when several; 'dismissed' -> every open alarm
+    notice area - since CHANGES 494 all at once, a line each (scrollable), renewed every frontend.plc.alarm.rotate.sec
+    (before: one after the other at that interval); 'dismissed' -> every open alarm
     dismissed at the IOServer's time, the notice cleared. At start: the alarm raised now (io:plcAlarm) is taken up; with
     none, alarms left open by a frontend that did not close properly are dismissed. closeDown(): the frontend closing -
     open alarms dismissed."""
@@ -2746,11 +2755,9 @@ class PlcAlarmWorker(QObject):
             for m in messages:
                 (self._raised if m.get("event") == "raised" else self._dismissed)(m)
             if self.active and time.monotonic() >= self.nextRotate:
-                count = len(self.active)
-                self.index %= count
-                showPlcAlarmOnFrontend(self.connection, self._text(self.active[self.index]),
-                                       ttlSecs=PlcAlarmWorker.ROTATE_SECS * 3, n=self.index + 1, count=count)
-                self.index += 1
+                # CHANGES 494 (Uddi 2026-12-15): every alarm raised now, all at once; the notice renewed (its expiry)
+                showPlcAlarmsOnFrontend(self.connection, [self._text(a) for a in self.active],
+                                        ttlSecs=PlcAlarmWorker.ROTATE_SECS * 3)
                 self.nextRotate = time.monotonic() + PlcAlarmWorker.ROTATE_SECS
         except Exception:
             self.connection = None

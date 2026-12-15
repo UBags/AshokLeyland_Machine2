@@ -255,6 +255,12 @@ try:
     check("D6 View Alarms: the 6 alarms of the last 30 days, newest first, the open one shown 'open'",
           v.table.rowCount() == 6 and v.table.item(0, 1).text() == "open" and v.table.item(0, 3).text() == "DB600,X2.4",
           f"{v.table.rowCount()} {v.table.item(0, 1).text() if v.table.rowCount() else ''}")
+    from PySide6.QtGui import QColor as _QColor
+    red = _QColor(FE.OPEN_ALARM_COLOUR)
+    rowRed = [all(v.table.item(i, c).foreground().color() == red for c in range(v.table.columnCount()))
+              for i in range(v.table.rowCount())]
+    check("D6b CHANGES 494: the open alarm's whole row in red font, the dismissed ones not",
+          rowRed[0] and not any(rowRed[1:]), str(rowRed))
     v.setSelectedFamilies(["Lubrication Oil"]); v.refresh()
     check("D7 family filter: 2 rows", v.table.rowCount() == 2)
     v.setSelectedFamilies([]); v.groupCombo.setCurrentIndex(1); v.refresh()
@@ -308,13 +314,16 @@ try:
     worker.check()
     notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
     check("E2 the worker starts with an alarm raised: its 2 points recorded (with the stream's copy not twice), the "
-          "one left open by an earlier run (not True now) dismissed (CHANGES 494), the first shown 'PLC alarm 1/2: ...'",
+          "one left open by an earlier run (not True now) dismissed (CHANGES 494), both shown at once (one notice, a "
+          "line each: 'PLC alarm 1/2: ...' / 'PLC alarm 2/2: ...')",
           P.countAlarms(DB) == 3 and worker.recorder.openPoints() == {"DB600,X1.1", "DB600,X5.1"}
-          and notices == ["PLC alarm 1/2: Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)"], str(notices))
+          and notices == ["PLC alarm 1/2: Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)\n"
+                          "PLC alarm 2/2: Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)"], str(notices))
     time.sleep(0.25); worker.check()
     notices = [n for n in RU.readFrontendNotices(r) if n.startswith("PLC alarm")]
-    check("E3 shown one after the other: 'PLC alarm 2/2: ...'",
-          notices == ["PLC alarm 2/2: Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)"], str(notices))
+    check("E3 renewed: still both at once (no rotation, CHANGES 494)",
+          notices == ["PLC alarm 1/2: Emergency Pressed in HMI Panel (S2 - I 0.0 and I 0.2)\n"
+                      "PLC alarm 2/2: Pneumatic Pressure Low (Pressure Sensor S102 - I 4.2)"], str(notices))
     atd = NOW.isoformat()
     RU.sendPlcAlarmFromIOServerToFEServer(r, "dismissed", atd)
     worker.check()
@@ -340,6 +349,12 @@ try:
     I18N.setLanguage("kn", save=False)
     one, many = translateNotice("PLC alarm: Air low (S102)"), translateNotice("PLC alarm 2/3: Air low (S102)")
     I18N.setLanguage("en", save=False)
+    I18N.setLanguage("kn", save=False)
+    both = translateNotice("PLC alarm 1/2: Air low (S102)\nPLC alarm 2/2: Oil low (S9)")
+    I18N.setLanguage("en", save=False)
+    check("E8b CHANGES 494: all the alarms in one notice - each line's prefix translated, the descriptions as given",
+          both.count("\n") == 1 and "PLC alarm" not in both and both.split("\n")[0].endswith(" 1/2: Air low (S102)")
+          and both.split("\n")[1].endswith(" 2/2: Oil low (S9)"), both)
     check("E8 in Kannada: the prefix translated, the description as given (both forms)",
           one.endswith(": Air low (S102)") and not one.startswith("PLC alarm")
           and many.endswith(" 2/3: Air low (S102)") and not many.startswith("PLC alarm"), f"{one} | {many}")

@@ -697,11 +697,27 @@ def driver():
         setFrontendNotice(r, "camera", "Picture NOT OK: camera server down", ttlSecs=30)
         check("F9 two notices shown together", wait_for(lambda: "camera server down" in fe.noticeLabel.text()
               and "Database down" in fe.noticeLabel.text(), 4), fe.noticeLabel.text())
-        rowWith = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeLabel.width()]
+        rowWith = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeArea.width()]
         clearFrontendNotice(r, "db"); clearFrontendNotice(r, "camera")
         check("F9 notices gone -> label empty", wait_for(lambda: not fe._noticeShown, 4))
+        # CHANGES 494: all the PLC alarms at once, a line each, in a vertically scrollable area
+        from utils.RedisUtils import showPlcAlarmsOnFrontend, clearPlcAlarmOnFrontend
+        longTexts = [f"Fault number {i} with a long description (Solenoid Valve Y{i}0 - Q {i}.2 or Reed Switch B{i} - I {i}.3)"
+                     for i in range(1, 7)]
+        showPlcAlarmsOnFrontend(r, longTexts, ttlSecs=30)
+        shown = wait_for(lambda: fe._noticeShown and "PLC alarm 6/6" in fe.noticeLabel.text(), 4)
+        time.sleep(0.5)
+        bar = fe.noticeArea.verticalScrollBar()
+        check("F9 six PLC alarms at once, a line each; the area scrolls vertically, never horizontally",
+              shown and fe.noticeLabel.text().count("PLC alarm ") == 6 and bar.maximum() > 0
+              and fe.noticeLabel.width() <= fe.noticeArea.viewport().width()
+              and fe.noticeArea.width() == rowWith[3],
+              f"scroll max {bar.maximum()}, label {fe.noticeLabel.width()} x {fe.noticeLabel.height()}, "
+              f"viewport {fe.noticeArea.viewport().width()} x {fe.noticeArea.viewport().height()}")
+        clearPlcAlarmOnFrontend(r)
+        wait_for(lambda: not fe._noticeShown, 4)
         time.sleep(0.3)
-        rowWithout = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeLabel.width()]
+        rowWithout = [fe.modeLabel.width(), fe.qrCodeLabel.width(), fe.languageSelector.width(), fe.noticeArea.width()]
         shares = [round(100.0 * w / max(1, sum(rowWith)), 1) for w in rowWith]
         check("F9 top row (CHANGES 494): mode 30 %, QR code 35 %, language 10 %, notices 25 % (+- 1), the same with and "
               "without notices", all(abs(sh - t) <= 1.0 for sh, t in zip(shares, (30, 35, 10, 25)))

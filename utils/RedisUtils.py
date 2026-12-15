@@ -1163,6 +1163,20 @@ def showPlcAlarmOnFrontend(redisConnection: redis.client.Redis, text: str, ttlSe
     return setFrontendNotice(redisConnection, PLC_ALARM_NOTICE, shown, ttlSecs)
 
 
+def showPlcAlarmsOnFrontend(redisConnection: redis.client.Redis, texts: list, ttlSecs: float) -> bool:
+    """CHANGES 494 (Uddi 2026-12-15): every PLC alarm raised now, all at once - one notice, one line each ("PLC alarm:
+    <text>" for one, "PLC alarm <n>/<count>: <text>" for several), in the frontend's scrollable notice area. False if
+    Redis did not take it."""
+    texts = [str(t or "").strip() or "?" for t in (texts or [])]
+    if not texts:
+        clearPlcAlarmOnFrontend(redisConnection)
+        return True
+    count = len(texts)
+    lines = [PLC_ALARM_NOTICE_FORMAT.format(text=texts[0])] if count == 1 else \
+        [PLC_ALARM_NOTICE_FORMAT_MANY.format(n=i + 1, count=count, text=t) for i, t in enumerate(texts)]
+    return setFrontendNotice(redisConnection, PLC_ALARM_NOTICE, "\n".join(lines), ttlSecs)
+
+
 def clearPlcAlarmOnFrontend(redisConnection: redis.client.Redis) -> None:
     """No PLC alarm raised (CHANGES 476 / 483) - the notice goes off the screen."""
     clearFrontendNotice(redisConnection, PLC_ALARM_NOTICE)

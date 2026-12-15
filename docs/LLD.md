@@ -812,8 +812,10 @@ longer True ..."); `AlarmRecorder.raised` records the new points and dismisses t
 `dismissed`; idle while the tag has no address / is not on the controller; reconnect every `plc.alarm.reconnect.sec`;
 in the IOServer's WorkerWatch. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
 through `AlarmRecorder`, shows the alarms in the notice area (since §494 always 25 % of the top row - mode 30 %, QR code
-35 %, language 10 %, `TOP_ROW_SHARES`; the font fitted to the wrapped text, `_fitNoticeFont`) one after the other (`frontend.plc.alarm.rotate.sec` 3;
-"PLC alarm n/N: description"), clears it when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
+35 %, language 10 %, `TOP_ROW_SHARES`) - since §495 all at once, one notice with a line each ("PLC alarm n/N:
+description", `showPlcAlarmsOnFrontend`, renewed every `frontend.plc.alarm.rotate.sec` 3; `translateNotice` translates
+each line's prefix), in a vertically scrollable area (`noticeArea`, QScrollArea round `noticeLabel`, never horizontal);
+View Alarms: an open alarm's row in red (`OPEN_ALARM_COLOUR`, §495), clears it when dismissed; at start takes up `io:plcAlarm`, or with none dismisses rows left
 open; `closeDownPlcAlarms` (both close paths and after the event loop) dismisses the open ones. Windows:
 `frontend/PlcAlarmsFE.py` - `AlarmDefinitionsWindow` and `AlarmsViewWindow` (quick ranges: the last 30 / 60 / 90 days,
 6 months, 1 year, or between two dates; Statistics tab per alarm / per family), non-modal, English only.
