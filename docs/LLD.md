@@ -235,10 +235,20 @@ the verdict NOT OK when the ring is bearing-sized (`CheckNutAndPlateWasher.beari
 answer in time or the ring finder fails, the verdict is NOT OK too, with the reason (since 2026-11-15; before, the
 guard was not applied). In the dry-run windows the check runs the guard itself (a failing ring finder: NOT OK).
 
+**Cap colour per model (CHANGES §493):** `<MODEL>.CapColour` (silver | brass; `CosThetaConfigurator.getCapColour`, defaults
+DOST silver / DOSTPLUS brass) is the right cap. `CheckCap.capValues(model, colour)` gives the model's values for each colour -
+`vision.<vendor>.<model>.cap.<colour>.` radius, rb.threshold, delta.threshold.hub / .top / .nut, seating.radius.min / .max,
+seating.hub.distance.offset.cap (`RADIUS_<MODEL>_<COLOUR>` ... on the class). Step 1 tests brass, then silver, with the
+part's model's values; step 2: right cap = the colour found equals the model's; step 3 the found colour's deltas; step 4
+`checkSeating(picture, colour, ..., model)`: silver -> `silverSeatingByAnnulus(..., model)` (annulus, face check - DOST's
+keys) or `_seatingByColour`, brass -> cap and bore circles with the model's brass seating radius; the hub's holes are
+required for a silver cap with the annulus (`_holesRequired`). `cap_found` is now "silver" / "brass" ("DOST" / "DOSTPLUS"
+still taken by `checkSeating` / `_seatingByColour` as silver / brass).
+
 **Cap check step 0 (CHANGES §358, `vision.cap.centre.source`: `holes` Machine 2, `fixed` = code default / Machine 1):**
 `CheckCap.findCapHoles(picture, QR, hubCentre)` = `FindHubHoles.findHoles(picture, the part's model, hubCentre,
-check="cap")` (never raises); `CheckCap.capCentres(holes)` -> silver centre = H + `vision.dost.cap.seating.hub.distance.offset.cap`,
-brass centre = H + `...dostplus...offset.cap` (H = the hole circle's centre; the same offsets the hub-distance rule uses),
+check="cap")` (never raises); `CheckCap.capCentres(holes, model)` -> silver centre = H + `vision.<model>.cap.silver.seating.hub.distance.offset.cap`,
+brass centre = H + `...<model>.cap.brass...offset.cap` (CHANGES §493; H = the hole circle's centre; the same offsets the hub-distance rule uses),
 both `cap.center` when the holes are not found (warning logged) or with `fixed`. Step 1's brass circle (r76) on the
 brass centre, the silver R-B (r109) and brightness (r25) circles on the silver centre; step 3's circle, step 4's brass
 unwrap (`brassCapAndBore(picture, centre)`), the cap mask's disc (`hubCentreDistance(..., holes, centre)`), the silver

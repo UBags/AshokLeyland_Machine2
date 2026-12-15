@@ -82,9 +82,9 @@ class CircleBoxYolo:
         bgr = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
         h, w = bgr.shape[:2]
         yy, xx = np.mgrid[:h, :w]
-        inner = np.hypot(xx - w / 2.0, yy - h / 2.0) < float(CheckCap.RADIUS_DOSTPLUS)
+        inner = np.hypot(xx - w / 2.0, yy - h / 2.0) < float(CheckCap.RADIUS_DOSTPLUS_BRASS)
         rb = bgr[..., 2].astype(float) - bgr[..., 0]
-        if rb[inner].mean() <= CheckCap.RB_THRESHOLD_DOSTPLUS:
+        if rb[inner].mean() <= CheckCap.RB_THRESHOLD_DOSTPLUS_BRASS:
             return StandInYolo().predict(img)
         x0 = max(int(round(CheckCap.CENTER[0])) - int(CM.DISC_RADIUS), 0)
         y0 = max(int(round(CheckCap.CENTER[1])) - int(CM.DISC_RADIUS), 0)

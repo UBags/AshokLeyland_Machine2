@@ -11795,3 +11795,44 @@ have stopped the tag map loading (the IOServer would not start). Now:
 Run: `DryRun_PLCDataIO` 48/48 both folders (new P28: M300.2 / MB300 parsed, DB0 / M300.8 / M300 / MW300 refused,
 the tag at M300.2), `DryRun_PLC_Alarms` 47/47 both, fault scenarios Q 5/5 (thread line "address M300.2") and P 14/14
 (Machine 2).
+
+## 493. Cap colour per model; cap values per model and colour (2026-12-15)
+
+Uddi: DOSTPLUS may change from the brass (yellow) cap to a silver one; the switch should be a properties change. Before,
+CheckCap tied the colour to the model name: brass = DOSTPLUS's cap, silver = DOST's, every value of steps 1 - 3 and the
+seating radius / offset chosen by that name - a silver cap on DOSTPLUS was always "WRONG CAP".
+
+Now:
+- `<MODEL>.CapColour` = silver | brass (`DOST.CapColour=silver`, `DOSTPLUS.CapColour=brass` beside `NoOfHolesInBung`;
+  `CosThetaConfigurator.getCapColour`; missing / other value -> DOST silver, DOSTPLUS brass, logged once with the key).
+- The values per model and colour, `vision.<vendor>.<dost|dostplus>.cap.<silver|brass>.` radius, rb.threshold,
+  delta.threshold.hub / .top / .nut, seating.radius.min / .max, seating.hub.distance.offset.cap (32 keys a machine; the
+  16 `vision.<vendor>.<model>.cap.<that>` keys gone). `CheckCap.capValues(model, colour)`; `RADIUS_<MODEL>_<COLOUR>`,
+  `RB_THRESHOLD_...`, `DELTA_THRESHOLD_<HUB|TOP|NUT>_...`, `SEATING_RADIUS_<MIN|MAX>_...`,
+  `SEATING_HUB_DISTANCE_OFFSET_CAP_...` on the class.
+- Step 1 tests brass, then silver, with the part's model's values for each; step 2: the right cap = the model's
+  `CapColour`; step 3: the found colour's brightening limits; step 4 by colour (`checkSeating(picture, colour, ..., model)`:
+  silver -> the annulus / face check on the model's hub (`silverSeatingByAnnulus(..., model)`), brass -> cap and bore
+  circles with the model's brass seating radius); the hub's holes required for any silver cap with the annulus
+  (`_holesRequired`); `capCentres(holes, model)` each colour's offset of the model. `cap_found` is "silver" / "brass";
+  `checkSeating` / `_seatingByColour` still take "DOST" / "DOSTPLUS" as silver / brass. Log: "cap <colour> expected,
+  cap found <colour>", "WRONG CAP - silver cap on a DOSTPLUS part (DOSTPLUS.CapColour = brass)".
+- Values as before (no change of verdict): `<dost>.cap.silver.*` = the former DOST values, `<dostplus>.cap.brass.*` = the
+  former DOSTPLUS values, `<dost>.cap.brass.*` = the former DOSTPLUS values (they found a brass cap on a DOST part),
+  `<dostplus>.cap.silver.*` = the former DOST values (a silver cap on a DOSTPLUS part) - both machines, all six
+  properties files.
+- Still shared by every silver cap (DOST's keys): the annulus, face check, rim, brightness and silver hub rules; every
+  brass seating key stays DOSTPLUS's.
+- Switching DOSTPLUS to a silver cap: `DOSTPLUS.CapColour=silver`, and `vision.siemens.dostplus.cap.silver.*` - today
+  DOST's values; `seating.hub.distance.offset.cap` to be measured on seated new caps, the others confirmed on labelled
+  pictures (`DryRun_Cap_Seating_UI.py`, `DryRun_Cap_Steps_UI.py` with the DOSTPLUS QR code).
+- Reference commit f966061 (CheckCap.py, values hard-coded); both `vision_config_manifest.json` point at it.
+- Dry runs: new `DryRun_Cap_Colour.py` (both folders); the cap dry runs use the new names (`_DOST_SILVER` /
+  `_DOSTPLUS_BRASS`; `_hub_holes_option` sets the offsets of all four model / colour pairs; `DryRun_Hub_Holes_SAM`
+  suggests `vision.<vendor>.<model>.cap.<its colour>.seating.hub.distance.offset.cap`).
+
+Run: `Verify_Vision_Config_Equivalence` ALL EQUIVALENT both folders; `DryRun_Cap_Colour` 12/12 both;
+`DryRun_Tuning_Keys` 326/326 both; `DryRun_Cap_Check` Machine 1 all as expected, Machine 2 output line for line identical
+to the commit before (87 picture lines; 19 "unexpected" there and before - no YOLO weights in the sandbox);
+`DryRun_Cap_Holes_Start` 13/13; `DryRun_Cap_Production_Path` 11/12 and `DryRun_Cap_Hub_Distance` (C2, C4 failing) - each
+the same lines as at the commit before (`--holes morphology`, no YOLO in the sandbox). Not run: the laptop with YOLO.

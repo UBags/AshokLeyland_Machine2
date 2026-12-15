@@ -69,7 +69,7 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
 - **Vision key names (CHANGES 213, Uddi 2026-11-27 - zero ambiguity, one name per value):** machine first, then the model
   where the value belongs to one model: `vision.<vendor>.<check>...` (both models use it) or
   `vision.<vendor>.<dost|dostplus>.<check>...` (`vendor` = `siemens` / `allenbradley`). The silver cap is DOST's, the
-  brass cap DOSTPLUS's, so their keys carry that model; so do keys read only by one model's method (brass bore, silver hub
+  brass cap DOSTPLUS's (by default - since CHANGES 493 `<MODEL>.CapColour`), so their keys carry that model; so do keys read only by one model's method (brass bore, silver hub
   rule, annulus). In the code a key is written without the vendor (`vision.dost.cap.radius`), and VisionConfig inserts it.
   The rule is `utils/VisionKeyNames.py` (`newCodeKey`). Old names (`<vendor>.vision.<check>...<model>`) are **not
   read**: a file with them is reported once ("old-style vision keys"), and its values fall back to the code defaults
@@ -132,6 +132,16 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   [--preset N | --list]`. Position Camera (CHANGES 481, Uddi 2026-12-13): Machine Settings -> Position Camera -> Move to
   Preset 1 / 2 / 3 - only at READ_QR_CODE, `machine.settings.password`, `gotoPreset` in a thread; a camera left at 2 / 3
   goes back to preset 1 when the next QR code is read (frontend, `_cameraBackToCyclePresetIfMoved`).
+- **Cap colour per model (CHANGES 493, Uddi 2026-12-15):** `<MODEL>.CapColour` = silver | brass (DOST silver, DOSTPLUS
+  brass; missing / other -> those, logged once; `CosThetaConfigurator.getCapColour`). The cap check takes that colour as
+  the right cap and judges both colours with the model's own values `vision.<vendor>.<model>.cap.<silver|brass>.` radius,
+  rb.threshold, delta.threshold.hub / .top / .nut, seating.radius.min / .max, seating.hub.distance.offset.cap
+  (`CheckCap.capValues`); the seating follows the colour (silver: annulus / face check on the model's hub; brass: cap and
+  bore circles). Values as before 493 (`dost.cap.brass.*` = the former DOSTPLUS values, `dostplus.cap.silver.*` = the
+  former DOST values), so the check is unchanged. Still DOST's keys for every silver cap: the annulus, face check, rim,
+  brightness and silver hub rules (`vision.<vendor>.dost.cap.annulus.* / .face.* / .brightness.* / .seating.*`); brass
+  seating keys DOSTPLUS's. Switching DOSTPLUS to a silver cap: `DOSTPLUS.CapColour=silver` and the
+  `dostplus.cap.silver.*` values (offset.cap from seated new caps). Reference commit f966061. Dry run `DryRun_Cap_Colour.py`.
 - Cap check step 0 (CHANGES 358): `vision.cap.centre.source=holes` on Machine 2 (`fixed` = `cap.center`, code default /
   Machine 1) - the hub's holes are found first in the cap picture (once for the camera server's 3 pictures) and every
   circle of steps 1 - 4 is centred on the hole circle's centre plus the seated cap's offset

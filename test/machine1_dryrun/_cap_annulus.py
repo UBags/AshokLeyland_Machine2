@@ -423,12 +423,12 @@ def steps12(img: np.ndarray, model: str, silverCentre=None, brassCentre=None):
     """CheckCap steps 1 - 2 with the production helpers: (cap found, right cap, R-B brass, R-B silver, brightness).
     CHANGES 359: the brass circle round brassCentre, the silver R-B and brightness circles round silverCentre (the hub
     centre from the holes + each cap's offset, CheckCap.capCentres); None = vision.cap.center."""
-    rbBrass = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOSTPLUS, brassCentre))
-    rbSilver = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOST, silverCentre))
+    rbBrass = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOSTPLUS_BRASS, brassCentre))
+    rbSilver = CheckCap._compute_rb_difference(img, CheckCap._get_circular_mask(img.shape, CheckCap.RADIUS_DOST_SILVER, silverCentre))
     bright = float(np.mean(img[CheckCap._get_circular_mask(img.shape, CheckCap.SILVER_BRIGHTNESS_RADIUS, silverCentre) > 0]))
-    if rbBrass > CheckCap.RB_THRESHOLD_DOSTPLUS:
+    if rbBrass > CheckCap.RB_THRESHOLD_DOSTPLUS_BRASS:
         found = "DOSTPLUS"
-    elif rbSilver < CheckCap.RB_THRESHOLD_DOST and bright >= CheckCap.SILVER_BRIGHTNESS_MIN:
+    elif rbSilver < CheckCap.RB_THRESHOLD_DOST_SILVER and bright >= CheckCap.SILVER_BRIGHTNESS_MIN:
         found = "DOST"
     else:
         found = None

@@ -64,13 +64,13 @@ def main() -> int:
     keys = (module.hubAndBottomBearingPictureKeyString, module.topBearingPictureKeyString,
             module.nutAndPlateWasherPictureKeyString)
     print(f"Machine: {os.environ['COSTHETA_PLC_VENDOR']}   centre {tuple(CheckCap.CENTER)}   "
-          f"radius DOST {CheckCap.RADIUS_DOST} / DOSTPLUS {CheckCap.RADIUS_DOSTPLUS}")
+          f"radius DOST {CheckCap.RADIUS_DOST_SILVER} / DOSTPLUS {CheckCap.RADIUS_DOSTPLUS_BRASS}")
     print(f"Seating: {'on' if CheckCap.SEATING_CHECK else 'off'} - brass cap to bore <= {CheckCap.SEATING_BRASS_OFFSET_MAX}, "
           f"silver top face edge on one circle >= {CheckCap.SEATING_SILVER_FACE_FIT_MIN} and hub centre uncovered <= "
           f"{CheckCap.SEATING_HUB_VISIBLE_MAX} px (hub picture), silver outline to centre <= "
           f"{CheckCap.SEATING_SILVER_OUTLINE_OFFSET_MAX} px (0 = off)")
-    print(f"Which cap: brass if R-B(r{CheckCap.RADIUS_DOSTPLUS}) > {CheckCap.RB_THRESHOLD_DOSTPLUS}; else silver if "
-          f"R-B(r{CheckCap.RADIUS_DOST}) < {CheckCap.RB_THRESHOLD_DOST} and brightness(r{CheckCap.SILVER_BRIGHTNESS_RADIUS}) "
+    print(f"Which cap: brass if R-B(r{CheckCap.RADIUS_DOSTPLUS_BRASS}) > {CheckCap.RB_THRESHOLD_DOSTPLUS_BRASS}; else silver if "
+          f"R-B(r{CheckCap.RADIUS_DOST_SILVER}) < {CheckCap.RB_THRESHOLD_DOST_SILVER} and brightness(r{CheckCap.SILVER_BRIGHTNESS_RADIUS}) "
           f">= {CheckCap.SILVER_BRIGHTNESS_MIN}; else none")
     failures = 0
     outDir = HERE / "cap_images" / "cap_results"
@@ -80,12 +80,12 @@ def main() -> int:
                 pictures(f"nut_washer_images/{model}_nut_*.*")]
 
     def capFound(image):
-        rbBrass = CheckCap._compute_rb_difference(image, CheckCap._get_circular_mask(image.shape, CheckCap.RADIUS_DOSTPLUS))
-        rbSilver = CheckCap._compute_rb_difference(image, CheckCap._get_circular_mask(image.shape, CheckCap.RADIUS_DOST))
+        rbBrass = CheckCap._compute_rb_difference(image, CheckCap._get_circular_mask(image.shape, CheckCap.RADIUS_DOSTPLUS_BRASS))
+        rbSilver = CheckCap._compute_rb_difference(image, CheckCap._get_circular_mask(image.shape, CheckCap.RADIUS_DOST_SILVER))
         bright = float(np.mean(image[CheckCap._get_circular_mask(image.shape, CheckCap.SILVER_BRIGHTNESS_RADIUS) > 0]))
-        if rbBrass > CheckCap.RB_THRESHOLD_DOSTPLUS:
+        if rbBrass > CheckCap.RB_THRESHOLD_DOSTPLUS_BRASS:
             found = "brass"
-        elif rbSilver < CheckCap.RB_THRESHOLD_DOST and bright >= CheckCap.SILVER_BRIGHTNESS_MIN:
+        elif rbSilver < CheckCap.RB_THRESHOLD_DOST_SILVER and bright >= CheckCap.SILVER_BRIGHTNESS_MIN:
             found = "silver"
         else:
             found = "none"
@@ -107,7 +107,7 @@ def main() -> int:
         found, rbBrass, rbSilver, bright = capFound(image)
         group = bases(model)
         capModel = {"brass": "DOSTPLUS", "silver": "DOST"}.get(found, model)
-        radius = CheckCap.RADIUS_DOSTPLUS if capModel == "DOSTPLUS" else CheckCap.RADIUS_DOST
+        radius = CheckCap.RADIUS_DOSTPLUS_BRASS if capModel == "DOSTPLUS" else CheckCap.RADIUS_DOST_SILVER
         mask = CheckCap._get_circular_mask(image.shape, radius)
         cells, chosen = [], []
         if all(group):

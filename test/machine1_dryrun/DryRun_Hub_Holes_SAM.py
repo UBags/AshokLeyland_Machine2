@@ -184,11 +184,11 @@ def main() -> int:
                 areaRows.append((model, "holes" if low <= c["radius"] <= high else "other", c["area"], c["radius"]))
 
     print()
-    current = {("cap", "DOST"): CC.CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST,
-               ("cap", "DOSTPLUS"): CC.CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS,
+    current = {("cap", "DOST"): CC.CheckCap.capValues("DOST")["offset"],           # the model's cap colour (CHANGES 493)
+               ("cap", "DOSTPLUS"): CC.CheckCap.capValues("DOSTPLUS")["offset"],
                ("bung", "DOST"): BS.SEATING_HUB_OFFSET_DOST, ("bung", "DOSTPLUS"): BS.SEATING_HUB_OFFSET_DOSTPLUS,
                ("splitpin", "DOST"): SP.HUB_OFFSET_DOST, ("splitpin", "DOSTPLUS"): SP.HUB_OFFSET_DOSTPLUS}
-    keys = {"cap": "cap.seating.hub.distance.offset.cap", "bung": "bung.seating.hub.offset",     # vision.<model>.<key>
+    keys = {"cap": "cap.<colour>.seating.hub.distance.offset.cap", "bung": "bung.seating.hub.offset",     # vision.<model>.<key>
             "splitpin": "splitpinandwasher.hub.offset"}                                            # (CHANGES 213, 307)
     for kind in ("hub", "splitpin", "cap", "bung"):
         for model in ("DOST", "DOSTPLUS"):
@@ -203,7 +203,7 @@ def main() -> int:
                 # mean(morphology - SAM) away, so the SAM offset is that base + the mean - never the live value + it
                 # (the live value is already a SAM offset; CHANGES 166)
                 base, now = MORPHOLOGY_OFFSETS[kind][model], current[(kind, model)]
-                text += (f"  ->  vision.{os.environ['COSTHETA_PLC_VENDOR']}.{model.lower()}.{keys[kind]} = {base[0] + m[0]:.1f},{base[1] + m[1]:.1f} "
+                text += (f"  ->  vision.{os.environ['COSTHETA_PLC_VENDOR']}.{model.lower()}.{keys[kind].replace('<colour>', CC.CheckCap.capColour(model))} = {base[0] + m[0]:.1f},{base[1] + m[1]:.1f} "
                          f"(morphology offset {base[0]:g},{base[1]:g} + mean; now {float(now[0]):g},{float(now[1]):g})")
             print(text)
     for model in ("DOST", "DOSTPLUS"):

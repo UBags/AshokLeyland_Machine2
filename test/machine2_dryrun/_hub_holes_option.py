@@ -40,8 +40,11 @@ def applyHolesOption(method: str | None = None) -> str:
         import camera.BungSegmenter as BS
         from camera.CheckSplitPinAndWasher import CheckSplitPinAndWasher as SP
         o = MORPHOLOGY_OFFSETS
-        CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST, CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS = \
-            o["cap"]["DOST"], o["cap"]["DOSTPLUS"]
+        # CHANGES 493: silver = the DOST cap's offset, brass = the DOSTPLUS cap's, on both models' hubs (as before 493)
+        CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_SILVER = CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_SILVER = \
+            o["cap"]["DOST"]
+        CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOSTPLUS_BRASS = CheckCap.SEATING_HUB_DISTANCE_OFFSET_CAP_DOST_BRASS = \
+            o["cap"]["DOSTPLUS"]
         BS.SEATING_HUB_OFFSET_DOST, BS.SEATING_HUB_OFFSET_DOSTPLUS = o["bung"]["DOST"], o["bung"]["DOSTPLUS"]
         SP.HUB_OFFSET_DOST, SP.HUB_OFFSET_DOSTPLUS = o["splitpin"]["DOST"], o["splitpin"]["DOSTPLUS"]
         print("Hub holes: dark-blob finder (--holes morphology) with the offsets measured with it - not the production "

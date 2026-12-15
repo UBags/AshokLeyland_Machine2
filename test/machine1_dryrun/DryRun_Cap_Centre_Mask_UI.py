@@ -89,7 +89,7 @@ def brassThreshold():
     """R-B (mean, inside the cap mask, picture as taken) above which the cap is brass: the cap check's brass limit."""
     try:
         from camera.CheckCap import CheckCap
-        return float(CheckCap.RB_THRESHOLD_DOSTPLUS)
+        return float(CheckCap.RB_THRESHOLD_DOSTPLUS_BRASS)
     except Exception:
         return 35.0
 

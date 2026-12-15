@@ -2590,6 +2590,28 @@ class CosThetaConfigurator():
         except Exception:
             return None
 
+    CAP_COLOUR_KEY_SUFFIX = "CapColour"
+    CAP_COLOURS = ("silver", "brass")
+    DEFAULT_CAP_COLOURS = {"DOST": "silver", "DOSTPLUS": "brass"}
+
+    @classmethod
+    def getCapColour(cls, model: str) -> str:
+        """The colour of this model's cap (<MODEL>.CapColour = silver | brass, CHANGES 493): the cap check takes it as
+        the right cap and judges it with vision.<vendor>.<model>.cap.<colour>.* and that colour's seating. Missing or
+        not silver / brass -> the model's default (DOST silver, DOSTPLUS brass; any other model silver), logged once."""
+        name = str(model or "").strip().upper()
+        default = cls.DEFAULT_CAP_COLOURS.get(name, "silver")
+        key = f"{name}.{cls.CAP_COLOUR_KEY_SUFFIX}"
+        try:
+            v = str(CosThetaConfigurator.getValue(key=key, default="")).strip().lower()
+        except Exception:
+            v = ""
+        if v in cls.CAP_COLOURS:
+            return v
+        cls.reportConfigurationProblem(key, f"{key} {'missing' if not v else repr(v) + ' is not silver / brass'} - "
+                                            f"{default} used")
+        return default
+
     # ***********************************QR Code COM Port *********************************
 
     READ_QR_CODE_QUEUE_KEY = "read.qrcodeQ"
