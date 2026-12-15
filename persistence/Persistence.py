@@ -3658,6 +3658,24 @@ def alarmPointsInfo(db_name: str, vendor: Optional[str] = None) -> dict:
     return {p["point"]: (p["fault_family"], p["description"]) for p in getAlarmPoints(db_name, vendor)}
 
 
+def closeOpenPlcAlarms(db_name: str) -> int:
+    """CHANGES 498 (Uddi 2026-12-15): at the application's start, before any server runs - every alarm left open by an
+    earlier run (the PC switched off, the frontend killed) dismissed now; the number of rows. Never raises (-1 on error)."""
+    aConnection = None
+    try:
+        aConnection = _alarmsConnection(db_name)
+        with closing(aConnection.cursor()) as cur:
+            cur.execute(f"UPDATE {schema_name}.plc_alarms SET timestamp_alarm_dismissed = LOCALTIMESTAMP "
+                        f"WHERE timestamp_alarm_dismissed IS NULL")
+            n = cur.rowcount
+        aConnection.close()
+        return int(n or 0)
+    except Exception as error:
+        printBoldRed(f"Error closing the PLC alarms left open: {error}")
+        _closeQuietly(aConnection)
+        return -1
+
+
 class AlarmRecorder:
     """The frontend's own database connection for the PLC alarms (Uddi 2026-12-13: kept open, used directly - not through
     the DB server - so that the open alarms can be dismissed when the frontend closes). Reconnects once on a lost

@@ -11948,3 +11948,34 @@ Allen-Bradley (new Q8 - Q11). On the code before this change Q8, Q10, Q11, B8, E
 faults. Regressions: `DryRun_IOServer_Fault_Scenarios` (Siemens, full) 234/234; `DryRun_FEServer_Cycles` 194/194;
 `DryRun_Tuning_Keys` 326/326 (Machine 2 copies). Not run: the real PLC / HMI; the full Allen-Bradley fault scenarios
 (scenario Q only).
+
+## 498. PLC alarms: Uddi's calls on the review - point list loader thread, two reads per point, alarms left open closed at start (2026-12-15)
+
+Uddi's suggestions on 497's findings, weighed against what 497 built (his call on each):
+
+1. **Lost dismissal** - his: the frontend dismisses an alarm with no update for 5 x the poll. Kept 497 instead: the
+   IOServer sends only when the set changes (not every poll), so this would need a message a second while raised, and
+   it would record real alarms as dismissed (and again as new rows) whenever the IOServer or its PLC link is out for
+   5 s; 497 removes the causes (a refused send resent; `dismissed` at the thread's start).
+2. **Allen-Bradley points** - both: 497's "an unreadable point keeps its last value" stays, and now each point is read
+   twice at most, then the next (`PLCDataIO.readPoints`); points the controller does not have (its tag list,
+   `missingTags`, once per connection and list) are not read at all and taken as not raised - logged once ("PLC alarm
+   points not on the PLC ..."). `readAlarmPoints` in PLCIOServer.
+3. **Point list** - his: a thread of its own ("PLC Alarm Points Loader Thread") reads the list now and every
+   `plc.alarm.points.reload.sec` (300; every `plc.alarm.reconnect.sec` while none could be read); the polling loop uses
+   the list kept (`alarmPointList`) and never touches the database (497 read it in the loop - a hung PostgreSQL connect
+   would have stopped the polling). New key in the six properties files.
+4. **Frontend start without Redis** - no change: 497's `ping` already solves it (the take-up waits until Redis answers).
+5. **Overlapping rows** - no change: 497's fix kept (built, harmless).
+6. **Alarms open at shutdown** - his idea, done in MainProgram instead of the DB server: `closePlcAlarmsLeftOpen` ->
+   `Persistence.closeOpenPlcAlarms` for both databases right after `setDatabaseName`, before the backup and before any
+   server (Redis is flushed by `clearQueues` before that). The DB server starts last, after the backup, so starting it
+   first with a 3 - 5 s gap would have held the IOServer back by the backup's time; MainProgram needs no gap. Before, the
+   frontend dismissed them at its start only when no alarm was raised; with one raised (the IOServer starts first) the
+   old row continued across the shutdown. The dismissal time is this start (the real one is not known).
+
+Run (sandbox): `DryRun_PLC_Alarms` 57/57 both folders (F1 two reads at most, F2 a missing point not read / False, F3
+`closeOpenPlcAlarms`); fault scenarios Q 13/13 Siemens and Allen-Bradley (Q12 the loader thread, list = the database's);
+`DryRun_Tuning_Keys` 330/330 both (the new key); `closePlcAlarmsLeftOpen` on the sandbox's Test database (1 open alarm
+dismissed, message printed); `DryRun_IOServer_Fault_Scenarios` (Siemens, full) 235/235. Not run: the real PLC / HMI; the full
+Allen-Bradley fault scenarios (scenario Q only).

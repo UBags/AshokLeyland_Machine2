@@ -208,6 +208,18 @@ def startDatabaseBackupThread() -> threading.Thread:
     return backupThread
 
 
+def closePlcAlarmsLeftOpen() -> None:
+    """CHANGES 498 (Uddi 2026-12-15): the PLC alarms left open by the previous run (PC switched off, frontend killed)
+    dismissed at this start, in the database just set up - before the backup and before any server (so the IOServer's
+    first 'raised' can never continue a row from the previous run). Redis is flushed earlier (clearQueues), so no old
+    alarm message or io:plcAlarm is left either."""
+    from persistence.Persistence import closeOpenPlcAlarms, getDatabaseName
+    db = getDatabaseName()
+    n = closeOpenPlcAlarms(db)
+    if n > 0:
+        printBoldBlue(f"{n} PLC alarm(s) left open by the previous run dismissed in {db}")
+
+
 def waitForDatabaseBackup(backupThread: typing.Optional[threading.Thread], before: str) -> float:
     """Wait until the start-up backup thread has finished; returns the seconds waited (0 if it had already finished)."""
     if (backupThread is None) or (not backupThread.is_alive()):
@@ -473,8 +485,10 @@ def main():
     printBoldBlue("Ensuring databases and file folders are created and available for saving data...")
     setDatabaseName(mode="Production")
     makeFoldersForImages(mode_data_subfolder=getDataSubFolder())
+    closePlcAlarmsLeftOpen()
     setDatabaseName(mode="Test")
     makeFoldersForImages(mode_data_subfolder=getDataSubFolder())
+    closePlcAlarmsLeftOpen()
 
     # The start-up backup runs in a thread while the operator chooses the mode and logs in (CHANGES 174); the login
     # only reads, which pg_dump does not block. The DB server is started after the backup has finished.

@@ -819,7 +819,15 @@ unreadable point - on Allen-Bradley a tag the controller lacks - stopped every u
 database once, again while it comes back empty. Frontend (§497): the start's take-up of `io:plcAlarm` only once Redis
 answers (`ping`; an unreadable key had read as "no alarm" and dismissed a raised alarm's rows); `AlarmRecorder.raised`
 starts a new row no earlier than the point's last dismissal (a frontend closed during an alarm and restarted while it is
-still raised no longer writes overlapping rows); `dismissed` logged only when something was open or shown. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
+still raised no longer writes overlapping rows); `dismissed` logged only when something was open or shown. §498: the
+point list kept in `alarmPointList` by `loadAlarmPoints` (thread "PLC Alarm Points Loader Thread": the database now and
+every `plc.alarm.points.reload.sec` 300 s, every `plc.alarm.reconnect.sec` while empty; an empty answer keeps the list in
+hand) - the polling loop never touches the database; `readAlarmPoints(dio, points, missing)`: the points the PLC does not
+have (`dio.missingTags`, once per connection and list - Allen-Bradley's tag list; Siemens / mock none) not read, taken as
+False, logged once; `PLCDataIO.readPoints` reads each point twice at most. MainProgram `closePlcAlarmsLeftOpen` ->
+`Persistence.closeOpenPlcAlarms` for both databases right after `setDatabaseName` (before the backup and every server;
+Redis was flushed by `clearQueues` before): alarms left open by the previous run (PC off, frontend killed) dismissed at
+this start, so the IOServer's first `raised` never continues a row of the previous run. Frontend: `PlcAlarmWorker` (own thread, `frontend.plc.alarm.poll.msec` 500): records
 through `AlarmRecorder`, shows the alarms in the notice area (since §494 always 25 % of the top row - mode 30 %, QR code
 35 %, language 10 %, `TOP_ROW_SHARES`) - since §495 all at once, one notice with a line each ("PLC alarm n/N:
 description", `showPlcAlarmsOnFrontend`, renewed every `frontend.plc.alarm.rotate.sec` 3; `translateNotice` translates

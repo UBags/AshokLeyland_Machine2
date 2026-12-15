@@ -380,6 +380,41 @@ try:
     check("E8 in Kannada: the prefix translated, the description as given (both forms)",
           one.endswith(": Air low (S102)") and not one.startswith("PLC alarm")
           and many.endswith(" 2/3: Air low (S102)") and not many.startswith("PLC alarm"), f"{one} | {many}")
+
+    # ================================================================================================ F. CHANGES 498
+    print("\n=== F. Reads per point, alarms left open at start-up (CHANGES 498) ===", flush=True)
+    from costhetaio.commonplc.PLCDataIO import PLCDataIO
+
+    class FlakyIO(PLCDataIO):
+        """Each tag answers after `fails[tag]` failed reads (a tag-per-request PLC, as Allen-Bradley)."""
+        def __init__(self, fails):
+            super().__init__(ip="0.0.0.0", name="flaky"); self.fails, self.reads = dict(fails), []
+        def _open(self): pass
+        def _close(self): pass
+        def _isConnected(self): return True
+        def _read(self, tag):
+            self.reads.append(tag)
+            if self.fails.get(tag, 0) > 0:
+                self.fails[tag] -= 1
+                raise RuntimeError("simulated: read refused")
+            return True
+        def _write(self, tag, value): pass
+
+    fio = FlakyIO({"A": 1, "B": 5})
+    got = fio.readPoints(["A", "B", "C"])
+    check("F1 readPoints: a point failing once read again (True), one failing twice left None after 2 reads, then the next",
+          got == {"A": True, "B": None, "C": True} and fio.reads == ["A", "A", "B", "B", "C"], f"{got} {fio.reads}")
+    import costhetaio.commonplc.PLCIOServer as PIO
+    fio2 = FlakyIO({})
+    got = PIO.readAlarmPoints(fio2, ["A", "B", "C"], missing={"B"})
+    check("F2 readAlarmPoints: a point the PLC does not have never read, taken as False",
+          got == {"A": True, "B": False, "C": True} and fio2.reads == ["A", "C"], f"{got} {fio2.reads}")
+    rec3 = P.AlarmRecorder(DB, "siemens")
+    rec3.raised(["DB600,X1.0", "DB600,X2.1"], NOW)                   # left open by a run that ended without closing
+    rec3.close()
+    n = P.closeOpenPlcAlarms(DB)
+    check("F3 closeOpenPlcAlarms (MainProgram, before any server): both left-open alarms dismissed, the count returned",
+          n == 2 and not P.AlarmRecorder(DB).openPoints() and P.closeOpenPlcAlarms(DB) == 0, str(n))
 finally:
     conn.close()
     admin.cursor().execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")

@@ -589,6 +589,10 @@ On the plant PC with the new exe (the tables are made and the points seeded at s
    times and the minutes; Statistics: per alarm / per fault family, the counts and the mean / median minutes.
 4. Close the frontend while an alarm is raised: View Alarms after the restart shows it dismissed at the closing time; if
    the alarm is still raised, it is shown and recorded again - the new row starting at the closing time (CHANGES 497).
+4a. CHANGES 498: switch the PC off (or end MainProgram in Task Manager) while an alarm is raised; at the next start
+   the console shows "1 PLC alarm(s) left open by the previous run dismissed in ashok_leyland_..." and View Alarms has
+   the row dismissed at that start; an alarm still raised then is recorded as a new row. IOServer log: "PLC alarm points
+   read from the database: 48" at start.
 4b. CHANGES 497: with an alarm raised, end the IOServer in Task Manager (the supervisor restarts it) and dismiss the alarm
    on the HMI before it is back: the notice goes when the IOServer is back and the row is dismissed (before 497 it stayed).
 5. TIA: `M300.2` (CHANGES 492) and the DB600 bits as the IOServer reads them (the bits are read as bytes DB600,B0 - B5).

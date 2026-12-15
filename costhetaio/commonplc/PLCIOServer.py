@@ -363,6 +363,18 @@ class DelayedJobScheduler:
                 printBoldRed(f"Delayed job {key} failed: {e}")
 
 
+def readAlarmPoints(dio, points: list, missing=()) -> dict:
+    """CHANGES 498: {point: True / False / None (not readable)} - the points the PLC does not have (missing) are not read
+    and taken as False; the others through dio.readPoints (Siemens: one request; Allen-Bradley / mock: each tag, two
+    reads at most)."""
+    missing = set(missing or ())
+    present = [p for p in points if p not in missing]
+    values = dio.readPoints(present) if present else {}
+    out = {p: False for p in points if p in missing}
+    out.update({p: values.get(p) for p in present})
+    return out
+
+
 class PLCIOServer:
     # ==================== QR Code Tags (Step 0) ====================
     PLC_PC_CheckQRCode: str = CosThetaConfigurator.getInstance().getPlcPcCheckQRCodeTagName()
@@ -475,6 +487,7 @@ class PLCIOServer:
     PLC_PC_AlarmRaised: str = CosThetaConfigurator.getInstance().getPlcPcAlarmRaisedTagName()
     ALARM_POLL_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.poll.sec", 1.0, minimum=0.1)
     ALARM_RECONNECT_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.reconnect.sec", 5.0, minimum=1.0)
+    ALARM_POINTS_RELOAD_SECS: float = CosThetaConfigurator.getTuning("plc.alarm.points.reload.sec", 300.0, minimum=10.0)
     OPTIONAL_TAG_ATTRS = ("PC_PLC_CycleAborted", "PC_PLC_Skip_Second_Tightening", "PLC_PC_AlarmRaised") \
         + tuple(a for a, k in SPEED_SETTING_ATTRS)                  # CHANGES 474
     # states skipped by the bypass: after the Torque 1 value (state 12) straight to the split pin picture (state 20)
@@ -542,6 +555,7 @@ class PLCIOServer:
         self.workers.add("connection-status toggle", lambda: getattr(self, "connectionStatusToggleThread", None),
                          lastTick=lambda: self.lastToggleLoopAt)
         self.lastAlarmLoopAt: float = time.monotonic()                  # CHANGES 483
+        self.alarmPointList: list = []                  # CHANGES 498: the vendor's alarm points, kept by their loader thread
         self.workers.add("PLC alarm monitoring", lambda: getattr(self, "alarmMonitoringThread", None),
                          lastTick=lambda: self.lastAlarmLoopAt)
         self.abortCount: int = 0
@@ -1717,7 +1731,9 @@ class PLCIOServer:
         back to watching for the next rise. CHANGES 497: the state read is compared with what the frontend was last told
         (and Redis took): a send Redis refused is sent again at the next poll; at the thread's start with the bit False
         {dismissed} is sent (an alarm shown from before an IOServer restart goes); an alarm point that cannot be read
-        keeps what was last reported for it; the point list is read from the database once (again while empty). Idle while
+        keeps what was last reported for it. CHANGES 498: the point list kept by a loader thread of its own (database
+        every plc.alarm.points.reload.sec); points the PLC does not have (Allen-Bradley's tag list) never read, taken as
+        not raised; each point read twice at most (PLCDataIO.readPoints). Idle while
         the tag has no address (Siemens) / is not on the controller (Allen-Bradley) or is not named; a lost connection is
         retried every plc.alarm.reconnect.sec without changing what was last seen."""
         objRef = self
@@ -1742,7 +1758,7 @@ class PLCIOServer:
             # sent when different; a send Redis did not take is sent again at the next poll (before, the state seen was
             # kept even when the send failed, so a lost 'dismissed' left the alarm on the screen for good).
             reported, sendFailedLogged = None, False
-            pointList = []              # the vendor's alarm points (fixed: Alarm Definitions edits family / description only)
+            missingFor = (None, None, ())   # CHANGES 498: (connection, point list) -> the points that PLC does not have
             # CHANGES 490: the start in the log (before only on the console), with the tag, its address and the poll
             tag = PLCIOServer.PLC_PC_AlarmRaised
             try:
@@ -1786,11 +1802,20 @@ class PLCIOServer:
                                 redisConn = Redis(objRef.redisHostname, objRef.redisPort, retry_on_timeout=True)
                             unread = []
                             if raised:
-                                # CHANGES 497: the point list read from the database once (and again while it comes back
-                                # empty - a database error), not at every poll
-                                if not pointList:
-                                    pointList = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
-                                values = dio.readPoints(pointList) if pointList else {}
+                                # CHANGES 498: the point list kept by its loader thread (re-read every
+                                # plc.alarm.points.reload.sec) - no database access in this loop
+                                pointList = list(objRef.alarmPointList)
+                                if missingFor[0] is not dio or missingFor[1] != pointList:
+                                    try:
+                                        missing = set(dio.missingTags(pointList)) if pointList else set()
+                                    except Exception:
+                                        missing = set()
+                                    missingFor = (dio, pointList, missing)
+                                    if missing:
+                                        line = (f"PLC alarm points not on the PLC (not read, taken as not raised): "
+                                                f"{', '.join(sorted(missing))}")
+                                        objRef.logger.warning(line); printBoldRed(line)
+                                values = readAlarmPoints(dio, pointList, missingFor[2])
                                 unread = [p for p in pointList if values.get(p) is None]
                                 before = set(reported[1]) if reported is not None and reported[0] else set()
                                 # CHANGES 497: a point that cannot be read keeps what was last reported for it (before:
@@ -1861,6 +1886,33 @@ class PLCIOServer:
             except Exception:
                 noteSuppressed()
 
+        def loadAlarmPoints():
+            """CHANGES 498 (Uddi 2026-12-15): the vendor's alarm points read from the database now and every
+            plc.alarm.points.reload.sec, every plc.alarm.reconnect.sec while none could be read (a database not up yet,
+            an error); the alarm thread uses the list kept (objRef.alarmPointList), so a slow or hung database never holds
+            up its polling. A list that comes back empty keeps the one in hand."""
+            loggedEmpty = False
+            while not objRef.shutdown:
+                try:
+                    points = [p["point"] for p in getAlarmPoints(getDatabaseName(), objRef.vendor)]
+                except Exception:
+                    points = []
+                if points:
+                    if points != objRef.alarmPointList:
+                        objRef.logger.info(f"PLC alarm points read from the database: {len(points)}")
+                    objRef.alarmPointList, loggedEmpty = points, False
+                elif not objRef.alarmPointList and not loggedEmpty:
+                    objRef.logger.warning(f"PLC alarm points: none read from the database; tried again every "
+                                          f"{PLCIOServer.ALARM_RECONNECT_SECS:g} s")
+                    loggedEmpty = True
+                wait = PLCIOServer.ALARM_POINTS_RELOAD_SECS if objRef.alarmPointList else PLCIOServer.ALARM_RECONNECT_SECS
+                deadline = time.monotonic() + wait
+                while not objRef.shutdown and time.monotonic() < deadline:
+                    time.sleep(0.5)
+
+        self.alarmPointsThread = threading.Thread(name="PLC Alarm Points Loader Thread", target=loadAlarmPoints,
+                                                  daemon=True)
+        self.alarmPointsThread.start()
         self.alarmMonitoringThread = threading.Thread(name="PLC Alarm Monitoring Thread", target=monitorAlarms,
                                                       daemon=True)
         self.alarmMonitoringThread.start()

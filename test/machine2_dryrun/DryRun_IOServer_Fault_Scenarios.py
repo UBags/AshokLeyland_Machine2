@@ -1757,6 +1757,11 @@ def run_plc_alarms():
         check("Q11 thread start, bit False, an alarm from before: 'dismissed' sent (before: only io:plcAlarm deleted - "
               "the frontend kept showing it), io:plcAlarm gone",
               ok_ and got[0]["event"] == "dismissed" and readActivePlcAlarm(r) is None, str(got))
+        # CHANGES 498: the point list kept by its own loader thread
+        dbPoints = [p["point"] for p in P.getAlarmPoints(db, VENDOR)]
+        check("Q12 the alarm points' loader thread runs; the list kept = the database's",
+              io.alarmPointsThread.is_alive() and wait_for(lambda: io.alarmPointList == dbPoints, 5),
+              f"{len(io.alarmPointList)} / {len(dbPoints)}")
         with LOCK: TAGS[raisedTag] = False
         wait_for(lambda: readActivePlcAlarm(r) is None, 5)
     finally:

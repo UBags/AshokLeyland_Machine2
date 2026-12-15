@@ -340,8 +340,11 @@ supervised by `utils/ProcessSupervisor.py` (restart on death, rate-limited):
   `noticeLabel`); View Alarms shows open alarms in red (495), dismisses open alarms when the frontend closes.
   CHANGES 497 (review): the IOServer compares the state read with what the frontend was last told and Redis took - a
   refused send is sent again, `dismissed` at the thread's start when the bit is False, an unreadable point keeps its last
-  reported value, the point list read once; the frontend's start take-up waits for Redis (`ping`); a new row never starts
-  before the point's last dismissal. View Alarms: list + statistics per
+  reported value; the frontend's start take-up waits for Redis (`ping`); a new row never starts before the point's last
+  dismissal. CHANGES 498 (Uddi): the point list kept by its own loader thread (`plc.alarm.points.reload.sec` 300; no
+  database access in the polling loop); points the PLC lacks (Allen-Bradley tag list) never read, taken as not raised;
+  each point read twice at most (`PLCDataIO.readPoints`); MainProgram dismisses the alarms left open by the previous run
+  right after the database set-up, before the backup and any server (`closeOpenPlcAlarms`). View Alarms: list + statistics per
   alarm / per family (frequency left axis, mean / median minutes right axis). Dry runs `DryRun_PLC_Alarms.py`, fault
   scenarios Q. The MI dashboard has no alarm part.
 - **Bypass grid (CHANGES 476, Uddi 2026-12-13):** a component bypassing the component press and second tightening gets

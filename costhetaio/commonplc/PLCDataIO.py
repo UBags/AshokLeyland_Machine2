@@ -130,10 +130,13 @@ class PLCDataIO(ABC):
         a tag name here (Allen-Bradley, mock); SiemensPLCDataIO reads addresses (DB600,X1.0) in one request."""
         out = {}
         for p in points:
-            try:
-                out[p] = bool(self.read(p))
-            except Exception:
-                out[p] = None
+            out[p] = None
+            for attempt in (1, 2):              # CHANGES 498 (Uddi): two reads at most, then the next point
+                try:
+                    out[p] = bool(self.read(p))
+                    break
+                except Exception:
+                    pass
         return out
 
     # ------------------------------------------------------------------------------------------ tag checks
